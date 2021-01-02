@@ -57,7 +57,9 @@ import android.os.RemoteException;
 import android.os.SystemClock;
 import android.os.SystemProperties;
 import android.os.Trace;
+import android.os.UserHandle;
 import android.provider.DeviceConfig;
+import android.provider.Settings;
 import android.util.ArraySet;
 import android.util.DisplayMetrics;
 import android.util.Log;
@@ -285,6 +287,7 @@ public class EdgeBackGestureHandler {
     private boolean mIsNavBarShownTransiently;
     private boolean mIsBackGestureAllowed;
     private boolean mIsLongSwipeEnabled;
+    private boolean mIsBackGestureArrowEnabled;
     private boolean mIsTrackpadThreeFingerSwipe;
     private boolean mIsButtonForcedVisible;
 
@@ -328,6 +331,14 @@ public class EdgeBackGestureHandler {
 
     private final GestureNavigationSettingsObserver mGestureNavigationSettingsObserver;
     private final TopUiController mTopUiController;
+
+    private final ContentObserver mBackGestureSettingsObserver = new ContentObserver(null) {
+        @Override
+        public void onChange(boolean selfChange) {
+            mUiThreadContext.getExecutor().execute(
+                    EdgeBackGestureHandler.this::updateBackArrowSetting);
+        }
+    };
 
     private final NavigationEdgeBackPlugin.BackCallback mBackCallback =
             new NavigationEdgeBackPlugin.BackCallback() {
@@ -630,6 +641,8 @@ public class EdgeBackGestureHandler {
         mContext.getContentResolver().notifyChange(LineageSettings.System.getUriFor(
                 LineageSettings.System.KEY_EDGE_LONG_SWIPE_ACTION), null);
 
+        updateBackArrowSetting();
+
         // Reduce the default touch slop to ensure that we can intercept the gesture
         // before the app starts to react to it.
         // TODO(b/130352502) Tune this value and extract into a constant
@@ -680,6 +693,9 @@ public class EdgeBackGestureHandler {
         }
         updateIsEnabled();
         mUserTracker.addCallback(mUserChangedCallback, mUiThreadContext.getExecutor());
+        mContext.getContentResolver().registerContentObserver(
+                Settings.Secure.getUriFor(Settings.Secure.BACK_GESTURE_ARROW), false,
+                mBackGestureSettingsObserver, UserHandle.USER_ALL);
     }
 
     /**
@@ -693,6 +709,7 @@ public class EdgeBackGestureHandler {
         mTrackpadsConnected.clear();
         updateIsEnabled();
         mUserTracker.removeCallback(mUserChangedCallback);
+        mContext.getContentResolver().unregisterContentObserver(mBackGestureSettingsObserver);
     }
 
     /**
@@ -742,6 +759,7 @@ public class EdgeBackGestureHandler {
                 try {
                     mDisplayBackGestureHandlers.put(
                             displayId, createDisplayBackGestureHandler(display));
+                    updateBackArrowVisibility();
                 } catch (IllegalArgumentException e) {
                     // This can happen when a display is instantly removed after being added. Note
                     // that `isDesktopModeSupportedOnDisplay` above just returns `false` if the
@@ -868,6 +886,7 @@ public class EdgeBackGestureHandler {
                             createDisplayBackGestureHandler(display));
                 }
                 updateLongSwipeWidth();
+                updateBackArrowVisibility();
 
                 // Begin listening to changes in blocked activities list
                 mBlockedActivitiesJob = mJavaAdapter.alwaysCollectFlow(
@@ -901,6 +920,23 @@ public class EdgeBackGestureHandler {
         for (DisplayBackGestureHandler displayBackGestureHandler :
                 mDisplayBackGestureHandlers.values()) {
             displayBackGestureHandler.setLongSwipeEnabled(mIsLongSwipeEnabled);
+        }
+    }
+
+    private void updateBackArrowSetting() {
+        mIsBackGestureArrowEnabled = Settings.Secure.getIntForUser(mContext.getContentResolver(),
+                        Settings.Secure.BACK_GESTURE_ARROW, 1, UserHandle.USER_CURRENT) != 0;
+        updateBackArrowVisibility();
+    }
+
+    private void updateBackArrowVisibility() {
+        if (!mIsEnabled) {
+            return;
+        }
+
+        for (DisplayBackGestureHandler displayBackGestureHandler :
+                mDisplayBackGestureHandlers.values()) {
+            displayBackGestureHandler.setBackArrowVisibility(mIsBackGestureArrowEnabled);
         }
     }
 
