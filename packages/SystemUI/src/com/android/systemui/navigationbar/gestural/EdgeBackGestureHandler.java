@@ -288,6 +288,7 @@ public class EdgeBackGestureHandler {
     private boolean mIsBackGestureAllowed;
     private boolean mIsLongSwipeEnabled;
     private boolean mIsBackGestureArrowEnabled;
+    private boolean mIsEdgeHapticEnabled;
     private boolean mIsTrackpadThreeFingerSwipe;
     private boolean mIsButtonForcedVisible;
 
@@ -335,8 +336,10 @@ public class EdgeBackGestureHandler {
     private final ContentObserver mBackGestureSettingsObserver = new ContentObserver(null) {
         @Override
         public void onChange(boolean selfChange) {
-            mUiThreadContext.getExecutor().execute(
-                    EdgeBackGestureHandler.this::updateBackArrowSetting);
+            mUiThreadContext.getExecutor().execute(() -> {
+                updateBackArrowSetting();
+                updateEdgeHapticSetting();
+            });
         }
     };
 
@@ -642,6 +645,7 @@ public class EdgeBackGestureHandler {
                 LineageSettings.System.KEY_EDGE_LONG_SWIPE_ACTION), null);
 
         updateBackArrowSetting();
+        updateEdgeHapticSetting();
 
         // Reduce the default touch slop to ensure that we can intercept the gesture
         // before the app starts to react to it.
@@ -695,6 +699,9 @@ public class EdgeBackGestureHandler {
         mUserTracker.addCallback(mUserChangedCallback, mUiThreadContext.getExecutor());
         mContext.getContentResolver().registerContentObserver(
                 Settings.Secure.getUriFor(Settings.Secure.BACK_GESTURE_ARROW), false,
+                mBackGestureSettingsObserver, UserHandle.USER_ALL);
+        mContext.getContentResolver().registerContentObserver(
+                Settings.Secure.getUriFor(Settings.Secure.BACK_GESTURE_HAPTIC), false,
                 mBackGestureSettingsObserver, UserHandle.USER_ALL);
     }
 
@@ -760,6 +767,7 @@ public class EdgeBackGestureHandler {
                     mDisplayBackGestureHandlers.put(
                             displayId, createDisplayBackGestureHandler(display));
                     updateBackArrowVisibility();
+                    updateEdgeHaptic();
                 } catch (IllegalArgumentException e) {
                     // This can happen when a display is instantly removed after being added. Note
                     // that `isDesktopModeSupportedOnDisplay` above just returns `false` if the
@@ -887,6 +895,7 @@ public class EdgeBackGestureHandler {
                 }
                 updateLongSwipeWidth();
                 updateBackArrowVisibility();
+                updateEdgeHaptic();
 
                 // Begin listening to changes in blocked activities list
                 mBlockedActivitiesJob = mJavaAdapter.alwaysCollectFlow(
@@ -927,6 +936,23 @@ public class EdgeBackGestureHandler {
         mIsBackGestureArrowEnabled = Settings.Secure.getIntForUser(mContext.getContentResolver(),
                         Settings.Secure.BACK_GESTURE_ARROW, 1, UserHandle.USER_CURRENT) != 0;
         updateBackArrowVisibility();
+    }
+
+    private void updateEdgeHapticSetting() {
+        mIsEdgeHapticEnabled = Settings.Secure.getIntForUser(mContext.getContentResolver(),
+                        Settings.Secure.BACK_GESTURE_HAPTIC, 1, UserHandle.USER_CURRENT) != 0;
+        updateEdgeHaptic();
+    }
+
+    private void updateEdgeHaptic() {
+        if (!mIsEnabled) {
+            return;
+        }
+
+        for (DisplayBackGestureHandler displayBackGestureHandler :
+                mDisplayBackGestureHandlers.values()) {
+            displayBackGestureHandler.setEdgeHapticEnabled(mIsEdgeHapticEnabled);
+        }
     }
 
     private void updateBackArrowVisibility() {
