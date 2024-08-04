@@ -7231,6 +7231,13 @@ public final class Settings {
         public static final String STATUSBAR_EXTRA_PADDING_END = "statusbar_extra_padding_end";
 
         /**
+         * Dual statusbar mod
+         *
+         * @hide
+         */
+        public static final String USE_DUAL_STATUSBAR_MOD = "use_dual_statusbar_mod";
+
+        /**
          * Show app volume rows in volume panel
          * @hide
          */
