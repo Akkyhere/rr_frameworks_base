@@ -54,6 +54,8 @@ interface DisplayBackGestureHandler {
 
     fun setEdgeHapticEnabled(enabled: Boolean)
 
+    fun setInsets(leftInset: Int, rightInset: Int)
+
     fun setBatchingEnabled(enabled: Boolean)
 
     fun pilferPointers()
@@ -147,6 +149,9 @@ constructor(
 
     override fun setEdgeHapticEnabled(enabled: Boolean) =
         edgeBackPlugin.setEdgeHapticEnabled(enabled)
+
+    override fun setInsets(leftInset: Int, rightInset: Int) =
+        edgeBackPlugin.setInsets(leftInset, rightInset)
 
     override fun setBatchingEnabled(enabled: Boolean) =
         inputEventReceiver.setBatchingEnabled(enabled)

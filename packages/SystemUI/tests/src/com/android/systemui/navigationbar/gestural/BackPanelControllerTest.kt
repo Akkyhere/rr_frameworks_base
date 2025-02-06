@@ -86,6 +86,7 @@ class BackPanelControllerTest : SysuiTestCase() {
                 configurationController,
                 latencyTracker,
                 interactionJankMonitor,
+                java.util.concurrent.Executor { it.run() },
             )
         mBackPanelController.setLayoutParams(layoutParams)
         mBackPanelController.setBackCallback(backCallback)

@@ -768,6 +768,7 @@ public class EdgeBackGestureHandler {
                             displayId, createDisplayBackGestureHandler(display));
                     updateBackArrowVisibility();
                     updateEdgeHaptic();
+                    updateInsets();
                 } catch (IllegalArgumentException e) {
                     // This can happen when a display is instantly removed after being added. Note
                     // that `isDesktopModeSupportedOnDisplay` above just returns `false` if the
@@ -896,6 +897,7 @@ public class EdgeBackGestureHandler {
                 updateLongSwipeWidth();
                 updateBackArrowVisibility();
                 updateEdgeHaptic();
+                updateInsets();
 
                 // Begin listening to changes in blocked activities list
                 mBlockedActivitiesJob = mJavaAdapter.alwaysCollectFlow(
@@ -1482,6 +1484,14 @@ public class EdgeBackGestureHandler {
     public void setInsets(int leftInset, int rightInset) {
         mLeftInset = leftInset;
         mRightInset = rightInset;
+        mUiThreadContext.getExecutor().execute(this::updateInsets);
+    }
+
+    private void updateInsets() {
+        for (DisplayBackGestureHandler displayBackGestureHandler :
+                mDisplayBackGestureHandlers.values()) {
+            displayBackGestureHandler.setInsets(mLeftInset, mRightInset);
+        }
     }
 
     private void disableNavBarVirtualKeyHapticFeedback() {
