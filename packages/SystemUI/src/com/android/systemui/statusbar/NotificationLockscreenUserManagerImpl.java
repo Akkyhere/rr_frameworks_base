@@ -32,6 +32,7 @@ import static com.android.systemui.DejankUtils.whitelistIpcs;
 import android.annotation.SuppressLint;
 import android.annotation.UserIdInt;
 import android.app.ActivityOptions;
+import android.app.AxSandboxManager;
 import android.app.KeyguardManager;
 import android.app.admin.DevicePolicyManager;
 import android.content.BroadcastReceiver;
@@ -725,6 +726,14 @@ public class NotificationLockscreenUserManagerImpl implements
      */
     public @RedactionType int getRedactionType(NotificationEntry ent) {
         int userId = ent.getSbn().getUserId();
+        final com.axion.applocker.AxAppLockerHelper sandbox =
+                com.axion.applocker.AxAppLockerHelper.getInstance();
+        if (sandbox != null
+                && ent.getSbn().getNotification().extras.getBoolean(
+                        AxSandboxManager.EXTRA_NOTIFICATION_APP_LOCKED, false)
+                && sandbox.needsAuth(ent.getSbn().getPackageName(), userId)) {
+            return REDACTION_TYPE_PUBLIC;
+        }
 
         boolean isCurrentUserRedactingNotifs =
                 !userAllowsPrivateNotificationsInPublic(mCurrentUserId);

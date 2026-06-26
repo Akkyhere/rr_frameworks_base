@@ -670,9 +670,44 @@ public class SettingsProvider extends ContentProvider {
     }
 
     private String getSpoofedValue(String name) {
-        if (name == null || !SPOOFED_DEVELOPER_SETTINGS.contains(name)) return null;
+        if (name == null) return null;
+        final String sandbox = getSandboxSpoofedValue(name);
+        if (sandbox != null) return sandbox;
+        if (!SPOOFED_DEVELOPER_SETTINGS.contains(name)) return null;
         synchronized (mLock) {
             return isCallerHidingDeveloperStatusLocked() ? "0" : null;
+        }
+    }
+
+    private String getSandboxSpoofedValue(String name) {
+        try {
+            final android.app.AxSandboxManager manager =
+                    getContext().getSystemService(android.app.AxSandboxManager.class);
+            if (manager == null) return null;
+            final String callingPackage = getCallingPackage();
+            if (callingPackage == null) return null;
+            final int userId = UserHandle.getCallingUserId();
+            if (Settings.Secure.ACCESSIBILITY_ENABLED.equals(name)
+                    || Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES.equals(name)
+                    || Settings.Secure.ACCESSIBILITY_DISPLAY_INVERSION_ENABLED.equals(name)) {
+                if (!UserHandle.isApp(Binder.getCallingUid())) return null;
+                final String[] packages = getContext().getPackageManager()
+                        .getPackagesForUid(Binder.getCallingUid());
+                if (packages == null) return null;
+                for (String packageName : packages) {
+                    final java.util.List<String> enabled = manager.getEnabledSpoofSettings(
+                            packageName, userId);
+                    if (enabled != null && (enabled.contains(name)
+                            || enabled.contains(Settings.Secure.ACCESSIBILITY_ENABLED))) {
+                        return Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES.equals(name)
+                                ? "" : "0";
+                    }
+                }
+                return null;
+            }
+            return manager.getSpoofedSetting(callingPackage, name, userId);
+        } catch (RuntimeException ignored) {
+            return null;
         }
     }
 

@@ -2348,6 +2348,8 @@ public class ActivityTaskManagerService extends IActivityTaskManager.Stub {
     }
 
     void removeTask(@NonNull Task task, @NonNull String reason) {
+        final AxSandboxService sandbox = AxSandboxService.get();
+        if (sandbox != null) sandbox.removeTask(task, reason);
         if (task.isLeafTask()) {
             mTaskSupervisor.removeTask(task, true, REMOVE_FROM_RECENTS, reason);
         } else {

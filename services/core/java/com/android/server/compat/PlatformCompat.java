@@ -33,6 +33,9 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.pm.ApplicationInfo;
+import android.os.UserHandle;
+
+import com.android.server.wm.AxSandboxService;
 import android.content.pm.PackageManager;
 import android.content.pm.PackageManagerInternal;
 import android.net.Uri;
@@ -183,6 +186,14 @@ public class PlatformCompat extends IPlatformCompat.Stub {
         // Fetch the CompatChange. This is done here instead of in mCompatConfig to avoid multiple
         // fetches.
         CompatChange c = mCompatConfig.getCompatChange(changeId);
+
+        if (changeId == 143937733L && appInfo != null) {
+            final AxSandboxService sandbox = AxSandboxService.get();
+            if (sandbox != null && sandbox.isPackageSandboxed(appInfo.packageName,
+                    UserHandle.getUserId(appInfo.uid))) {
+                return true;
+            }
+        }
 
         boolean enabled = mCompatConfig.isChangeEnabled(c, appInfo);
         int state = enabled ? ChangeReporter.STATE_ENABLED : ChangeReporter.STATE_DISABLED;

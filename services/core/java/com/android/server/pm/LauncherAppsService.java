@@ -76,6 +76,8 @@ import android.content.pm.IncrementalStatesInfo;
 import android.content.pm.InstallSourceInfo;
 import android.content.pm.LauncherActivityInfoInternal;
 import android.content.pm.LauncherApps;
+
+import com.android.server.wm.AxSandboxService;
 import android.content.pm.LauncherApps.ShortcutQuery;
 import android.content.pm.LauncherUserInfo;
 import android.content.pm.PackageInfo;
@@ -1045,11 +1047,32 @@ public class LauncherAppsService extends SystemService {
                     callingUid, user.getIdentifier());
             final int numResolveInfos = apps.size();
             List<LauncherActivityInfoInternal> results = new ArrayList<>();
+            String callingPackage = mActivityManagerInternal == null ? null
+                    : mActivityManagerInternal.getPackageNameByPid(callingPid);
+            final boolean callerIsSandbox = AxSandboxService.SANDBOX_PACKAGE.equals(callingPackage);
+            List<String> hiddenPkgs = Collections.emptyList();
+            List<String> launcherHiddenPkgs = Collections.emptyList();
+            if (!callerIsSandbox) {
+                final AxSandboxService sandbox = AxSandboxService.get();
+                if (sandbox != null) {
+                    try {
+                        hiddenPkgs = sandbox.getHiddenPackages(user.getIdentifier());
+                        launcherHiddenPkgs = sandbox.getHiddenFromLauncherPackages(
+                                user.getIdentifier());
+                    } catch (RuntimeException e) {
+                        Slog.e(TAG, "Failed to retrieve sandbox hidden packages", e);
+                    }
+                }
+            }
             for (int i = 0; i < numResolveInfos; i++) {
                 final ResolveInfo ri = apps.get(i);
                 final String packageName = ri.activityInfo.packageName;
                 if (packageName == null) {
                     // should not happen
+                    continue;
+                }
+                if (!callerIsSandbox && (hiddenPkgs.contains(packageName)
+                        || launcherHiddenPkgs.contains(packageName))) {
                     continue;
                 }
                 final IncrementalStatesInfo incrementalStatesInfo =

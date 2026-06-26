@@ -227,6 +227,7 @@ import android.app.ActivityManagerInternal;
 import android.app.ActivityManagerInternal.ServiceNotificationPolicy;
 import android.app.ActivityTaskManager;
 import android.app.AlarmManager;
+import android.app.AxSandboxManager;
 import android.app.AppGlobals;
 import android.app.AppLockInternal;
 import android.app.AppOpsManager;
@@ -436,7 +437,9 @@ import com.android.server.statusbar.StatusBarManagerInternal;
 import com.android.server.uri.UriGrantsManagerInternal;
 import com.android.server.utils.Slogf;
 import com.android.server.utils.quota.MultiRateLimiter;
+import com.android.internal.app.HiddenNotificationInfo;
 import com.android.server.wm.ActivityTaskManagerInternal;
+import com.android.server.wm.AxSandboxService;
 import com.android.server.wm.BackgroundActivityStartCallback;
 import com.android.server.wm.WindowManagerInternal;
 
@@ -9253,6 +9256,11 @@ public class NotificationManagerService extends SystemService {
                     + "for nonexistent pkg " + pkg + " in user " + userId);
             return;
         }
+        final AxSandboxService sandbox = AxSandboxService.get();
+        if (sandbox != null && sandbox.isPackageHidden(pkg, userId)) {
+            sandbox.onHiddenNotificationRemoved(pkg + "|" + (tag != null ? tag : "") + "|" + id);
+            return;
+        }
 
         // if opPkg is not the same as pkg, make sure the notification given was posted
         // by opPkg
@@ -9361,6 +9369,23 @@ public class NotificationManagerService extends SystemService {
         final int userId = ActivityManager.handleIncomingUser(callingPid,
                 callingUid, incomingUserId, true, false, "enqueueNotification", pkg);
         final UserHandle user = UserHandle.of(userId);
+        final AxSandboxService sandbox = AxSandboxService.get();
+        if (sandbox != null && sandbox.isPackageHidden(pkg, userId)) {
+            try {
+                final String key = pkg + "|" + (tag != null ? tag : "") + "|" + id;
+                final Icon appIcon = notification.getSmallIcon();
+                final CharSequence title = notification.extras.getCharSequence(
+                        Notification.EXTRA_TITLE);
+                final CharSequence text = notification.extras.getCharSequence(
+                        Notification.EXTRA_TEXT);
+                sandbox.onHiddenNotificationPosted(new HiddenNotificationInfo(
+                        key, pkg, appIcon, title, text, notification.contentIntent,
+                        System.currentTimeMillis(), userId));
+                return true;
+            } catch (RuntimeException e) {
+                Slog.w(TAG, "Failed to redirect sandbox notification: " + pkg, e);
+            }
+        }
 
         // Can throw a SecurityException if the calling uid doesn't have permission to post
         // as "pkg"
@@ -9472,6 +9497,13 @@ public class NotificationManagerService extends SystemService {
         }
 
         fixNotificationWithChannel(notification, channel, notificationUid, pkg);
+
+        final AxSandboxService lockSandbox = AxSandboxService.get();
+        if (lockSandbox != null && lockSandbox.hasAppLock(pkg, userId)) {
+            notification.extras.putBoolean(AxSandboxManager.EXTRA_NOTIFICATION_APP_LOCKED, true);
+        } else {
+            notification.extras.remove(AxSandboxManager.EXTRA_NOTIFICATION_APP_LOCKED);
+        }
 
         final NotificationRecord r = new NotificationRecord(getContext(), n, channel);
         r.setIsAppImportanceLocked(mPermissionHelper.isPermissionUserSet(pkg, userId));

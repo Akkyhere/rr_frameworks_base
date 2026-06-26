@@ -2545,6 +2545,13 @@ public class QuickSettingsControllerImpl implements QuickSettingsController, Dum
         }
     }
 
+    /**
+     * Sandbox app lock changed. Notification rows read the lock extra on the next bind,
+     * so there is no shade-wide redraw to do here.
+     */
+    public void onAppLockerUpdated(String packageName) {
+    }
+
     interface ExpansionHeightSetToMaxListener {
         void onExpansionHeightSetToMax(boolean requestPaddingUpdate);
     }

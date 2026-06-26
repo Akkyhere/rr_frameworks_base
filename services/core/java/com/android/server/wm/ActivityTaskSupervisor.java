@@ -1852,6 +1852,8 @@ public class ActivityTaskSupervisor implements RecentTasks.Callbacks {
             // Prevent recursion.
             return;
         }
+        final AxSandboxService sandbox = AxSandboxService.get();
+        if (sandbox != null) sandbox.removeTask(task, reason);
         final ActionChain chain = mService.mChainTracker.startTransit("removeTask");
         final boolean wasCollecting = chain.isCollecting();
         if (!wasCollecting) {
@@ -3019,6 +3021,9 @@ public class ActivityTaskSupervisor implements RecentTasks.Callbacks {
                     // Don't move home forward if task is in multi window mode
                     moveHomeTaskForward = false;
                 }
+
+                final AxSandboxService sandbox = AxSandboxService.get();
+                if (sandbox != null) sandbox.onStartActivityFromRecents(task);
 
                 if (moveHomeTaskForward) {
                     // We always want to return to the home activity instead of the recents

@@ -4527,6 +4527,8 @@ class DisplayContent extends RootDisplayArea implements WindowManagerPolicy.Disp
         }
 
         if (newFocus != null && isDefaultDisplay) {
+            final AxSandboxService sandbox = AxSandboxService.get();
+            if (sandbox != null) sandbox.onAppFocusChanged(newFocus, newTask);
             final GameSpaceService gameSpaceService =
                     LocalServices.getService(GameSpaceService.class);
             if (gameSpaceService != null) {

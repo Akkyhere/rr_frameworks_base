@@ -1383,6 +1383,12 @@ class TaskFragment extends WindowContainer<WindowContainer> {
         // If the top activity is the resumed one, nothing to do.
         if (mResumedActivity == next && next.isState(RESUMED)
                 && taskDisplayArea.allResumedActivitiesComplete()) {
+            // A task moved onto another display resumes an activity that is still RESUMED,
+            // so this early return used to skip the lock check below.
+            final AxSandboxService sandbox = AxSandboxService.get();
+            if (sandbox != null && sandbox.checkLockApp(null /* prev */, next)) {
+                return false;
+            }
             // Ensure the visibility gets updated before execute app transition.
             taskDisplayArea.ensureActivitiesVisible(null /* starting */, true /* notifyClients */);
             // Make sure we have executed any pending transitions, since there
@@ -1444,6 +1450,10 @@ class TaskFragment extends WindowContainer<WindowContainer> {
             ProtoLog.d(WM_DEBUG_STATES, "resumeTopActivity: Pausing %s", mResumedActivity);
             pausing |= startPausing(mTaskSupervisor.mUserLeaving, false /* uiSleeping */,
                     next, "resumeTopActivity");
+        }
+        final AxSandboxService sandbox = AxSandboxService.get();
+        if (sandbox != null && sandbox.checkLockApp(prev, next)) {
+            return true;
         }
         if (pausing) {
             ProtoLog.v(WM_DEBUG_STATES, "resumeTopActivity: Skip resume: need to"

@@ -145,6 +145,8 @@ import android.os.SystemClock;
 import android.os.SystemProperties;
 import android.os.Trace;
 import android.os.UserHandle;
+
+import com.android.server.wm.AxSandboxService;
 import android.provider.DeviceConfig;
 import android.system.Os;
 import android.system.OsConstants;
@@ -1903,6 +1905,33 @@ public final class ProcessList extends ProcessListInternal
 
                 gids = computeGidsForProcess(mountExternal, uid, permGids, externalStorageAccess);
             }
+            if (gids != null && app.info != null) {
+                try {
+                    final AxSandboxService sandbox = AxSandboxService.get();
+                    final int[] restricted = sandbox == null ? null : sandbox.getRestrictedGids(
+                            app.info.packageName, UserHandle.getUserId(app.uid));
+                    if (restricted != null && restricted.length > 0) {
+                        final java.util.ArrayList<Integer> filtered = new java.util.ArrayList<>();
+                        for (int gid : gids) {
+                            boolean drop = false;
+                            for (int blocked : restricted) {
+                                if (gid == blocked) {
+                                    drop = true;
+                                    break;
+                                }
+                            }
+                            if (!drop) filtered.add(gid);
+                        }
+                        if (filtered.size() != gids.length) {
+                            gids = new int[filtered.size()];
+                            for (int i = 0; i < filtered.size(); i++) gids[i] = filtered.get(i);
+                        }
+                    }
+                } catch (RuntimeException e) {
+                    Slog.w(TAG_PROCESSES, "Failed to apply sandbox GID restrictions for "
+                            + app.info.packageName, e);
+                }
+            }
             app.setMountMode(mountExternal);
             checkSlow(startUptime, "startProcess: building args");
             if (app.getWindowProcessController().isFactoryTestProcess()) {
@@ -2491,8 +2520,16 @@ public final class ProcessList extends ProcessListInternal
 
     private boolean needsStorageDataIsolation(StorageManagerInternal storageManagerInternal,
             ProcessRecord app) {
+        boolean sandboxIsolation = false;
+        try {
+            final AxSandboxService sandbox = AxSandboxService.get();
+            sandboxIsolation = sandbox != null && app.info != null
+                    && sandbox.isSandboxDataIsolationEnabled(app.info.packageName,
+                            UserHandle.getUserId(app.uid));
+        } catch (RuntimeException ignored) {
+        }
         final int mountMode = app.getMountMode();
-        return mVoldAppDataIsolationEnabled && UserHandle.isApp(app.uid)
+        return (mVoldAppDataIsolationEnabled || sandboxIsolation) && UserHandle.isApp(app.uid)
                 && !storageManagerInternal.isExternalStorageService(app.uid)
                 // Special mounting mode doesn't need to have data isolation as they won't
                 // access /mnt/user anyway.
@@ -2521,11 +2558,20 @@ public final class ProcessList extends ProcessListInternal
             Map<String, Pair<String, Long>> pkgDataInfoMap;
             Map<String, Pair<String, Long>> allowlistedAppDataInfoMap;
             boolean bindMountAppStorageDirs = false;
-            boolean bindMountAppsData = mAppDataIsolationEnabled
+            boolean sandboxDataIsolation = false;
+            try {
+                final AxSandboxService sandbox = AxSandboxService.get();
+                sandboxDataIsolation = sandbox != null && app.info != null
+                        && sandbox.isSandboxDataIsolationEnabled(app.info.packageName,
+                                UserHandle.getUserId(app.uid));
+            } catch (RuntimeException ignored) {
+            }
+            boolean bindMountAppsData = (mAppDataIsolationEnabled || sandboxDataIsolation)
                     && (UserHandle.isApp(app.uid) || UserHandle.isIsolated(app.uid)
                         || app.isSdkSandbox
                         || (enablePccFrameworkSupport() && Process.isPrivateComputeCoreUid(uid)))
-                    && mPlatformCompat.isChangeEnabled(APP_DATA_DIRECTORY_ISOLATION, app.info);
+                    && (sandboxDataIsolation
+                        || mPlatformCompat.isChangeEnabled(APP_DATA_DIRECTORY_ISOLATION, app.info));
 
             // Get all packages belongs to the same shared uid. sharedPackages is empty array
             // if it doesn't have shared uid.

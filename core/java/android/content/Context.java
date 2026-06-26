@@ -5396,6 +5396,12 @@ public abstract class Context {
     public static final String NETWORK_WATCHLIST_SERVICE = "network_watchlist";
 
     /**
+     * Axion sandbox: per-app isolation, app lock, and hidden notifications.
+     * @hide
+     */
+    public static final String AX_SANDBOX_SERVICE = "ax_sandbox";
+
+    /**
      * Use with {@link #getSystemService(String)} to retrieve a {@link
      * android.net.wifi.WifiManager} for handling management of
      * Wi-Fi access.

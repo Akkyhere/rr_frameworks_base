@@ -2427,6 +2427,15 @@ final class ActivityRecord extends WindowToken {
     private int getStartingWindowType(boolean newTask, boolean taskSwitch, boolean processRunning,
             boolean allowTaskSnapshot, boolean activityCreated, boolean activityAllDrawn,
             TaskSnapshot snapshot) {
+        final AxSandboxService sandbox = AxSandboxService.get();
+        if (sandbox != null) {
+            final boolean locker = intent != null
+                    && sandbox.isAppLockerActivity(intent.getComponent());
+            if (sandbox.isAppLocked(this) || locker) {
+                return (locker || processRunning) ? STARTING_WINDOW_TYPE_NONE
+                        : STARTING_WINDOW_TYPE_SPLASH_SCREEN;
+            }
+        }
         // A special case that a new activity is launching to an existing task which is moving to
         // front. If the launching activity is the one that started the task, it could be a
         // trampoline that will be always created and finished immediately. Then give a chance to
@@ -3525,6 +3534,10 @@ final class ActivityRecord extends WindowToken {
      */
     private void finishActivityResults(int resultCode, Intent resultData,
             NeededUriGrants resultGrants) {
+        final AxSandboxService sandbox = AxSandboxService.get();
+        if (sandbox != null && sandbox.checkUnlockApp(this, resultCode, resultData)) {
+            resultTo = null;
+        }
         // Send the result if needed
         if (resultTo != null) {
             if (DEBUG_RESULTS) {
@@ -4333,6 +4346,8 @@ final class ActivityRecord extends WindowToken {
      * finishing or has no saved state or crashed many times, it will also be removed from history.
      */
     void handleAppDied() {
+        final AxSandboxService sandbox = AxSandboxService.get();
+        if (sandbox != null) sandbox.onAppDied(packageName, mUserId);
         final boolean remove;
         if (Process.isSdkSandboxUid(getUid())) {
             // Sandbox activities are created for SDKs run in the sandbox process, when the sandbox
@@ -6363,6 +6378,8 @@ final class ActivityRecord extends WindowToken {
     }
 
     void activityPaused(boolean timeout) {
+        final AxSandboxService sandbox = AxSandboxService.get();
+        if (sandbox != null) sandbox.onActivityPaused(this);
         ProtoLog.v(WM_DEBUG_STATES, "Activity paused: token=%s, timeout=%b", token,
                 timeout);
 
@@ -6437,7 +6454,10 @@ final class ActivityRecord extends WindowToken {
             throw new IllegalStateException("Request to stop a finishing activity: " + this);
         }
         if (isNoHistory()) {
-            if (!task.shouldSleepActivities()) {
+            final AxSandboxService sandbox = AxSandboxService.get();
+            if (sandbox != null && sandbox.isAppLocked(this)) {
+                Slog.d(TAG_STATES, "Sandbox: skip no-history finish for locked app " + this);
+            } else if (!task.shouldSleepActivities()) {
                 ProtoLog.d(WM_DEBUG_STATES, "no-history finish of %s", this);
                 if (finishIfPossible("stop-no-history", false /* oomAdj */)
                         != FINISH_RESULT_CANCELLED) {
@@ -9118,6 +9138,11 @@ final class ActivityRecord extends WindowToken {
      * @return Whether a task snapshot starting window may be shown.
      */
     private boolean allowTaskSnapshot() {
+        final AxSandboxService sandbox = AxSandboxService.get();
+        if (sandbox != null && (sandbox.isAppLocked(this)
+                || (intent != null && sandbox.isAppLockerActivity(intent.getComponent())))) {
+            return false;
+        }
         if (newIntents == null) {
             return true;
         }

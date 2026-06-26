@@ -1050,6 +1050,13 @@ public final class SystemServiceRegistry {
                 return new AppOpsManager(ctx, service);
             }});
 
+        registerService(Context.AX_SANDBOX_SERVICE, AxSandboxManager.class,
+                new CachedServiceFetcher<AxSandboxManager>() {
+            @Override
+            public AxSandboxManager createService(ContextImpl ctx) {
+                return new AxSandboxManager(ctx.getOuterContext());
+            }});
+
         registerService(Context.CAMERA_SERVICE, CameraManager.class,
                 new CachedServiceFetcher<CameraManager>() {
             @Override
@@ -2320,6 +2327,7 @@ public final class SystemServiceRegistry {
                 case Context.VIRTUALIZATION_SERVICE:
                 case Context.VIRTUAL_DEVICE_SERVICE:
                     return null;
+                case Context.AX_SANDBOX_SERVICE:
                 case Context.DROPBOX_SERVICE:
                     // If the Dropbox service is missing, we don't want to trigger a WTF, because
                     // this can lead to an infinite loop in WTF reporting to Dropbox.

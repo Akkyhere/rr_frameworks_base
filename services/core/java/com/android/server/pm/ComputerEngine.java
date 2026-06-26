@@ -162,6 +162,7 @@ import com.android.server.pm.verify.domain.DomainVerificationManagerInternal;
 import com.android.server.uri.UriGrantsManagerInternal;
 import com.android.server.utils.WatchedArrayMap;
 import com.android.server.utils.WatchedLongSparseArray;
+import com.android.server.wm.AxSandboxService;
 import com.android.server.utils.WatchedSparseBooleanArray;
 import com.android.server.utils.WatchedSparseIntArray;
 import com.android.server.wm.ActivityTaskManagerInternal;
@@ -1008,10 +1009,26 @@ public class ComputerEngine implements Computer {
         return ps == null || !UserHandle.isSameApp(callingUid, ps.getAppId());
     }
 
+    private boolean shouldHideSandboxPackage(int callingUid, String targetPackage, int targetUserId) {
+        if (targetPackage == null) return false;
+        final AxSandboxService sandbox = AxSandboxService.get();
+        if (sandbox == null || !sandbox.isPackageHidden(targetPackage, targetUserId)) return false;
+        if (callingUid == Process.SYSTEM_UID || callingUid == Process.ROOT_UID) return false;
+        if (Process.isIsolated(callingUid) || Process.isSdkSandboxUid(callingUid)) return false;
+        final android.app.ActivityManagerInternal ami =
+                com.android.server.LocalServices.getService(
+                        android.app.ActivityManagerInternal.class);
+        String callingPkg = ami == null ? null : ami.getPackageNameByPid(Binder.getCallingPid());
+        if (callingPkg == null || callingPkg.equals(targetPackage)) return false;
+        if (AxSandboxService.BLACKLISTED_PACKAGES.contains(callingPkg)) return false;
+        return true;
+    }
+
     public final ApplicationInfo getApplicationInfo(String packageName,
             @PackageManager.ApplicationInfoFlagsBits long flags, int userId) {
         if (shouldHideQuickSwitchLauncher(packageName, userId, flags, Binder.getCallingUid()))
             return null;
+        if (shouldHideSandboxPackage(Binder.getCallingUid(), packageName, userId)) return null;
         return getApplicationInfoInternal(packageName, flags, Binder.getCallingUid(), userId);
     }
 
@@ -1027,6 +1044,7 @@ public class ComputerEngine implements Computer {
         if (!mUserManager.exists(userId)) return null;
         if (shouldHideQuickSwitchLauncher(packageName, userId, flags, filterCallingUid))
             return null;
+        if (shouldHideSandboxPackage(filterCallingUid, packageName, userId)) return null;
         flags = updateFlagsForApplication(flags, userId);
 
         if (!isRecentsAccessingChildProfiles(Binder.getCallingUid(), userId)) {

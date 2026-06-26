@@ -1044,6 +1044,8 @@ class RecentTasks {
      */
     ParceledListSlice<ActivityManager.RecentTaskInfo> getRecentTasks(int maxNum, int flags,
             boolean getTasksAllowed, int userId, int callingUid) {
+        final AxSandboxService sandbox = AxSandboxService.get();
+        if (sandbox != null) sandbox.getRecentTasksCheck(callingUid, userId);
         return new ParceledListSlice<>(getRecentTasksImpl(maxNum, flags, getTasksAllowed,
                 userId, callingUid));
     }
@@ -2122,6 +2124,10 @@ class RecentTasks {
         rti.persistentId = rti.taskId;
         if (!getTasksAllowed) {
             Task.trimIneffectiveInfo(tr, rti);
+        }
+        final AxSandboxService sandbox = AxSandboxService.get();
+        if (sandbox != null) {
+            rti.isTopAppLocked = sandbox.isTopAppLocked(rti, tr.effectiveUid);
         }
         return rti;
     }

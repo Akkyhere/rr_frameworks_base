@@ -930,6 +930,20 @@ class ActivityStarter {
 
                 final long origId = Binder.clearCallingIdentity();
                 try {
+                    if (mRequest.intent != null && mRequest.intent.getComponent() != null) {
+                        final AxSandboxService sandbox = AxSandboxService.get();
+                        final String targetPkg = mRequest.intent.getComponent().getPackageName();
+                        final String callerPkg = mRequest.callingPackage;
+                        if (sandbox != null && targetPkg != null
+                                && sandbox.isPackageHidden(targetPkg, mRequest.userId)
+                                && (callerPkg == null
+                                        || !AxSandboxService.BLACKLISTED_PACKAGES.contains(callerPkg))
+                                && !targetPkg.equals(callerPkg)
+                                && mRequest.callingUid != android.os.Process.SYSTEM_UID
+                                && mRequest.callingUid != android.os.Process.ROOT_UID) {
+                            return ActivityManager.START_CLASS_NOT_FOUND;
+                        }
+                    }
                     res = resolveToHeavyWeightSwitcherIfNeeded();
                     if (res != START_SUCCESS) {
                         return res;

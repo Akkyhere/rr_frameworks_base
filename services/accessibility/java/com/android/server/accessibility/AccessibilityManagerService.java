@@ -224,6 +224,7 @@ import com.android.server.policy.WindowManagerPolicy;
 import com.android.server.statusbar.StatusBarManagerInternal;
 import com.android.server.utils.Slogf;
 import com.android.server.wm.ActivityTaskManagerInternal;
+import com.android.server.wm.AxSandboxService;
 import com.android.server.wm.WindowManagerInternal;
 import com.android.settingslib.RestrictedLockUtils;
 
@@ -522,6 +523,11 @@ public class AccessibilityManagerService extends IAccessibilityManager.Stub
             synchronized (mService.mLock) {
                 return mService.getUserStateLocked(userId).isTouchExplorationEnabledLocked();
             }
+        }
+
+        @Override
+        public void onAccessibilitySettingsSpoofChanged(String packageName, int userId) {
+            mService.onAccessibilitySettingsSpoofChanged(packageName, userId);
         }
 
         @Override
@@ -1519,6 +1525,18 @@ public class AccessibilityManagerService extends IAccessibilityManager.Stub
         onUserStateChangedLocked(userState);
     }
 
+    private void onAccessibilitySettingsSpoofChanged(String packageName, int userId) {
+        if (packageName == null || userId < 0) return;
+        mMainHandler.post(() -> {
+            synchronized (mLock) {
+                final AccessibilityUserState userState = mUserStates.get(userId);
+                if (userState != null) {
+                    onUserStateChangedLocked(userState);
+                }
+            }
+        });
+    }
+
     @Override
     @RequiresNoPermission
     public long addClient(IAccessibilityManagerClient callback, int userId) {
@@ -1533,6 +1551,19 @@ public class AccessibilityManagerService extends IAccessibilityManager.Stub
             // performs the current profile parent resolution.
             final int resolvedUserId = mSecurityPolicy
                     .resolveCallingUserIdEnforcingPermissionsLocked(userId);
+            final AxSandboxService sandbox = AxSandboxService.get();
+            if (sandbox != null) {
+                final String[] clientPackages = mPackageManager.getPackagesForUid(
+                        Binder.getCallingUid());
+                if (clientPackages != null) {
+                    final int callingUserId = UserHandle.getUserId(Binder.getCallingUid());
+                    for (String packageName : clientPackages) {
+                        if (sandbox.isPackageSandboxed(packageName, callingUserId)) {
+                            return 0;
+                        }
+                    }
+                }
+            }
 
             AccessibilityUserState userState = getUserStateLocked(resolvedUserId);
             // Support a process moving from the default device to a single virtual

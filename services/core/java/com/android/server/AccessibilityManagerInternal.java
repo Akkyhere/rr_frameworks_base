@@ -66,6 +66,10 @@ public abstract class AccessibilityManagerInternal {
      */
     public abstract boolean isTouchExplorationEnabled(@UserIdInt int userId);
 
+    /** A sandboxed app changed the settings it wants accessibility to report. */
+    public abstract void onAccessibilitySettingsSpoofChanged(String packageName,
+            @UserIdInt int userId);
+
     /**
      * Returns the filtered list of permitted accessibility services for a user.
      * * This method is responsible for applying all policy-related filtering, including:
@@ -123,6 +127,10 @@ public abstract class AccessibilityManagerInternal {
         @Override
         public boolean isTouchExplorationEnabled(int userId) {
             return false;
+        }
+
+        @Override
+        public void onAccessibilitySettingsSpoofChanged(String packageName, int userId) {
         }
 
         @Override

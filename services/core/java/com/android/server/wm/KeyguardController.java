@@ -242,6 +242,8 @@ class KeyguardController {
         state.writeEventLog("setKeyguardShown");
 
         if (displayId == DEFAULT_DISPLAY && keyguardChanged) {
+            final AxSandboxService sandbox = AxSandboxService.get();
+            if (sandbox != null) sandbox.setKeyguardDoneLocked(!keyguardShowing);
             final GameSpaceService gameSpaceService =
                     LocalServices.getService(GameSpaceService.class);
             if (gameSpaceService != null) {
