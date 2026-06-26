@@ -463,6 +463,13 @@ public class SettingsProvider extends ContentProvider {
     public Bundle call(String method, String name, Bundle args) {
         final @CanBeCURRENT @UserIdInt int requestingUserId = getRequestingUserId(args);
         final int callingDeviceId = getDeviceId();
+        if (method != null && method.startsWith("GET_")) {
+            String spoofed = getSpoofedValue(name);
+            if (spoofed != null) {
+                return Bundle.forPair(Settings.NameValueTable.VALUE, spoofed);
+            }
+        }
+
         switch (method) {
             case Settings.CALL_METHOD_GET_CONFIG -> {
                 Setting setting = getConfigSetting(name);
@@ -635,6 +642,37 @@ public class SettingsProvider extends ContentProvider {
         return null;
     }
 
+    private static final String HIDE_DEVELOPER_STATUS = "hide_developer_status";
+
+    private static final Set<String> SPOOFED_DEVELOPER_SETTINGS = Set.of(
+            Settings.Global.ADB_ENABLED,
+            Settings.Global.ADB_WIFI_ENABLED,
+            Settings.Global.DEVELOPMENT_SETTINGS_ENABLED);
+
+    private String getSpoofedValue(String name) {
+        if (name == null || !SPOOFED_DEVELOPER_SETTINGS.contains(name)) return null;
+
+        String callingPackage = getCallingPackage();
+        if (callingPackage == null) return null;
+
+        String apps;
+        synchronized (mLock) {
+            SettingsState state = mSettingsRegistry.getSettingsLocked(
+                    SETTINGS_TYPE_SECURE, UserHandle.getCallingUserId(),
+                    Context.DEVICE_ID_DEFAULT);
+            Setting setting = state != null ? state.getSettingLocked(HIDE_DEVELOPER_STATUS) : null;
+            apps = setting != null && !setting.isNull() ? setting.getValue() : null;
+        }
+        if (TextUtils.isEmpty(apps)) return null;
+
+        for (String app : apps.split("\n")) {
+            if (callingPackage.equals(app.trim())) {
+                return "0";
+            }
+        }
+        return null;
+    }
+
     @Override
     public String getType(Uri uri) {
         Arguments args = new Arguments(uri, null, null, true);
@@ -658,6 +696,18 @@ public class SettingsProvider extends ContentProvider {
         // If a legacy table that is gone, done.
         if (REMOVED_LEGACY_TABLES.contains(args.table)) {
             return new MatrixCursor(normalizedProjection, 0);
+        }
+
+        if (args.name != null) {
+            String spoofed = getSpoofedValue(args.name);
+            if (spoofed != null) {
+                synchronized (mLock) {
+                    SettingsState state = mSettingsRegistry.getSettingsLocked(
+                            SettingsState.SETTINGS_TYPE_GLOBAL, UserHandle.USER_SYSTEM, Context.DEVICE_ID_DEFAULT);
+                    SettingsState.Setting s = state.new Setting(args.name, spoofed, true, null, null);
+                    return packageSettingForQuery(s, normalizedProjection, null);
+                }
+            }
         }
 
         final int callingDeviceId = getDeviceId();
