@@ -18,6 +18,7 @@ import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import android.os.UserHandle
+import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.View
 import android.view.accessibility.AccessibilityNodeInfo
@@ -76,7 +77,10 @@ class MusicCard : IslandCard() {
         texts.addView(artist)
         top.addView(texts, LinearLayout.LayoutParams(0, -2, 1f))
         output = button(context.getString(R.string.now_bar_output), CardGlyphs.headphones,
-            fill = Color.TRANSPARENT) { output() }
+            fill = Color.TRANSPARENT) {
+            output.performHapticFeedback(HapticFeedbackConstants.TEXT_HANDLE_MOVE)
+            output()
+        }
         top.addView(output, LinearLayout.LayoutParams(dp(44f), dp(44f)))
         top.setOnClickListener { window.openItem() }
         column.addView(top)
@@ -100,10 +104,19 @@ class MusicCard : IslandCard() {
         val controls = LinearLayout(context)
         controls.gravity = android.view.Gravity.CENTER_VERTICAL
         previous = button(context.getString(R.string.now_bar_previous), CardGlyphs.previous,
-            fill = Color.TRANSPARENT) { controller?.transportControls?.skipToPrevious() }
-        play = button(context.getString(R.string.now_bar_pause), CardGlyphs.pause) { playPause() }
+            fill = Color.TRANSPARENT) {
+            previous.performHapticFeedback(HapticFeedbackConstants.TEXT_HANDLE_MOVE)
+            controller?.transportControls?.skipToPrevious()
+        }
+        play = button(context.getString(R.string.now_bar_pause), CardGlyphs.pause) {
+            play.performHapticFeedback(HapticFeedbackConstants.TEXT_HANDLE_MOVE)
+            playPause()
+        }
         next = button(context.getString(R.string.now_bar_next), CardGlyphs.next,
-            fill = Color.TRANSPARENT) { controller?.transportControls?.skipToNext() }
+            fill = Color.TRANSPARENT) {
+            next.performHapticFeedback(HapticFeedbackConstants.TEXT_HANDLE_MOVE)
+            controller?.transportControls?.skipToNext()
+        }
         controls.addView(previous, LinearLayout.LayoutParams(dp(56f), dp(44f)))
         controls.addView(View(context), LinearLayout.LayoutParams(0, 0, 1f))
         controls.addView(play, LinearLayout.LayoutParams(dp(72f), dp(56f)))
