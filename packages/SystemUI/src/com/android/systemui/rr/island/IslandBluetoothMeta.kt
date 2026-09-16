@@ -1,0 +1,55 @@
+/*
+ * SPDX-FileCopyrightText: The Resurrected Remix Project
+ * SPDX-License-Identifier: Apache-2.0
+ */
+package com.android.systemui.rr.island
+
+import android.bluetooth.BluetoothDevice
+import android.content.Context
+import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.ImageDecoder
+import android.net.Uri
+import android.util.Log
+
+/** Reads Google Fast Pair artwork and metadata from connected Bluetooth devices. */
+object IslandBluetoothMeta {
+    private const val TAG = "RRIslandBtMeta"
+    private const val DEVICE_IMAGE_SIZE_PX = 256
+
+    fun mainIconUri(device: BluetoothDevice): Uri? = try {
+        device.getMetadata(BluetoothDevice.METADATA_MAIN_ICON)
+            ?.toString(Charsets.UTF_8)
+            ?.takeIf { it.isNotBlank() }
+            ?.let(Uri::parse)
+            ?.takeIf { it.scheme == "content" || it.scheme == "android.resource" }
+    } catch (_: RuntimeException) {
+        null
+    }
+
+    /** Decodes a Fast Pair content/resource icon URI on a background thread. */
+    fun decodeArtwork(context: Context, uri: Uri): Bitmap? = try {
+        if (uri.scheme == "content") {
+            try {
+                context.contentResolver.takePersistableUriPermission(
+                    uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            } catch (_: SecurityException) {
+            }
+        }
+        val source = ImageDecoder.createSource(context.contentResolver, uri)
+        ImageDecoder.decodeBitmap(source) { decoder, info, _ ->
+            val largest = maxOf(info.size.width, info.size.height)
+            if (largest > DEVICE_IMAGE_SIZE_PX) {
+                val scale = DEVICE_IMAGE_SIZE_PX.toFloat() / largest
+                decoder.setTargetSize(
+                    (info.size.width * scale).toInt().coerceAtLeast(1),
+                    (info.size.height * scale).toInt().coerceAtLeast(1),
+                )
+            }
+            decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+        }
+    } catch (e: Exception) {
+        Log.w(TAG, "Unable to load Bluetooth device artwork", e)
+        null
+    }
+}
