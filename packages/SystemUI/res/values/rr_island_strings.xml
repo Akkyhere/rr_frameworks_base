@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+     SPDX-FileCopyrightText: The Resurrected Remix Project
+     SPDX-License-Identifier: Apache-2.0
+-->
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <string name="rr_island_charging_power">Power</string>
+    <string name="rr_island_charging_current">Current</string>
+    <string name="rr_island_charging_voltage">Voltage</string>
+    <string name="rr_island_charging_temperature">Temperature</string>
+</resources>
