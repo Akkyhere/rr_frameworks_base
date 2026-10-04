@@ -41,6 +41,11 @@ import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.CopyOnWriteArrayList;
 
+/**
+ * Client for the OmniJaws weather provider.
+ *
+ * @hide
+ */
 public class OmniJawsClient {
 
     private static final String TAG = "OmniJawsClient";
