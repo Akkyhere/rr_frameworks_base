@@ -16,7 +16,7 @@
  *
  */
 
-package com.android.systemui.android.header;
+package com.android.systemui.rr.header;
 
 import android.app.PendingIntent;
 import android.content.BroadcastReceiver;
@@ -77,7 +77,7 @@ public class StatusBarHeaderMachine {
     private Drawable mCurrentHeader;
 
     // broadcast providers sent when they update the header image
-    public static final String STATUS_BAR_HEADER_UPDATE_ACTION = "com.android.systemui.android.header.STATUS_BAR_HEADER_UPDATE";
+    public static final String STATUS_BAR_HEADER_UPDATE_ACTION = "com.android.systemui.rr.header.STATUS_BAR_HEADER_UPDATE";
 
     private final BroadcastReceiver mBroadcastReceiver = new BroadcastReceiver() {
         @Override
@@ -197,7 +197,6 @@ public class StatusBarHeaderMachine {
 
     public void removeObserver(IStatusBarHeaderMachineObserver observer) {
         mObservers.remove(observer);
-        mSettingsObserver.unobserve();
     }
 
     private void doUpdateStatusHeaderObservers(final boolean force) {

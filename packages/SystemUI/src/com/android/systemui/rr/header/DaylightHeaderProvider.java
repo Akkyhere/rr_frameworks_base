@@ -16,7 +16,7 @@
  *
  */
 
-package com.android.systemui.android.header;
+package com.android.systemui.rr.header;
 
 import android.app.AlarmManager;
 import android.app.PendingIntent;
@@ -50,8 +50,7 @@ import org.xmlpull.v1.XmlPullParser;
 import org.xmlpull.v1.XmlPullParserException;
 import org.xmlpull.v1.XmlPullParserFactory;
 
-import com.android.systemui.res.R;
-import com.android.internal.util.evolution.Utils;
+import com.android.internal.util.rr.Utils;
 
 public class DaylightHeaderProvider implements
         StatusBarHeaderMachine.IStatusBarHeaderProvider {
@@ -66,8 +65,8 @@ public class DaylightHeaderProvider implements
         public int mMonth = -1;
         public String mImage;
     }
-    // default in SystemUI
-    private static final String HEADER_PACKAGE_DEFAULT = "com.android.systemui";
+    private static final String HEADER_PACK_DEFAULT =
+            "org.omnirom.omnistyle/org.omnirom.omnistyle.remixer";
 
     private Context mContext;
     private List<DaylightHeaderInfo> mHeadersList;
@@ -147,6 +146,7 @@ public class DaylightHeaderProvider implements
         }
 
         Intent intent = new Intent(StatusBarHeaderMachine.STATUS_BAR_HEADER_UPDATE_ACTION);
+        intent.setPackage(mContext.getPackageName());
         mAlarmIntent = PendingIntent.getBroadcast(mContext, 0, intent,
                 PendingIntent.FLAG_IMMUTABLE);
 
@@ -192,10 +192,11 @@ public class DaylightHeaderProvider implements
 
     private void loadDefaultHeaderPackage() {
         if (DEBUG) Log.i(TAG, "Load default header pack");
-        mPackageName = HEADER_PACKAGE_DEFAULT;
-        mHeaderName = null;
-        mSettingHeaderPackage = mPackageName;
-        
+        mSettingHeaderPackage = HEADER_PACK_DEFAULT;
+        String[] parts = HEADER_PACK_DEFAULT.split("/");
+        mPackageName = parts[0];
+        mHeaderName = parts[1];
+
         try {
             PackageManager packageManager = mContext.getPackageManager();
             mRes = packageManager.getResourcesForApplication(mPackageName);
@@ -203,10 +204,6 @@ public class DaylightHeaderProvider implements
         } catch (Exception e) {
             Log.e(TAG, "Failed to load default header pack", e);
             mRes = null;
-        }
-        
-        if (mRes == null) {
-            Log.w(TAG, "No default package found or failed to load");
         }
     }
 

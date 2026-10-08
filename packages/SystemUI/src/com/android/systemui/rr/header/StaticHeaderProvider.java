@@ -16,7 +16,7 @@
  *
  */
 
-package com.android.systemui.android.header;
+package com.android.systemui.rr.header;
 
 import android.content.Context;
 import android.content.Intent;
@@ -31,8 +31,7 @@ import android.util.Log;
 
 import java.util.Calendar;
 
-import com.android.systemui.res.R;
-import com.android.internal.util.evolution.Utils;
+import com.android.internal.util.rr.Utils;
 
 public class StaticHeaderProvider implements
         StatusBarHeaderMachine.IStatusBarHeaderProvider {
