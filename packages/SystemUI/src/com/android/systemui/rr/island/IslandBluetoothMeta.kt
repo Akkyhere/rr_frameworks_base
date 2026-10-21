@@ -11,11 +11,36 @@ import android.graphics.Bitmap
 import android.graphics.ImageDecoder
 import android.net.Uri
 import android.util.Log
+import com.android.settingslib.bluetooth.CachedBluetoothDevice
 
-/** Reads Google Fast Pair artwork and metadata from connected Bluetooth devices. */
+data class IslandBudBattery(
+    val left: Int?,
+    val right: Int?,
+    val caseLevel: Int?,
+    val leftCharging: Boolean,
+    val rightCharging: Boolean,
+    val caseCharging: Boolean,
+    val main: Int?,
+) {
+    val hasPerBud: Boolean get() = left != null || right != null || caseLevel != null
+}
+
+/** Reads Google Fast Pair artwork and per-bud battery metadata from Bluetooth devices. */
 object IslandBluetoothMeta {
     private const val TAG = "RRIslandBtMeta"
     private const val DEVICE_IMAGE_SIZE_PX = 256
+
+    fun readBattery(cached: CachedBluetoothDevice): IslandBudBattery {
+        val device = cached.device
+        val left = readIntMetadata(device, BluetoothDevice.METADATA_UNTETHERED_LEFT_BATTERY)
+        val right = readIntMetadata(device, BluetoothDevice.METADATA_UNTETHERED_RIGHT_BATTERY)
+        val caseLevel = readIntMetadata(device, BluetoothDevice.METADATA_UNTETHERED_CASE_BATTERY)
+        val leftChg = readBoolMetadata(device, BluetoothDevice.METADATA_UNTETHERED_LEFT_CHARGING)
+        val rightChg = readBoolMetadata(device, BluetoothDevice.METADATA_UNTETHERED_RIGHT_CHARGING)
+        val caseChg = readBoolMetadata(device, BluetoothDevice.METADATA_UNTETHERED_CASE_CHARGING)
+        val main = cached.batteryLevel.takeIf { it in 0..100 }
+        return IslandBudBattery(left, right, caseLevel, leftChg, rightChg, caseChg, main)
+    }
 
     fun mainIconUri(device: BluetoothDevice): Uri? = try {
         device.getMetadata(BluetoothDevice.METADATA_MAIN_ICON)
@@ -51,5 +76,18 @@ object IslandBluetoothMeta {
     } catch (e: Exception) {
         Log.w(TAG, "Unable to load Bluetooth device artwork", e)
         null
+    }
+
+    private fun readIntMetadata(device: BluetoothDevice?, key: Int): Int? = try {
+        device?.getMetadata(key)?.toString(Charsets.UTF_8)?.trim()?.toIntOrNull()
+            ?.takeIf { it in 0..100 }
+    } catch (_: RuntimeException) {
+        null
+    }
+
+    private fun readBoolMetadata(device: BluetoothDevice?, key: Int): Boolean = try {
+        device?.getMetadata(key)?.toString(Charsets.UTF_8)?.trim().equals("true", ignoreCase = true)
+    } catch (_: RuntimeException) {
+        false
     }
 }

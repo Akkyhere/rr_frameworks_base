@@ -8,4 +8,7 @@
     <string name="rr_island_charging_current">Current</string>
     <string name="rr_island_charging_voltage">Voltage</string>
     <string name="rr_island_charging_temperature">Temperature</string>
+    <string name="rr_island_left_earbud">Left</string>
+    <string name="rr_island_right_earbud">Right</string>
+    <string name="rr_island_earbuds_case">Case</string>
 </resources>
