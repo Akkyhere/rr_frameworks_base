@@ -4,11 +4,16 @@
  */
 package com.android.systemui.rr.island
 
+import android.content.BroadcastReceiver
 import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.drawable.Icon
+import android.media.AudioDeviceInfo
+import android.media.AudioManager
 import android.os.Handler
 import android.os.Looper
 import android.view.View
@@ -29,6 +34,24 @@ class CallCard : IslandCard() {
     private lateinit var buttons: LinearLayout
     private val handler = Handler(Looper.getMainLooper())
     private var shown: List<Any?>? = null
+    private var audioManager: AudioManager? = null
+    private var speakerButton: CardButton? = null
+    private var muteButton: CardButton? = null
+    private var isSpeakerOn = false
+    private var isMicrophoneMuted = false
+    private var registered = false
+    private val resync = Runnable { refreshAudioState() }
+
+    private val audioReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            refreshAudioState()
+        }
+    }
+
+    private val deviceListener = AudioManager.OnCommunicationDeviceChangedListener {
+        isSpeakerOn = checkSpeaker()
+        applyAudioHighlight()
+    }
 
     override fun build(item: IslandItem): View {
         val column = column()
@@ -47,7 +70,58 @@ class CallCard : IslandCard() {
         column.addView(wave, LinearLayout.LayoutParams(dp(39f), dp(22f)))
         buttons = row(10f)
         column.addView(buttons, LinearLayout.LayoutParams(-1, -2))
+        registerAudio()
         return column
+    }
+
+    override fun onClose() {
+        handler.removeCallbacks(resync)
+        if (registered) {
+            registered = false
+            runCatching { context.unregisterReceiver(audioReceiver) }
+            audioManager?.removeOnCommunicationDeviceChangedListener(deviceListener)
+        }
+    }
+
+    private fun registerAudio() {
+        if (registered) return
+        val am = context.getSystemService(AudioManager::class.java) ?: return
+        audioManager = am
+        val filter = IntentFilter().apply {
+            addAction(AudioManager.ACTION_SPEAKERPHONE_STATE_CHANGED)
+            addAction(AudioManager.ACTION_MICROPHONE_MUTE_CHANGED)
+            addAction(AudioManager.ACTION_HEADSET_PLUG)
+        }
+        context.registerReceiver(audioReceiver, filter, Context.RECEIVER_EXPORTED)
+        am.addOnCommunicationDeviceChangedListener(context.mainExecutor, deviceListener)
+        registered = true
+        refreshAudioState()
+    }
+
+    @Suppress("DEPRECATION")
+    private fun checkSpeaker(): Boolean =
+        audioManager?.let {
+            it.isSpeakerphoneOn ||
+                it.communicationDevice?.type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER
+        } ?: false
+
+    private fun checkMute(): Boolean = audioManager?.isMicrophoneMute ?: false
+
+    private fun refreshAudioState() {
+        isSpeakerOn = checkSpeaker()
+        isMicrophoneMuted = checkMute()
+        applyAudioHighlight()
+    }
+
+    private fun applyAudioHighlight() {
+        speakerButton?.let {
+            it.fill = if (isSpeakerOn) SPEAKER_ACTIVE else BUTTON
+            it.tint = if (isSpeakerOn) Color.WHITE else TEXT
+        }
+        muteButton?.let {
+            it.fill = if (isMicrophoneMuted) MUTE_ACTIVE else BUTTON
+            it.tint = if (isMicrophoneMuted) Color.WHITE else TEXT
+        }
     }
 
     override fun bind(old: IslandItem?, item: IslandItem) {
@@ -81,6 +155,8 @@ class CallCard : IslandCard() {
 
     private fun bindButtons(item: IslandItem) {
         buttons.removeAllViews()
+        speakerButton = null
+        muteButton = null
         if (item.kind == IslandKind.INCOMING_CALL) {
             item.decline?.let {
                 add(button(it.title, CardGlyphs.hangUp, RED, Color.WHITE, showLabel = true) {
@@ -95,10 +171,26 @@ class CallCard : IslandCard() {
         } else {
             val own = item.callButtons.take(2)
             own.forEachIndexed { i, action ->
+                val label = action.title.toString()
+                val isSpeaker = label.contains("speaker", ignoreCase = true)
+                val isMute = label.contains("mute", ignoreCase = true)
                 // Blank for the moment its icon takes to load, rather than a label swapped out.
                 val b = button(action.title, showLabel = action.icon == null) {
+                    if (isSpeaker) {
+                        isSpeakerOn = !isSpeakerOn
+                        applyAudioHighlight()
+                    } else if (isMute) {
+                        isMicrophoneMuted = !isMicrophoneMuted
+                        applyAudioHighlight()
+                    }
                     this.item.callButtons.getOrNull(i)?.let(window::perform)
+                    if (isSpeaker || isMute) {
+                        handler.removeCallbacks(resync)
+                        handler.postDelayed(resync, RESYNC_MS)
+                    }
                 }
+                if (isSpeaker) speakerButton = b
+                if (isMute) muteButton = b
                 action.icon?.let { loadIcon(b, it) }
                 add(b, BUTTON_HEIGHT, 1f)
             }
@@ -107,6 +199,7 @@ class CallCard : IslandCard() {
                     this.item.hangUp?.let(window::perform)
                 }, BUTTON_HEIGHT, if (own.isEmpty()) 1f else 1.3f)
             }
+            applyAudioHighlight()
         }
         buttons.visibility = if (buttons.childCount == 0) View.GONE else View.VISIBLE
     }
@@ -142,7 +235,10 @@ class CallCard : IslandCard() {
 
     private companion object {
         const val ON_CALL = 0xFF6EE7B7.toInt()
+        const val SPEAKER_ACTIVE = GREEN
+        const val MUTE_ACTIVE = 0xFFD97706.toInt()
         const val PILL = 52f
         const val BUTTON_HEIGHT = 44f
+        const val RESYNC_MS = 1000L
     }
 }
