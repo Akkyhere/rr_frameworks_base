@@ -20,6 +20,7 @@ import android.view.View
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
+import java.util.concurrent.Executors
 
 /**
  * A call: the photo or initials, the name and how long it has run, then the call's own buttons
@@ -37,20 +38,24 @@ class CallCard : IslandCard() {
     private var audioManager: AudioManager? = null
     private var speakerButton: CardButton? = null
     private var muteButton: CardButton? = null
-    private var isSpeakerOn = false
-    private var isMicrophoneMuted = false
+    private val speakerState = CallAudioToggleState(handler) { applyAudioHighlight() }
+    private val muteState = CallAudioToggleState(handler) { applyAudioHighlight() }
     private var registered = false
-    private val resync = Runnable { refreshAudioState() }
 
     private val audioReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
-            refreshAudioState()
+            when (intent?.action) {
+                AudioManager.ACTION_SPEAKERPHONE_STATE_CHANGED,
+                AudioManager.ACTION_HEADSET_PLUG ->
+                    speakerState.refresh { checkSpeaker() }
+                AudioManager.ACTION_MICROPHONE_MUTE_CHANGED ->
+                    muteState.refresh { checkMute() }
+            }
         }
     }
 
-    private val deviceListener = AudioManager.OnCommunicationDeviceChangedListener {
-        isSpeakerOn = checkSpeaker()
-        applyAudioHighlight()
+    private val deviceListener = AudioManager.OnCommunicationDeviceChangedListener { device ->
+        speakerState.update(device?.type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER)
     }
 
     override fun build(item: IslandItem): View {
@@ -75,7 +80,8 @@ class CallCard : IslandCard() {
     }
 
     override fun onClose() {
-        handler.removeCallbacks(resync)
+        speakerState.cancelRefresh()
+        muteState.cancelRefresh()
         if (registered) {
             registered = false
             runCatching { context.unregisterReceiver(audioReceiver) }
@@ -95,7 +101,8 @@ class CallCard : IslandCard() {
         context.registerReceiver(audioReceiver, filter, Context.RECEIVER_EXPORTED)
         am.addOnCommunicationDeviceChangedListener(context.mainExecutor, deviceListener)
         registered = true
-        refreshAudioState()
+        speakerState.refresh { checkSpeaker() }
+        muteState.refresh { checkMute() }
     }
 
     @Suppress("DEPRECATION")
@@ -107,20 +114,14 @@ class CallCard : IslandCard() {
 
     private fun checkMute(): Boolean = audioManager?.isMicrophoneMute ?: false
 
-    private fun refreshAudioState() {
-        isSpeakerOn = checkSpeaker()
-        isMicrophoneMuted = checkMute()
-        applyAudioHighlight()
-    }
-
     private fun applyAudioHighlight() {
         speakerButton?.let {
-            it.fill = if (isSpeakerOn) SPEAKER_ACTIVE else BUTTON
-            it.tint = if (isSpeakerOn) Color.WHITE else TEXT
+            it.fill = if (speakerState.isActive) SPEAKER_ACTIVE else BUTTON
+            it.tint = if (speakerState.isActive) Color.WHITE else TEXT
         }
         muteButton?.let {
-            it.fill = if (isMicrophoneMuted) MUTE_ACTIVE else BUTTON
-            it.tint = if (isMicrophoneMuted) Color.WHITE else TEXT
+            it.fill = if (muteState.isActive) MUTE_ACTIVE else BUTTON
+            it.tint = if (muteState.isActive) Color.WHITE else TEXT
         }
     }
 
@@ -176,17 +177,16 @@ class CallCard : IslandCard() {
                 val isMute = label.contains("mute", ignoreCase = true)
                 // Blank for the moment its icon takes to load, rather than a label swapped out.
                 val b = button(action.title, showLabel = action.icon == null) {
-                    if (isSpeaker) {
-                        isSpeakerOn = !isSpeakerOn
-                        applyAudioHighlight()
-                    } else if (isMute) {
-                        isMicrophoneMuted = !isMicrophoneMuted
-                        applyAudioHighlight()
+                    val state = when {
+                        isSpeaker -> speakerState
+                        isMute -> muteState
+                        else -> null
                     }
+                    state?.update(!state.isActive)
                     this.item.callButtons.getOrNull(i)?.let(window::perform)
-                    if (isSpeaker || isMute) {
-                        handler.removeCallbacks(resync)
-                        handler.postDelayed(resync, RESYNC_MS)
+                    // A rejected toggle may not send an audio-state change notification.
+                    state?.refresh(delayMs = RESYNC_MS) {
+                        if (isSpeaker) checkSpeaker() else checkMute()
                     }
                 }
                 if (isSpeaker) speakerButton = b
@@ -233,7 +233,53 @@ class CallCard : IslandCard() {
         }
     }
 
+    /** Keeps each control's pending refresh independent and discards superseded reads. */
+    private class CallAudioToggleState(
+        private val handler: Handler,
+        private val onChange: () -> Unit,
+    ) {
+        var isActive = false
+            private set
+
+        private var generation = 0
+        private var pending: Runnable? = null
+
+        fun update(active: Boolean) {
+            cancelRefresh()
+            if (isActive == active) return
+            isActive = active
+            onChange()
+        }
+
+        fun refresh(delayMs: Long = 0L, readState: () -> Boolean) {
+            cancelRefresh()
+            val token = ++generation
+            val task = Runnable {
+                pending = null
+                audioExecutor.execute {
+                    val value = runCatching(readState).getOrDefault(false)
+                    handler.post {
+                        if (generation != token) return@post
+                        if (isActive != value) {
+                            isActive = value
+                            onChange()
+                        }
+                    }
+                }
+            }
+            pending = task
+            if (delayMs > 0L) handler.postDelayed(task, delayMs) else task.run()
+        }
+
+        fun cancelRefresh() {
+            generation++
+            pending?.let(handler::removeCallbacks)
+            pending = null
+        }
+    }
+
     private companion object {
+        val audioExecutor = Executors.newSingleThreadExecutor()
         const val ON_CALL = 0xFF6EE7B7.toInt()
         const val SPEAKER_ACTIVE = GREEN
         const val MUTE_ACTIVE = 0xFFD97706.toInt()
