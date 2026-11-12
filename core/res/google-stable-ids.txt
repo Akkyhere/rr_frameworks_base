@@ -6,3 +6,7 @@ android:bool/config_enterDesktopByDefaultOnFreeformDisplay = 0x011101c5
 android:bool/config_isDesktopModeDevOptionSupported = 0x011101f2
 android:bool/config_isDesktopModeSupported = 0x011101f3
 android:bool/config_searchAllEntrypointsEnabledDefault = 0x01110263
+android:color/materialColorOnSecondaryContainer = 0x010602c7
+android:color/materialColorOnSurfaceVariant = 0x010602cb
+android:color/materialColorSecondaryContainer = 0x010602df
+android:color/materialColorSurfaceContainer = 0x010602e6
