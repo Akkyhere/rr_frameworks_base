@@ -23,6 +23,16 @@ data class IslandBudBattery(
     val main: Int?,
 ) {
     val hasPerBud: Boolean get() = left != null || right != null || caseLevel != null
+
+    /** Average of active earbuds, falling back to case then standard Bluetooth battery. */
+    fun summaryLevel(): Int? {
+        val buds = listOfNotNull(left, right)
+        return when {
+            buds.isNotEmpty() -> buds.sum() / buds.size
+            caseLevel != null -> caseLevel
+            else -> main
+        }
+    }
 }
 
 /** Reads Google Fast Pair artwork and per-bud battery metadata from Bluetooth devices. */
