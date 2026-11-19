@@ -101,6 +101,12 @@ public class RrSpoofManager implements IRrSpoofManager {
     // a clean flash wipes /data and the flag with it.
     private static final String ACTIVATED_KEY = "spoof_activated";
     private static final String SETTINGS_PACKAGE = "com.android.settings";
+    // Timed Tensor spoofing: the UI stores a wall-clock deadline (epoch millis, 0 = no expiry)
+    // next to the switch. The PackageManager gate honours the same deadline, so spoofed
+    // features stop being reported even before this manager gets a chance to run.
+    private static final String TENSOR_SPOOF_KEY = Settings.Secure.PI_TENSOR_SPOOF;
+    private static final String TENSOR_SPOOF_EXPIRES_KEY = Settings.Secure.PI_TENSOR_SPOOF_EXPIRES_AT;
+    private static final String TENSOR_TARGETS_KEY = "tensor_targets";
     // Messages sets up RCS during setup, before spoofing is on, and Google answers
     // with "not supported" for a day. Wallet's tap-to-pay attestation runs in Play
     // services, which keeps the key it made. A clean flash keeps both apps offline
@@ -186,6 +192,7 @@ public class RrSpoofManager implements IRrSpoofManager {
     private volatile int mAttestationMode = ATTESTATION_MODE_KEYBOX_AND_PIF;
     private TaskStackListener mTaskListener;
     private final Runnable mRefreshAfterClear = this::refreshNow;
+    private final Runnable mTensorSpoofExpiry = this::enforceTensorSpoofExpiry;
     private final Runnable mRestartGms = this::stopGmsFamily;
     private final Runnable mHoldTimeout = () -> releaseAppHold("time limit");
     private final ArraySet<Integer> mHeldUids = new ArraySet<>();
@@ -226,6 +233,11 @@ public class RrSpoofManager implements IRrSpoofManager {
                 if (uri == null) return;
                 final String last = uri.getLastPathSegment();
                 if (last == null) return;
+                if (TENSOR_SPOOF_KEY.equals(last)
+                        || TENSOR_SPOOF_EXPIRES_KEY.equals(last)) {
+                    scheduleTensorSpoofExpiry();
+                    return;
+                }
                 if (TRICKYSTORE_ENABLED_KEY.equals(last)) {
                     mTrickyStoreOn = readTrickyStoreOn();
                     if (mTrickyStoreOn) {
@@ -260,6 +272,10 @@ public class RrSpoofManager implements IRrSpoofManager {
         mResolver.registerContentObserver(Settings.System.getUriFor(TRICKYSTORE_ENABLED_KEY),
                 false, mObserver, UserHandle.USER_ALL);
         mResolver.registerContentObserver(Settings.System.getUriFor(PIF_ENABLED_KEY),
+                false, mObserver, UserHandle.USER_ALL);
+        mResolver.registerContentObserver(Settings.Secure.getUriFor(TENSOR_SPOOF_KEY),
+                false, mObserver, UserHandle.USER_ALL);
+        mResolver.registerContentObserver(Settings.Secure.getUriFor(TENSOR_SPOOF_EXPIRES_KEY),
                 false, mObserver, UserHandle.USER_ALL);
         mTrickyStoreOn = readTrickyStoreOn();
         mPifOn = readPifEnabled();
@@ -311,6 +327,9 @@ public class RrSpoofManager implements IRrSpoofManager {
                 });
             }
         }
+
+        // Re-arm a timed Tensor session that survived a reboot or a system_server restart.
+        scheduleTensorSpoofExpiry();
 
         mReady = true;
         Log.i(TAG, "RrSpoofManager ready");
@@ -624,8 +643,64 @@ public class RrSpoofManager implements IRrSpoofManager {
         return s == null || s.trim().isEmpty();
     }
 
+    /**
+     * (Re)arms the one-shot deadline of the timed Tensor spoof: at boot, whenever the switch or
+     * the deadline changes, and from the refresh tick as a safety net after deep sleep.
+     */
+    private void scheduleTensorSpoofExpiry() {
+        mHandler.removeCallbacks(mTensorSpoofExpiry);
+        if (mResolver == null) return;
+        final long expiresAt = Settings.Secure.getLongForUser(
+                mResolver, TENSOR_SPOOF_EXPIRES_KEY, 0L, UserHandle.USER_SYSTEM);
+        if (expiresAt <= 0L) return;
+        mHandler.postDelayed(mTensorSpoofExpiry,
+                Math.max(0L, expiresAt - System.currentTimeMillis()));
+    }
+
+    /**
+     * Turns the Tensor spoof off once its deadline has passed: clears the switch and the
+     * deadline, then restarts the targeted apps so they re-read their real feature set.
+     */
+    private void enforceTensorSpoofExpiry() {
+        if (mResolver == null) return;
+        final long expiresAt = Settings.Secure.getLongForUser(
+                mResolver, TENSOR_SPOOF_EXPIRES_KEY, 0L, UserHandle.USER_SYSTEM);
+        if (expiresAt <= 0L) return;
+        if (System.currentTimeMillis() < expiresAt) {
+            scheduleTensorSpoofExpiry();
+            return;
+        }
+        Settings.Secure.putLongForUser(
+                mResolver, TENSOR_SPOOF_EXPIRES_KEY, 0L, UserHandle.USER_SYSTEM);
+        if (Settings.Secure.getIntForUser(
+                mResolver, TENSOR_SPOOF_KEY, 0, UserHandle.USER_SYSTEM) == 0) {
+            return;
+        }
+        Settings.Secure.putIntForUser(
+                mResolver, TENSOR_SPOOF_KEY, 0, UserHandle.USER_SYSTEM);
+        forceStopTensorTargets();
+        Log.i(TAG, "Tensor spoofing timed session expired, spoofing disabled");
+    }
+
+    /** Restarts the packages selected in Tensor feature targets after a timed session ends. */
+    private void forceStopTensorTargets() {
+        if (!mActivated) return;
+        final String raw = Settings.Secure.getStringForUser(
+                mResolver, TENSOR_TARGETS_KEY, UserHandle.USER_SYSTEM);
+        if (isEmpty(raw)) return;
+        try {
+            ActivityManager am = mContext.getSystemService(ActivityManager.class);
+            for (String pkg : raw.split(",")) {
+                if (!isEmpty(pkg)) am.forceStopPackage(pkg.trim());
+            }
+        } catch (Exception e) {
+            Log.w(TAG, "Failed to restart Tensor targets after timed session", e);
+        }
+    }
+
     /** One fingerprint + keybox revocation pass, without touching the schedule. */
     private void refreshNow() {
+        enforceTensorSpoofExpiry();
         if (!mActivated) return;
         if (mTrickyStoreOn) TrickyStoreService.getInstance().checkRevocationIfDue();
         try {
