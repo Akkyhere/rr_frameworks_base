@@ -103,9 +103,15 @@ public final class PixelPropsUtils {
     private static final Pattern TENSOR_PIXEL_PATTERN =
             Pattern.compile("^Pixel (([6-9]|[1-9][0-9])[a-zA-Z ]*)$");
 
-    // Mainline (first-party SoC) devices: Pixel 8 and above
+    // Pixel 8 and newer, including "8a", "9 Pro", "9 Pro XL", and "9 Pro Fold".
+    // A space after the generation used to miss every Pro model.
     private static final Pattern MAINLINE_PIXEL_PATTERN =
-            Pattern.compile("^Pixel (([89]|[1-9][0-9])([a-zA-Z].*)?)$");
+            Pattern.compile("^Pixel ([89]|[1-9][0-9])([a-zA-Z]| .*)?$");
+
+    // "Tensor G3" is the Pixel 8. G2 and the original Tensor stay spoofable.
+    private static final Pattern TENSOR_G_PATTERN =
+            Pattern.compile("(?i)tensor\\s*g(\\d+)");
+    private static final int MAINLINE_TENSOR_GENERATION = 3;
 
     // Any supported Pixel: Pixel 3 and above (covers full GMS support window + current)
     private static final Pattern SUPPORTED_PIXEL_PATTERN =
@@ -584,11 +590,34 @@ public final class PixelPropsUtils {
         return false;
     }
 
+    /**
+     * True on a real Pixel 8 or newer. Read once, when this class loads at boot,
+     * from the SoC the device tree ships. Tensor G3 and newer covers every later
+     * Pixel without listing Pro, XL, or Fold. Anything else, including dodge,
+     * keeps the spoof path. The model string is only a fallback for a Google SoC
+     * whose soc.model is not "Tensor G#".
+     */
     private static boolean detectMainlinePixelDevice() {
-        String model = SystemProperties.get("ro.product.model", "").trim();
-        boolean isPixelSoC = "Google".equalsIgnoreCase(
-                SystemProperties.get("ro.soc.manufacturer"));
-        return isPixelSoC && MAINLINE_PIXEL_PATTERN.matcher(model).matches();
+        if (!"Google".equalsIgnoreCase(SystemProperties.get("ro.soc.manufacturer"))) {
+            return false;
+        }
+        if (tensorGeneration(SystemProperties.get("ro.soc.model", ""))
+                >= MAINLINE_TENSOR_GENERATION) {
+            return true;
+        }
+        return MAINLINE_PIXEL_PATTERN.matcher(
+                SystemProperties.get("ro.product.model", "").trim()).matches();
+    }
+
+    private static int tensorGeneration(String socModel) {
+        if (socModel == null) return -1;
+        Matcher matcher = TENSOR_G_PATTERN.matcher(socModel.trim());
+        if (!matcher.find()) return -1;
+        try {
+            return Integer.parseInt(matcher.group(1));
+        } catch (NumberFormatException e) {
+            return -1;
+        }
     }
 
     public static boolean isMainlinePixelDevice() {
