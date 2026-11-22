@@ -723,6 +723,7 @@ class ChargingAnimationView(context: Context) : FrameLayout(context) {
 
     fun hide() {
         post {
+            if (!visible && fadeAnimator == null) return@post
             fadeAnimator?.cancel()
             stopAllAnimations()
             
