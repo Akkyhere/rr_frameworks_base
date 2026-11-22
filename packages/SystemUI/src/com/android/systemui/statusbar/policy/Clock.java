@@ -189,8 +189,11 @@ public class Clock extends TextView implements
     private final Runnable mPulseTick = new Runnable() {
         @Override
         public void run() {
-            mPulseOn = !mPulseOn;
-            updateClock(true);
+            final Display display = getDisplay();
+            if (isShown() && (display == null || display.getState() == Display.STATE_ON)) {
+                mPulseOn = !mPulseOn;
+                updateClock(true);
+            }
             postDelayed(this, 1000);
         }
     };
