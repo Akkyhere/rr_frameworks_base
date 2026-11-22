@@ -208,7 +208,7 @@ constructor(
                 readNotifications()
                 updateCharging()
                 scores.setSource(if (settings.enabled) settings.scores else NowBarScores.SOURCE_OFF)
-                publish()
+                if (settings.shows(NowBarType.MUSIC)) updateMedia() else publish()
             }
         }
         for (key in NowBarSettings.KEYS) {
@@ -389,6 +389,13 @@ constructor(
     }
 
     private fun updateMedia() {
+        if (!settings.shows(NowBarType.MUSIC)) {
+            if (mediaItem != null) {
+                mediaItem = null
+                publish()
+            }
+            return
+        }
         // Metadata once per session: a second fetch can come back empty when the session ends.
         val sessions = controllers.mapNotNull { c -> c.metadata?.let { c to it } }
         val session = sessions.firstOrNull { (c, _) -> c.isPlaying() }
