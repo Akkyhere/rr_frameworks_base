@@ -95,7 +95,10 @@ public final class CertificateHacker {
             }
             ASN1Sequence teeEnforced = (ASN1Sequence) encodables[7];
 
-            Map<Integer, byte[]> attestationIdOverrides = getAttestationIdOverrides();
+            Map<Integer, byte[]> configuredOverrides = getAttestationIdOverrides();
+            Map<Integer, byte[]> attestationIdOverrides = configuredOverrides.isEmpty()
+                    ? java.util.Collections.emptyMap()
+                    : new java.util.HashMap<>();
 
             ASN1EncodableVector vector = new ASN1EncodableVector();
             ASN1Encodable originalRootOfTrust = null;
@@ -109,10 +112,11 @@ public final class CertificateHacker {
                     // Real KeyMint already reports these; hackAttestExtension() re-adds
                     // them with the configured values, so keeping the originals would
                     // emit each tag twice.
-                } else if (attestationIdOverrides.containsKey(tagNo)) {
+                } else if (configuredOverrides.containsKey(tagNo)) {
                     // Dropped here; the spoofed replacement is added back in
                     // hackAttestExtension() so the certified identity and the
                     // GMS-visible Build fields can't disagree.
+                    attestationIdOverrides.put(tagNo, configuredOverrides.get(tagNo));
                 } else {
                     vector.add(taggedObject);
                 }
