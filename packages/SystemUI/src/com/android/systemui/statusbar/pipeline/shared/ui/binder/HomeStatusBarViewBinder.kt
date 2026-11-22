@@ -661,7 +661,7 @@ class HomeStatusBarViewBinderImpl @Inject constructor() : HomeStatusBarViewBinde
             clock.setBackgroundResource(0)
             clock.setPaddingRelative(padding.start, padding.top, padding.end, padding.bottom)
             clock.setMaskTextMode(false)
-            // Reset text color - Clock will handle it via DarkIconDispatcher
+            clock.setStaticColor(false)
         }
 
         fun apply(clock: Clock, style: Int) {

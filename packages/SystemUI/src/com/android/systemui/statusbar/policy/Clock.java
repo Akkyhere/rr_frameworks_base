@@ -622,10 +622,11 @@ public class Clock extends TextView implements
     }
 
     public void setStaticColor(boolean enable) {
+        if (useStaticColor == enable) return;
         useStaticColor = enable;
-        if (!useStaticColor && lastDynamicColor != -1) {
-            setTextColor(lastDynamicColor);
-        }
+        if (useStaticColor) return;
+        if (lastDynamicColor != -1) setTextColor(lastDynamicColor);
+        if (mRrStyle != 0) applyRrStyle();
     }
 
     public void setMaskTextMode(boolean enabled) {
