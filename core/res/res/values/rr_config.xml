@@ -43,4 +43,10 @@
 
     <!-- Expected value from fast charging status file  -->
     <string name="config_oemFastChargerStatusValue" translatable="false">1</string>
+
+    <!-- Lowest and highest reading, in kelvin, accepted from the display white balance
+         color temperature sensor. Readings outside the range are dropped. Empty accepts
+         every reading. -->
+    <integer-array name="config_displayWhiteBalanceColorTemperatureSensorValidRange">
+    </integer-array>
 </resources>

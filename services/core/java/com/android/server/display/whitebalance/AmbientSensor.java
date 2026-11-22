@@ -329,6 +329,9 @@ abstract class AmbientSensor {
         @Nullable
         private Callbacks mCallbacks;
 
+        private float mMinValue = -Float.MAX_VALUE;
+        private float mMaxValue = Float.MAX_VALUE;
+
         /**
          * @param handler
          *      The handler used to determine which thread to run on.
@@ -370,12 +373,27 @@ abstract class AmbientSensor {
         }
 
         /**
+         * Set the range of readings to accept. Readings outside of it are dropped.
+         *
+         * @param min
+         *      The lowest valid reading.
+         * @param max
+         *      The highest valid reading.
+         */
+        public void setValidRange(float min, float max) {
+            mMinValue = min;
+            mMaxValue = max;
+        }
+
+        /**
          * See {@link AmbientSensor#dump base class}.
          */
         @Override
         public void dump(PrintWriter writer) {
             super.dump(writer);
             writer.println("    mCallbacks=" + mCallbacks);
+            writer.println("    mMinValue=" + mMinValue);
+            writer.println("    mMaxValue=" + mMaxValue);
         }
 
         interface Callbacks {
@@ -384,6 +402,9 @@ abstract class AmbientSensor {
 
         @Override
         protected void update(float value) {
+            if (value < mMinValue || value > mMaxValue) {
+                return;
+            }
             if (mCallbacks != null) {
                 mCallbacks.onAmbientColorTemperatureChanged(value);
             }

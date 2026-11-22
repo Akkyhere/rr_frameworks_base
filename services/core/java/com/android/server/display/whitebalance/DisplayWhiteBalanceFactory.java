@@ -207,8 +207,16 @@ public class DisplayWhiteBalanceFactory {
         int rate = resources.getInteger(
                 com.android.internal.R.integer
                 .config_displayWhiteBalanceColorTemperatureSensorRate);
-        return new AmbientSensor.AmbientColorTemperatureSensor(handler, sensorManager, sensor,
-                rate);
+        final AmbientSensor.AmbientColorTemperatureSensor colorTemperatureSensor =
+                new AmbientSensor.AmbientColorTemperatureSensor(handler, sensorManager, sensor,
+                        rate);
+        final int[] validRange = resources.getIntArray(
+                com.android.internal.R.array
+                .config_displayWhiteBalanceColorTemperatureSensorValidRange);
+        if (validRange != null && validRange.length == 2) {
+            colorTemperatureSensor.setValidRange(validRange[0], validRange[1]);
+        }
+        return colorTemperatureSensor;
     }
     private static DisplayWhiteBalanceThrottler createThrottler(Resources resources) {
         final int increaseDebounce = resources.getInteger(
