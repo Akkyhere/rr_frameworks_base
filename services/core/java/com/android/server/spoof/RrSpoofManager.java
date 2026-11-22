@@ -336,12 +336,63 @@ public class RrSpoofManager implements IRrSpoofManager {
             return;
         }
 
+        if (PixelPropsUtils.isMainlinePixelDevice()) {
+            stageNativePixelProps();
+            return;
+        }
         clearPifPropOverrides();
         killGmsFamily();
         Log.i(TAG, "PIF config cleared, dropped staged PIF props");
 
         mHandler.removeCallbacks(mRefreshAfterClear);
         mHandler.postDelayed(mRefreshAfterClear, REFRESH_AFTER_CLEAR_DELAY_MS);
+    }
+
+    /**
+     * Makes DroidGuard's build id, patch, type and description match this
+     * phone's own fingerprint. Does not change the model or the device.
+     */
+    private void stageNativePixelProps() {
+        final String fingerprint = android.os.SystemProperties.get("ro.build.fingerprint", "");
+        final String[] head = fingerprintHead(fingerprint);
+        final String[] tail = fingerprintTail(fingerprint);
+        if (head == null || tail == null) {
+            clearPifPropOverrides();
+            return;
+        }
+        final String buildId = buildIdFromFingerprint(fingerprint);
+        final String product = head[1];
+        final String device = head[2];
+        final String type = tail[3];
+        final String tags = tail[4];
+        final String release = PixelDeviceRepository.releaseFromFingerprint(fingerprint);
+        final String incremental = tail[2];
+        setStagedProp(PIF_PRODUCT_PROP_PREFIX + "manufacturer", firstNonEmpty(
+                android.os.SystemProperties.get("ro.product.manufacturer", ""),
+                android.os.SystemProperties.get("ro.product.product.manufacturer", "")));
+        setStagedProp(PIF_PRODUCT_PROP_PREFIX + "brand", head[0]);
+        setStagedProp(PIF_PRODUCT_PROP_PREFIX + "model", firstNonEmpty(
+                android.os.SystemProperties.get("ro.product.model", ""),
+                android.os.SystemProperties.get("ro.product.product.model", "")));
+        setStagedProp(PIF_PRODUCT_PROP_PREFIX + "device", device);
+        setStagedProp(PIF_PRODUCT_PROP_PREFIX + "name", product);
+        setStagedProp(PIF_BUILD_ID_PROP, buildId);
+        setStagedProp(PIF_BUILD_TYPE_PROP, type);
+        setStagedProp(PIF_BUILD_TAGS_PROP, tags);
+        final boolean haveDescription = product != null && type != null && release != null
+                && buildId != null && incremental != null && tags != null;
+        setStagedProp(PIF_BUILD_DESCRIPTION_PROP, haveDescription
+                ? product + "-" + type + " " + release + " " + buildId + " "
+                        + incremental + " " + tags
+                : null);
+        setStagedProp(PIF_BUILD_FLAVOR_PROP,
+                product != null && type != null ? product + "-" + type : null);
+        setStagedProp(PIF_SECURITY_PATCH_PROP,
+                PixelDeviceRepository.securityPatchFromBuildId(buildId));
+        setStagedProp(PIF_API_LEVEL_PROP,
+                PixelDeviceRepository.resolveInitialSdkInt(device, null));
+        stageCustomProps(null);
+        Log.i(TAG, "Aligned DroidGuard with this Pixel fingerprint " + fingerprint);
     }
 
     /**
@@ -764,11 +815,12 @@ public class RrSpoofManager implements IRrSpoofManager {
      */
     private void stagePifPropOverrides(String config) {
         if (PixelPropsUtils.isMainlinePixelDevice()) {
-            // A current Pixel (8+) keeps its own identity, exactly as
-            // PixelPropsUtils leaves it unspoofed. Its native fingerprint is not
-            // overridden here, so staging another Pixel's props would make the
-            // two disagree and fail DroidGuard. Blank anything a past build left.
-            clearPifPropOverrides();
+            // A current Pixel keeps its own model. The ROM fingerprint is a stock
+            // build for this device, but ro.build.id and the security patch are
+            // the unofficial ones. DroidGuard rejects that split, and Tachyon then
+            // refuses RCS. Align those fields with this fingerprint. A crawled
+            // profile for a different phone is not applied.
+            stageNativePixelProps();
             return;
         }
         final Map<String, String> fields = parsePifConfig(config);
