@@ -60,6 +60,7 @@ constructor(
 
     private var shouldShowAnimation: Boolean = false
     private var animationShownThisChargingSession: Boolean = false
+    private var imageFlowLoaded: Boolean = false
 
     private val batteryReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
@@ -125,7 +126,6 @@ constructor(
         observeSettings()
         registerBatteryReceiver()
         queryInitialBatteryState()
-        loadImageFlowDrawables()
     }
 
     fun getChargingView(): FrameLayout = chargingView
@@ -145,6 +145,10 @@ constructor(
     }
 
     private fun updateViewWithSettings(settings: ChargingAnimationSettings) {
+        if (settings.isEnabled &&
+            settings.animationStyle >= ChargingAnimationView.STYLE_IMAGE_FLOW) {
+            loadImageFlowDrawables()
+        }
         val accentColor = Utils.getColorAccentDefaultColor(context)
         
         chargingView.apply {
@@ -164,6 +168,8 @@ constructor(
     }
 
     private fun loadImageFlowDrawables() {
+        if (imageFlowLoaded) return
+        imageFlowLoaded = true
         val drawables: Array<Drawable?> = IMAGE_FLOW_DRAWABLE_RES_IDS.map { resId ->
             try {
                 context.getDrawable(resId)
