@@ -328,11 +328,8 @@ class MobileIconInteractorKairosImpl(
 
     /** Whether or not to show the error state of [SignalDrawable] for cellular connections */
     private val showExclamationMarkForCellular: State<Boolean> =
-        combine(defaultSubscriptionHasDataEnabled, isDefaultConnectionFailed, isInService) {
-            isDefaultDataEnabled,
-            isDefaultConnectionFailed,
-            isInService ->
-            !isDefaultDataEnabled || isDefaultConnectionFailed || !isInService
+        combine(isDefaultConnectionFailed, isInService) { isDefaultConnectionFailed, isInService ->
+            isDefaultConnectionFailed || !isInService
         }
 
     /** Whether or not to show the error state of [SignalDrawable] for satellite connections */
