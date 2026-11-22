@@ -137,6 +137,9 @@ android_app {
         // Framework resources benefit tremendously from enabling sparse encoding, saving tens
         // of MBs in size and RAM use.
         "--enable-sparse-encoding",
+
+        "--stable-ids",
+        "frameworks/base/core/res/google-stable-ids.txt",
     ],
 
     resource_zips: [

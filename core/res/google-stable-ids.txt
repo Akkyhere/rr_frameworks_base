@@ -1,0 +1,8 @@
+android:string/config_defaultContextualSearchPackageName = 0x01040276
+android:drawable/ic_ime_switcher = 0x01080467
+android:bool/config_canInternalDisplayHostDesktops = 0x0111006e
+android:bool/config_enableAppLaunchBlur = 0x0111017c
+android:bool/config_enterDesktopByDefaultOnFreeformDisplay = 0x011101c5
+android:bool/config_isDesktopModeDevOptionSupported = 0x011101f2
+android:bool/config_isDesktopModeSupported = 0x011101f3
+android:bool/config_searchAllEntrypointsEnabledDefault = 0x01110263
