@@ -14,6 +14,7 @@ import com.android.systemui.rr.nightstand.NightstandController
 import com.android.systemui.rr.nowbar.NowBarRepository
 import com.android.systemui.rr.pie.PieController
 import com.android.systemui.rr.quicklaunch.QuickLaunchController
+import com.android.systemui.rr.wallpaper.AccentWallpaperController
 import dagger.Binds
 import dagger.Module
 import dagger.multibindings.ClassKey
@@ -66,4 +67,9 @@ abstract class RrModule {
     @IntoMap
     @ClassKey(NightstandController::class)
     abstract fun bindNightstand(impl: NightstandController): CoreStartable
+
+    @Binds
+    @IntoMap
+    @ClassKey(AccentWallpaperController::class)
+    abstract fun bindAccentWallpaper(impl: AccentWallpaperController): CoreStartable
 }
