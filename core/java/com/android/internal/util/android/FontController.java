@@ -31,7 +31,6 @@ import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.regex.Pattern;
 import java.util.Set;
 
 public class FontController {
@@ -66,13 +65,13 @@ public class FontController {
             "sans-serif"
     };
 
-    private static final Set<String> OVERRIDE_FONTS = new HashSet<>(Arrays.asList(
+    private static final String[] OVERRIDE_FONTS = {
             "google", "sans-serif", "gsf-", "variable"
-    ));
+    };
 
-    private static final Set<String> SYS_OVERRIDE_FONTS = new HashSet<>(Arrays.asList(
+    private static final String[] SYS_OVERRIDE_FONTS = {
             "serif", "monospace"
-    ));
+    };
 
     private static final Set<String> EXCLUDED_APPS = new HashSet<>(Arrays.asList(
             "it.subito",
@@ -157,13 +156,10 @@ public class FontController {
     private String getCurrentFont() {
         if (sResources == null) return sFontFamily;
         try {
-            int configId = sResources.getIdentifier("config_bodyFontFamily", "string", "android");
-            if (configId != 0) {
-                String currFont = sResources.getString(configId);
-                if (!TextUtils.equals(sFontFamily, currFont)) {
-                    sFontFamily = currFont;
-                    logger("Font changed to: " + sFontFamily);
-                }
+            String currFont = sResources.getString(R.string.config_bodyFontFamily);
+            if (!TextUtils.equals(sFontFamily, currFont)) {
+                sFontFamily = currFont;
+                logger("Font changed to: " + sFontFamily);
             }
         } catch (Exception e) {
             logger("getCurrentFont failed: " + e.getMessage());
@@ -181,14 +177,16 @@ public class FontController {
         final boolean isSysPkg = SYS_OVERRIDE_APPS.contains(pkgName);
 
         if (pkgName != null && EXCLUDED_APPS.contains(pkgName) && !isSysPkg) {
-            logger("Excluded app, skipping override: " + pkgName);
+            if (DEBUG) logger("Excluded app, skipping override: " + pkgName);
             return null;
         }
 
         String currentFont = getCurrentFont();
 
-        if (fontToOverride.matches("^" + Pattern.quote(currentFont) + "(-.*)?$")) {
-            logger(fontToOverride + " matches current font root '" + currentFont + "', skipping override!");
+        if (fontToOverride.startsWith(currentFont)
+                && (fontToOverride.length() == currentFont.length()
+                        || fontToOverride.charAt(currentFont.length()) == '-')) {
+            if (DEBUG) logger(fontToOverride + " matches current font root '" + currentFont + "', skipping override!");
             return null;
         }
 
@@ -196,29 +194,36 @@ public class FontController {
         // font stack is active; let them pass through so optical sizing and
         // ROND axis values in fonts_customization.xml render correctly.
         if (fontToOverride.contains("variable") && currentFont.contains(DEFAULT_FONT_ROOT)) {
-            logger("Default font active, passing through variable family: " + fontToOverride);
+            if (DEBUG) logger("Default font active, passing through variable family: " + fontToOverride);
             return null;
         }
 
-        boolean override = OVERRIDE_FONTS.stream().anyMatch(fontToOverride::contains)
-            || (isSysPkg && SYS_OVERRIDE_FONTS.stream().anyMatch(fontToOverride::contains));
+        boolean override = containsAny(fontToOverride, OVERRIDE_FONTS)
+            || (isSysPkg && containsAny(fontToOverride, SYS_OVERRIDE_FONTS));
         if (!override) {
-            logger("Not on override list, skipping override: " + fontToOverride);
+            if (DEBUG) logger("Not on override list, skipping override: " + fontToOverride);
             return null;
         }
 
         int adjustment = getFontWeightAdjustment();
-        Typeface resolvedBase = resolveDefaultTypeface();
-        return TypefaceFactory.create(fontToOverride, resolvedBase, adjustment);
+        Typeface resolvedBase = resolveDefaultTypeface(currentFont);
+        return TypefaceFactory.create(fontToOverride, resolvedBase, adjustment, currentFont);
+    }
+
+    private static boolean containsAny(String name, String[] parts) {
+        for (String part : parts) {
+            if (name.contains(part)) return true;
+        }
+        return false;
     }
 
     public static Typeface resolveBaseTypeface() {
-        return get().resolveDefaultTypeface();
+        FontController controller = get();
+        return controller.resolveDefaultTypeface(controller.getCurrentFont());
     }
 
-    private Typeface resolveDefaultTypeface() {
+    private Typeface resolveDefaultTypeface(String currentFont) {
         // First try to resolve the currently active custom font directly
-        String currentFont = getCurrentFont();
         if (CUSTOM_FAMILY.equals(currentFont)) {
             Typeface custom = customTypeface();
             if (custom != null) return custom;
@@ -226,7 +231,7 @@ public class FontController {
         if (currentFont != null && !currentFont.isEmpty()) {
             Typeface tf = Typeface.getSystemDefaultTypeface(currentFont);
             if (tf != null && tf != Typeface.DEFAULT) {
-                logger("resolveDefaultTypeface: resolved current font '" + currentFont + "'");
+                if (DEBUG) logger("resolveDefaultTypeface: resolved current font '" + currentFont + "'");
                 return tf;
             }
         }
@@ -234,7 +239,7 @@ public class FontController {
         for (String family : DEFAULT_FONT_FALLBACKS) {
             Typeface tf = Typeface.getSystemDefaultTypeface(family);
             if (tf != null && tf != Typeface.DEFAULT) {
-                logger("resolveDefaultTypeface: resolved via fallback '" + family + "'");
+                if (DEBUG) logger("resolveDefaultTypeface: resolved via fallback '" + family + "'");
                 return tf;
             }
         }
@@ -317,7 +322,8 @@ public class FontController {
 
     private static class TypefaceFactory {
 
-        public static Typeface create(String fontToOverride, Typeface base, int fontWeightAdjustment) {
+        public static Typeface create(String fontToOverride, Typeface base, int fontWeightAdjustment,
+                String currentFont) {
             int weight = resolveWeightByName(fontToOverride);
 
             if (fontWeightAdjustment != 0) {
@@ -338,23 +344,26 @@ public class FontController {
             // (e.g. aclonica-semi-bold, nunito-medium) before falling back to
             // dynamic weight building on the base typeface. This gives correct
             // results for fonts that have proper weight files defined.
-            String currentFont = FontController.get().getCurrentFont();
             Typeface named = resolveNamedVariant(currentFont, weight, isItalic);
             if (named != null) {
-                logger("TypefaceFactory.create: resolved named variant for '" +
-                       currentFont + "' weight=" + weight);
+                if (DEBUG) {
+                    logger("TypefaceFactory.create: resolved named variant for '" +
+                           currentFont + "' weight=" + weight);
+                }
                 return named;
             }
 
             Typeface result = Typeface.create(base, style);
             result = Typeface.create(result, weight, isItalic);
 
-            logger("TypefaceFactory.create: fontToOverride=" + fontToOverride +
-                   ", style=" + style +
-                   ", weight=" + weight +
-                   ", adj=" + fontWeightAdjustment +
-                   ", isItalic=" + isItalic +
-                   ", success=" + (result != null));
+            if (DEBUG) {
+                logger("TypefaceFactory.create: fontToOverride=" + fontToOverride +
+                       ", style=" + style +
+                       ", weight=" + weight +
+                       ", adj=" + fontWeightAdjustment +
+                       ", isItalic=" + isItalic +
+                       ", success=" + (result != null));
+            }
 
             return result;
         }
@@ -378,7 +387,7 @@ public class FontController {
                 String candidate = fontName + suffix;
                 Typeface tf = Typeface.getSystemDefaultTypeface(candidate);
                 if (tf != null && tf != Typeface.DEFAULT) {
-                    logger("resolveNamedVariant: matched '" + candidate + "'");
+                    if (DEBUG) logger("resolveNamedVariant: matched '" + candidate + "'");
                     return tf;
                 }
             }
