@@ -657,7 +657,10 @@ constructor(
 
     /** Stock ring: the first read after a SuperVOOC plug-in starts the kernel's decimal SoC. */
     private fun pollUiSocDecimal() {
-        vfxBranding?.setBatteryLevelCenti(readUiSocDecimal())
+        bgExecutor.execute {
+            val centi = readUiSocDecimal()
+            mainHandler.post { vfxBranding?.setBatteryLevelCenti(centi) }
+        }
         mainHandler.postDelayed(vfxDecimalPoll, UI_SOC_DECIMAL_POLL_MS)
     }
 
