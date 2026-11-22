@@ -10,6 +10,7 @@ import org.xmlpull.v1.XmlPullParser;
 import java.io.File;
 import java.io.FileInputStream;
 import android.os.Build;
+import android.os.Process;
 import android.security.KeyStore2;
 import android.security.KeyStoreException;
 import android.system.keystore2.Domain;
@@ -27,7 +28,6 @@ import com.android.internal.org.bouncycastle.asn1.ASN1Sequence;
 import com.android.internal.org.bouncycastle.asn1.ASN1TaggedObject;
 
 import java.io.ByteArrayInputStream;
-import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -40,14 +40,20 @@ import java.security.cert.*;
 public final class AttestationUtils {
     private static final String TAG = "AttestationUtils";
 
+    private static final File SYSTEM_DIR = new File("/data/system/trickystore");
     private static final File CONFIG_DIR = new File("/data/adb/tricky_store");
-    private static final File BOOT_KEY_FILE = new File(CONFIG_DIR, "boot_key");
-    private static final File HBK_FILE = new File(CONFIG_DIR, "hbk");
+    private static final String BOOT_KEY_FILE_NAME = "boot_key";
+    private static final String HBK_FILE_NAME = "hbk";
+    private static final String VBMETA_DIGEST_PROP = "ro.boot.vbmeta.digest";
+    private static final String VBMETA_PUBLIC_KEY_DIGEST_PROP =
+            "ro.boot.vbmeta.public_key_digest";
+    private static final int DIGEST_SIZE_BYTES = 32;
 
     private static volatile byte[] sBootKey;
     private static volatile byte[] sBootHash;
     private static volatile byte[] sModuleHash;
     private static volatile boolean sTeeBroken = false;
+    private static volatile boolean sBootHashTeeProbed = false;
     // True while the cached boot key/hash was derived from the keybox, so it must be
     // re-derived when the keybox changes. Persisted random values are not affected.
     private static volatile boolean sBootKeyFallback;
@@ -125,13 +131,13 @@ public final class AttestationUtils {
         synchronized (AttestationUtils.class) {
             key = sBootKey;
             if (isNullOrZeroBootKey(key)) {
-                key = getBootKeyFromProp();
+                key = parseDigestProp(VBMETA_PUBLIC_KEY_DIGEST_PROP);
                 boolean fromKeybox = false;
                 if (isNullOrZeroBootKey(key)) {
-                    key = getBootKeyFromKeybox();
-                    fromKeybox = key != null;
+                    key = deriveFromKeybox(false);
+                    fromKeybox = !isNullOrZeroBootKey(key);
                 }
-                if (isNullOrZeroBootKey(key)) key = loadOrCreatePersisted(BOOT_KEY_FILE);
+                if (isNullOrZeroBootKey(key)) key = loadOrCreatePersisted(BOOT_KEY_FILE_NAME);
                 sBootKeyFallback = fromKeybox;
                 sBootKey = key;
             }
@@ -140,14 +146,12 @@ public final class AttestationUtils {
     }
 
     /**
-     * Derives a fallback verified-boot hash from the active keybox's issuer certificate, used
-     * ahead of the random fallback so that, when the vbmeta prop is missing, nothing persisted
-     * exists and the TEE is broken, the RootOfTrust hash is still deterministic for a given
-     * keybox instead of changing on every boot. Domain-separated from the boot KEY digest
-     * (a plain SHA-256 of the same cert) so the two fields don't collide.
+     * Derives a fallback verified-boot digest (key when {@code bootHash} is false,
+     * domain-separated hash when {@code bootHash} is true) from the active keybox's
+     * issuer certificate so RootOfTrust fields remain deterministic for a loaded keybox.
      * Returns null if no keybox is loaded.
      */
-    private static byte[] deriveBootHashFromKeybox() {
+    private static byte[] deriveFromKeybox(boolean bootHash) {
         try {
             KeyBoxManager keyBoxManager = TrickyStoreService.getInstance().getKeyBoxManager();
             if (keyBoxManager == null || !keyBoxManager.hasKeyboxes()) {
@@ -161,57 +165,47 @@ public final class AttestationUtils {
                 return null;
             }
             MessageDigest digest = MessageDigest.getInstance("SHA-256");
-            digest.update("boothash".getBytes(java.nio.charset.StandardCharsets.UTF_8));
-            return digest.digest(keybox.certificates.get(0).getEncoded());
+            if (bootHash) {
+                digest.update("boothash".getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            }
+            byte[] derived = digest.digest(keybox.certificates.get(0).getEncoded());
+            return isNullOrZeroBootKey(derived) ? null : derived;
         } catch (Exception e) {
-            Log.w(TAG, "Failed to derive boot hash from keybox", e);
+            Log.w(TAG, "Failed to derive boot " + (bootHash ? "hash" : "key")
+                    + " from keybox", e);
             return null;
         }
     }
 
-    /**
-     * Derives a fallback verified-boot key from the active keybox's issuer certificate,
-     * so that when the real vbmeta property is unavailable the attested key is at least
-     * deterministic and tied to whatever keybox is actually signing the chain, rather than
-     * an arbitrary persisted random value with no relation to anything else we attest.
-     * Returns null if no keybox is currently loaded.
-     */
-    private static byte[] getBootKeyFromKeybox() {
-        try {
-            KeyBoxManager keyBoxManager = TrickyStoreService.getInstance().getKeyBoxManager();
-            if (keyBoxManager == null || !keyBoxManager.hasKeyboxes()) {
-                return null;
-            }
-            KeyBoxManager.KeyBox keybox = keyBoxManager.getKeybox("EC");
-            if (keybox == null) {
-                keybox = keyBoxManager.getKeybox("RSA");
-            }
-            if (keybox == null || keybox.certificates == null || keybox.certificates.isEmpty()) {
-                return null;
-            }
-            MessageDigest digest = MessageDigest.getInstance("SHA-256");
-            return digest.digest(keybox.certificates.get(0).getEncoded());
-        } catch (Exception e) {
-            Log.w(TAG, "Failed to derive boot key from keybox issuer", e);
-            return null;
+    private static boolean isValidDigestHex(String value) {
+        if (value == null || value.length() != DIGEST_SIZE_BYTES * 2) {
+            return false;
         }
+        boolean allZero = true;
+        for (int i = 0; i < value.length(); i++) {
+            char c = value.charAt(i);
+            if ((c < '0' || c > '9')
+                    && (c < 'a' || c > 'f')
+                    && (c < 'A' || c > 'F')) {
+                return false;
+            }
+            if (c != '0') {
+                allZero = false;
+            }
+        }
+        return !allZero;
     }
 
-    /**
-     * Reads the real verified-boot public key digest from the bootloader property, so the
-     * RootOfTrust key we attest matches the device's actual verified-boot chain instead of a
-     * value with no relation to it. Falls back to the persisted random value only when the
-     * property is unavailable.
-     */
-    private static byte[] getBootKeyFromProp() {
-        String digest = SystemProperties.get("ro.boot.vbmeta.public_key_digest", null);
-        if (digest == null || digest.isEmpty() || digest.length() != 64) {
+    private static byte[] parseDigestProp(String prop) {
+        String digest = SystemProperties.get(prop, "");
+        if (!isValidDigestHex(digest)) {
             return null;
         }
         try {
-            return hexStringToByteArray(digest);
+            byte[] bytes = hexStringToByteArray(digest);
+            return isNullOrZeroBootKey(bytes) ? null : bytes;
         } catch (Exception e) {
-            Log.e(TAG, "Failed to parse vbmeta.public_key_digest", e);
+            Log.e(TAG, "Failed to parse " + prop, e);
             return null;
         }
     }
@@ -222,21 +216,21 @@ public final class AttestationUtils {
         synchronized (AttestationUtils.class) {
             hash = sBootHash;
             if (isNullOrZeroBootHash(hash)) {
-                hash = getBootHashFromProp();
-                if (isNullOrZeroBootHash(hash)) hash = readPersisted(HBK_FILE);
+                hash = parseDigestProp(VBMETA_DIGEST_PROP);
+                if (isNullOrZeroBootHash(hash)) hash = readPersisted(HBK_FILE_NAME);
                 if (isNullOrZeroBootHash(hash) && !sTeeBroken) {
                     hash = extractBootHashFromTee();
-                    if (!isNullOrZeroBootHash(hash)) writePersisted(HBK_FILE, hash);
+                    if (!isNullOrZeroBootHash(hash)) writePersisted(HBK_FILE_NAME, hash);
                 }
                 boolean fromKeybox = false;
                 if (isNullOrZeroBootHash(hash)) {
-                    hash = deriveBootHashFromKeybox();
-                    fromKeybox = hash != null;
+                    hash = deriveFromKeybox(true);
+                    fromKeybox = !isNullOrZeroBootHash(hash);
                 }
                 if (isNullOrZeroBootHash(hash)) {
                     Log.w(TAG, "Failed to get boot hash from prop, disk, TEE, and keybox, using random bytes");
-                    hash = generateRandomBytes(32);
-                    writePersisted(HBK_FILE, hash);
+                    hash = generateRandomBytes(DIGEST_SIZE_BYTES);
+                    writePersisted(HBK_FILE_NAME, hash);
                 }
                 sBootHashFallback = fromKeybox;
                 sBootHash = hash;
@@ -246,61 +240,123 @@ public final class AttestationUtils {
     }
 
     public static void initBootHash() {
-        Log.i(TAG, "initBootHash: Starting boot hash initialization");
-        byte[] hash = getBootHashFromProp();
-        if (hash != null) {
-            sBootHash = hash;
-            Log.i(TAG, "initBootHash: Boot hash already set from prop: " + bytesToHex(hash));
-            return;
-        }
-        hash = readPersisted(HBK_FILE);
-        if (!isNullOrZeroBootHash(hash)) {
-            sBootHash = hash;
-            Log.i(TAG, "initBootHash: Boot hash loaded from disk: " + bytesToHex(hash));
-        } else {
-            Log.i(TAG, "initBootHash: No prop or disk state, attempting TEE extraction");
-            hash = extractBootHashFromTee();
+        initBootHash(false);
+    }
+
+    /**
+     * Completes boot hash and public-key digest initialization once
+     * {@code RrSpoofManager} has loaded the active keybox configuration.
+     */
+    public static void initBootStateAfterSpoofReady() {
+        initBootHash(true);
+        initBootKey();
+    }
+
+    private static void initBootHash(boolean allowSpoofFallback) {
+        synchronized (AttestationUtils.class) {
+            Log.i(TAG, "initBootHash: Starting boot hash initialization");
+            byte[] hash = parseDigestProp(VBMETA_DIGEST_PROP);
+            if (hash != null) {
+                sBootHashFallback = false;
+                sBootHash = hash;
+                Log.i(TAG, "initBootHash: Boot hash already set from prop: " + bytesToHex(hash));
+                return;
+            }
+            if (!isNullOrZeroBootHash(sBootHash) && !sBootHashFallback) {
+                return;
+            }
+            hash = readPersisted(HBK_FILE_NAME);
             if (!isNullOrZeroBootHash(hash)) {
                 sBootHashFallback = false;
                 sBootHash = hash;
-                writePersisted(HBK_FILE, hash);
-                Log.i(TAG, "initBootHash: TEE extraction successful");
+                Log.i(TAG, "initBootHash: Boot hash loaded from disk: " + bytesToHex(hash));
             } else {
-                Log.i(TAG, "initBootHash: TEE extraction failed, attempting keybox");
-                hash = deriveBootHashFromKeybox();
-                if (hash != null) {
-                    sBootHashFallback = true;
-                    Log.w(TAG, "initBootHash: TEE extraction failed, using keybox-derived boot hash");
+                if (!sBootHashTeeProbed && !sTeeBroken) {
+                    sBootHashTeeProbed = true;
+                    Log.i(TAG, "initBootHash: No prop or disk state, attempting TEE extraction");
+                    hash = extractBootHashFromTee();
                 } else {
-                    Log.w(TAG, "initBootHash: Keybox derivation failed, using random bytes");
-                    hash = generateRandomBytes(32);
-                    sBootHashFallback = false;
-                    writePersisted(HBK_FILE, hash);
+                    hash = null;
                 }
-                sBootHash = hash;
+                if (!isNullOrZeroBootHash(hash)) {
+                    sBootHashFallback = false;
+                    sBootHash = hash;
+                    writePersisted(HBK_FILE_NAME, hash);
+                    Log.i(TAG, "initBootHash: TEE extraction successful");
+                } else if (!allowSpoofFallback) {
+                    // Wait until RrSpoofManager activates before consuming the keybox or
+                    // locking write-once ro.boot.vbmeta.digest to a random value.
+                    Log.i(TAG, "initBootHash: Deferring fallback until spoof manager is ready");
+                    return;
+                } else {
+                    Log.i(TAG, "initBootHash: TEE extraction failed, attempting keybox");
+                    hash = deriveFromKeybox(true);
+                    if (!isNullOrZeroBootHash(hash)) {
+                        sBootHashFallback = true;
+                        Log.w(TAG, "initBootHash: TEE extraction failed, using keybox-derived boot hash");
+                    } else {
+                        Log.w(TAG, "initBootHash: Keybox derivation failed, using random bytes");
+                        hash = generateRandomBytes(DIGEST_SIZE_BYTES);
+                        sBootHashFallback = false;
+                        writePersisted(HBK_FILE_NAME, hash);
+                    }
+                    sBootHash = hash;
+                }
             }
+            Log.i(TAG, "initBootHash: hash extracted/generated, setting prop");
+            setBootDigestProp(VBMETA_DIGEST_PROP, bytesToHex(hash));
         }
-        Log.i(TAG, "initBootHash: hash extracted/generated, setting prop");
-        setVbmetaDigestProp(bytesToHex(hash));
     }
 
-    private static void setVbmetaDigestProp(String digest) {
-        final String prop = "ro.boot.vbmeta.digest";
-        if (digest == null || !digest.matches("[0-9a-fA-F]{64}")) {
-            Log.e(TAG, "Rejecting invalid verified-boot digest format");
+    /**
+     * Publishes the active verified-boot public key digest to
+     * {@code ro.boot.vbmeta.public_key_digest} when left unset by the bootloader,
+     * preferring the loaded keybox so the property matches generated/hacked leaves.
+     */
+    public static void initBootKey() {
+        synchronized (AttestationUtils.class) {
+            byte[] key = parseDigestProp(VBMETA_PUBLIC_KEY_DIGEST_PROP);
+            if (key != null) {
+                sBootKeyFallback = false;
+                sBootKey = key;
+                return;
+            }
+            key = deriveFromKeybox(false);
+            boolean fromKeybox = !isNullOrZeroBootKey(key);
+            if (!fromKeybox) {
+                key = readPersisted(BOOT_KEY_FILE_NAME);
+            }
+            if (isNullOrZeroBootKey(key)) {
+                return;
+            }
+            sBootKeyFallback = fromKeybox;
+            sBootKey = key;
+            setBootDigestProp(VBMETA_PUBLIC_KEY_DIGEST_PROP, bytesToHex(key));
+        }
+    }
+
+    private static void setBootDigestProp(String prop, String digest) {
+        if (!isValidDigestHex(digest)) {
+            Log.e(TAG, "Rejecting invalid verified-boot digest format for " + prop);
+            return;
+        }
+        String existing = SystemProperties.get(prop, "");
+        if (!existing.isEmpty()) {
+            Log.w(TAG, prop + " already set (length=" + existing.length()
+                    + "); skipping write-once property update");
             return;
         }
         try {
             SystemProperties.set(prop, digest.toLowerCase(java.util.Locale.ROOT));
             String observed = SystemProperties.get(prop, "");
             if (observed.equalsIgnoreCase(digest)) {
-                Log.i(TAG, "Verified-boot digest property update confirmed");
+                Log.i(TAG, "Verified-boot property update confirmed for " + prop);
             } else {
-                Log.e(TAG, "Verified-boot digest write returned but property read-back "
-                        + "did not match; length=" + observed.length());
+                Log.e(TAG, "Verified-boot write to " + prop
+                        + " returned but read-back did not match; length=" + observed.length());
             }
         } catch (RuntimeException e) {
-            Log.e(TAG, "Unable to publish TEE-provided digest to " + prop, e);
+            Log.e(TAG, "Unable to publish digest to " + prop, e);
         }
     }
 
@@ -407,17 +463,7 @@ public final class AttestationUtils {
     }
 
     public static byte[] getBootHashFromProp() {
-        String digest = SystemProperties.get("ro.boot.vbmeta.digest", null);
-        if (digest == null || digest.isEmpty() || digest.length() != 64) {
-            return null;
-        }
-        try {
-            byte[] hash = hexStringToByteArray(digest);
-            return isNullOrZeroBootHash(hash) ? null : hash;
-        } catch (Exception e) {
-            Log.e(TAG, "Failed to parse vbmeta.digest", e);
-            return null;
-        }
+        return parseDigestProp(VBMETA_DIGEST_PROP);
     }
 
     public static int getOsVersion() {
@@ -794,28 +840,41 @@ public final class AttestationUtils {
         return bytes;
     }
 
+    private static File persistedWriteDir() {
+        return Process.myUid() == Process.SYSTEM_UID ? SYSTEM_DIR : CONFIG_DIR;
+    }
+
     /**
-     * Loads a persisted value from {@code file}, generating and persisting
-     * a fresh 32-byte random value on first run so it stays stable across
-     * daemon restarts and reboots instead of being re-randomized every time.
+     * Loads a persisted value for {@code name}, generating and persisting a fresh
+     * 32-byte random value on first run so it stays stable across restarts instead
+     * of being re-randomized every time.
      */
-    private static byte[] loadOrCreatePersisted(File file) {
-        byte[] existing = readPersisted(file);
-        if (existing != null) {
+    private static byte[] loadOrCreatePersisted(String name) {
+        byte[] existing = readPersisted(name);
+        if (!isNullOrZeroBootKey(existing)) {
             return existing;
         }
-        byte[] fresh = generateRandomBytes(32);
-        writePersisted(file, fresh);
+        byte[] fresh = generateRandomBytes(DIGEST_SIZE_BYTES);
+        writePersisted(name, fresh);
         return fresh;
     }
 
-    private static byte[] readPersisted(File file) {
+    private static byte[] readPersisted(String name) {
+        byte[] data = readPersistedFile(new File(SYSTEM_DIR, name));
+        if (!isNullOrZeroBootKey(data)) {
+            return data;
+        }
+        data = readPersistedFile(new File(CONFIG_DIR, name));
+        return isNullOrZeroBootKey(data) ? null : data;
+    }
+
+    private static byte[] readPersistedFile(File file) {
         if (!file.isFile()) {
             return null;
         }
         try {
             byte[] data = Files.readAllBytes(file.toPath());
-            if (data.length == 32) {
+            if (data.length == DIGEST_SIZE_BYTES) {
                 return data;
             }
             Log.w(TAG, "Persisted value at " + file + " has unexpected length "
@@ -826,13 +885,18 @@ public final class AttestationUtils {
         return null;
     }
 
-    private static void writePersisted(File file, byte[] data) {
+    private static void writePersisted(String name, byte[] data) {
+        if (isNullOrZeroBootKey(data)) {
+            return;
+        }
+        File dir = persistedWriteDir();
+        File file = new File(dir, name);
         try {
-            if (!CONFIG_DIR.isDirectory() && !CONFIG_DIR.mkdirs()) {
-                Log.w(TAG, "Failed to create " + CONFIG_DIR);
+            if (!dir.isDirectory() && !dir.mkdirs()) {
+                Log.w(TAG, "Failed to create " + dir);
                 return;
             }
-            File tmp = new File(CONFIG_DIR, file.getName() + ".tmp");
+            File tmp = new File(dir, name + ".tmp");
             try (FileOutputStream fos = new FileOutputStream(tmp)) {
                 fos.write(data);
             }

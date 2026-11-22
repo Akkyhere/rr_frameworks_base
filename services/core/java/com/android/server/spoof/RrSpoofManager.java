@@ -32,6 +32,7 @@ import android.os.HandlerThread;
 import android.os.UserHandle;
 import android.provider.Settings;
 import android.security.pif.PlayIntegritySpoofService;
+import android.security.trickystore.AttestationUtils;
 import android.security.trickystore.TrickyStoreService;
 import android.util.Base64;
 import android.util.Log;
@@ -191,11 +192,16 @@ public class RrSpoofManager implements IRrSpoofManager {
                 if (last == null) return;
                 if (TRICKYSTORE_ENABLED_KEY.equals(last)) {
                     mTrickyStoreOn = readTrickyStoreOn();
+                    if (mTrickyStoreOn) {
+                        syncTrickyStoreBootState();
+                    }
                     return;
                 }
                 refreshKey(last);
                 if (Settings.Secure.SPOOF_PIF_CONFIG.equals(last)) {
                     onPifConfigChanged();
+                } else if (Settings.Secure.SPOOF_TRICKYSTORE_KEYBOX.equals(last)) {
+                    syncTrickyStoreBootState();
                 }
                 Log.i(TAG, "Spoof config refreshed: " + last);
             }
@@ -213,6 +219,7 @@ public class RrSpoofManager implements IRrSpoofManager {
         if (mActivated) {
             seedDefaultTargetsIfUnset();
             stagePifPropOverrides(getCached(Settings.Secure.SPOOF_PIF_CONFIG));
+            syncTrickyStoreBootState();
         } else {
             Log.i(TAG, "Spoofing off until Settings is opened for the first time");
             registerSettingsWatcher();
@@ -305,8 +312,17 @@ public class RrSpoofManager implements IRrSpoofManager {
         TrickyStoreService.getInstance().initialize();
         seedDefaultTargetsIfUnset();
         stagePifPropOverrides(getCached(Settings.Secure.SPOOF_PIF_CONFIG));
+        syncTrickyStoreBootState();
         scheduleFirstRefresh();
         killGmsFamily();
+    }
+
+    private void syncTrickyStoreBootState() {
+        if (!mActivated) return;
+        if (mTrickyStoreOn) {
+            TrickyStoreService.getInstance().refreshKeyBox();
+        }
+        AttestationUtils.initBootStateAfterSpoofReady();
     }
 
     private void refreshKey(String key) {
