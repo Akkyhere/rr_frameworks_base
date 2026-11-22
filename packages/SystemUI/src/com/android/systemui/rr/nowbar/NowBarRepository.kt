@@ -107,6 +107,9 @@ constructor(
     private var art: Bitmap? = null
     private var artColors: IntArray? = null
     private var chargingItem: NowBarItem? = null
+    private var batteryLevel = -1
+    private var batteryPlugged = false
+    private var batteryCharging = false
     private var budsItems: List<NowBarItem> = emptyList()
     private var flashlightItem: NowBarItem? = null
     private var modeItem: NowBarItem? = null
@@ -145,9 +148,26 @@ constructor(
 
     private val batteryCallback = object : BatteryController.BatteryStateChangeCallback {
         override fun onBatteryLevelChanged(level: Int, pluggedIn: Boolean, charging: Boolean) {
-            chargingItem = if (pluggedIn) chargingItem(level, charging) else null
-            publish()
+            if (level == batteryLevel && pluggedIn == batteryPlugged &&
+                charging == batteryCharging) {
+                return
+            }
+            batteryLevel = level
+            batteryPlugged = pluggedIn
+            batteryCharging = charging
+            if (updateCharging()) publish()
         }
+    }
+
+    private fun updateCharging(): Boolean {
+        val item = if (batteryPlugged && settings.shows(NowBarType.CHARGING)) {
+            chargingItem(batteryLevel, batteryCharging)
+        } else {
+            null
+        }
+        if (item == null && chargingItem == null) return false
+        chargingItem = item
+        return true
     }
 
     private val bluetoothCallback = object : BluetoothController.Callback {
@@ -184,9 +204,9 @@ constructor(
         commandRegistry.registerCommand("now-bar-appsearch", { AppSearchCommand() }, bgExecutor)
         val observer = object : ContentObserver(handler) {
             override fun onChange(selfChange: Boolean) {
-                val liveApps = settings.liveApps
                 settings.read()
-                if (settings.liveApps != liveApps) readNotifications()
+                readNotifications()
+                updateCharging()
                 scores.setSource(if (settings.enabled) settings.scores else NowBarScores.SOURCE_OFF)
                 publish()
             }
@@ -459,7 +479,7 @@ constructor(
         publish()
     }
 
-    /** Classifies what is posted now: at start, and when the Live Updates app list changes. */
+    /** Classifies what is posted now: at start, and when a Now Bar setting changes. */
     private fun readNotifications() {
         val active = try {
             notificationListener.activeNotifications
@@ -501,6 +521,7 @@ constructor(
         val extras = n.extras
         val oneUi = NowBarOneUi.of(extras)
         val type = classify(sbn, oneUi) ?: return null
+        if (!settings.shows(type)) return null
         val packageContext = try {
             sbn.getPackageContext(context)
         } catch (e: RuntimeException) {
