@@ -77,6 +77,7 @@ import android.util.SparseArray;
 import com.android.internal.annotations.GuardedBy;
 import com.android.internal.util.ArrayUtils;
 import com.android.internal.util.Preconditions;
+import com.android.internal.util.rr.PixelPropsUtils;
 import com.android.server.LocalServices;
 import com.android.server.companion.virtual.VirtualDeviceManagerInternal;
 import com.android.server.pm.PackageManagerService;
@@ -106,6 +107,11 @@ import java.util.concurrent.atomic.AtomicInteger;
 public class PermissionManagerService extends IPermissionManager.Stub {
 
     private static final String LOG_TAG = PermissionManagerService.class.getSimpleName();
+
+    /** Lockscreen Now Playing text. Granted to Play-installed ASI on a real Pixel only. */
+    private static final String PERMISSION_AMBIENT_INDICATION =
+            "com.google.android.ambientindication.permission.AMBIENT_INDICATION";
+    private static final String PACKAGE_ASI = "com.google.android.as";
 
     /** Map of IBinder -> Running AttributionSource */
     private static final ConcurrentHashMap<IBinder, RegisteredAttribution>
@@ -195,6 +201,26 @@ public class PermissionManagerService extends IPermissionManager.Stub {
     }
 
     /**
+     * Qualcomm phones leave this permission on the privileged allowlist.
+     * A Pixel 8 or newer grants it to Play-installed ASI, which is not privileged
+     * and crashes on screen-off when the check is denied.
+     */
+    private boolean isAmbientIndicationGrantedOnPixel(String packageName, String permissionName) {
+        return PERMISSION_AMBIENT_INDICATION.equals(permissionName)
+                && PACKAGE_ASI.equals(packageName)
+                && PixelPropsUtils.isMainlinePixelDevice();
+    }
+
+    private boolean isAmbientIndicationGrantedOnPixel(int uid, String permissionName) {
+        if (!PERMISSION_AMBIENT_INDICATION.equals(permissionName)
+                || !PixelPropsUtils.isMainlinePixelDevice()
+                || mPackageManagerInt == null) {
+            return false;
+        }
+        return PACKAGE_ASI.equals(mPackageManagerInt.getNameForUid(uid));
+    }
+
+    /**
      * TODO: theianchen we want to remove this method in the future.
      * There's a complete copy of this method in PermissionManagerServiceImpl
      *
@@ -228,6 +254,9 @@ public class PermissionManagerService extends IPermissionManager.Stub {
         if (packageName == null || permissionName == null) {
             return PackageManager.PERMISSION_DENIED;
         }
+        if (isAmbientIndicationGrantedOnPixel(packageName, permissionName)) {
+            return PackageManager.PERMISSION_GRANTED;
+        }
 
         final CheckPermissionDelegate checkPermissionDelegate;
         synchronized (mLock) {
@@ -248,6 +277,9 @@ public class PermissionManagerService extends IPermissionManager.Stub {
         // Not using Objects.requireNonNull() here for compatibility reasons.
         if (permissionName == null) {
             return PackageManager.PERMISSION_DENIED;
+        }
+        if (isAmbientIndicationGrantedOnPixel(uid, permissionName)) {
+            return PackageManager.PERMISSION_GRANTED;
         }
 
         String persistentDeviceId = getPersistentDeviceId(deviceId);
