@@ -51,9 +51,12 @@ public final class AttestationUtils {
 
     private static volatile byte[] sBootKey;
     private static volatile byte[] sBootHash;
+    // Measured by a one-time KeyMint probe. Preferred over a keybox digest.
+    private static volatile byte[] sTeeBootKey;
+    private static volatile byte[] sTeeBootHash;
+    private static volatile boolean sTeeBootProbed;
     private static volatile byte[] sModuleHash;
     private static volatile boolean sTeeBroken = false;
-    private static volatile boolean sBootHashTeeProbed = false;
     // True while the cached boot key/hash was derived from the keybox, so it must be
     // re-derived when the keybox changes. Persisted random values are not affected.
     private static volatile boolean sBootKeyFallback;
@@ -134,10 +137,18 @@ public final class AttestationUtils {
                 key = parseDigestProp(VBMETA_PUBLIC_KEY_DIGEST_PROP);
                 boolean fromKeybox = false;
                 if (isNullOrZeroBootKey(key)) {
+                    key = teeBootKey();
+                }
+                boolean fromTee = !isNullOrZeroBootKey(key);
+                if (isNullOrZeroBootKey(key)) {
                     key = deriveFromKeybox(false);
                     fromKeybox = !isNullOrZeroBootKey(key);
+                    fromTee = false;
                 }
                 if (isNullOrZeroBootKey(key)) key = loadOrCreatePersisted(BOOT_KEY_FILE_NAME);
+                if (fromTee) {
+                    setBootDigestProp(VBMETA_PUBLIC_KEY_DIGEST_PROP, bytesToHex(key));
+                }
                 sBootKeyFallback = fromKeybox;
                 sBootKey = key;
             }
@@ -217,18 +228,26 @@ public final class AttestationUtils {
             hash = sBootHash;
             if (isNullOrZeroBootHash(hash)) {
                 hash = parseDigestProp(VBMETA_DIGEST_PROP);
-                if (isNullOrZeroBootHash(hash)) hash = readPersisted(HBK_FILE_NAME);
                 if (isNullOrZeroBootHash(hash) && !sTeeBroken) {
                     hash = extractBootHashFromTee();
                     if (!isNullOrZeroBootHash(hash)) writePersisted(HBK_FILE_NAME, hash);
                 }
+                // KeyMint was not ready. Answer this call without caching, so the
+                // next one can still read the TEE measurement.
+                if (isNullOrZeroBootHash(hash) && !sTeeBootProbed && !sTeeBroken) {
+                    hash = readPersisted(HBK_FILE_NAME);
+                    if (isNullOrZeroBootHash(hash)) hash = deriveFromKeybox(true);
+                    if (isNullOrZeroBootHash(hash)) hash = generateRandomBytes(DIGEST_SIZE_BYTES);
+                    return hash;
+                }
+                if (isNullOrZeroBootHash(hash)) hash = readPersisted(HBK_FILE_NAME);
                 boolean fromKeybox = false;
                 if (isNullOrZeroBootHash(hash)) {
                     hash = deriveFromKeybox(true);
                     fromKeybox = !isNullOrZeroBootHash(hash);
                 }
                 if (isNullOrZeroBootHash(hash)) {
-                    Log.w(TAG, "Failed to get boot hash from prop, disk, TEE, and keybox, using random bytes");
+                    Log.w(TAG, "Failed to get boot hash from prop, TEE, disk, and keybox, using random bytes");
                     hash = generateRandomBytes(DIGEST_SIZE_BYTES);
                     writePersisted(HBK_FILE_NAME, hash);
                 }
@@ -265,43 +284,45 @@ public final class AttestationUtils {
             if (!isNullOrZeroBootHash(sBootHash) && !sBootHashFallback) {
                 return;
             }
+            if (!sTeeBroken) {
+                Log.i(TAG, "initBootHash: No prop, attempting TEE extraction");
+                hash = extractBootHashFromTee();
+            }
+            if (!isNullOrZeroBootHash(hash)) {
+                sBootHashFallback = false;
+                sBootHash = hash;
+                writePersisted(HBK_FILE_NAME, hash);
+                Log.i(TAG, "initBootHash: TEE extraction successful");
+                setBootDigestProp(VBMETA_DIGEST_PROP, bytesToHex(hash));
+                return;
+            }
+            if (!sTeeBootProbed && !sTeeBroken) {
+                Log.i(TAG, "initBootHash: TEE was not ready; leaving the digest unset");
+                return;
+            }
             hash = readPersisted(HBK_FILE_NAME);
             if (!isNullOrZeroBootHash(hash)) {
                 sBootHashFallback = false;
                 sBootHash = hash;
                 Log.i(TAG, "initBootHash: Boot hash loaded from disk: " + bytesToHex(hash));
+            } else if (!allowSpoofFallback) {
+                // Wait until RrSpoofManager activates before consuming the keybox or
+                // locking write-once ro.boot.vbmeta.digest to a random value.
+                Log.i(TAG, "initBootHash: Deferring fallback until spoof manager is ready");
+                return;
             } else {
-                if (!sBootHashTeeProbed && !sTeeBroken) {
-                    sBootHashTeeProbed = true;
-                    Log.i(TAG, "initBootHash: No prop or disk state, attempting TEE extraction");
-                    hash = extractBootHashFromTee();
-                } else {
-                    hash = null;
-                }
+                Log.i(TAG, "initBootHash: TEE extraction failed, attempting keybox");
+                hash = deriveFromKeybox(true);
                 if (!isNullOrZeroBootHash(hash)) {
-                    sBootHashFallback = false;
-                    sBootHash = hash;
-                    writePersisted(HBK_FILE_NAME, hash);
-                    Log.i(TAG, "initBootHash: TEE extraction successful");
-                } else if (!allowSpoofFallback) {
-                    // Wait until RrSpoofManager activates before consuming the keybox or
-                    // locking write-once ro.boot.vbmeta.digest to a random value.
-                    Log.i(TAG, "initBootHash: Deferring fallback until spoof manager is ready");
-                    return;
+                    sBootHashFallback = true;
+                    Log.w(TAG, "initBootHash: TEE extraction failed, using keybox-derived boot hash");
                 } else {
-                    Log.i(TAG, "initBootHash: TEE extraction failed, attempting keybox");
-                    hash = deriveFromKeybox(true);
-                    if (!isNullOrZeroBootHash(hash)) {
-                        sBootHashFallback = true;
-                        Log.w(TAG, "initBootHash: TEE extraction failed, using keybox-derived boot hash");
-                    } else {
-                        Log.w(TAG, "initBootHash: Keybox derivation failed, using random bytes");
-                        hash = generateRandomBytes(DIGEST_SIZE_BYTES);
-                        sBootHashFallback = false;
-                        writePersisted(HBK_FILE_NAME, hash);
-                    }
-                    sBootHash = hash;
+                    Log.w(TAG, "initBootHash: Keybox derivation failed, using random bytes");
+                    hash = generateRandomBytes(DIGEST_SIZE_BYTES);
+                    sBootHashFallback = false;
+                    writePersisted(HBK_FILE_NAME, hash);
                 }
+                sBootHash = hash;
             }
             Log.i(TAG, "initBootHash: hash extracted/generated, setting prop");
             setBootDigestProp(VBMETA_DIGEST_PROP, bytesToHex(hash));
@@ -310,8 +331,9 @@ public final class AttestationUtils {
 
     /**
      * Publishes the active verified-boot public key digest to
-     * {@code ro.boot.vbmeta.public_key_digest} when left unset by the bootloader,
-     * preferring the loaded keybox so the property matches generated/hacked leaves.
+     * {@code ro.boot.vbmeta.public_key_digest} when left unset by the bootloader.
+     * The TEE measurement wins over a keybox digest so the property matches the
+     * verifiedBootKey a real KeyMint leaf would have carried.
      */
     public static void initBootKey() {
         synchronized (AttestationUtils.class) {
@@ -321,9 +343,19 @@ public final class AttestationUtils {
                 sBootKey = key;
                 return;
             }
-            key = deriveFromKeybox(false);
-            boolean fromKeybox = !isNullOrZeroBootKey(key);
-            if (!fromKeybox) {
+            if (!isNullOrZeroBootKey(sTeeBootKey)) {
+                sBootKeyFallback = false;
+                sBootKey = sTeeBootKey;
+                setBootDigestProp(VBMETA_PUBLIC_KEY_DIGEST_PROP, bytesToHex(sTeeBootKey));
+                return;
+            }
+            key = teeBootKey();
+            boolean fromKeybox = false;
+            if (isNullOrZeroBootKey(key)) {
+                key = deriveFromKeybox(false);
+                fromKeybox = !isNullOrZeroBootKey(key);
+            }
+            if (isNullOrZeroBootKey(key)) {
                 key = readPersisted(BOOT_KEY_FILE_NAME);
             }
             if (isNullOrZeroBootKey(key)) {
@@ -341,7 +373,7 @@ public final class AttestationUtils {
             return;
         }
         String existing = SystemProperties.get(prop, "");
-        if (!existing.isEmpty()) {
+        if (isValidDigestHex(existing)) {
             Log.w(TAG, prop + " already set (length=" + existing.length()
                     + "); skipping write-once property update");
             return;
@@ -360,7 +392,41 @@ public final class AttestationUtils {
         }
     }
 
-    private static byte[] extractBootHashFromTee() {
+    /**
+     * Verified boot key measured by KeyMint. An all-zero key from an unlocked
+     * TEE is ignored so the keybox fallback still runs.
+     */
+    private static byte[] teeBootKey() {
+        if (!isNullOrZeroBootKey(sTeeBootKey)) return sTeeBootKey;
+        if (sTeeBroken) return null;
+        extractBootHashFromTee();
+        return isNullOrZeroBootKey(sTeeBootKey) ? null : sTeeBootKey;
+    }
+
+    private static void rememberTeeBootKey(ASN1Sequence rootOfTrust) {
+        if (rootOfTrust == null || rootOfTrust.size() < 1
+                || !isNullOrZeroBootKey(sTeeBootKey)) {
+            return;
+        }
+        try {
+            byte[] key = ASN1OctetString.getInstance(rootOfTrust.getObjectAt(0)).getOctets();
+            if (isNullOrZeroBootKey(key)) {
+                Log.i(TAG, "TEE verifiedBootKey is all zeros; leaving it unset");
+                return;
+            }
+            sTeeBootKey = key;
+            Log.i(TAG, "TEE probe returned a hardware verifiedBootKey");
+        } catch (Exception e) {
+            Log.w(TAG, "TEE probe RootOfTrust had no usable verifiedBootKey", e);
+        }
+    }
+
+    private static void finishTeeProbe() {
+        sTeeBootProbed = true;
+    }
+
+    private static synchronized byte[] extractBootHashFromTee() {
+        if (sTeeBootProbed) return sTeeBootHash;
         final String alias = "trickystore_attestation_key";
         KeyStore ks = null;
         try {
@@ -416,12 +482,14 @@ public final class AttestationUtils {
                             || (keymasterLevel != 1 && keymasterLevel != 2)) {
                         Log.w(TAG, "TEE probe was not hardware attested, attestationLevel="
                                 + attestationLevel + ", keymasterLevel=" + keymasterLevel);
+                        finishTeeProbe();
                         return null;
                     }
                     byte[] attestedChallenge = ASN1OctetString.getInstance(
                             description.getObjectAt(4)).getOctets();
                     if (!MessageDigest.isEqual(challenge, attestedChallenge)) {
                         Log.w(TAG, "TEE probe attestation challenge mismatch");
+                        finishTeeProbe();
                         return null;
                     }
                     ASN1Sequence tee = ASN1Sequence.getInstance(description.getObjectAt(7));
@@ -430,23 +498,27 @@ public final class AttestationUtils {
                         if (tagged.getTagNo() != 704) continue;
                         ASN1Sequence rootOfTrust = ASN1Sequence.getInstance(
                                 tagged.getBaseObject());
+                        finishTeeProbe();
+                        rememberTeeBootKey(rootOfTrust);
                         if (rootOfTrust.size() < 4) {
                             Log.i(TAG, "TEE reports legacy RootOfTrust without verifiedBootHash");
                             return null;
                         }
                         byte[] hash = ASN1OctetString.getInstance(
                                 rootOfTrust.getObjectAt(3)).getOctets();
-                        if (hash.length != 32) {
-                            Log.w(TAG, "TEE returned unexpected verifiedBootHash length: "
+                        if (hash.length != 32 || isNullOrZeroBootHash(hash)) {
+                            Log.w(TAG, "TEE returned no usable verifiedBootHash, length="
                                     + hash.length);
                             return null;
                         }
                         Log.i(TAG, "TEE probe returned a hardware-level verifiedBootHash");
+                        sTeeBootHash = hash;
                         return hash;
                     }
                 }
             }
             Log.w(TAG, "TEE probe contained no RootOfTrust tag");
+            finishTeeProbe();
             return null;
         } catch (Exception e) {
             Log.w(TAG, "TEE boot hash probe failed; RKP provisioning may be unavailable", e);
