@@ -292,10 +292,16 @@ public final class CertificateHacker {
                 ECDSASigner signer = new ECDSASigner();
                 signer.init(true, keyParam);
                 BigInteger[] sig = signer.generateSignature(hash);
-                
+                BigInteger r = sig[0];
+                BigInteger s = sig[1];
+                BigInteger n = keyParam.getParameters().getN();
+                if (s.compareTo(n.shiftRight(1)) > 0) {
+                    s = n.subtract(s);
+                }
+
                 ASN1EncodableVector v = new ASN1EncodableVector();
-                v.add(new ASN1Integer(sig[0]));
-                v.add(new ASN1Integer(sig[1]));
+                v.add(new ASN1Integer(r));
+                v.add(new ASN1Integer(s));
                 return new DERSequence(v).getEncoded();
             } catch (Exception e) {
                 throw new RuntimeException("Failed to generate ECDSA signature", e);

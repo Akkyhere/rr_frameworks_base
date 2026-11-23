@@ -2,9 +2,14 @@ package android.security.trickystore;
 
 import android.util.Log;
 
+import com.android.internal.org.bouncycastle.asn1.ASN1EncodableVector;
 import com.android.internal.org.bouncycastle.asn1.ASN1InputStream;
+import com.android.internal.org.bouncycastle.asn1.ASN1Integer;
 import com.android.internal.org.bouncycastle.asn1.ASN1ObjectIdentifier;
 import com.android.internal.org.bouncycastle.asn1.ASN1Primitive;
+import com.android.internal.org.bouncycastle.asn1.ASN1Sequence;
+import com.android.internal.org.bouncycastle.asn1.DERBitString;
+import com.android.internal.org.bouncycastle.asn1.DERSequence;
 import com.android.internal.org.bouncycastle.asn1.pkcs.PrivateKeyInfo;
 import com.android.internal.org.bouncycastle.asn1.pkcs.RSAPrivateKey;
 import com.android.internal.org.bouncycastle.asn1.sec.ECPrivateKey;
@@ -22,6 +27,7 @@ import com.android.internal.org.bouncycastle.jce.provider.BouncyCastleProvider;
 import org.xmlpull.v1.XmlPullParser;
 import org.xmlpull.v1.XmlPullParserFactory;
 
+import java.math.BigInteger;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.StringReader;
@@ -376,7 +382,7 @@ public class KeyBoxManager {
             for (String certPem : certificatePems) {
                 byte[] certBytes = parsePemContent(certPem);
                 Certificate cert = certFactory.generateCertificate(new ByteArrayInputStream(certBytes));
-                certificates.add(cert);
+                certificates.add(canonicalizeEcdsaSignature(cert));
             }
 
             if (certificates.isEmpty()) return false;
@@ -400,6 +406,48 @@ public class KeyBoxManager {
         } catch (Exception e) {
             Log.e(TAG, "Invalid keybox for algorithm: " + algorithm, e);
             return false;
+        }
+    }
+
+    /**
+     * BoringSSL rejects an ECDSA signature whose S is larger than half the
+     * curve order. Some keybox certificates are valid but use that form, so
+     * rewrite S to N-S before the chain is checked or served.
+     */
+    private static Certificate canonicalizeEcdsaSignature(Certificate certificate) {
+        try {
+            if (!(certificate instanceof X509Certificate)) return certificate;
+            X509Certificate cert = (X509Certificate) certificate;
+            String algorithm = cert.getSigAlgName();
+            if (algorithm == null
+                    || !algorithm.toUpperCase(java.util.Locale.ROOT).contains("ECDSA")) {
+                return certificate;
+            }
+            if (!(cert.getPublicKey() instanceof java.security.interfaces.ECPublicKey)) {
+                return certificate;
+            }
+            ASN1Sequence signature = ASN1Sequence.getInstance(cert.getSignature());
+            if (signature.size() != 2) return certificate;
+            BigInteger r = ASN1Integer.getInstance(signature.getObjectAt(0)).getPositiveValue();
+            BigInteger s = ASN1Integer.getInstance(signature.getObjectAt(1)).getPositiveValue();
+            BigInteger order = ((java.security.interfaces.ECPublicKey) cert.getPublicKey())
+                    .getParams().getOrder();
+            if (order == null || s.compareTo(order.shiftRight(1)) <= 0) return certificate;
+            s = order.subtract(s);
+            ASN1EncodableVector rs = new ASN1EncodableVector();
+            rs.add(new ASN1Integer(r));
+            rs.add(new ASN1Integer(s));
+            ASN1Sequence full = ASN1Sequence.getInstance(cert.getEncoded());
+            ASN1EncodableVector rebuilt = new ASN1EncodableVector();
+            rebuilt.add(full.getObjectAt(0));
+            rebuilt.add(full.getObjectAt(1));
+            rebuilt.add(new DERBitString(new DERSequence(rs).getEncoded()));
+            byte[] encoded = new DERSequence(rebuilt).getEncoded();
+            return CertificateFactory.getInstance("X.509").generateCertificate(
+                    new ByteArrayInputStream(encoded));
+        } catch (Exception e) {
+            Log.w(TAG, "Left an ECDSA certificate signature unchanged", e);
+            return certificate;
         }
     }
 
