@@ -1,6 +1,8 @@
 package android.security.trickystore;
 
+import android.os.Build;
 import android.security.pif.PlayIntegritySpoofService;
+import android.text.TextUtils;
 import android.util.Log;
 
 import com.android.internal.org.bouncycastle.asn1.ASN1Boolean;
@@ -40,6 +42,7 @@ import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.OutputStream;
 import java.math.BigInteger;
+import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.PrivateKey;
 import java.security.cert.Certificate;
@@ -48,6 +51,7 @@ import java.security.cert.X509Certificate;
 import java.security.interfaces.ECPrivateKey;
 import java.security.interfaces.RSAPrivateCrtKey;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
@@ -349,9 +353,9 @@ public final class CertificateHacker {
      * the active PlayIntegritySpoofService profile, so that a Play Integrity
      * check cross-referencing GMS-visible Build fields against the KeyMint
      * hardware attestation certificate can't catch a mismatch between the
-     * two. Returns an empty map (no-op) when build spoofing isn't currently
-     * enabled/configured for this process, so unspoofed callers keep getting
-     * their real, untouched hardware identity in the attestation cert.
+     * two. Returns an empty map when build spoofing isn't enabled for this
+     * process. {@link #alignProcessIdentity} still rewrites the leaf from
+     * this process's Build fields after that, including outside DroidGuard.
      */
     private static Map<Integer, byte[]> getAttestationIdOverrides() {
         Map<Integer, byte[]> overrides = new java.util.HashMap<>();
@@ -376,7 +380,54 @@ public final class CertificateHacker {
 
     private static void putIfPresent(Map<Integer, byte[]> map, int tag, String value) {
         if (value != null && !value.isEmpty()) {
-            map.put(tag, value.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            map.put(tag, value.getBytes(StandardCharsets.UTF_8));
+        }
+    }
+
+    /**
+     * ASN.1 context tags for the device identity. These are the bare tag
+     * numbers. {@code Tag.ATTESTATION_ID_BRAND} and its siblings also carry
+     * the keymint bytes type, so they are not the tag numbers in the leaf.
+     *
+     * A TEE leaf keeps the provisioned identity. That is not {@link Build#BRAND}
+     * and the rest on a custom build, and a Play Integrity profile is only
+     * written into DroidGuard's {@link Build} fields. The re-signed leaf has
+     * to name the device this process reports. An empty field is left as it
+     * was, so a missing property does not wipe a value already filled in.
+     */
+    private static void alignProcessIdentity(java.util.TreeMap<Integer, ASN1Encodable> enforced) {
+        boolean changed = putIdentity(enforced, TAG_ATTESTATION_ID_BRAND, Build.BRAND)
+                | putIdentity(enforced, TAG_ATTESTATION_ID_DEVICE, Build.DEVICE)
+                | putIdentity(enforced, TAG_ATTESTATION_ID_PRODUCT, Build.PRODUCT)
+                | putIdentity(enforced, TAG_ATTESTATION_ID_MANUFACTURER, Build.MANUFACTURER)
+                | putIdentity(enforced, TAG_ATTESTATION_ID_MODEL, Build.MODEL);
+        if (changed) {
+            Log.i(TAG, "Aligned hardware attestation identity with this process");
+        }
+    }
+
+    private static boolean putIdentity(java.util.TreeMap<Integer, ASN1Encodable> enforced, int tag,
+            String value) {
+        if (TextUtils.isEmpty(value)) {
+            return false;
+        }
+        byte[] encoded = value.getBytes(StandardCharsets.UTF_8);
+        if (Arrays.equals(encoded, identityOctet(enforced.get(tag)))) {
+            return false;
+        }
+        enforced.put(tag, new DERTaggedObject(true, tag, new DEROctetString(encoded)));
+        return true;
+    }
+
+    private static byte[] identityOctet(ASN1Encodable tagged) {
+        if (tagged == null) {
+            return null;
+        }
+        try {
+            return ASN1OctetString.getInstance(
+                    ASN1TaggedObject.getInstance(tagged).getBaseObject()).getOctets();
+        } catch (Exception e) {
+            return null;
         }
     }
 
@@ -430,12 +481,13 @@ public final class CertificateHacker {
 
         // Re-add the hardware identity tags dropped in hackCertificateChain(),
         // using the same certified profile PlayIntegritySpoofService serves
-        // to GMS/DroidGuard, so the attestation cert and the spoofed Build
-        // fields tell the same story.
+        // to GMS/DroidGuard. alignProcessIdentity() then replaces any value
+        // that is not what this process's Build fields actually return.
         for (Map.Entry<Integer, byte[]> entry : attestationIdOverrides.entrySet()) {
             ordered.put(entry.getKey(), new DERTaggedObject(true, entry.getKey(),
                 new DEROctetString(entry.getValue())));
         }
+        alignProcessIdentity(ordered);
 
         ASN1EncodableVector orderedVector = new ASN1EncodableVector();
         for (ASN1Encodable e : ordered.values()) {
