@@ -1053,32 +1053,44 @@ constructor(
         val key = "fake:$what"
         val name = "Alex"
         val build: (Long, (Long) -> Unit) -> IslandItem? = when (what) {
-            "message" -> { now, wake ->
-                if (now < start + IslandNotifications.MESSAGE_MS || key in openCards) {
-                    wake(start + IslandNotifications.PHOTO_MS)
-                    wake(start + IslandNotifications.MESSAGE_MS)
-                    IslandItem(IslandKind.MESSAGE, key, null, photo = fakePhoto(name), title = name,
-                        text = "On my way", unread = 2,
-                        photoPhase = settings.photoFirst && now < start + IslandNotifications.PHOTO_MS,
-                        photoUntil = if (settings.photoFirst) start + IslandNotifications.PHOTO_MS else 0L,
-                        messages = listOf(IslandMessage(name, "Leaving work now", wall - 60_000L),
-                            IslandMessage(name, "On my way", wall)),
-                        at = start)
-                } else {
-                    null
+            "message" -> {
+                // A reply that goes nowhere and a Mark as read, so the card shows all it can.
+                val reply = fakeReply(name)
+                val read = IslandAction("Mark as read", run = {})
+                val message: (Long, (Long) -> Unit) -> IslandItem? = { now, wake ->
+                    if (now < start + IslandNotifications.MESSAGE_MS || key in openCards) {
+                        wake(start + IslandNotifications.PHOTO_MS)
+                        wake(start + IslandNotifications.MESSAGE_MS)
+                        IslandItem(IslandKind.MESSAGE, key, null, photo = fakePhoto(name), title = name,
+                            text = "On my way", unread = 2,
+                            photoPhase = settings.photoFirst && now < start + IslandNotifications.PHOTO_MS,
+                            photoUntil = if (settings.photoFirst) start + IslandNotifications.PHOTO_MS else 0L,
+                            reply = reply, markAsRead = read,
+                            messages = listOf(IslandMessage(name, "Leaving work now", wall - 60_000L),
+                                IslandMessage(name, "On my way", wall)),
+                            at = start)
+                    } else {
+                        null
+                    }
                 }
+                message
             }
             "call", "incoming" -> fakeCall(key, name, ringing = what == "incoming", start)
-            "timer" -> { now, wake ->
-                val end = start + 299_000L
-                wake(end)
-                if (now < end) {
-                    IslandItem(IslandKind.TIMER, key, null, icon = glyph(R.drawable.rr_ql_timer),
-                        title = "Timer", chronometerBase = wall + 299_000L, countDown = true,
-                        duration = 300_000L)
-                } else {
-                    null
+            "timer" -> {
+                // A clock app's buttons, for the card.
+                val buttons = listOf(IslandAction("Pause", run = {}), IslandAction("+1 min", run = {}))
+                val timer: (Long, (Long) -> Unit) -> IslandItem? = { now, wake ->
+                    val end = start + 299_000L
+                    wake(end)
+                    if (now < end) {
+                        IslandItem(IslandKind.TIMER, key, null, icon = glyph(R.drawable.rr_ql_timer),
+                            title = "Timer", chronometerBase = wall + 299_000L, countDown = true,
+                            duration = 300_000L, actions = buttons)
+                    } else {
+                        null
+                    }
                 }
+                timer
             }
             "charging" -> transientFake(IslandKind.CHARGING, key, start, CHARGING_MS) {
                 IslandItem(IslandKind.CHARGING, key, null, icon = glyph(R.drawable.rr_nowbar_bolt),
@@ -1135,14 +1147,28 @@ constructor(
                     answer = answer, decline = hangUp, at = start)
             }
         }
+        // Buttons like a dialer's, for the card.
+        val buttons = listOf(
+            IslandAction("Mute", Icon.createWithResource(context, R.drawable.ic_mic_off), run = {}),
+            IslandAction("Speaker", Icon.createWithResource(context, R.drawable.ic_speaker_on), run = {}))
         return { now, wake ->
             val until = if (settings.photoFirst) start + IslandNotifications.PHOTO_MS else 0L
             wake(until)
             IslandItem(IslandKind.CALL, key, null, icon = glyph(R.drawable.ic_call),
                 photo = fakePhoto(name), title = name, text = "Mobile",
                 chronometerBase = wall - 134_000L, photoPhase = now < until, photoUntil = until,
-                hangUp = hangUp, at = start)
+                hangUp = hangUp, callButtons = buttons, at = start)
         }
+    }
+
+    /** A reply action that goes nowhere, with the board's quick replies. */
+    private fun fakeReply(name: String): IslandReply {
+        val input = RemoteInput.Builder(FAKE_REPLY).setLabel("Reply to $name")
+            .setChoices(arrayOf("See you soon", "Thanks!", "Drive safe")).build()
+        val intent = PendingIntent.getBroadcast(context, 0,
+            Intent(FAKE_REPLY).setPackage(context.packageName),
+            PendingIntent.FLAG_MUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        return IslandReply(intent, arrayOf(input), input, input.choices.toList())
     }
 
     private fun transientFake(kind: IslandKind, key: String, start: Long, length: Long,
@@ -1233,6 +1259,8 @@ constructor(
         private const val TORCH_SETTLE_MS = 800L
         /** A biometric unlock that waits longer than this on the lock screen isn't shown. */
         private const val UNLOCK_PENDING_MS = 10_000L
+        /** The made-up conversation's reply, sent to no one. */
+        private const val FAKE_REPLY = "com.android.systemui.rr.island.FAKE_REPLY"
 
         // The device's slider broadcast, as TriStateUiControllerImpl reads it.
         private const val EXTRA_SLIDER_POSITION_VALUE = "position_value"

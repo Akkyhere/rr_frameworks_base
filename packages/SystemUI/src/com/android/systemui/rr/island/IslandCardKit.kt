@@ -1,0 +1,479 @@
+/*
+ * SPDX-FileCopyrightText: The Resurrected Remix Project
+ * SPDX-License-Identifier: Apache-2.0
+ */
+package com.android.systemui.rr.island
+
+import android.content.Context
+import android.content.res.ColorStateList
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.ColorFilter
+import android.graphics.Outline
+import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.PixelFormat
+import android.graphics.Typeface
+import android.graphics.drawable.Drawable
+import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.RippleDrawable
+import android.text.TextPaint
+import android.text.TextUtils
+import android.util.PathParser
+import android.util.TypedValue
+import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup
+import android.view.ViewOutlineProvider
+import android.widget.Button
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.TextView
+import com.android.systemui.rr.island.render.IslandGlyphs
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.roundToInt
+
+/**
+ * A card's content, with what every card shares: the board's sizes, colours and type, and a
+ * few views drawn by hand, so a card is a handful of views rather than a layout per kind.
+ */
+abstract class IslandCard : IslandCardWindow.Content() {
+    protected lateinit var context: Context
+        private set
+
+    /** The item the views show. */
+    protected lateinit var item: IslandItem
+        private set
+
+    private var density = 1f
+
+    final override fun create(parent: ViewGroup, item: IslandItem): View {
+        context = parent.context
+        density = context.resources.displayMetrics.density
+        this.item = item
+        return build(item).also { bind(null, item) }
+    }
+
+    final override fun update(item: IslandItem) {
+        val old = this.item
+        this.item = item
+        bind(old, item)
+    }
+
+    /** Builds the views; [bind] fills them right after. */
+    protected abstract fun build(item: IslandItem): View
+
+    /** Fills the views from [item]; [old] is what they showed, null the first time. */
+    protected abstract fun bind(old: IslandItem?, item: IslandItem)
+
+    protected fun dp(v: Float): Int = (v * density).roundToInt()
+
+    /** The card's column, with the lens above its top. */
+    protected fun column(gap: Float = GAP): LinearLayout = LinearLayout(context).apply {
+        orientation = LinearLayout.VERTICAL
+        setPadding(dp(SIDE), dp(TOP), dp(SIDE), dp(BOTTOM))
+        gaps(gap)
+    }
+
+    protected fun row(gap: Float): LinearLayout = LinearLayout(context).apply {
+        gravity = Gravity.CENTER_VERTICAL
+        gaps(gap)
+    }
+
+    protected fun stack(gap: Float = 0f): LinearLayout = LinearLayout(context).apply {
+        orientation = LinearLayout.VERTICAL
+        if (gap > 0f) gaps(gap)
+    }
+
+    /** Spaces the shown children [gap] dp apart. */
+    protected fun LinearLayout.gaps(gap: Float) {
+        dividerDrawable = GradientDrawable().apply {
+            setColor(Color.TRANSPARENT)
+            setSize(dp(gap), dp(gap))
+        }
+        showDividers = LinearLayout.SHOW_DIVIDER_MIDDLE
+    }
+
+    protected fun text(sp: Float, weight: Int = 400, color: Int = TEXT, lines: Int = 1) =
+        TextView(context).apply {
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, sp)
+            typeface = Typeface.create(Typeface.DEFAULT, weight, false)
+            setTextColor(color)
+            maxLines = lines
+            ellipsize = TextUtils.TruncateAt.END
+        }
+
+    protected fun button(
+        label: CharSequence?,
+        glyph: Path? = null,
+        fill: Int = BUTTON,
+        tint: Int = TEXT,
+        showLabel: Boolean = glyph == null,
+        onClick: () -> Unit,
+    ) = CardButton(context).apply {
+        this.fill = fill
+        this.tint = tint
+        set(label, glyph, showLabel)
+        setOnClickListener { onClick() }
+    }
+
+    /** A square picture, round or with [corner] dp corners. */
+    protected fun picture(round: Boolean, corner: Float = 0f) = ImageView(context).apply {
+        scaleType = ImageView.ScaleType.CENTER_CROP
+        clipToOutline = true
+        val radius = dp(corner).toFloat()
+        outlineProvider = object : ViewOutlineProvider() {
+            override fun getOutline(view: View, outline: Outline) {
+                outline.setRoundRect(0, 0, view.width, view.height,
+                    if (round) min(view.width, view.height) / 2f else radius)
+            }
+        }
+    }
+
+    /**
+     * [item]'s picture at card size: the photo or art, then for a [person] their initials, then
+     * the app's icon, then its glyph on a tile. A hidden conversation shows only the app's icon.
+     */
+    protected fun bindPicture(view: ImageView, item: IslandItem, person: Boolean) {
+        view.imageTintList = null
+        view.background = null
+        view.setPadding(0, 0, 0, 0)
+        view.scaleType = ImageView.ScaleType.CENTER_CROP
+        val key = item.key
+        val cached = if (item.sensitive) null else window.cardImage(item) { bitmap ->
+            if (bitmap != null && this.item.key == key && !this.item.sensitive) view.setImageBitmap(bitmap)
+        }
+        val app = item.appIcon?.constantState?.newDrawable()
+        when {
+            cached != null -> view.setImageBitmap(cached)
+            item.photo != null -> view.setImageBitmap(item.photo)
+            item.art != null -> view.setImageBitmap(item.art)
+            person && !item.sensitive -> view.setImageDrawable(InitialsDrawable(item.initials, item.color,
+                if (item.kind == IslandKind.MESSAGE) CardGlyphs.message else CardGlyphs.phone))
+            app != null -> view.setImageDrawable(app)
+            item.icon != null -> {
+                view.setImageDrawable(item.icon.constantState?.newDrawable()?.mutate())
+                view.imageTintList = ColorStateList.valueOf(item.color)
+                view.scaleType = ImageView.ScaleType.CENTER_INSIDE
+                val pad = view.layoutParams?.width?.let { it / 4 } ?: dp(13f)
+                view.setPadding(pad, pad, pad, pad)
+                view.background = GradientDrawable().apply { setColor(BUTTON) }
+            }
+            else -> view.setImageDrawable(InitialsDrawable("", item.color, null))
+        }
+    }
+
+    /** Up to three of the item's own buttons, evenly; [lead] fills the first in its colour. */
+    protected fun bindActions(row: LinearLayout, old: IslandItem?, item: IslandItem, lead: Int = 0) {
+        val titles = item.actions.take(MAX_ACTIONS).map { it.title.toString() }
+        if (old != null && row.tag == titles) return
+        row.tag = titles
+        row.removeAllViews()
+        titles.forEachIndexed { i, title ->
+            val first = i == 0 && lead != 0
+            val b = button(title, fill = if (first) lead else BUTTON, tint = if (first) ink(lead) else TEXT) {
+                // The newest one: an app may swap the intent behind the same button.
+                this.item.actions.getOrNull(i)?.let(window::perform)
+            }
+            row.addView(b, LinearLayout.LayoutParams(0, -1, 1f))
+        }
+        row.visibility = if (titles.isEmpty()) View.GONE else View.VISIBLE
+    }
+
+    companion object {
+        const val SIDE = 20f
+        const val TOP = 40f
+        const val BOTTOM = 20f
+        const val GAP = 16f
+        const val MAX_ACTIONS = 3
+        const val TEXT = 0xFFF0DEE0.toInt()
+        const val MUTED = 0xFFA8969A.toInt()
+        const val SOFT = 0xFFBFAAAE.toInt()
+        const val BUTTON = 0xFF1F1A1B.toInt()
+        const val TRACK = 0xFF2A2224.toInt()
+        const val RED = 0xFFE5484D.toInt()
+        const val GREEN = 0xFF22A06B.toInt()
+        const val BLUE = 0xFF1A73E8.toInt()
+
+        /** Dark ink on a light fill, as the board's play and pause; white where white reads better. */
+        fun ink(fill: Int): Int =
+            if (Color.luminance(fill) > 0.18f) blend(fill, Color.BLACK, 0.82f) else Color.WHITE
+
+        /** [color] mixed towards [other] by [k]. */
+        fun blend(color: Int, other: Int, k: Float): Int {
+            fun mix(a: Int, b: Int) = (a + (b - a) * k).roundToInt()
+            return Color.argb(mix(Color.alpha(color), Color.alpha(other)),
+                mix(Color.red(color), Color.red(other)), mix(Color.green(color), Color.green(other)),
+                mix(Color.blue(color), Color.blue(other)))
+        }
+    }
+}
+
+/** The cards' glyphs beside the pill's, on the same 24 unit grid. */
+internal object CardGlyphs {
+    val previous: Path by lazy { parse("M18 6 9 12l9 6zM6 6v12") }
+    val next: Path by lazy { parse("M6 6l9 6-9 6zM18 6v12") }
+    val play: Path by lazy { parse("M8 5.5v13l10.5-6.5z") }
+    val pause: Path by lazy { parse("M9 6v12M15 6v12") }
+    val send: Path by lazy { parse("M4 12l16-8-6 16-2-7z") }
+    val headphones: Path by lazy {
+        parse("M4 15v-3a8 8 0 0 1 16 0v3M4.5 14h1A1.5 1.5 0 0 1 7 15.5v4A1.5 1.5 0 0 1 5.5 21h-1A1.5 " +
+            "1.5 0 0 1 3 19.5v-4A1.5 1.5 0 0 1 4.5 14zM18.5 14h1A1.5 1.5 0 0 1 21 15.5v4A1.5 1.5 0 0 1 " +
+            "19.5 21h-1A1.5 1.5 0 0 1 17 19.5v-4A1.5 1.5 0 0 1 18.5 14z")
+    }
+    val phone: Path? get() = IslandGlyphs.path(IslandGlyphs.PHONE)
+    val hangUp: Path? get() = IslandGlyphs.path(IslandGlyphs.HANG_UP)
+    val message: Path? get() = IslandGlyphs.path(IslandGlyphs.MESSAGE)
+    val torch: Path? get() = IslandGlyphs.path(IslandGlyphs.TORCH)
+
+    /** Strokes [path] [size] px wide from ([x], [y]), 2.2 units thick like the pill's. */
+    fun draw(canvas: Canvas, path: Path, x: Float, y: Float, size: Float, paint: Paint) {
+        paint.style = Paint.Style.STROKE
+        paint.strokeWidth = 2.2f
+        paint.strokeCap = Paint.Cap.ROUND
+        paint.strokeJoin = Paint.Join.ROUND
+        canvas.save()
+        canvas.translate(x, y)
+        canvas.scale(size / 24f, size / 24f)
+        canvas.drawPath(path, paint)
+        canvas.restore()
+    }
+
+    private fun parse(data: String): Path = PathParser.createPathFromPathData(data)
+}
+
+/** A card's button: a pill holding a glyph, a label or both, centred. */
+class CardButton(context: Context) : View(context) {
+    private val density = resources.displayMetrics.density
+    private val body = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val line = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val type = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+        textSize = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 14f, resources.displayMetrics)
+        typeface = Typeface.create(Typeface.DEFAULT, 700, false)
+    }
+    private val glyphSize = 20f * density
+    private val pad = 18f * density
+    private val gap = 8f * density
+    private var glyph: Path? = null
+    private var icon: Drawable? = null
+    private var label: CharSequence? = null
+    private var showLabel = true
+
+    var fill = Color.TRANSPARENT
+        set(value) {
+            if (field == value) return
+            field = value
+            invalidate()
+        }
+
+    var tint = Color.WHITE
+        set(value) {
+            if (field == value) return
+            field = value
+            icon?.setTint(value)
+            invalidate()
+        }
+
+    init {
+        isClickable = true
+        isFocusable = true
+        val mask = GradientDrawable().apply {
+            cornerRadius = 1000f
+            setColor(Color.WHITE)
+        }
+        foreground = RippleDrawable(ColorStateList.valueOf(0x33FFFFFF), null, mask)
+    }
+
+    /** What it holds; the [label] is its name for TalkBack either way. */
+    fun set(label: CharSequence?, glyph: Path?, showLabel: Boolean) {
+        this.label = label
+        this.glyph = glyph
+        this.showLabel = showLabel
+        contentDescription = label
+        requestLayout()
+        invalidate()
+    }
+
+    /** The app's own icon in place of the glyph; null brings the label back. */
+    fun setIcon(drawable: Drawable?) {
+        icon = drawable?.mutate()?.apply { setTint(tint) }
+        if (drawable == null && glyph == null) showLabel = true
+        requestLayout()
+        invalidate()
+    }
+
+    override fun setEnabled(enabled: Boolean) {
+        super.setEnabled(enabled)
+        invalidate()
+    }
+
+    private fun shownLabel() = if (showLabel) label else null
+
+    private fun glyphWidth() = if (icon != null || glyph != null) glyphSize else 0f
+
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        val l = shownLabel()
+        val g = glyphWidth()
+        val t = l?.let { type.measureText(it, 0, it.length) } ?: 0f
+        val w = g + t + (if (g > 0f && l != null) gap else 0f) + 2 * pad
+        setMeasuredDimension(resolveSize(w.roundToInt(), widthMeasureSpec),
+            resolveSize((44f * density).roundToInt(), heightMeasureSpec))
+    }
+
+    override fun onDraw(canvas: Canvas) {
+        val w = width.toFloat()
+        val h = height.toFloat()
+        val dim = if (isEnabled) 1f else 0.35f
+        if (Color.alpha(fill) > 0) {
+            body.color = fill
+            canvas.drawRoundRect(0f, 0f, w, h, h / 2f, h / 2f, body)
+        }
+        val g = glyphWidth()
+        var l = shownLabel()
+        val between = if (g > 0f && l != null) gap else 0f
+        var t = l?.let { type.measureText(it, 0, it.length) } ?: 0f
+        val room = w - 2 * min(pad, h / 2f) - g - between
+        if (l != null && t > room) {
+            l = TextUtils.ellipsize(l, type, max(0f, room), TextUtils.TruncateAt.END)
+            t = type.measureText(l, 0, l.length)
+        }
+        val rtl = layoutDirection == LAYOUT_DIRECTION_RTL
+        val start = (w - g - between - t) / 2f
+        val glyphX = if (rtl) w - start - g else start
+        val textX = if (rtl) start else start + g + between
+        val ink = scaleAlpha(tint, dim)
+        if (g > 0f) {
+            val top = (h - g) / 2f
+            val d = icon
+            if (d != null) {
+                d.setBounds(glyphX.roundToInt(), top.roundToInt(), (glyphX + g).roundToInt(),
+                    (top + g).roundToInt())
+                d.alpha = (255 * dim).roundToInt()
+                d.draw(canvas)
+            } else {
+                line.color = ink
+                CardGlyphs.draw(canvas, glyph!!, glyphX, top, g, line)
+            }
+        }
+        if (l != null) {
+            type.color = ink
+            canvas.drawText(l, 0, l.length, textX, h / 2f - (type.descent() + type.ascent()) / 2f, type)
+        }
+    }
+
+    override fun getAccessibilityClassName(): CharSequence = Button::class.java.name
+
+    private fun scaleAlpha(color: Int, k: Float) =
+        Color.argb((Color.alpha(color) * k).roundToInt(), Color.red(color), Color.green(color),
+            Color.blue(color))
+}
+
+/** Initials, else a glyph, on a dark shade of the activity colour: someone without a photo. */
+class InitialsDrawable(private val initials: String, color: Int, private val glyph: Path?) : Drawable() {
+    private val fill = Paint().apply { this.color = IslandCard.blend(color, Color.BLACK, 0.55f) }
+    private val type = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        this.color = Color.WHITE
+        typeface = Typeface.create(Typeface.DEFAULT, 700, false)
+        textAlign = Paint.Align.CENTER
+    }
+    private val line = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = Color.WHITE }
+
+    override fun draw(canvas: Canvas) {
+        val b = bounds
+        canvas.drawRect(b, fill)
+        if (initials.isNotEmpty()) {
+            type.textSize = b.height() * 0.36f
+            canvas.drawText(initials, b.exactCenterX(),
+                b.exactCenterY() - (type.descent() + type.ascent()) / 2f, type)
+        } else if (glyph != null) {
+            val s = b.height() * 0.42f
+            CardGlyphs.draw(canvas, glyph, b.exactCenterX() - s / 2f, b.exactCenterY() - s / 2f, s, line)
+        }
+    }
+
+    override fun setAlpha(alpha: Int) {
+        fill.alpha = alpha
+        type.alpha = alpha
+        line.alpha = alpha
+    }
+
+    override fun setColorFilter(colorFilter: ColorFilter?) {
+        fill.colorFilter = colorFilter
+        type.colorFilter = colorFilter
+        line.colorFilter = colorFilter
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun getOpacity() = PixelFormat.TRANSLUCENT
+}
+
+/** A thin rounded progress bar in the item's colour. */
+class CardBar(context: Context) : View(context) {
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private var value = 0f
+    private var color = Color.WHITE
+
+    fun set(value: Float, color: Int) {
+        if (this.value == value && this.color == color) return
+        this.value = value
+        this.color = color
+        invalidate()
+    }
+
+    override fun onDraw(canvas: Canvas) {
+        val r = height / 2f
+        paint.color = IslandCard.TRACK
+        canvas.drawRoundRect(0f, 0f, width.toFloat(), height.toFloat(), r, r, paint)
+        paint.color = color
+        val w = max(height.toFloat(), width * value.coerceIn(0f, 1f))
+        canvas.drawRoundRect(0f, 0f, w, height.toFloat(), r, r, paint)
+    }
+}
+
+/** Children in rows [gap] apart, wrapping: the quick replies. */
+class CardFlow(context: Context, private val gap: Int) : ViewGroup(context) {
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        val room = MeasureSpec.getSize(widthMeasureSpec) - paddingLeft - paddingRight
+        var x = 0
+        var y = 0
+        var line = 0
+        for (i in 0 until childCount) {
+            val child = getChildAt(i)
+            if (child.visibility == GONE) continue
+            measureChild(child, widthMeasureSpec, heightMeasureSpec)
+            if (x > 0 && x + child.measuredWidth > room) {
+                x = 0
+                y += line + gap
+                line = 0
+            }
+            x += child.measuredWidth + gap
+            line = max(line, child.measuredHeight)
+        }
+        setMeasuredDimension(MeasureSpec.getSize(widthMeasureSpec),
+            resolveSize(y + line + paddingTop + paddingBottom, heightMeasureSpec))
+    }
+
+    override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
+        val room = r - l - paddingLeft - paddingRight
+        val rtl = layoutDirection == LAYOUT_DIRECTION_RTL
+        var x = 0
+        var y = paddingTop
+        var line = 0
+        for (i in 0 until childCount) {
+            val child = getChildAt(i)
+            if (child.visibility == GONE) continue
+            val w = child.measuredWidth
+            val h = child.measuredHeight
+            if (x > 0 && x + w > room) {
+                x = 0
+                y += line + gap
+                line = 0
+            }
+            val left = if (rtl) r - l - paddingRight - x - w else paddingLeft + x
+            child.layout(left, y, left + w, y + h)
+            x += w + gap
+            line = max(line, h)
+        }
+    }
+}

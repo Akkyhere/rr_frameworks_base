@@ -1,0 +1,326 @@
+/*
+ * SPDX-FileCopyrightText: The Resurrected Remix Project
+ * SPDX-License-Identifier: Apache-2.0
+ */
+package com.android.systemui.rr.island
+
+import android.app.ActivityManager
+import android.content.Context
+import android.content.Intent
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.media.MediaMetadata
+import android.media.session.MediaController
+import android.media.session.PlaybackState
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
+import android.os.UserHandle
+import android.view.MotionEvent
+import android.view.View
+import android.view.accessibility.AccessibilityNodeInfo
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.SeekBar
+import android.widget.TextView
+import com.android.settingslib.media.MediaOutputConstants
+import com.android.systemui.res.R
+import kotlin.math.max
+
+/**
+ * Music: the art, title and artist with the output picker, a seek bar, then previous, play or
+ * pause and next, all through the session's own controller. The position moves once a second,
+ * and only while the card is open and the music plays.
+ */
+class MusicCard : IslandCard() {
+    private lateinit var art: ImageView
+    private lateinit var title: TextView
+    private lateinit var artist: TextView
+    private lateinit var output: CardButton
+    private lateinit var position: LinearLayout
+    private lateinit var seek: SeekLine
+    private lateinit var elapsed: TextView
+    private lateinit var remaining: TextView
+    private lateinit var previous: CardButton
+    private lateinit var play: CardButton
+    private lateinit var next: CardButton
+    private val handler = Handler(Looper.getMainLooper())
+    private var controller: MediaController? = null
+    private var playback: PlaybackState? = null
+    private var duration = 0L
+    private var closed = false
+
+    private val callback = object : MediaController.Callback() {
+        override fun onPlaybackStateChanged(state: PlaybackState?) {
+            playback = state
+            bindPlayback()
+        }
+
+        override fun onMetadataChanged(metadata: MediaMetadata?) {
+            duration = metadata?.getLong(MediaMetadata.METADATA_KEY_DURATION) ?: 0L
+            bindPlayback()
+        }
+    }
+
+    override fun build(item: IslandItem): View {
+        val column = column()
+        val top = row(12f)
+        art = picture(round = false, corner = 14f)
+        top.addView(art, LinearLayout.LayoutParams(dp(56f), dp(56f)))
+        val texts = stack()
+        title = text(17f, 700)
+        artist = text(14f, color = MUTED)
+        texts.addView(title)
+        texts.addView(artist)
+        top.addView(texts, LinearLayout.LayoutParams(0, -2, 1f))
+        output = button(context.getString(R.string.now_bar_output), CardGlyphs.headphones,
+            fill = Color.TRANSPARENT) { output() }
+        top.addView(output, LinearLayout.LayoutParams(dp(44f), dp(44f)))
+        top.setOnClickListener { window.openItem() }
+        column.addView(top)
+
+        // Time runs left to right whatever the language.
+        position = stack()
+        position.layoutDirection = View.LAYOUT_DIRECTION_LTR
+        seek = SeekLine(context, { tick() }) { fraction -> seekTo(fraction) }
+        position.addView(seek, LinearLayout.LayoutParams(-1, dp(20f)))
+        val times = LinearLayout(context)
+        elapsed = text(12.5f, color = MUTED).apply { fontFeatureSettings = "tnum" }
+        remaining = text(12.5f, color = MUTED).apply {
+            fontFeatureSettings = "tnum"
+            textAlignment = View.TEXT_ALIGNMENT_VIEW_END
+        }
+        times.addView(elapsed, LinearLayout.LayoutParams(0, -2, 1f))
+        times.addView(remaining, LinearLayout.LayoutParams(0, -2, 1f))
+        position.addView(times, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(1f) })
+        column.addView(position, LinearLayout.LayoutParams(-1, -2))
+
+        val controls = LinearLayout(context)
+        controls.gravity = android.view.Gravity.CENTER_VERTICAL
+        previous = button(context.getString(R.string.now_bar_previous), CardGlyphs.previous,
+            fill = Color.TRANSPARENT) { controller?.transportControls?.skipToPrevious() }
+        play = button(context.getString(R.string.now_bar_pause), CardGlyphs.pause) { playPause() }
+        next = button(context.getString(R.string.now_bar_next), CardGlyphs.next,
+            fill = Color.TRANSPARENT) { controller?.transportControls?.skipToNext() }
+        controls.addView(previous, LinearLayout.LayoutParams(dp(56f), dp(44f)))
+        controls.addView(View(context), LinearLayout.LayoutParams(0, 0, 1f))
+        controls.addView(play, LinearLayout.LayoutParams(dp(72f), dp(56f)))
+        controls.addView(View(context), LinearLayout.LayoutParams(0, 0, 1f))
+        controls.addView(next, LinearLayout.LayoutParams(dp(56f), dp(44f)))
+        column.addView(controls, LinearLayout.LayoutParams(-1, -2))
+        return column
+    }
+
+    override fun bind(old: IslandItem?, item: IslandItem) {
+        if (old == null || old.controller?.sessionToken != item.controller?.sessionToken) {
+            attach(item.controller)
+        }
+        title.text = item.title
+        artist.text = item.text
+        artist.visibility = if (item.text.isNullOrEmpty()) View.GONE else View.VISIBLE
+        if (old == null || old.art !== item.art || old.appIcon !== item.appIcon ||
+            old.source?.art !== item.source?.art) {
+            bindPicture(art, item, person = false)
+        }
+        play.fill = item.color
+        play.tint = ink(item.color)
+        output.tint = blend(item.color, Color.WHITE, 0.35f)
+        seek.color = item.color
+        bindPlayback()
+    }
+
+    override fun ticks(item: IslandItem) = playing(item) && duration > 0L
+
+    override fun tick() {
+        val length = duration
+        val at = position()
+        val shown = length > 0L && at >= 0L
+        position.visibility = if (shown) View.VISIBLE else View.GONE
+        if (!shown) return
+        val now = if (seek.dragging) (seek.fraction * length).toLong() else at
+        if (!seek.dragging) seek.fraction = at.toFloat() / length
+        elapsed.text = IslandItem.formatDuration(now)
+        remaining.text = "-" + IslandItem.formatDuration(length - now)
+        seek.stateDescription = context.getString(R.string.rr_island_position,
+            IslandItem.formatDuration(now), IslandItem.formatDuration(length))
+    }
+
+    override fun onClose() {
+        closed = true
+        controller?.unregisterCallback(callback)
+        controller = null
+    }
+
+    private fun attach(next: MediaController?) {
+        controller?.unregisterCallback(callback)
+        controller = next
+        playback = next?.playbackState
+        duration = next?.metadata?.getLong(MediaMetadata.METADATA_KEY_DURATION) ?: 0L
+        next?.registerCallback(callback, handler)
+    }
+
+    private fun playing(item: IslandItem): Boolean =
+        playback?.let { it.state == PlaybackState.STATE_PLAYING } ?: item.playing
+
+    /** Where the music is now, from the last state and how fast it plays; -1 when unknown. */
+    private fun position(): Long {
+        val state = playback ?: return -1L
+        if (state.position < 0L) return -1L
+        var at = state.position
+        if (state.state == PlaybackState.STATE_PLAYING) {
+            val since = SystemClock.elapsedRealtime() - state.lastPositionUpdateTime
+            at += (since * state.playbackSpeed).toLong()
+        }
+        return at.coerceIn(0L, max(duration, 0L))
+    }
+
+    private fun bindPlayback() {
+        if (closed) return
+        val playing = playing(item)
+        play.set(context.getString(if (playing) R.string.now_bar_pause else R.string.now_bar_play),
+            if (playing) CardGlyphs.pause else CardGlyphs.play, false)
+        // Apps that publish no actions still take the buttons.
+        val actions = playback?.actions?.takeIf { it != 0L } ?: ALL
+        previous.isEnabled = actions and PlaybackState.ACTION_SKIP_TO_PREVIOUS != 0L
+        next.isEnabled = actions and PlaybackState.ACTION_SKIP_TO_NEXT != 0L
+        seek.seekable = actions and PlaybackState.ACTION_SEEK_TO != 0L
+        tick()
+        window.updateTicking()
+    }
+
+    private fun playPause() {
+        val controls = controller?.transportControls ?: return
+        if (playing(item)) controls.pause() else controls.play()
+    }
+
+    private fun seekTo(fraction: Float) {
+        if (duration <= 0L) return
+        controller?.transportControls?.seekTo((fraction * duration).toLong())
+    }
+
+    /** The output picker for this app's session, else the app. */
+    private fun output() {
+        val pkg = item.packageName ?: controller?.packageName
+        if (pkg == null) {
+            window.openItem()
+            return
+        }
+        val intent = Intent(MediaOutputConstants.ACTION_LAUNCH_MEDIA_OUTPUT_DIALOG)
+            .setPackage(context.packageName)
+            .putExtra(MediaOutputConstants.EXTRA_PACKAGE_NAME, pkg)
+            .putExtra(MediaOutputConstants.EXTRA_USER_HANDLE, UserHandle.of(ActivityManager.getCurrentUser()))
+        controller?.sessionToken?.let { intent.putExtra(MediaOutputConstants.KEY_MEDIA_SESSION_TOKEN, it) }
+        window.dismissNow()
+        context.sendBroadcast(intent)
+    }
+
+    private companion object {
+        const val ALL = PlaybackState.ACTION_SKIP_TO_PREVIOUS or PlaybackState.ACTION_SKIP_TO_NEXT or
+            PlaybackState.ACTION_SEEK_TO
+    }
+}
+
+/** The seek bar: a 6 dp track in the art's colour and a white thumb to drag. */
+class SeekLine(
+    context: Context,
+    private val onDrag: () -> Unit,
+    private val onSeek: (Float) -> Unit,
+) : View(context) {
+    private val density = resources.displayMetrics.density
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val thumb = 7f * density
+    private val half = 3f * density
+
+    var fraction = 0f
+        set(value) {
+            val v = value.coerceIn(0f, 1f)
+            if (field == v) return
+            field = v
+            invalidate()
+        }
+
+    var color = Color.WHITE
+        set(value) {
+            if (field == value) return
+            field = value
+            invalidate()
+        }
+
+    var seekable = true
+        set(value) {
+            if (field == value) return
+            field = value
+            invalidate()
+        }
+
+    var dragging = false
+        private set
+
+    override fun onDraw(canvas: Canvas) {
+        val cy = height / 2f
+        val left = thumb
+        val right = width - thumb
+        val x = left + (right - left) * fraction
+        paint.color = IslandCard.TRACK
+        canvas.drawRoundRect(left, cy - half, right, cy + half, half, half, paint)
+        paint.color = color
+        canvas.drawRoundRect(left, cy - half, max(x, left + 2 * half), cy + half, half, half, paint)
+        if (seekable) {
+            paint.color = Color.WHITE
+            canvas.drawCircle(x, cy, thumb, paint)
+        }
+    }
+
+    override fun onTouchEvent(e: MotionEvent): Boolean {
+        if (!seekable) return false
+        when (e.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                // The card folds on an upward drag; this one is ours.
+                parent?.requestDisallowInterceptTouchEvent(true)
+                dragging = true
+                fraction = at(e.x)
+                onDrag()
+            }
+            MotionEvent.ACTION_MOVE -> {
+                fraction = at(e.x)
+                onDrag()
+            }
+            MotionEvent.ACTION_UP -> {
+                fraction = at(e.x)
+                dragging = false
+                onSeek(fraction)
+            }
+            MotionEvent.ACTION_CANCEL -> {
+                dragging = false
+                onDrag()
+            }
+        }
+        return true
+    }
+
+    private fun at(x: Float) = ((x - thumb) / (width - 2 * thumb)).coerceIn(0f, 1f)
+
+    override fun onInitializeAccessibilityNodeInfo(info: AccessibilityNodeInfo) {
+        super.onInitializeAccessibilityNodeInfo(info)
+        info.className = SeekBar::class.java.name
+        if (seekable) {
+            info.addAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_FORWARD)
+            info.addAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_BACKWARD)
+        }
+    }
+
+    override fun performAccessibilityAction(action: Int, arguments: Bundle?): Boolean {
+        when (action) {
+            AccessibilityNodeInfo.ACTION_SCROLL_FORWARD -> onSeek((fraction + STEP).coerceAtMost(1f))
+            AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD -> onSeek((fraction - STEP).coerceAtLeast(0f))
+            else -> return super.performAccessibilityAction(action, arguments)
+        }
+        return true
+    }
+
+    private companion object {
+        const val STEP = 0.05f
+    }
+}

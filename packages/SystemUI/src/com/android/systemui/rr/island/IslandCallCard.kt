@@ -1,0 +1,148 @@
+/*
+ * SPDX-FileCopyrightText: The Resurrected Remix Project
+ * SPDX-License-Identifier: Apache-2.0
+ */
+package com.android.systemui.rr.island
+
+import android.content.Context
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.drawable.Icon
+import android.os.Handler
+import android.os.Looper
+import android.view.View
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.TextView
+
+/**
+ * A call: the photo or initials, the name and how long it has run, then the call's own buttons
+ * (mute, speaker) and hang up. While it rings, Decline and Answer instead; answered from here,
+ * the same card becomes the ongoing call's.
+ */
+class CallCard : IslandCard() {
+    private lateinit var photo: ImageView
+    private lateinit var name: TextView
+    private lateinit var line: TextView
+    private lateinit var wave: View
+    private lateinit var buttons: LinearLayout
+    private val handler = Handler(Looper.getMainLooper())
+    private var shown: List<Any?>? = null
+
+    override fun build(item: IslandItem): View {
+        val column = column()
+        val top = row(12f)
+        photo = picture(round = true)
+        top.addView(photo, LinearLayout.LayoutParams(dp(56f), dp(56f)))
+        val texts = stack()
+        name = text(17f, 700)
+        line = text(14f).apply { fontFeatureSettings = "tnum" }
+        texts.addView(name)
+        texts.addView(line)
+        top.addView(texts, LinearLayout.LayoutParams(0, -2, 1f))
+        top.setOnClickListener { window.openItem() }
+        column.addView(top)
+        wave = Wave(context)
+        column.addView(wave, LinearLayout.LayoutParams(dp(39f), dp(22f)))
+        buttons = row(10f)
+        column.addView(buttons, LinearLayout.LayoutParams(-1, -2))
+        return column
+    }
+
+    override fun bind(old: IslandItem?, item: IslandItem) {
+        name.text = item.title
+        if (old == null || old.photo !== item.photo || old.title != item.title ||
+            old.sensitive != item.sensitive) {
+            bindPicture(photo, item, person = true)
+        }
+        val ringing = item.kind == IslandKind.INCOMING_CALL
+        line.setTextColor(if (ringing) MUTED else ON_CALL)
+        wave.visibility = if (ringing) View.GONE else View.VISIBLE
+        tick()
+        // Rebuilt only when the buttons change, not each time the call's notification does.
+        val sig = listOf(item.kind, item.answer?.title?.toString(), item.decline?.title?.toString(),
+            item.hangUp?.title?.toString()) + item.callButtons.map { it.title.toString() }
+        if (sig != shown) {
+            shown = sig
+            bindButtons(item)
+        }
+    }
+
+    override fun tick() {
+        val item = item
+        val ringing = item.kind == IslandKind.INCOMING_CALL
+        val what = item.text?.takeIf { it.isNotEmpty() } ?: context.getString(
+            if (ringing) com.android.internal.R.string.call_notification_incoming_text
+            else com.android.internal.R.string.call_notification_ongoing_text)
+        val clock = item.chronometer().takeIf { it >= 0L }?.let { IslandItem.formatDuration(it) }
+        line.text = listOfNotNull(what, clock).joinToString(" · ")
+    }
+
+    private fun bindButtons(item: IslandItem) {
+        buttons.removeAllViews()
+        if (item.kind == IslandKind.INCOMING_CALL) {
+            item.decline?.let {
+                add(button(it.title, CardGlyphs.hangUp, RED, Color.WHITE, showLabel = true) {
+                    this.item.decline?.let(window::perform)
+                }, PILL, 1f)
+            }
+            item.answer?.let {
+                add(button(it.title, CardGlyphs.phone, GREEN, Color.WHITE, showLabel = true) {
+                    this.item.answer?.let(window::perform)
+                }, PILL, 1f)
+            }
+        } else {
+            val own = item.callButtons.take(2)
+            own.forEachIndexed { i, action ->
+                // Blank for the moment its icon takes to load, rather than a label swapped out.
+                val b = button(action.title, showLabel = action.icon == null) {
+                    this.item.callButtons.getOrNull(i)?.let(window::perform)
+                }
+                action.icon?.let { loadIcon(b, it) }
+                add(b, BUTTON_HEIGHT, 1f)
+            }
+            item.hangUp?.let {
+                add(button(it.title, CardGlyphs.hangUp, RED, Color.WHITE, showLabel = own.isEmpty()) {
+                    this.item.hangUp?.let(window::perform)
+                }, BUTTON_HEIGHT, if (own.isEmpty()) 1f else 1.3f)
+            }
+        }
+        buttons.visibility = if (buttons.childCount == 0) View.GONE else View.VISIBLE
+    }
+
+    private fun add(view: View, height: Float, weight: Float) {
+        buttons.addView(view, LinearLayout.LayoutParams(0, dp(height), weight))
+    }
+
+    /** The app's own icon for its button, loaded off the main thread; its label if none. */
+    private fun loadIcon(button: CardButton, icon: Icon) {
+        icon.loadDrawableAsync(context, Icon.OnDrawableLoadedListener { button.setIcon(it) }, handler)
+    }
+
+    /** The call's voice bars, drawn once: a still sign the line is open, not a level meter. */
+    private class Wave(context: Context) : View(context) {
+        private val density = resources.displayMetrics.density
+        private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = IslandKind.CALL.color }
+
+        override fun onDraw(canvas: Canvas) {
+            val bar = 3f * density
+            val cy = height / 2f
+            BARS.forEachIndexed { i, h ->
+                val x = i * 2 * bar
+                val half = h * density / 2f
+                canvas.drawRoundRect(x, cy - half, x + bar, cy + half, bar / 2f, bar / 2f, paint)
+            }
+        }
+
+        private companion object {
+            val BARS = floatArrayOf(8f, 16f, 11f, 20f, 9f, 14f, 6f)
+        }
+    }
+
+    private companion object {
+        const val ON_CALL = 0xFF6EE7B7.toInt()
+        const val PILL = 52f
+        const val BUTTON_HEIGHT = 44f
+    }
+}
