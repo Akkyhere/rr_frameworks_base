@@ -221,7 +221,7 @@ class IslandView @JvmOverloads constructor(
         if (p != null && p.key == aside && old.primary?.key != p.key && !landscape &&
             (settings.motion == IslandSettings.MOTION_FLY_IN || settings.motion == IslandSettings.MOTION_LIFT) &&
             SystemClock.elapsedRealtime() - (repository?.recentsEndedAt ?: 0L) < LAND_MS) {
-            scene.land(SystemClock.uptimeMillis())
+            scene.land(SystemClock.uptimeMillis(), lift = settings.motion == IslandSettings.MOTION_LIFT)
         }
         update()
         a11y.invalidateRoot()

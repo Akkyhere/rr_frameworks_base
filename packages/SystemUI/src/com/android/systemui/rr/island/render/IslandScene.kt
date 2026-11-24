@@ -60,6 +60,10 @@ class IslandScene(context: Context, private val invalidate: () -> Unit) {
     private var targetBubble: IslandFace? = null
     private var targetMore = false
     private var landUntil = 0L
+    private var landLift = false
+    /** How the pill is landing: one of the LAND_ constants, since [landAt]. */
+    private var landing = LAND_NONE
+    private var landAt = 0L
 
     // The pill
     private var phase = HIDDEN
@@ -152,10 +156,12 @@ class IslandScene(context: Context, private val invalidate: () -> Unit) {
 
     /**
      * If the pill shows within the next moment, it is there at full size at once: an app's
-     * window just flew into its place.
+     * window just flew into its place. It lands with a bulge, or with [lift] a squash and stretch.
      */
-    fun land(now: Long) {
-        if (phase != SHOWN) landUntil = now + LAND_WINDOW_MS
+    fun land(now: Long, lift: Boolean = false) {
+        if (phase == SHOWN) return
+        landUntil = now + LAND_WINDOW_MS
+        landLift = lift
     }
 
     /** Follows a sideways swipe; [dx] from where it began. */
@@ -240,6 +246,7 @@ class IslandScene(context: Context, private val invalidate: () -> Unit) {
         val d = r.dotSize / 2f
         pill.set(lerp(lensX - d, full.left, p), lerp(cy - d, full.top, p),
             lerp(lensX + d, full.right, p), lerp(cy + d, full.bottom, p))
+        landPill(now)
         layoutBubble(now, cy)
 
         c.save()
@@ -257,6 +264,24 @@ class IslandScene(context: Context, private val invalidate: () -> Unit) {
         }
         c.restore()
         return nextFrame(now)
+    }
+
+    /** A landed pill bulges (Fly-in) or squashes and stretches (Lift) for a moment, as on the Motion board. */
+    private fun landPill(now: Long) {
+        if (landing == LAND_NONE) return
+        val t = (now - landAt).toFloat()
+        val lift = landing == LAND_LIFT
+        if (t >= (if (lift) LIFT_T else FLY_T).last()) {
+            landing = LAND_NONE
+            return
+        }
+        val sx = if (lift) keyframe(t, LIFT_T, LIFT_X) else keyframe(t, FLY_T, FLY_S)
+        val sy = if (lift) keyframe(t, LIFT_T, LIFT_Y) else sx
+        val cx = pill.centerX()
+        val cy = pill.centerY()
+        val hw = pill.width() / 2f * sx
+        val hh = pill.height() / 2f * sy
+        pill.set(cx - hw, cy - hh, cx + hw, cy + hh)
     }
 
     private fun drawPill(c: Canvas, now: Long, cy: Float, p: Float) {
@@ -410,12 +435,18 @@ class IslandScene(context: Context, private val invalidate: () -> Unit) {
         if (now < landUntil) {
             appear.snap(1f)
             inAt = now
+            startLanding(now)
         } else {
             appear.snap(0f)
             appear.animateTo(1f, now)
             inAt = now + ENTER_DELAY
         }
         landUntil = 0L
+    }
+
+    private fun startLanding(now: Long) {
+        landing = if (landLift) LAND_LIFT else LAND_FLY
+        landAt = now
     }
 
     private fun exit(now: Long) {
@@ -467,7 +498,12 @@ class IslandScene(context: Context, private val invalidate: () -> Unit) {
         last = want
         if (fresh) faceAt = now
         startRing(want, now, fresh)
-        if (now < landUntil) appear.snap(1f) else appear.animateTo(1f, now)
+        if (now < landUntil) {
+            appear.snap(1f)
+            startLanding(now)
+        } else {
+            appear.animateTo(1f, now)
+        }
         landUntil = 0L
         val o = old
         if (o != null && o.key == want.key) {
@@ -661,7 +697,8 @@ class IslandScene(context: Context, private val invalidate: () -> Unit) {
             (ringTo >= 0f && ringAt != 0L && now - ringAt < RING_MS) ||
             (f != null && f.lead == IslandFace.LEAD_LOCK && now - faceAt < IslandRenderer.UNLOCK_MS) ||
             (f != null && f.flash != 0 && now < f.flashEnd) ||
-            (squishAt != NEVER && now - squishAt < SQUISH_MS) || now - moonAt < FADE_IN
+            (squishAt != NEVER && now - squishAt < SQUISH_MS) || now - moonAt < FADE_IN ||
+            landing != LAND_NONE
         if (moving) return 0L
         val bars = f != null && f.trail == IslandFace.TRAIL_BARS && f.playing &&
             !renderer.calmBars && barsAllowed && !launching &&
@@ -700,6 +737,28 @@ class IslandScene(context: Context, private val invalidate: () -> Unit) {
         private const val SQUISH_MS = 320L
         private const val FLASH_MS = 1200L
         private const val LAND_WINDOW_MS = 300L
+
+        private const val LAND_NONE = 0
+        private const val LAND_FLY = 1
+        private const val LAND_LIFT = 2
+        // The Motion board's landings, in ms: Fly-in bulges 7%, Lift squashes to 1.12 x 0.92
+        // and stretches back past 1.
+        private val FLY_T = floatArrayOf(0f, 77f, 217f)
+        private val FLY_S = floatArrayOf(1f, 1.07f, 1f)
+        private val LIFT_T = floatArrayOf(0f, 63f, 147f, 252f)
+        private val LIFT_X = floatArrayOf(1f, 1.12f, 0.97f, 1f)
+        private val LIFT_Y = floatArrayOf(1f, 0.92f, 1.03f, 1f)
+
+        /** [values] at [t] between [times], eased in and out between each pair. */
+        private fun keyframe(t: Float, times: FloatArray, values: FloatArray): Float {
+            for (i in 1 until times.size) {
+                if (t <= times[i]) {
+                    val k = ((t - times[i - 1]) / (times[i] - times[i - 1])).coerceIn(0f, 1f)
+                    return values[i - 1] + (values[i] - values[i - 1]) * k * k * (3f - 2f * k)
+                }
+            }
+            return values.last()
+        }
 
         private fun lerp(a: Float, b: Float, t: Float) = a + (b - a) * t
     }
