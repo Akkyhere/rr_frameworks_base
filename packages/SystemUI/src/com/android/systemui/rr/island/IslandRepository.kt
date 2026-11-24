@@ -1,0 +1,1149 @@
+/*
+ * SPDX-FileCopyrightText: The Resurrected Remix Project
+ * SPDX-License-Identifier: Apache-2.0
+ */
+package com.android.systemui.rr.island
+
+import android.app.ActivityOptions
+import android.app.PendingIntent
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.content.pm.LauncherApps
+import android.content.pm.PackageManager
+import android.database.ContentObserver
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.Rect
+import android.graphics.drawable.Drawable
+import android.graphics.drawable.Icon
+import android.hardware.biometrics.BiometricSourceType
+import android.hardware.camera2.CameraCharacteristics
+import android.hardware.camera2.CameraManager
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
+import android.os.UserHandle
+import android.provider.Settings
+import android.util.Log
+import com.android.keyguard.KeyguardUpdateMonitor
+import com.android.keyguard.KeyguardUpdateMonitorCallback
+import com.android.systemui.CoreStartable
+import com.android.systemui.animation.ActivityTransitionAnimator
+import com.android.systemui.dagger.SysUISingleton
+import com.android.systemui.dagger.qualifiers.Background
+import com.android.systemui.keyguard.WakefulnessLifecycle
+import com.android.systemui.plugins.ActivityStarter
+import com.android.systemui.res.R
+import com.android.systemui.rr.nowbar.NowBarAction
+import com.android.systemui.rr.nowbar.NowBarItem
+import com.android.systemui.rr.nowbar.NowBarRepository
+import com.android.systemui.rr.nowbar.NowBarScore
+import com.android.systemui.rr.nowbar.NowBarType
+import com.android.systemui.shared.system.ActivityManagerWrapper
+import com.android.systemui.shared.system.TaskStackChangeListener
+import com.android.systemui.shared.system.TaskStackChangeListeners
+import com.android.systemui.statusbar.commandline.Command
+import com.android.systemui.statusbar.commandline.CommandRegistry
+import com.android.systemui.statusbar.notification.collection.NotifPipeline
+import com.android.systemui.statusbar.policy.BatteryController
+import com.android.systemui.statusbar.policy.FlashlightController
+import com.android.systemui.statusbar.policy.KeyguardStateController
+import com.android.systemui.statusbar.policy.SensitiveNotificationProtectionController
+import java.io.PrintWriter
+import java.text.NumberFormat
+import java.util.WeakHashMap
+import java.util.concurrent.Executor
+import javax.inject.Inject
+
+/**
+ * RR Island's brain. Merges the Now Bar's feed with calls and downloads from the notification
+ * pipeline, biometric unlocks, the alert slider and the torch's strength; ranks them,
+ * pairs the first two for the pill and the bubble, and publishes an [IslandState] whenever that
+ * changes. Main thread throughout, unless a method says otherwise.
+ */
+@SysUISingleton
+class IslandRepository
+@Inject
+constructor(
+    private val context: Context,
+    private val nowBar: NowBarRepository,
+    notifPipeline: NotifPipeline,
+    protection: SensitiveNotificationProtectionController,
+    private val keyguardUpdateMonitor: KeyguardUpdateMonitor,
+    private val keyguardStateController: KeyguardStateController,
+    private val batteryController: BatteryController,
+    private val flashlightController: FlashlightController,
+    private val cameraManager: CameraManager,
+    launcherApps: LauncherApps,
+    private val taskStackChangeListeners: TaskStackChangeListeners,
+    private val activityManagerWrapper: ActivityManagerWrapper,
+    private val wakefulnessLifecycle: WakefulnessLifecycle,
+    private val commandRegistry: CommandRegistry,
+    private val activityStarter: ActivityStarter,
+    @Background private val bgExecutor: Executor,
+) : CoreStartable {
+
+    fun interface Listener {
+        fun onIslandChanged(state: IslandState)
+
+        /** A call just began ringing while the island can show: its card may open by itself. */
+        fun onRinging(item: IslandItem) {}
+    }
+
+    private class Slider(val mode: Int, val icon: Drawable?, val label: CharSequence, val at: Long)
+
+    private class Fake(val build: (now: Long, wake: (Long) -> Unit) -> IslandItem?)
+
+    private val handler = Handler(Looper.getMainLooper())
+
+    val settings = IslandSettings(context)
+
+    /** What the island shows now. */
+    var state = IslandState.EMPTY
+        private set
+
+    /**
+     * Set by the island's view: true while it can be seen (unlocked, status bar showing, shade
+     * closed, not hidden for landscape or fullscreen).
+     */
+    var canShowNow = false
+        set(value) {
+            if (field == value) return
+            field = value
+            recompute()
+        }
+
+    /** The one 1 Hz tick for chronometers; it stops while the screen is off. */
+    val tick = IslandTicker(handler)
+
+    /** The app in front, which the island steps aside for. */
+    internal var topPackage: String? = null
+        private set
+
+    /** Keys whose card is open: they stay while it shows. */
+    internal val openCards = HashSet<String>()
+
+    internal val onImage: (Bitmap?) -> Unit = { recompute() }
+
+    private val photos = IslandPhotos(context, launcherApps, bgExecutor, handler)
+    private val notifications = IslandNotifications(context, this, notifPipeline, protection,
+        photos, bgExecutor, handler)
+    private val listeners = ArrayList<Listener>()
+    private val recomputeNow = Runnable { recompute() }
+    private var feed: List<NowBarItem> = emptyList()
+    private var previous = HashMap<String, IslandItem>()
+    private val tucked = HashMap<String, Any>()
+    private var swapped: Pair<String, String>? = null
+    private val fakes = LinkedHashMap<String, Fake>()
+    private val timerLengths = HashMap<String, Long>()
+    private val arts = HashMap<String, Pair<Bitmap, Bitmap>>()
+    private val owned = WeakHashMap<Drawable, Drawable>()
+    private val glyphs = HashMap<Int, Drawable?>()
+    private val appIcons = object : LinkedHashMap<String, Drawable?>(16, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Drawable?>) =
+            size > APP_ICONS
+    }
+    private val iconsLoading = HashSet<String>()
+    private var listening = false
+    private var owner = ""
+    private var bounds = ""
+
+    private var plugged: Boolean? = null
+    private var plugAt = 0L
+    private var unlockPendingAt = 0L
+    private var unlockAt = 0L
+    private var slider: Slider? = null
+    private var torchOnAt = 0L
+    private var torchIgnored = false
+    private var torchId: String? = null
+    private var torchLevel = 0
+    private var torchMax = 0
+    private var topPending = false
+    private var topDirty = false
+    private var computing = false
+    private var fakeBitmap: Bitmap? = null
+
+    private val sliderAction = context.getString(R.string.config_alertSliderIntent)
+
+    private val feedListener = NowBarRepository.IslandListener { items ->
+        feed = items
+        val torchOn = items.any { it.type == NowBarType.FLASHLIGHT }
+        if (torchOn && torchOnAt == 0L) {
+            torchOnAt = SystemClock.elapsedRealtime()
+            // Flash alerts blink the torch while a call rings.
+            torchIgnored = notifications.ringing()
+        } else if (!torchOn) {
+            torchOnAt = 0L
+            torchIgnored = false
+        }
+        recompute()
+    }
+
+    private val batteryCallback = object : BatteryController.BatteryStateChangeCallback {
+        override fun onBatteryLevelChanged(level: Int, pluggedIn: Boolean, charging: Boolean) {
+            val was = plugged
+            plugged = pluggedIn
+            // The first report is how it was, not a plug-in.
+            if (was == false && pluggedIn) {
+                plugAt = SystemClock.elapsedRealtime()
+                recompute()
+            }
+        }
+    }
+
+    private val updateCallback = object : KeyguardUpdateMonitorCallback() {
+        override fun onBiometricAuthenticated(
+            userId: Int,
+            biometricSourceType: BiometricSourceType,
+            isStrongBiometric: Boolean,
+        ) {
+            if (keyguardStateController.isShowing) unlockPendingAt = SystemClock.elapsedRealtime()
+        }
+
+        override fun onStartedGoingToSleep(why: Int) {
+            unlockPendingAt = 0L
+        }
+
+        override fun onUserSwitchComplete(userId: Int) = applySettings()
+    }
+
+    // The lock opens in the island once the keyguard is gone, so all of it is seen.
+    private val keyguardCallback = object : KeyguardStateController.Callback {
+        override fun onKeyguardShowingChanged() {
+            if (keyguardStateController.isShowing) return
+            val pending = unlockPendingAt
+            unlockPendingAt = 0L
+            val now = SystemClock.elapsedRealtime()
+            if (pending > 0L && now - pending < UNLOCK_PENDING_MS) {
+                unlockAt = now
+                recompute()
+            }
+        }
+    }
+
+    private val wakefulnessObserver = object : WakefulnessLifecycle.Observer {
+        override fun onStartedWakingUp() {
+            tick.interactive = true
+        }
+
+        override fun onFinishedGoingToSleep() {
+            tick.interactive = false
+        }
+    }
+
+    private val taskListener = object : TaskStackChangeListener {
+        override fun onTaskStackChanged() = readTopTask()
+    }
+
+    private val torchCallback = object : CameraManager.TorchCallback() {
+        // Called on the background executor.
+        override fun onTorchModeChanged(cameraId: String, enabled: Boolean) {
+            val max = if (enabled) maxTorchLevel(cameraId) else 0
+            val level = if (max > 1) torchLevelOf(cameraId) else 0
+            handler.post {
+                if (!listening) return@post
+                if (enabled) {
+                    torchId = cameraId
+                    torchMax = max
+                    torchLevel = level
+                } else if (cameraId == torchId) {
+                    torchLevel = 0
+                }
+                recompute()
+            }
+        }
+
+        override fun onTorchStrengthLevelChanged(cameraId: String, newStrengthLevel: Int) {
+            handler.post {
+                if (!listening || cameraId != torchId || newStrengthLevel == torchLevel) return@post
+                torchLevel = newStrengthLevel
+                recompute()
+            }
+        }
+    }
+
+    private val sliderReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            slider = sliderOf(intent) ?: return
+            recompute()
+        }
+    }
+
+    override fun start() {
+        instance = this
+        commandRegistry.registerCommand("island") { IslandCommand() }
+        val observer = object : ContentObserver(handler) {
+            override fun onChange(selfChange: Boolean) = applySettings()
+        }
+        for (key in IslandSettings.KEYS) {
+            context.contentResolver.registerContentObserver(
+                Settings.System.getUriFor(key), false, observer, UserHandle.USER_ALL)
+        }
+        notifications.start()
+        nowBar.addIslandListener(feedListener)
+        batteryController.addCallback(batteryCallback)
+        keyguardUpdateMonitor.registerCallback(updateCallback)
+        keyguardStateController.addCallback(keyguardCallback)
+        wakefulnessLifecycle.addObserver(wakefulnessObserver)
+        tick.interactive = wakefulnessLifecycle.wakefulness != WakefulnessLifecycle.WAKEFULNESS_ASLEEP
+        // A System UI that died with the island up left Launcher3 a stale owner.
+        bgExecutor.execute { writeOwner("", "") }
+        listen(settings.enabled)
+        if (settings.enabled) notifications.rescan()
+        recompute()
+    }
+
+    private fun applySettings() {
+        val wasOn = settings.enabled
+        settings.read()
+        listen(settings.enabled)
+        if (settings.enabled && !wasOn) notifications.rescan()
+        if (!settings.enabled && wasOn) {
+            notifications.clear()
+            photos.clear()
+            tucked.clear()
+            fakes.clear()
+            swapped = null
+            setOwner(null, null)
+        }
+        recompute()
+    }
+
+    /** The task, torch and slider listeners run only while the island is on. */
+    private fun listen(on: Boolean) {
+        if (on == listening) return
+        listening = on
+        if (on) {
+            taskStackChangeListeners.registerTaskStackListener(taskListener)
+            readTopTask()
+            // Connecting to the camera service can block while it starts.
+            bgExecutor.execute { cameraManager.registerTorchCallback(bgExecutor, torchCallback) }
+            if (sliderAction.isNotEmpty()) {
+                context.registerReceiver(sliderReceiver, IntentFilter(sliderAction), null, handler,
+                    Context.RECEIVER_NOT_EXPORTED)
+            }
+        } else {
+            taskStackChangeListeners.unregisterTaskStackListener(taskListener)
+            bgExecutor.execute { cameraManager.unregisterTorchCallback(torchCallback) }
+            if (sliderAction.isNotEmpty()) context.unregisterReceiver(sliderReceiver)
+            topPackage = null
+            torchId = null
+        }
+    }
+
+    // Listeners
+
+    /** [state] now, then each change, on the main thread. */
+    fun addListener(listener: Listener) {
+        listeners += listener
+        listener.onIslandChanged(state)
+    }
+
+    fun removeListener(listener: Listener) {
+        listeners -= listener
+    }
+
+    // Gestures and cards
+
+    /** Hides [key] until what it shows changes, or it ends. */
+    fun tuck(key: String) {
+        val item = state.items.firstOrNull { it.key == key } ?: return
+        tucked[key] = tuckSig(item)
+        recompute()
+    }
+
+    /** The bubble's item takes the pill and the pill's the bubble, until the pair changes. */
+    fun swap() {
+        val primary = state.primary ?: return
+        val secondary = state.secondary ?: return
+        swapped = secondary.key to primary.key
+        recompute()
+    }
+
+    /** [key]'s card opened: it stays while the card shows. */
+    fun openedCard(key: String) {
+        openCards += key
+        recompute()
+    }
+
+    fun closedCard(key: String) {
+        if (openCards.remove(key)) recompute()
+    }
+
+    /** The caller's photo, or album art, at [IslandPhotos.CARD] px; null and [onLoaded] later. */
+    fun cardImage(item: IslandItem, onLoaded: (Bitmap?) -> Unit): Bitmap? {
+        if (item.kind == IslandKind.MUSIC || item.kind == IslandKind.NAVIGATION) {
+            val raw = item.source?.art ?: return null
+            return photos.get("card:${item.key}:${System.identityHashCode(raw)}", IslandPhotos.CARD,
+                { photos.scaled(raw, IslandPhotos.CARD) }, onLoaded)
+        }
+        return notifications.cardPhoto(item.key, onLoaded)
+    }
+
+    /**
+     * The package behind the pill and its bounds in portrait screen pixels, for Launcher3; null
+     * when the island shows nothing. Written off the main thread, only when it changes.
+     */
+    fun setOwner(packageName: String?, rect: Rect?) {
+        val o = packageName ?: ""
+        val b = if (packageName != null && rect != null) {
+            "${rect.left},${rect.top},${rect.right},${rect.bottom}"
+        } else {
+            ""
+        }
+        if (o == owner && b == bounds) return
+        owner = o
+        bounds = b
+        bgExecutor.execute { writeOwner(o, b) }
+    }
+
+    // Background thread: bounds first, so Launcher3 finds them with the owner.
+    private fun writeOwner(o: String, b: String) {
+        val resolver = context.contentResolver
+        if (Settings.System.getStringForUser(resolver, IslandSettings.KEY_BOUNDS,
+                UserHandle.USER_CURRENT).orEmpty() != b) {
+            Settings.System.putStringForUser(resolver, IslandSettings.KEY_BOUNDS, b,
+                UserHandle.USER_CURRENT)
+        }
+        if (Settings.System.getStringForUser(resolver, IslandSettings.KEY_OWNER,
+                UserHandle.USER_CURRENT).orEmpty() != o) {
+            Settings.System.putStringForUser(resolver, IslandSettings.KEY_OWNER, o,
+                UserHandle.USER_CURRENT)
+        }
+    }
+
+    // Actions
+
+    /** Opens [item]'s app, growing out of the pill when [controller] says so. */
+    fun open(item: IslandItem, controller: ActivityTransitionAnimator.Controller? = null) {
+        val intent = item.contentIntent
+        if (intent != null) {
+            activityStarter.postStartActivityDismissingKeyguard(intent, controller)
+            return
+        }
+        val launch = item.packageName?.let { context.packageManager.getLaunchIntentForPackage(it) }
+            ?: return
+        activityStarter.postStartActivityDismissingKeyguard(
+            launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), 0, controller)
+    }
+
+    /** Runs a button: its own code, an activity through the keyguard, or a broadcast. */
+    fun perform(action: IslandAction) {
+        action.run?.let {
+            it()
+            return
+        }
+        val intent = action.intent ?: return
+        if (intent.isActivity) {
+            activityStarter.postStartActivityDismissingKeyguard(intent)
+        } else {
+            send(intent, null)
+        }
+    }
+
+    fun answer(item: IslandItem) {
+        item.answer?.let(::perform)
+    }
+
+    fun decline(item: IslandItem) {
+        item.decline?.let(::perform)
+    }
+
+    fun hangUp(item: IslandItem) {
+        item.hangUp?.let(::perform)
+    }
+
+    fun torchOn() = flashlightController.setFlashlight(true)
+
+    fun torchOff() = flashlightController.setFlashlight(false)
+
+    /** Sets the torch's strength, 1 to [IslandItem.torchMax]; the torch turns on at it. */
+    fun setTorchLevel(level: Int) {
+        val id = torchId ?: return
+        val max = torchMax
+        if (max <= 1) return
+        val value = level.coerceIn(1, max)
+        if (value != torchLevel) {
+            torchLevel = value
+            recompute()
+        }
+        bgExecutor.execute {
+            try {
+                cameraManager.turnOnTorchWithStrengthLevel(id, value)
+            } catch (e: Exception) {
+                Log.w(TAG, "Torch strength not set", e)
+            }
+        }
+    }
+
+    private fun send(intent: PendingIntent, fillIn: Intent?): Boolean {
+        val options = ActivityOptions.makeBasic()
+        options.setPendingIntentBackgroundActivityStartMode(
+            ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED)
+        return try {
+            intent.send(context, 0, fillIn, null, null, null, options.toBundle())
+            true
+        } catch (e: PendingIntent.CanceledException) {
+            Log.w(TAG, "Action gone", e)
+            false
+        }
+    }
+
+    // Shared with IslandNotifications
+
+    internal fun onRemoved(key: String) {
+        recompute()
+    }
+
+    internal fun glyph(res: Int): Drawable? = glyphs.getOrPut(res) { context.getDrawable(res) }
+
+    /** The app's icon, or null while it loads on the background executor. */
+    internal fun appIcon(packageName: String?): Drawable? {
+        packageName ?: return null
+        if (appIcons.containsKey(packageName)) return appIcons[packageName]
+        if (iconsLoading.add(packageName)) {
+            bgExecutor.execute {
+                val icon = try {
+                    context.packageManager.getApplicationIcon(packageName)
+                } catch (e: PackageManager.NameNotFoundException) {
+                    null
+                }
+                handler.post {
+                    iconsLoading.remove(packageName)
+                    appIcons[packageName] = icon
+                    recompute()
+                }
+            }
+        }
+        return null
+    }
+
+    internal fun appLabel(packageName: String?): CharSequence? =
+        packageName?.let {
+            try {
+                context.packageManager.getApplicationLabel(
+                    context.packageManager.getApplicationInfo(it, 0))
+            } catch (e: PackageManager.NameNotFoundException) {
+                null
+            }
+        }
+
+    // Merging
+
+    internal fun recompute() {
+        handler.removeCallbacks(recomputeNow)
+        // A listener that taps back in (canShowNow, tuck, swap) gets the next pass.
+        if (computing) {
+            handler.post(recomputeNow)
+            return
+        }
+        computing = true
+        try {
+            merge()
+        } finally {
+            computing = false
+        }
+    }
+
+    private fun merge() {
+        val now = SystemClock.elapsedRealtime()
+        var next = Long.MAX_VALUE
+        val wake = { at: Long -> if (at > now && at < next) next = at }
+        val all = ArrayList<IslandItem>()
+        if (settings.enabled) {
+            notifications.collect(now, feed, all, wake)
+            for (item in feed) fromFeed(item, now, wake)?.let(all::add)
+            transients(now, all, wake)
+            val it = fakes.values.iterator()
+            while (it.hasNext()) {
+                val item = it.next().build(now, wake)
+                if (item == null) it.remove() else all += item
+            }
+        }
+        // An item that didn't change keeps its instance, so views can compare by identity.
+        val items = all.map { item -> previous[item.key]?.takeIf { same(it, item) } ?: item }
+        previous = items.associateByTo(HashMap()) { it.key }
+        tucked.keys.retainAll(previous.keys)
+        arts.keys.retainAll(previous.keys)
+        timerLengths.keys.retainAll(previous.keys)
+        val ranked = swapIn(items.filter(::shows).sortedWith(ORDER))
+        val primary = ranked.firstOrNull()
+        val secondary = if (settings.duo) ranked.getOrNull(1) else null
+        val more = if (secondary != null) ranked.size - 2 else 0
+        if (primary !== state.primary || secondary !== state.secondary || more != state.more ||
+            !sameList(ranked, state.items)) {
+            state = IslandState(primary, secondary, more, ranked)
+            listeners.toList().forEach { it.onIslandChanged(state) }
+        }
+        notifications.takeRinging()?.let { key ->
+            val item = ranked.firstOrNull { it.key == key }
+            if (item != null && canShowNow) listeners.toList().forEach { it.onRinging(item) }
+        }
+        if (next != Long.MAX_VALUE) {
+            handler.postAtTime(recomputeNow, SystemClock.uptimeMillis() + (next - now))
+        }
+    }
+
+    private fun shows(item: IslandItem): Boolean {
+        if (!settings.shows(item.kind.id)) return false
+        // Inside its own app the island steps aside, except for a ringing call.
+        if (item.kind != IslandKind.INCOMING_CALL && item.packageName != null &&
+            item.packageName == topPackage) {
+            return false
+        }
+        val sig = tucked[item.key] ?: return true
+        if (sig == tuckSig(item)) return false
+        tucked.remove(item.key)
+        return true
+    }
+
+    /** What has to change for a tucked item to come back. */
+    private fun tuckSig(item: IslandItem): Any = when (item.kind) {
+        IslandKind.MUSIC -> listOf(item.title.toString(), item.text?.toString())
+        IslandKind.TIMER -> item.chronometerBase
+        IslandKind.SCORE -> listOf(item.score?.score1?.toString(), item.score?.score2?.toString())
+        IslandKind.MESSAGE, IslandKind.UNLOCK, IslandKind.SLIDER, IslandKind.CHARGING -> item.at
+        // A call that is answered comes back; the rest stay tucked until they end.
+        else -> item.kind
+    }
+
+    private fun swapIn(ranked: List<IslandItem>): List<IslandItem> {
+        val pair = swapped ?: return ranked
+        if (ranked.size < 2 || setOf(ranked[0].key, ranked[1].key) != setOf(pair.first, pair.second)) {
+            swapped = null
+            return ranked
+        }
+        return if (ranked[0].key == pair.first) ranked else listOf(ranked[1], ranked[0]) + ranked.drop(2)
+    }
+
+    private fun sameList(a: List<IslandItem>, b: List<IslandItem>) =
+        a.size == b.size && a.indices.all { a[it] === b[it] }
+
+    /** Everything a view or card draws, compared; drawables and bitmaps by identity. */
+    private fun same(a: IslandItem, b: IslandItem): Boolean =
+        a.kind == b.kind && a.packageName == b.packageName && a.color == b.color &&
+            a.icon === b.icon && a.appIcon === b.appIcon && a.art === b.art && a.photo === b.photo &&
+            a.title.toString() == b.title.toString() && a.text?.toString() == b.text?.toString() &&
+            a.shortText?.toString() == b.shortText?.toString() && a.unread == b.unread &&
+            a.chronometerBase == b.chronometerBase && a.countDown == b.countDown &&
+            a.duration == b.duration && a.progress == b.progress && a.playing == b.playing &&
+            a.photoPhase == b.photoPhase && a.photoUntil == b.photoUntil &&
+            a.sensitive == b.sensitive && a.torchLevel == b.torchLevel && a.torchMax == b.torchMax &&
+            a.sliderMode == b.sliderMode && a.at == b.at && a.video == b.video &&
+            a.group == b.group && a.goal === b.goal && a.controller === b.controller &&
+            a.contentIntent == b.contentIntent && sameScore(a.score, b.score) &&
+            a.live?.shortText == b.live?.shortText && a.live?.progress == b.live?.progress &&
+            (a.answer != null) == (b.answer != null) && (a.decline != null) == (b.decline != null) &&
+            (a.hangUp != null) == (b.hangUp != null) && titles(a.callButtons) == titles(b.callButtons) &&
+            titles(a.actions) == titles(b.actions) && (a.markAsRead != null) == (b.markAsRead != null) &&
+            a.reply?.intent == b.reply?.intent &&
+            a.reply?.choices?.map { it.toString() } == b.reply?.choices?.map { it.toString() } &&
+            a.messages.map { it.time to it.text.toString() } == b.messages.map { it.time to it.text.toString() }
+
+    private fun sameScore(a: NowBarScore?, b: NowBarScore?) = a === b || (a != null && b != null &&
+        a.score1.toString() == b.score1.toString() && a.score2.toString() == b.score2.toString() &&
+        a.team1.toString() == b.team1.toString() && a.team2.toString() == b.team2.toString() &&
+        a.status?.toString() == b.status?.toString() && a.logo1 === b.logo1 && a.logo2 === b.logo2)
+
+    private fun titles(actions: List<IslandAction>) = actions.map { it.title.toString() }
+
+    // The Now Bar's items
+
+    private fun fromFeed(item: NowBarItem, now: Long, wake: (Long) -> Unit): IslandItem? {
+        if (notifications.claims(item.key)) return null
+        val actions = item.actions.map(::action)
+        return when (item.type) {
+            NowBarType.MUSIC -> IslandItem(
+                kind = IslandKind.MUSIC,
+                key = item.key,
+                packageName = item.packageName,
+                color = item.artColors?.getOrNull(1)?.let { it or OPAQUE } ?: IslandKind.MUSIC.color,
+                // The Now Bar loads the icon again on every playback change; ours is kept.
+                appIcon = appIcon(item.packageName),
+                art = smallArt(item.key, item.art),
+                title = item.title,
+                text = item.text,
+                playing = item.playing,
+                contentIntent = item.contentIntent,
+                controller = item.controller,
+                actions = actions,
+                source = item,
+            )
+            NowBarType.TIMER -> IslandItem(
+                kind = IslandKind.TIMER,
+                key = item.key,
+                packageName = item.packageName,
+                icon = glyph(R.drawable.rr_ql_timer),
+                appIcon = appIcon(item.packageName),
+                title = item.title,
+                text = item.text,
+                chronometerBase = item.chronometerBase,
+                countDown = item.countDown,
+                duration = timerLength(item),
+                progress = item.progress,
+                contentIntent = item.contentIntent,
+                actions = actions,
+                source = item,
+            )
+            NowBarType.NAVIGATION -> IslandItem(
+                kind = IslandKind.NAVIGATION,
+                key = item.key,
+                packageName = item.packageName,
+                icon = own(item.icon),
+                appIcon = appIcon(item.packageName),
+                art = smallArt(item.key, item.art),
+                title = item.title,
+                text = item.text,
+                shortText = item.live?.shortText ?: item.title,
+                progress = item.progress,
+                live = item.live,
+                contentIntent = item.contentIntent,
+                actions = actions,
+                source = item,
+            )
+            NowBarType.RECORDING -> IslandItem(
+                kind = IslandKind.RECORDING,
+                key = item.key,
+                packageName = item.packageName,
+                appIcon = appIcon(item.packageName),
+                title = item.title,
+                text = item.text,
+                chronometerBase = item.chronometerBase,
+                contentIntent = item.contentIntent,
+                actions = actions,
+                source = item,
+            )
+            NowBarType.LIVE -> IslandItem(
+                kind = IslandKind.LIVE,
+                key = item.key,
+                packageName = item.packageName,
+                icon = own(item.icon),
+                appIcon = appIcon(item.packageName),
+                title = item.title,
+                text = item.text,
+                shortText = item.live?.shortText ?: item.title,
+                chronometerBase = item.chronometerBase,
+                countDown = item.countDown,
+                progress = item.live?.progress ?: item.progress,
+                live = item.live,
+                contentIntent = item.contentIntent,
+                actions = actions,
+                source = item,
+            )
+            NowBarType.SPORTS -> {
+                // Only a game under way: before kick-off there is no score to show.
+                val score = item.score?.takeIf { it.score1.isNotEmpty() } ?: return null
+                IslandItem(
+                    kind = IslandKind.SCORE,
+                    key = item.key,
+                    packageName = null,
+                    icon = glyph(R.drawable.rr_nowbar_sports),
+                    title = item.title,
+                    text = item.text,
+                    score = NowBarScore(score.team1, score.team2, score.score1, score.score2,
+                        own(score.logo1), own(score.logo2), score.status, score.league,
+                        score.color1, score.color2),
+                    goal = nowBar.goalFor(item.key),
+                    contentIntent = item.contentIntent,
+                    source = item,
+                )
+            }
+            NowBarType.CHARGING -> {
+                // Only for a moment after it is plugged in.
+                if (plugAt == 0L || (now >= plugAt + CHARGING_MS && item.key !in openCards)) {
+                    return null
+                }
+                wake(plugAt + CHARGING_MS)
+                IslandItem(
+                    kind = IslandKind.CHARGING,
+                    key = item.key,
+                    packageName = null,
+                    icon = glyph(R.drawable.rr_nowbar_bolt),
+                    title = item.title,
+                    text = item.text,
+                    shortText = percent(item.progress),
+                    progress = item.progress,
+                    at = plugAt,
+                    source = item,
+                )
+            }
+            NowBarType.FLASHLIGHT -> {
+                if (torchIgnored || notifications.ringing()) return null
+                // A torch that stays on, not one blinking for a notification.
+                if (now < torchOnAt + TORCH_SETTLE_MS) {
+                    wake(torchOnAt + TORCH_SETTLE_MS)
+                    return null
+                }
+                val max = torchMax
+                IslandItem(
+                    kind = IslandKind.FLASHLIGHT,
+                    key = item.key,
+                    packageName = null,
+                    icon = glyph(R.drawable.rr_ql_flashlight),
+                    title = item.title,
+                    shortText = if (max > 1) percent(torchLevel.toFloat() / max) else null,
+                    torchLevel = torchLevel,
+                    torchMax = max,
+                    actions = actions,
+                    at = torchOnAt,
+                    source = item,
+                )
+            }
+            NowBarType.CALL, NowBarType.BUDS, NowBarType.MODE -> null
+        }
+    }
+
+    private fun action(a: NowBarAction) = IslandAction(a.title,
+        a.icon ?: a.iconRes.takeIf { it != 0 }?.let { Icon.createWithResource(context, it) },
+        a.intent, a.run)
+
+    /** The island's own copy of a Now Bar drawable, kept per source, so bounds stay its own. */
+    private fun own(drawable: Drawable?): Drawable? {
+        drawable ?: return null
+        // Without a constant state there is no copy, and a weak key mapped to itself never goes.
+        val state = drawable.constantState ?: return drawable
+        return owned.getOrPut(drawable) { state.newDrawable(context.resources) }
+    }
+
+    /** [raw] at the pill's size, scaled on the background executor; the last art until then. */
+    private fun smallArt(key: String, raw: Bitmap?): Bitmap? {
+        raw ?: return null
+        val last = arts[key]
+        if (last != null && alike(last.first, raw)) return last.second
+        val small = photos.get("art:$key:${System.identityHashCode(raw)}", IslandPhotos.PILL,
+            { photos.scaled(raw, IslandPhotos.PILL) }, onImage)
+        if (small != null) arts[key] = raw to small
+        return small ?: last?.second
+    }
+
+    // Each post unparcels a new bitmap; a turn arrow that didn't change stays the same art.
+    private fun alike(a: Bitmap, b: Bitmap) = a === b || (a.config != Bitmap.Config.HARDWARE &&
+        b.config != Bitmap.Config.HARDWARE && a.width == b.width && a.height == b.height &&
+        a.sameAs(b))
+
+    /** A countdown's full length: the longest left seen since it began. */
+    private fun timerLength(item: NowBarItem): Long {
+        if (!item.countDown || item.chronometerBase <= 0L) return timerLengths[item.key] ?: 0L
+        val left = item.chronometerBase - System.currentTimeMillis()
+        val length = maxOf(timerLengths[item.key] ?: 0L, left)
+        timerLengths[item.key] = length
+        return length
+    }
+
+    private fun percent(fraction: Float): String =
+        NumberFormat.getPercentInstance().format(fraction.coerceIn(0f, 1f).toDouble())
+
+    // Unlock and the alert slider
+
+    private fun transients(now: Long, out: MutableList<IslandItem>, wake: (Long) -> Unit) {
+        if (unlockAt > 0L && (now < unlockAt + UNLOCK_MS || KEY_UNLOCK in openCards)) {
+            wake(unlockAt + UNLOCK_MS)
+            out += IslandItem(IslandKind.UNLOCK, KEY_UNLOCK, null, at = unlockAt)
+        }
+        val s = slider ?: return
+        if (now >= s.at + SLIDER_MS) {
+            slider = null
+            return
+        }
+        wake(s.at + SLIDER_MS)
+        out += IslandItem(IslandKind.SLIDER, KEY_SLIDER, null, icon = s.icon, title = s.label,
+            shortText = s.label, sliderMode = s.mode, at = s.at)
+    }
+
+    /** The device's slider broadcast, read the way TriStateUiControllerImpl reads it. */
+    private fun sliderOf(intent: Intent): Slider? {
+        val value = intent.getIntExtra(EXTRA_SLIDER_POSITION_VALUE, -1)
+        val now = SystemClock.elapsedRealtime()
+        fun of(mode: Int, icon: Int, label: Int) =
+            Slider(mode, glyph(icon), context.getString(label), now)
+        return when (value) {
+            MODE_RING, MODE_NONE ->
+                of(IslandItem.SLIDER_RING, R.drawable.ic_volume_ringer, R.string.volume_ringer_status_normal)
+            MODE_VIBRATE -> of(IslandItem.SLIDER_VIBRATE, R.drawable.ic_volume_ringer_vibrate,
+                R.string.volume_ringer_status_vibrate)
+            MODE_SILENT -> of(IslandItem.SLIDER_SILENT, R.drawable.ic_volume_ringer_mute,
+                R.string.volume_ringer_status_silent)
+            MODE_PRIORITY_ONLY ->
+                of(IslandItem.SLIDER_OTHER, R.drawable.ic_qs_dnd_on, R.string.volume_ringer_priority_only)
+            MODE_ALARMS_ONLY ->
+                of(IslandItem.SLIDER_OTHER, R.drawable.ic_qs_dnd_on, R.string.volume_ringer_alarms_only)
+            MODE_TOTAL_SILENCE ->
+                of(IslandItem.SLIDER_OTHER, R.drawable.ic_qs_dnd_on, R.string.volume_ringer_dnd)
+            MODE_FLASHLIGHT_ON, MODE_FLASHLIGHT_BLINK -> of(IslandItem.SLIDER_OTHER,
+                R.drawable.ic_tristate_flashlight,
+                if (value == MODE_FLASHLIGHT_ON) R.string.tristate_flashlight_on
+                else R.string.tristate_flashlight_blink)
+            MODE_FLASHLIGHT_OFF -> of(IslandItem.SLIDER_OTHER, R.drawable.ic_tristate_flashlight_off,
+                R.string.tristate_flashlight_off)
+            MODE_BRIGHTNESS_BRIGHT -> of(IslandItem.SLIDER_OTHER,
+                R.drawable.ic_tristate_brightness_bright, R.string.tristate_brightness_bright)
+            MODE_BRIGHTNESS_DARK -> of(IslandItem.SLIDER_OTHER, R.drawable.ic_tristate_brightness_dark,
+                R.string.tristate_brightness_dark)
+            MODE_BRIGHTNESS_AUTO -> of(IslandItem.SLIDER_OTHER, R.drawable.ic_tristate_brightness_auto,
+                R.string.tristate_brightness_auto)
+            MODE_ROTATION_AUTO -> of(IslandItem.SLIDER_OTHER, R.drawable.ic_tristate_rotate_auto,
+                R.string.tristate_rotation_auto)
+            MODE_ROTATION_0 -> of(IslandItem.SLIDER_OTHER, R.drawable.ic_tristate_rotate_portrait,
+                R.string.tristate_rotation_0)
+            MODE_ROTATION_90, MODE_ROTATION_270 -> of(IslandItem.SLIDER_OTHER,
+                R.drawable.ic_tristate_rotate_landscape,
+                if (value == MODE_ROTATION_90) R.string.tristate_rotation_90
+                else R.string.tristate_rotation_270)
+            MODE_APP_LAUNCH -> {
+                val pkg = intent.getStringExtra(EXTRA_SLIDER_PACKAGE)
+                Slider(IslandItem.SLIDER_OTHER, pkg?.let(::appIcon) ?: glyph(R.drawable.ic_tristate_flashlight),
+                    appLabel(pkg) ?: context.getString(R.string.tristate_app_launch), now)
+            }
+            MODE_LABEL -> {
+                val label = intent.getCharSequenceExtra(EXTRA_SLIDER_LABEL) ?: return null
+                val icon = intent.getParcelableExtra(EXTRA_SLIDER_ICON, Icon::class.java)
+                Slider(IslandItem.SLIDER_OTHER, icon?.loadDrawable(context), label, now)
+            }
+            else -> null
+        }
+    }
+
+    // The app in front and the torch
+
+    private fun readTopTask() {
+        if (topPending) {
+            topDirty = true
+            return
+        }
+        topPending = true
+        bgExecutor.execute {
+            val task = activityManagerWrapper.runningTask
+            val pkg = task?.topActivity?.packageName ?: task?.baseActivity?.packageName
+            handler.post {
+                topPending = false
+                if (topDirty) {
+                    topDirty = false
+                    readTopTask()
+                }
+                if (!listening || pkg == topPackage) return@post
+                topPackage = pkg
+                recompute()
+            }
+        }
+    }
+
+    // Background thread.
+    private fun maxTorchLevel(cameraId: String): Int = try {
+        cameraManager.getCameraCharacteristics(cameraId)
+            .get(CameraCharacteristics.FLASH_INFO_STRENGTH_MAXIMUM_LEVEL) ?: 1
+    } catch (e: Exception) {
+        1
+    }
+
+    // Background thread.
+    private fun torchLevelOf(cameraId: String): Int = try {
+        cameraManager.getTorchStrengthLevel(cameraId)
+    } catch (e: Exception) {
+        0
+    }
+
+    // Test items and dump
+
+    private fun fake(what: String): Boolean {
+        val start = SystemClock.elapsedRealtime()
+        val wall = System.currentTimeMillis()
+        val key = "fake:$what"
+        val name = "Alex"
+        val build: (Long, (Long) -> Unit) -> IslandItem? = when (what) {
+            "call", "incoming" -> fakeCall(key, name, ringing = what == "incoming", start)
+            "timer" -> { now, wake ->
+                val end = start + 299_000L
+                wake(end)
+                if (now < end) {
+                    IslandItem(IslandKind.TIMER, key, null, icon = glyph(R.drawable.rr_ql_timer),
+                        title = "Timer", chronometerBase = wall + 299_000L, countDown = true,
+                        duration = 300_000L)
+                } else {
+                    null
+                }
+            }
+            "charging" -> transientFake(IslandKind.CHARGING, key, start, CHARGING_MS) {
+                IslandItem(IslandKind.CHARGING, key, null, icon = glyph(R.drawable.rr_nowbar_bolt),
+                    title = "Charging", shortText = percent(0.78f), progress = 0.78f, at = start)
+            }
+            "unlock" -> transientFake(IslandKind.UNLOCK, key, start, UNLOCK_MS) {
+                IslandItem(IslandKind.UNLOCK, key, null, at = start)
+            }
+            "slider" -> transientFake(IslandKind.SLIDER, key, start, SLIDER_MS) {
+                val label = context.getString(R.string.volume_ringer_status_silent)
+                IslandItem(IslandKind.SLIDER, key, null, icon = glyph(R.drawable.ic_volume_ringer_mute),
+                    title = label, shortText = label, sliderMode = IslandItem.SLIDER_SILENT, at = start)
+            }
+            "download" -> { now, wake ->
+                // 5% a second, gone a second after it finishes.
+                val progress = ((now - start) / 20_000f).coerceAtMost(1f)
+                if (now < start + 21_000L) {
+                    wake(now + 1000L - (now - start) % 1000L)
+                    IslandItem(IslandKind.DOWNLOAD, key, null,
+                        appIcon = context.packageManager.defaultActivityIcon, title = "island.zip",
+                        shortText = percent(((progress * 20).toInt() / 20f)),
+                        progress = (progress * 20).toInt() / 20f)
+                } else {
+                    null
+                }
+            }
+            else -> return false
+        }
+        fakes[key] = Fake(build)
+        return true
+    }
+
+    private fun fakeCall(key: String, name: String, ringing: Boolean, start: Long):
+        (Long, (Long) -> Unit) -> IslandItem? {
+        val wall = System.currentTimeMillis()
+        val hangUp = IslandAction(context.getString(
+            if (ringing) com.android.internal.R.string.call_notification_decline_action
+            else com.android.internal.R.string.call_notification_hang_up_action), run = {
+            fakes.remove(key)
+            recompute()
+        })
+        if (ringing) {
+            if (canShowNow) handler.post { state.items.firstOrNull { it.key == key }?.let { item ->
+                listeners.toList().forEach { it.onRinging(item) }
+            } }
+            val answer = IslandAction(
+                context.getString(com.android.internal.R.string.call_notification_answer_action), run = {
+                fakes[key] = Fake(fakeCall(key, name, ringing = false, SystemClock.elapsedRealtime()))
+                recompute()
+            })
+            return { _, _ ->
+                IslandItem(IslandKind.INCOMING_CALL, key, null, icon = glyph(R.drawable.ic_call),
+                    photo = fakePhoto(name), title = name, text = "Mobile", photoPhase = true,
+                    answer = answer, decline = hangUp, at = start)
+            }
+        }
+        return { now, wake ->
+            val until = if (settings.photoFirst) start + IslandNotifications.PHOTO_MS else 0L
+            wake(until)
+            IslandItem(IslandKind.CALL, key, null, icon = glyph(R.drawable.ic_call),
+                photo = fakePhoto(name), title = name, text = "Mobile",
+                chronometerBase = wall - 134_000L, photoPhase = now < until, photoUntil = until,
+                hangUp = hangUp, at = start)
+        }
+    }
+
+    private fun transientFake(kind: IslandKind, key: String, start: Long, length: Long,
+        item: () -> IslandItem): (Long, (Long) -> Unit) -> IslandItem? = { now, wake ->
+        if (now < start + length || (kind == IslandKind.CHARGING && key in openCards)) {
+            wake(start + length)
+            item()
+        } else {
+            null
+        }
+    }
+
+    /** An initial on a coloured square, for the made-up caller and sender. */
+    private fun fakePhoto(name: String): Bitmap = fakeBitmap ?: Bitmap.createBitmap(
+        IslandPhotos.PILL, IslandPhotos.PILL, Bitmap.Config.ARGB_8888).also { bitmap ->
+        val size = IslandPhotos.PILL.toFloat()
+        val canvas = Canvas(bitmap)
+        canvas.drawColor(0xFF7C5CFF.toInt())
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.WHITE
+            textSize = size * 0.5f
+            textAlign = Paint.Align.CENTER
+        }
+        canvas.drawText(name.take(1), size / 2, size / 2 - (paint.descent() + paint.ascent()) / 2, paint)
+        fakeBitmap = bitmap
+    }
+
+    private inner class IslandCommand : Command {
+        override fun execute(pw: PrintWriter, args: List<String>) {
+            val what = args.firstOrNull() ?: return help(pw)
+            if (what == "clear") fakes.clear() else if (!fake(what)) return help(pw)
+            recompute()
+            if (!settings.enabled) pw.println("The island is off: adb shell settings put system rr_island 1")
+            if (what != "clear" && fakeHidden(what)) pw.println("Hidden by rr_island_hidden")
+            pw.println(state)
+        }
+
+        override fun help(pw: PrintWriter) {
+            pw.println("Usage: adb shell cmd statusbar island " +
+                "<call|incoming|timer|charging|unlock|slider|download|clear>")
+            pw.println("Shows a made-up item in RR Island; clear takes them away.")
+        }
+    }
+
+    private fun fakeHidden(what: String): Boolean {
+        val id = when (what) {
+            "call", "incoming" -> IslandSettings.ID_CALLS
+            "timer" -> IslandSettings.ID_TIMERS
+            "charging" -> IslandSettings.ID_CHARGING
+            "unlock" -> IslandSettings.ID_UNLOCK
+            "slider" -> IslandSettings.ID_SLIDER
+            else -> IslandSettings.ID_DOWNLOADS
+        }
+        return id in settings.hidden
+    }
+
+    override fun dump(pw: PrintWriter, args: Array<out String>) {
+        pw.println("RRIsland: enabled=${settings.enabled} hidden=${settings.hidden} duo=${settings.duo} " +
+            "look=${settings.look} canShowNow=$canShowNow top=$topPackage")
+        pw.println("  primary=${state.primary} secondary=${state.secondary} more=${state.more}")
+        pw.println("  items=${state.items} all=${previous.keys}")
+        pw.println("  feed=${feed.map { "${it.type}:${it.key}" }}")
+        notifications.dump(pw)
+        pw.println("  torch=$torchId level=$torchLevel/$torchMax onAt=$torchOnAt ignored=$torchIgnored " +
+            "plugAt=$plugAt unlockAt=$unlockAt slider=${slider?.label}")
+        pw.println("  tucked=${tucked.keys} swapped=$swapped cards=$openCards " +
+            "fakes=${fakes.keys} ticks=${tick.size} photos=${photos.size}")
+        pw.println("  owner=$owner bounds=$bounds listeners=${listeners.size}")
+    }
+
+    companion object {
+        /** For views inflated outside Dagger, like the status bar's pill. */
+        @Volatile
+        var instance: IslandRepository? = null
+            private set
+
+        private const val TAG = "RRIsland"
+        private const val KEY_UNLOCK = "unlock"
+        private const val KEY_SLIDER = "slider"
+        private const val OPAQUE = 0xFF000000.toInt()
+        private const val APP_ICONS = 32
+        const val CHARGING_MS = 3000L
+        const val UNLOCK_MS = 1200L
+        const val SLIDER_MS = 2000L
+        /** Flash alerts blink for 700 ms at most; a torch on longer is the user's. */
+        private const val TORCH_SETTLE_MS = 800L
+        /** A biometric unlock that waits longer than this on the lock screen isn't shown. */
+        private const val UNLOCK_PENDING_MS = 10_000L
+
+        // The device's slider broadcast, as TriStateUiControllerImpl reads it.
+        private const val EXTRA_SLIDER_POSITION_VALUE = "position_value"
+        private const val EXTRA_SLIDER_PACKAGE = "package"
+        private const val EXTRA_SLIDER_LABEL = "label"
+        private const val EXTRA_SLIDER_ICON = "icon"
+        private const val MODE_TOTAL_SILENCE = 600
+        private const val MODE_ALARMS_ONLY = 601
+        private const val MODE_PRIORITY_ONLY = 602
+        private const val MODE_NONE = 603
+        private const val MODE_VIBRATE = 604
+        private const val MODE_RING = 605
+        private const val MODE_SILENT = 620
+        private const val MODE_FLASHLIGHT_ON = 621
+        private const val MODE_FLASHLIGHT_OFF = 622
+        private const val MODE_FLASHLIGHT_BLINK = 623
+        private const val MODE_BRIGHTNESS_BRIGHT = 630
+        private const val MODE_BRIGHTNESS_DARK = 631
+        private const val MODE_BRIGHTNESS_AUTO = 632
+        private const val MODE_ROTATION_AUTO = 640
+        private const val MODE_ROTATION_0 = 641
+        private const val MODE_ROTATION_90 = 642
+        private const val MODE_ROTATION_270 = 643
+        private const val MODE_APP_LAUNCH = 650
+        private const val MODE_LABEL = 660
+
+        /** Rank, then the newest event first; the Now Bar's order breaks ties. */
+        private val ORDER = compareBy<IslandItem>({ it.kind.rank }, { -it.at })
+    }
+}

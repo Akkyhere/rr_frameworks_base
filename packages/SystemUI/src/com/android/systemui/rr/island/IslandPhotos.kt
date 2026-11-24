@@ -1,0 +1,176 @@
+/*
+ * SPDX-FileCopyrightText: The Resurrected Remix Project
+ * SPDX-License-Identifier: Apache-2.0
+ */
+package com.android.systemui.rr.island
+
+import android.content.ContentResolver
+import android.content.Context
+import android.content.pm.LauncherApps
+import android.content.pm.ShortcutInfo
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.ImageDecoder
+import android.graphics.Matrix
+import android.graphics.drawable.BitmapDrawable
+import android.graphics.drawable.Drawable
+import android.graphics.drawable.Icon
+import android.net.Uri
+import android.os.Handler
+import android.os.UserHandle
+import android.provider.ContactsContract
+import android.provider.ContactsContract.Contacts
+import android.provider.ContactsContract.PhoneLookup
+import android.util.Log
+import android.util.LruCache
+import java.util.concurrent.Executor
+import kotlin.math.min
+import kotlin.math.roundToInt
+
+/**
+ * Caller and sender photos and album art for the island: decoded on the background executor,
+ * cropped square and scaled to [PILL] or [CARD] px, and kept in small LRUs by notification key or
+ * shortcut id. Everything but the load functions runs on the main thread.
+ */
+class IslandPhotos(
+    private val context: Context,
+    private val launcherApps: LauncherApps,
+    private val bgExecutor: Executor,
+    private val handler: Handler,
+) {
+    private val pills = LruCache<String, Bitmap>(PILL_ENTRIES)
+    private val cards = LruCache<String, Bitmap>(CARD_ENTRIES)
+    private val waiting = HashMap<String, LinkedHashSet<(Bitmap?) -> Unit>>()
+
+    /**
+     * The image cached as [id], else null after starting [load] on the background executor;
+     * [onLoaded] runs on the main thread once it is in. A load that finds nothing is cached too.
+     */
+    fun get(id: String, size: Int, load: () -> Bitmap?, onLoaded: (Bitmap?) -> Unit): Bitmap? {
+        val cache = if (size > PILL) cards else pills
+        cache.get(id)?.let { return it.takeIf { it !== NONE } }
+        waiting[id]?.let {
+            it += onLoaded
+            return null
+        }
+        waiting[id] = linkedSetOf(onLoaded)
+        bgExecutor.execute {
+            val bitmap = try {
+                load()
+            } catch (e: Exception) {
+                Log.w(TAG, "No image for $id", e)
+                null
+            }
+            handler.post {
+                cache.put(id, bitmap ?: NONE)
+                waiting.remove(id)?.forEach { it(bitmap) }
+            }
+        }
+        return null
+    }
+
+    fun clear() {
+        pills.evictAll()
+        cards.evictAll()
+    }
+
+    val size: Int get() = pills.size() + cards.size()
+
+    // Background thread from here on.
+
+    fun fromIcon(icon: Icon?, size: Int): Bitmap? =
+        icon?.loadDrawable(context)?.let { square(it, size) }
+
+    fun fromShortcut(shortcut: ShortcutInfo, size: Int): Bitmap? =
+        fromIcon(launcherApps.getShortcutIcon(shortcut), size)
+
+    /** The contact's own photo for a content://com.android.contacts or tel: uri, else null. */
+    fun fromContact(uri: String, user: UserHandle, size: Int): Bitmap? {
+        val parsed = Uri.parse(uri)
+        val resolver = userContext(user).contentResolver
+        val photo = when (parsed.scheme) {
+            ContentResolver.SCHEME_CONTENT ->
+                if (parsed.authority == ContactsContract.AUTHORITY) {
+                    query(resolver, parsed, Contacts.PHOTO_THUMBNAIL_URI)
+                } else {
+                    null
+                }
+            SCHEME_TEL -> parsed.schemeSpecificPart?.takeIf { it.isNotBlank() }?.let {
+                query(resolver, Uri.withAppendedPath(PhoneLookup.CONTENT_FILTER_URI, Uri.encode(it)),
+                    PhoneLookup.PHOTO_THUMBNAIL_URI)
+            }
+            else -> null
+        } ?: return null
+        return decode(resolver, Uri.parse(photo), size)
+    }
+
+    /** [bitmap] cropped to its centre square and scaled down to [size]. */
+    fun scaled(bitmap: Bitmap, size: Int): Bitmap {
+        val source = if (bitmap.config == Bitmap.Config.HARDWARE) {
+            bitmap.copy(Bitmap.Config.ARGB_8888, false) ?: return bitmap
+        } else {
+            bitmap
+        }
+        val side = min(source.width, source.height)
+        if (side <= 0 || (source.width == source.height && side <= size)) return source
+        val f = min(size, side).toFloat() / side
+        return Bitmap.createBitmap(source, (source.width - side) / 2, (source.height - side) / 2,
+            side, side, Matrix().apply { setScale(f, f) }, true)
+    }
+
+    private fun square(drawable: Drawable, size: Int): Bitmap? {
+        if (drawable is BitmapDrawable) return drawable.bitmap?.let { scaled(it, size) }
+        val w = drawable.intrinsicWidth
+        val h = drawable.intrinsicHeight
+        val out = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        if (w > 0 && h > 0) {
+            val f = size.toFloat() / min(w, h)
+            val dw = (w * f).roundToInt()
+            val dh = (h * f).roundToInt()
+            drawable.setBounds((size - dw) / 2, (size - dh) / 2, (size + dw) / 2, (size + dh) / 2)
+        } else {
+            drawable.setBounds(0, 0, size, size)
+        }
+        drawable.draw(Canvas(out))
+        return out
+    }
+
+    private fun query(resolver: ContentResolver, uri: Uri, column: String): String? =
+        resolver.query(uri, arrayOf(column), null, null, null)?.use {
+            if (it.moveToFirst()) it.getString(0) else null
+        }
+
+    private fun decode(resolver: ContentResolver, uri: Uri, size: Int): Bitmap =
+        scaled(ImageDecoder.decodeBitmap(ImageDecoder.createSource(resolver, uri)) { decoder, info, _ ->
+            decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+            val f = size.toFloat() / min(info.size.width, info.size.height).coerceAtLeast(1)
+            if (f < 1f) {
+                decoder.setTargetSize((info.size.width * f).roundToInt().coerceAtLeast(1),
+                    (info.size.height * f).roundToInt().coerceAtLeast(1))
+            }
+        }, size)
+
+    private fun userContext(user: UserHandle): Context =
+        if (user.identifier < 0 || user == context.user) {
+            context
+        } else {
+            try {
+                context.createContextAsUser(user, 0)
+            } catch (e: RuntimeException) {
+                context
+            }
+        }
+
+    companion object {
+        /** The pill's photos and art: 20 dp at up to 3.5x. */
+        const val PILL = 72
+        /** The cards' 56 dp photos and art. */
+        const val CARD = 192
+        private const val PILL_ENTRIES = 16
+        private const val CARD_ENTRIES = 4
+        private const val SCHEME_TEL = "tel"
+        private const val TAG = "RRIslandPhotos"
+        /** A load that found nothing. */
+        private val NONE = Bitmap.createBitmap(1, 1, Bitmap.Config.ALPHA_8)
+    }
+}

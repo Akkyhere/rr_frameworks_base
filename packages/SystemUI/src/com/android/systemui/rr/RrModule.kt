@@ -7,6 +7,7 @@ package com.android.systemui.rr
 import com.android.systemui.CoreStartable
 import com.android.systemui.edgelight.EdgeLightMomentsController
 import com.android.systemui.rr.chargereport.ChargeReportController
+import com.android.systemui.rr.island.IslandRepository
 import com.android.systemui.rr.looks.LookRouletteController
 import com.android.systemui.rr.media.MediaSessionFeeder
 import com.android.systemui.rr.modes.RemixModesController
@@ -37,6 +38,11 @@ abstract class RrModule {
     @IntoMap
     @ClassKey(NowBarRepository::class)
     abstract fun bindNowBar(impl: NowBarRepository): CoreStartable
+
+    @Binds
+    @IntoMap
+    @ClassKey(IslandRepository::class)
+    abstract fun bindIsland(impl: IslandRepository): CoreStartable
 
     @Binds
     @IntoMap
