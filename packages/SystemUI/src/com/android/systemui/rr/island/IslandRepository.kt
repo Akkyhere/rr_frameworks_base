@@ -27,12 +27,14 @@ import android.hardware.camera2.CameraManager
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.RemoteException
 import android.os.SystemClock
 import android.os.UserHandle
 import android.provider.Settings
 import android.util.Log
 import android.view.Display
 import android.view.WindowInsets
+import com.android.internal.statusbar.IStatusBarService
 import com.android.internal.statusbar.LetterboxDetails
 import com.android.internal.view.AppearanceRegion
 import com.android.keyguard.KeyguardUpdateMonitor
@@ -53,10 +55,12 @@ import com.android.systemui.shared.system.ActivityManagerWrapper
 import com.android.systemui.shared.system.TaskStackChangeListener
 import com.android.systemui.shared.system.TaskStackChangeListeners
 import com.android.systemui.statusbar.CommandQueue
+import com.android.systemui.statusbar.NotificationClickNotifier
 import com.android.systemui.statusbar.NotificationLockscreenUserManager
 import com.android.systemui.statusbar.commandline.Command
 import com.android.systemui.statusbar.commandline.CommandRegistry
 import com.android.systemui.statusbar.notification.collection.NotifPipeline
+import com.android.systemui.statusbar.notification.collection.render.NotificationVisibilityProvider
 import com.android.systemui.statusbar.notification.interruption.VisualInterruptionDecisionProvider
 import com.android.systemui.statusbar.policy.BatteryController
 import com.android.systemui.statusbar.policy.FlashlightController
@@ -80,10 +84,13 @@ class IslandRepository
 constructor(
     private val context: Context,
     private val nowBar: NowBarRepository,
-    notifPipeline: NotifPipeline,
+    private val notifPipeline: NotifPipeline,
     interruptions: VisualInterruptionDecisionProvider,
     protection: SensitiveNotificationProtectionController,
     private val users: NotificationLockscreenUserManager,
+    private val clickNotifier: NotificationClickNotifier,
+    private val visibilityProvider: NotificationVisibilityProvider,
+    private val barService: IStatusBarService,
     private val keyguardUpdateMonitor: KeyguardUpdateMonitor,
     private val keyguardStateController: KeyguardStateController,
     private val batteryController: BatteryController,
@@ -528,6 +535,7 @@ constructor(
         val intent = item.contentIntent
         if (intent != null) {
             activityStarter.postStartActivityDismissingKeyguard(intent, controller)
+            reportClick(item.key)
             return
         }
         val launch = item.packageName?.let { context.packageManager.getLaunchIntentForPackage(it) }
@@ -581,6 +589,15 @@ constructor(
         RemoteInput.setResultsSource(fillIn,
             if (fromChoice) RemoteInput.SOURCE_CHOICE else RemoteInput.SOURCE_FREE_FORM_INPUT)
         if (!send(reply.intent, fillIn)) return false
+        if (notifPipeline.getEntry(item.key) != null) {
+            bgExecutor.execute {
+                try {
+                    barService.onNotificationDirectReplied(item.key)
+                } catch (e: RemoteException) {
+                    // System server went away; nothing to tell.
+                }
+            }
+        }
         drafts.remove(item.key)
         notifications.markRead(item.key)
         recompute()
@@ -608,6 +625,16 @@ constructor(
                 Log.w(TAG, "Torch strength not set", e)
             }
         }
+    }
+
+    /**
+     * Tells the notification manager the way a tap in the shade does, so auto-cancel and the
+     * ranking follow. Only for items that are notifications.
+     */
+    private fun reportClick(key: String) {
+        val entry = notifPipeline.getEntry(key) ?: return
+        val visibility = visibilityProvider.obtain(entry, true)
+        bgExecutor.execute { clickNotifier.onNotificationClick(key, visibility) }
     }
 
     private fun send(intent: PendingIntent, fillIn: Intent?): Boolean {
