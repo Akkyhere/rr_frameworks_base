@@ -59,6 +59,10 @@ class IslandNotifications(
         var notification: Notification = entry.sbn.notification
         /** When the last new message came in, or 0. */
         var freshAt = 0L
+        /** When it last took the pill where it could be seen; its photo leads from then. */
+        var pillAt = 0L
+        /** When it was last posted or updated. */
+        var seenAt = 0L
         /** Bumped as the card clears [unread], so a count still on its way is dropped. */
         var reads = 0
     }
@@ -99,6 +103,25 @@ class IslandNotifications(
 
         override fun onEntryRemoved(entry: NotificationEntry, reason: Int) {
             if (forget(entry.key)) repo.onRemoved(entry.key)
+        }
+
+        // HeadsUpCoordinator asks again for posts under 2 s old that never popped up: one that
+        // would now, and that our filter keeps down, is the island's to show.
+        override fun onRankingApplied() {
+            if (!repo.settings.enabled) return
+            val now = SystemClock.elapsedRealtime()
+            var changed = false
+            for (c in conversations.values) {
+                val entry = c.entry
+                if (c.freshAt >= c.seenAt || now - c.seenAt > RANKING_MS || entry.hasInterrupted() ||
+                    !wouldShow(entry)) {
+                    continue
+                }
+                c.freshAt = now
+                if (replacesHeadsUp(entry)) entry.setInterruption()
+                changed = true
+            }
+            if (changed) repo.recompute()
         }
     }
 
@@ -195,15 +218,27 @@ class IslandNotifications(
         if (!isConversation(entry) || entry.sbn.packageName == repo.topPackage) return false
         if (System.currentTimeMillis() - entry.sbn.postTime >= FRESH_POST_MS) return false
         if (newestIsFromUser(entry.sbn.notification)) return false
-        // Calls rank above messages, and the pill and the bubble hold two.
-        val above = if (settings.shows(IslandSettings.ID_CALLS)) calls.size else 0
-        return above < if (settings.duo) 2 else 1
+        // Only for a slot it can be read in: the pill, or the bubble behind one call or transient.
+        val above = repo.state.items.count { it.kind.rank < IslandKind.MESSAGE.rank && it.key != entry.key }
+        return when (above) {
+            0 -> repo.pillRoom
+            1 -> settings.duo && repo.bubbleRoom
+            else -> false
+        }
+    }
+
+    /** [key] holds the pill where it can be seen: a new message's photo leads from now. */
+    fun tookPill(key: String, now: Long): Boolean {
+        val c = conversations[key] ?: return false
+        if (c.freshAt == 0L || c.pillAt >= c.freshAt) return false
+        c.pillAt = now
+        return true
     }
 
     fun dump(pw: PrintWriter) {
         pw.println("  calls=${calls.map { (k, c) -> "$k ringing=${c.ringing} shownAt=${c.shownAt}" }}")
         pw.println("  conversations=${conversations.map { (k, c) ->
-            "$k unread=${c.unread} freshAt=${c.freshAt}"
+            "$k unread=${c.unread} freshAt=${c.freshAt} pillAt=${c.pillAt}"
         }}")
         pw.println("  downloads=${downloads.keys} dialer=$dialer")
     }
@@ -226,7 +261,7 @@ class IslandNotifications(
         val changed = when {
             isCall(entry) -> forget(key, keep = calls) or updateCall(entry)
             isConversation(entry) -> forget(key, keep = conversations) or
-                updateConversation(entry, source, added)
+                updateConversation(entry, source, added, scan = !publish)
             isDownload(entry) -> forget(key, keep = downloads) or updateDownload(entry)
             else -> forget(key)
         }
@@ -471,26 +506,27 @@ class IslandNotifications(
         entry: NotificationEntry,
         source: UpdateSource,
         added: Boolean,
+        scan: Boolean,
     ): Boolean {
         val n = entry.sbn.notification
         val incoming = !newestIsFromUser(n)
-        // New: someone else's message, posted just now (not read back at start), and one that
-        // would have popped up, so silent, Do Not Disturb, snoozed and alert-once stay quiet.
-        val fresh = incoming && System.currentTimeMillis() - entry.sbn.postTime < FRESH_POST_MS &&
-            (added || (source == UpdateSource.App && (!entry.hasInterrupted() ||
-                n.flags and Notification.FLAG_ONLY_ALERT_ONCE == 0))) &&
-            wouldPopUp(entry)
+        // New when it would pop up again as HeadsUpCoordinator.shouldHunAgain says, whoever
+        // posted the update; not when read back at start.
+        val fresh = !scan && (added || !entry.hasInterrupted() ||
+            n.flags and Notification.FLAG_ONLY_ALERT_ONCE == 0) && wouldShow(entry)
         val now = SystemClock.elapsedRealtime()
         val c = conversations[entry.key]
         if (c == null) {
             conversations[entry.key] =
                 Conversation(entry, if (incoming) n.number.coerceAtLeast(1) else 0).also {
+                    it.seenAt = now
                     if (fresh) it.freshAt = now
                 }
         } else {
             val old = c.notification
             c.entry = entry
             c.notification = n
+            c.seenAt = now
             if (fresh) c.freshAt = now
             if (source == UpdateSource.App && incoming &&
                 n.flags and Notification.FLAG_ONLY_ALERT_ONCE == 0) {
@@ -501,6 +537,14 @@ class IslandNotifications(
         if (fresh && replacesHeadsUp(entry)) entry.setInterruption()
         return true
     }
+
+    /**
+     * Someone else's message, posted just now (not read back after a restart), that would have
+     * popped up: silent, Do Not Disturb, snoozed and alert-once stay quiet.
+     */
+    private fun wouldShow(entry: NotificationEntry): Boolean =
+        !newestIsFromUser(entry.sbn.notification) &&
+            System.currentTimeMillis() - entry.sbn.postTime < FRESH_POST_MS && wouldPopUp(entry)
 
     /** Kept from view: shared screens, and a locked work profile that redacts its notifications. */
     private fun sensitive(entry: NotificationEntry): Boolean {
@@ -547,9 +591,12 @@ class IslandNotifications(
 
     private fun message(c: Conversation, now: Long, wake: (Long) -> Unit): IslandItem? {
         val key = c.entry.key
-        val fresh = c.freshAt > 0L && now < c.freshAt + MESSAGE_MS
+        // A message that waited behind a call or a transient gets its full time once it leads.
+        val shown = c.freshAt > 0L && c.pillAt >= c.freshAt
+        val foldAt = (if (shown) c.pillAt else c.freshAt) + MESSAGE_MS
+        val fresh = c.freshAt > 0L && now < foldAt
         if (!fresh && key !in repo.openCards) return null
-        if (fresh) wake(c.freshAt + MESSAGE_MS)
+        if (fresh) wake(foldAt)
         val entry = c.entry
         val sbn = entry.sbn
         val n = sbn.notification
@@ -566,7 +613,8 @@ class IslandNotifications(
             ?: extras.getCharSequence(Notification.EXTRA_TITLE)
         val said = newest?.text ?: extras.getCharSequence(Notification.EXTRA_TEXT)
         val preview = if (group && sender?.name != null && said != null) "${sender.name}: $said" else said
-        val photoUntil = if (settings.photoFirst && !sensitive && fresh) c.freshAt + PHOTO_MS else 0L
+        val photoFirst = settings.photoFirst && !sensitive && fresh
+        val photoUntil = if (photoFirst && shown) c.pillAt + PHOTO_MS else 0L
         if (photoUntil > now) wake(photoUntil)
         val actions = n.actions.orEmpty()
         val read = actions.firstOrNull {
@@ -582,7 +630,7 @@ class IslandNotifications(
             text = if (sensitive || !settings.messagePreview) null else preview,
             unread = c.unread,
             contentIntent = n.contentIntent,
-            photoPhase = now < photoUntil,
+            photoPhase = photoFirst && (!shown || now < photoUntil),
             photoUntil = photoUntil,
             sensitive = sensitive,
             reply = if (sensitive) null else replyOf(entry),
@@ -727,6 +775,8 @@ class IslandNotifications(
         const val MESSAGE_MS = 6000L
         /** Older posts are read back, not new: at start, or after System UI restarts. */
         private const val FRESH_POST_MS = 10_000L
+        /** HeadsUpCoordinator's window for a ranking update to make a post pop up. */
+        private const val RANKING_MS = 2000L
         private const val DOWNLOAD_MS = 1000L
         private const val DIALER_MS = 30_000L
         private const val MAX_ACTIONS = 3

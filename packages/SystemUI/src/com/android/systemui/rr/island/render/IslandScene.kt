@@ -202,6 +202,13 @@ class IslandScene(context: Context, private val invalidate: () -> Unit) {
     }
 
     /**
+     * Whether a face would be readable: in the pill, or with [bubble] in a bubble beside it.
+     * Ghost shows neither, and a crowded bar can squeeze the pill down to the lens.
+     */
+    fun hasRoom(bubble: Boolean): Boolean = hasGeometry &&
+        renderer.look != IslandRenderer.LOOK_GHOST && cap(bubble, more = bubble) >= renderer.minWidth
+
+    /**
      * Draws a frame at [now]. Returns 0 when the next frame should follow at once, a delay in
      * ms when only the music bars move, or -1 when nothing will change by itself.
      */
@@ -560,10 +567,10 @@ class IslandScene(context: Context, private val invalidate: () -> Unit) {
     }
 
     /** The widest the pill may be before it reaches the clock or the system icons. */
-    private fun cap(withBubble: Boolean): Float {
+    private fun cap(withBubble: Boolean, more: Boolean = targetMore): Float {
         val r = renderer
         val extra = if (withBubble) {
-            r.bubbleGap + r.bubbleSize + if (targetMore) r.moonGap + r.moonWidth else 0f
+            r.bubbleGap + r.bubbleSize + if (more) r.moonGap + r.moonWidth else 0f
         } else {
             0f
         }

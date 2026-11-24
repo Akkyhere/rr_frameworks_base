@@ -142,6 +142,23 @@ constructor(
     var fullscreen = false
         private set
 
+    /**
+     * Set by the island's view: a message would be readable in the pill, or in a bubble beside
+     * it. Conversations replace heads-ups only where they would be.
+     */
+    var pillRoom = false
+        set(value) {
+            if (field == value) return
+            field = value
+            recompute()
+        }
+    var bubbleRoom = false
+        set(value) {
+            if (field == value) return
+            field = value
+            recompute()
+        }
+
     /** elapsedRealtime when the last recents animation, a swipe home among them, ended. */
     var recentsEndedAt = 0L
         private set
@@ -693,6 +710,10 @@ constructor(
             lead !== state.lead || !sameList(ranked, state.items)) {
             state = IslandState(primary, secondary, more, ranked, lead)
             listeners.toList().forEach { it.onIslandChanged(state) }
+        }
+        // A message's photo leads from when it first shows in the pill.
+        if (canShowNow && primary?.kind == IslandKind.MESSAGE && notifications.tookPill(primary.key, now)) {
+            handler.post(recomputeNow)
         }
         notifications.takeRinging()?.let { key ->
             val item = ranked.firstOrNull { it.key == key }

@@ -253,6 +253,7 @@ class IslandView @JvmOverloads constructor(
                 if (!allowed) IslandCardWindow.dismiss()
                 refresh(force = false)
                 updateOwner()
+                publishRoom()
             } while (again)
         } finally {
             updating = false
@@ -339,6 +340,15 @@ class IslandView @JvmOverloads constructor(
         lensCy = if (lensR > 0f) lensY else NO_LENS_CY * resources.displayMetrics.density
         scene.setGeometry(lensX, lensY, lensR, mode, minX, maxX, height.toFloat())
         updateOwner()
+        publishRoom()
+    }
+
+    /** Tells the repository whether a message would be readable, before it holds a heads-up back. */
+    private fun publishRoom() {
+        val repo = repository ?: return
+        if (current !== this) return
+        repo.pillRoom = scene.hasRoom(bubble = false)
+        repo.bubbleRoom = scene.hasRoom(bubble = true)
     }
 
     /**
