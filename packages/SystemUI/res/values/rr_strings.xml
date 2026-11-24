@@ -357,4 +357,8 @@
     <string name="qs_look_none">Tap for the next Look</string>
     <!-- Screenshot -->
     <string name="quick_settings_screenshot_label">Screenshot</string>
+    <!-- RR Island: what TalkBack offers on the pill and the bubble -->
+    <string name="rr_island_details">Show details</string>
+    <string name="rr_island_hide">Hide until it changes</string>
+    <string name="rr_island_swap">Swap with the island</string>
 </resources>

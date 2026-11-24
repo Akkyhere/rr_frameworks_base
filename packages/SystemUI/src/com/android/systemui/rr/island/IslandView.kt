@@ -1,0 +1,602 @@
+/*
+ * SPDX-FileCopyrightText: The Resurrected Remix Project
+ * SPDX-License-Identifier: Apache-2.0
+ */
+package com.android.systemui.rr.island
+
+import android.content.Context
+import android.content.res.Configuration
+import android.database.ContentObserver
+import android.graphics.Canvas
+import android.graphics.Rect
+import android.graphics.RectF
+import android.graphics.Region
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
+import android.os.UserHandle
+import android.provider.Settings
+import android.util.AttributeSet
+import android.view.Display
+import android.view.HapticFeedbackConstants
+import android.view.MotionEvent
+import android.view.View
+import android.view.ViewConfiguration
+import android.view.ViewGroup
+import android.view.WindowInsets
+import android.view.animation.AnimationUtils
+import androidx.core.view.ViewCompat
+import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
+import androidx.core.view.accessibility.AccessibilityNodeInfoCompat.AccessibilityActionCompat
+import androidx.customview.widget.ExploreByTouchHelper
+import com.android.systemui.Dependency
+import com.android.systemui.animation.ActivityTransitionAnimator
+import com.android.systemui.animation.TransitionAnimator
+import com.android.systemui.plugins.statusbar.StatusBarStateController
+import com.android.systemui.res.R
+import com.android.systemui.rr.island.render.IslandFace
+import com.android.systemui.rr.island.render.IslandRenderer
+import com.android.systemui.rr.island.render.IslandScene
+import com.android.systemui.statusbar.StatusBarState
+import kotlin.math.abs
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.roundToInt
+
+/**
+ * RR Island in the status bar: one drawn view over the whole bar for the pill around the camera
+ * and the bubble beside it. Tap opens the activity's app out of the pill, hold opens its card,
+ * a sideways swipe tucks it away and a tap on the bubble swaps the two. Draws nothing, and asks
+ * for no frames, while nothing changes.
+ */
+class IslandView @JvmOverloads constructor(
+    context: Context,
+    attrs: AttributeSet? = null,
+) : View(context, attrs), IslandRepository.Listener, StatusBarStateController.StateListener {
+
+    private val scene = IslandScene(context) { postInvalidateOnAnimation() }
+    private val renderer = scene.renderer
+    private val faces = IslandFaces(context)
+    private val settings = IslandSettings(context)
+    private val main = Handler(Looper.getMainLooper())
+    private val touchSlop = ViewConfiguration.get(context).scaledTouchSlop
+    private val density = resources.displayMetrics.density
+
+    private var repository: IslandRepository? = null
+    private var barController: StatusBarStateController? = null
+    private var state = IslandState.EMPTY
+    private var barState = StatusBarState.SHADE
+    private var expanded = false
+    private var landscape = false
+    private var active = false
+    private var allowed = false
+    private var visible = false
+    private var updating = false
+    private var again = false
+
+    private var primaryItem: IslandItem? = null
+    private var primaryFace: IslandFace? = null
+    private var secondaryItem: IslandItem? = null
+    private var secondaryFace: IslandFace? = null
+    private var ticking = false
+    private var bars = false
+    private var startSide: View? = null
+    private var endSide: View? = null
+    private var ownerKey: String? = null
+
+    private var target = IslandScene.HIT_NONE
+    private var downX = 0f
+    private var downY = 0f
+    private var moved = false
+    private var swiping = false
+    private var held = false
+
+    private val loc = IntArray(2)
+    private val other = IntArray(2)
+    private val box = RectF()
+    private val second = Runnable { refresh(force = true) }
+    private val longPress = Runnable { hold() }
+    private val endLaunch = Runnable { scene.launching = false }
+    private val sideListener = OnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> updateGeometry() }
+    private val observer = object : ContentObserver(main) {
+        override fun onChange(selfChange: Boolean) {
+            settings.read()
+            applyStyle()
+            update()
+        }
+    }
+    private val a11y = Accessibility()
+
+    init {
+        ViewCompat.setAccessibilityDelegate(this, a11y)
+        // The helper makes its host focusable; this one spans the bar, only its nodes should be.
+        isFocusable = false
+    }
+
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        activate()
+    }
+
+    private fun activate() {
+        if (active || !isAttachedToWindow) return
+        // One island, on the built-in display's status bar.
+        if ((display?.displayId ?: Display.DEFAULT_DISPLAY) != Display.DEFAULT_DISPLAY) return
+        val repo = IslandRepository.instance
+        if (repo == null) {
+            // Its CoreStartable has not run yet.
+            postDelayed({ activate() }, RETRY_MS)
+            return
+        }
+        repository = repo
+        active = true
+        current = this
+        settings.read()
+        applyStyle()
+        for (key in IslandSettings.KEYS) {
+            context.contentResolver.registerContentObserver(Settings.System.getUriFor(key), false,
+                observer, UserHandle.USER_ALL)
+        }
+        barController = Dependency.get(StatusBarStateController::class.java).also {
+            barState = it.state
+            expanded = it.isExpanded
+            it.addCallback(this)
+        }
+        landscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+        (parent as? View)?.let { bar ->
+            startSide = bar.findViewById(R.id.status_bar_start_side_content)
+            endSide = bar.findViewById(R.id.status_bar_end_side_content)
+        }
+        startSide?.addOnLayoutChangeListener(sideListener)
+        endSide?.addOnLayoutChangeListener(sideListener)
+        repo.addListener(this)
+        updateGeometry()
+    }
+
+    override fun onDetachedFromWindow() {
+        super.onDetachedFromWindow()
+        if (!active) return
+        active = false
+        val repo = repository
+        repo?.removeListener(this)
+        context.contentResolver.unregisterContentObserver(observer)
+        barController?.removeCallback(this)
+        startSide?.removeOnLayoutChangeListener(sideListener)
+        endSide?.removeOnLayoutChangeListener(sideListener)
+        startSide = null
+        endSide = null
+        setTicking(false)
+        setBars(false)
+        removeCallbacks(longPress)
+        removeCallbacks(endLaunch)
+        scene.launching = false
+        if (current === this) {
+            current = null
+            repo?.canShowNow = false
+            IslandCardWindow.dismiss()
+        }
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        landscape = newConfig.orientation == Configuration.ORIENTATION_LANDSCAPE
+        applyStyle()
+        update()
+    }
+
+    override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
+        super.onLayout(changed, left, top, right, bottom)
+        updateGeometry()
+    }
+
+    override fun onApplyWindowInsets(insets: WindowInsets): WindowInsets {
+        post { updateGeometry() }
+        return super.onApplyWindowInsets(insets)
+    }
+
+    // What the island shows
+
+    override fun onIslandChanged(state: IslandState) {
+        val old = this.state
+        this.state = state
+        val p = state.primary
+        // Launcher3 flew the app that just went home into the pill: be there as it lands.
+        val aside = old.lead?.takeIf { it !== old.primary }?.key
+        if (p != null && p.key == aside && old.primary?.key != p.key && !landscape &&
+            (settings.motion == IslandSettings.MOTION_FLY_IN || settings.motion == IslandSettings.MOTION_LIFT) &&
+            SystemClock.elapsedRealtime() - (repository?.recentsEndedAt ?: 0L) < LAND_MS) {
+            scene.land(SystemClock.uptimeMillis())
+        }
+        update()
+        a11y.invalidateRoot()
+    }
+
+    override fun onConditionsChanged() = update()
+
+    override fun onStateChanged(newState: Int) {
+        barState = newState
+        update()
+    }
+
+    override fun onExpandedChanged(isExpanded: Boolean) {
+        expanded = isExpanded
+        update()
+    }
+
+    private fun applyStyle() {
+        renderer.look = settings.look
+        renderer.rimMode = settings.rim
+        renderer.calmBars = settings.calmBars
+        renderer.accent = context.getColor(android.R.color.system_accent1_400)
+        invalidate()
+    }
+
+    private fun update() {
+        val repo = repository ?: return
+        if (!active) return
+        if (updating) {
+            again = true
+            return
+        }
+        updating = true
+        try {
+            do {
+                again = false
+                allowed = settings.enabled && barState == StatusBarState.SHADE && !expanded &&
+                    !(settings.hideLandscape && landscape) && repo.interactive
+                if (current === this) repo.canShowNow = allowed && !repo.fullscreen
+                visible = allowed && (!repo.fullscreen || !settings.hideFullscreen)
+                scene.setVisible(visible)
+                scene.barsAllowed = repo.interactive
+                if (!allowed) IslandCardWindow.dismiss()
+                refresh(force = false)
+                updateOwner()
+            } while (again)
+        } finally {
+            updating = false
+        }
+    }
+
+    /** New faces for new items, or for every item on the second's tick. */
+    private fun refresh(force: Boolean) {
+        val now = System.currentTimeMillis()
+        val p = state.primary
+        val s = state.secondary
+        if (force || p !== primaryItem) {
+            primaryItem = p
+            primaryFace = p?.let { faces.face(it, now) }
+        }
+        if (force || s !== secondaryItem) {
+            secondaryItem = s
+            secondaryFace = s?.let { faces.face(it, now) }
+        }
+        scene.setState(primaryFace, secondaryFace, state.more > 0)
+        setTicking(visible && (ticks(p) || ticks(s)))
+    }
+
+    private fun ticks(item: IslandItem?) = item != null && item.chronometerBase > 0L &&
+        (item.kind == IslandKind.CALL || item.kind == IslandKind.TIMER ||
+            item.kind == IslandKind.RECORDING || item.kind == IslandKind.LIVE)
+
+    private fun setTicking(on: Boolean) {
+        if (on == ticking) return
+        ticking = on
+        val tick = repository?.tick ?: return
+        if (on) tick.add(second) else tick.remove(second)
+    }
+
+    // Geometry
+
+    /** Finds the lens from the display cutout and the room between the clock and the icons. */
+    private fun updateGeometry() {
+        if (!active || width == 0 || height == 0) return
+        getLocationInWindow(loc)
+        getLocationOnScreen(other)
+        val winX = other[0] - loc[0]
+        val winY = other[1] - loc[1]
+        var lensX = width / 2f
+        var lensY = 0f
+        var lensR = 0f
+        var mode = IslandScene.MODE_CENTER
+        val cutout = rootWindowInsets?.displayCutout
+        val top = cutout?.boundingRectTop
+        if (cutout != null && top != null && !top.isEmpty) {
+            val hole = RectF(top)
+            // The bounding rect is coarse; the cutout's own path gives the real hole, as AOSP's
+            // decorations use it. The path is in display coordinates, the rect in the window's.
+            cutout.cutoutPath?.let { path ->
+                val region = Region()
+                val clip = Region(top.left + winX, top.top + winY, top.right + winX, top.bottom + winY)
+                if (region.setPath(path, clip)) {
+                    val b = region.bounds
+                    hole.set((b.left - winX).toFloat(), (b.top - winY).toFloat(),
+                        (b.right - winX).toFloat(), (b.bottom - winY).toFloat())
+                }
+            }
+            lensX = hole.centerX() - loc[0]
+            lensY = hole.centerY() - loc[1]
+            lensR = min(hole.width(), hole.height()) / 2f
+            mode = when {
+                lensX < width * CORNER -> IslandScene.MODE_LEFT
+                lensX > width * (1f - CORNER) -> IslandScene.MODE_RIGHT
+                else -> IslandScene.MODE_CENTER
+            }
+        }
+        // The clock's side and the icons' side, by which half of the bar they are in. A corner
+        // pill grows over its own half, as approved, and only stops short of the far side.
+        var minX = 0f
+        var maxX = width.toFloat()
+        for (side in arrayOf(startSide, endSide)) {
+            if (side == null || side.visibility != VISIBLE || side.width == 0 || side.alpha == 0f) continue
+            side.getLocationInWindow(other)
+            val l = (other[0] - loc[0]).toFloat()
+            val r = l + side.width
+            if ((l + r) / 2f < width / 2f) minX = max(minX, r + renderer.clearance)
+            else maxX = min(maxX, l - renderer.clearance)
+        }
+        scene.setGeometry(lensX, lensY, lensR, mode, minX, maxX, height.toFloat())
+        updateOwner()
+    }
+
+    /**
+     * Tells Launcher3 which app has the pill and where the pill sits, in portrait screen pixels,
+     * so going home from that app flies it in. Kept while the island steps aside for the app.
+     */
+    private fun updateOwner() {
+        val repo = repository ?: return
+        if (current !== this) return
+        val lead = state.lead
+        if (lead == null || !settings.enabled) {
+            ownerKey = null
+            repo.setOwner(null, null)
+            return
+        }
+        if (!scene.hasGeometry || landscape) {
+            // No portrait layout to measure: keep what was written for this item, else nothing.
+            if (lead.key != ownerKey) {
+                ownerKey = null
+                repo.setOwner(null, null)
+            }
+            return
+        }
+        val face = if (lead === primaryItem) primaryFace ?: faces.face(lead) else faces.face(lead)
+        scene.bounds(face, box)
+        getLocationOnScreen(other)
+        ownerKey = lead.key
+        repo.setOwner(lead.packageName, Rect(
+            (box.left + other[0]).roundToInt(), (box.top + other[1]).roundToInt(),
+            (box.right + other[0]).roundToInt(), (box.bottom + other[1]).roundToInt()))
+    }
+
+    // Drawing
+
+    override fun onDraw(canvas: Canvas) {
+        if (!active) return
+        val delay = scene.draw(canvas, AnimationUtils.currentAnimationTimeMillis())
+        setBars(delay == IslandScene.BAR_FRAME_MS)
+        if (delay == 0L) postInvalidateOnAnimation() else if (delay > 0L) postInvalidateDelayed(delay)
+    }
+
+    /** The bars run at 30 fps; let the display drop its rate while they are all that moves. */
+    private fun setBars(on: Boolean) {
+        if (on == bars) return
+        bars = on
+        setRequestedFrameRate(if (on) REQUESTED_FRAME_RATE_CATEGORY_LOW else REQUESTED_FRAME_RATE_CATEGORY_DEFAULT)
+    }
+
+    // Touch
+
+    override fun onTouchEvent(e: MotionEvent): Boolean {
+        when (e.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                target = scene.hit(e.x, e.y)
+                if (target == IslandScene.HIT_NONE) return false
+                downX = e.x
+                downY = e.y
+                moved = false
+                swiping = false
+                held = false
+                postDelayed(longPress, ViewConfiguration.getLongPressTimeout().toLong())
+                return true
+            }
+            MotionEvent.ACTION_MOVE -> {
+                if (target == IslandScene.HIT_NONE) return false
+                val dx = e.x - downX
+                val dy = e.y - downY
+                if (!moved && (abs(dx) > touchSlop || abs(dy) > touchSlop)) {
+                    moved = true
+                    removeCallbacks(longPress)
+                    // Sideways on the pill tucks it; down still pulls the shade, which intercepts.
+                    if (target != IslandScene.HIT_BUBBLE && !held && abs(dx) > abs(dy)) {
+                        swiping = true
+                        parent?.requestDisallowInterceptTouchEvent(true)
+                    }
+                }
+                if (swiping) scene.setDrag(dx)
+                return true
+            }
+            MotionEvent.ACTION_UP -> {
+                removeCallbacks(longPress)
+                val hit = target
+                target = IslandScene.HIT_NONE
+                if (swiping) {
+                    swiping = false
+                    val dx = e.x - downX
+                    if (abs(dx) > TUCK_DP * density) state.primary?.let { repository?.tuck(it.key) }
+                    scene.releaseDrag(SystemClock.uptimeMillis())
+                } else if (!moved && !held) {
+                    tap(hit)
+                }
+                return true
+            }
+            MotionEvent.ACTION_CANCEL -> {
+                removeCallbacks(longPress)
+                target = IslandScene.HIT_NONE
+                if (swiping) scene.releaseDrag(SystemClock.uptimeMillis())
+                swiping = false
+                return true
+            }
+        }
+        return target != IslandScene.HIT_NONE
+    }
+
+    private fun tap(hit: Int) {
+        val repo = repository ?: return
+        val primary = state.primary ?: return
+        when (hit) {
+            IslandScene.HIT_PILL -> when {
+                // Ghost has no pill to grow an app out of; its card stands in.
+                renderer.look == IslandRenderer.LOOK_GHOST || primary.kind == IslandKind.FLASHLIGHT ->
+                    openCard(primary, bubble = false)
+                else -> repo.open(primary, launchController())
+            }
+            IslandScene.HIT_DECLINE -> repo.decline(primary)
+            IslandScene.HIT_ANSWER -> repo.answer(primary)
+            IslandScene.HIT_BUBBLE -> {
+                performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                repo.swap()
+            }
+        }
+    }
+
+    private fun hold() {
+        held = true
+        val hit = target
+        val repo = repository ?: return
+        when (hit) {
+            IslandScene.HIT_BUBBLE -> state.secondary?.let {
+                performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                openCard(it, bubble = true)
+            }
+            IslandScene.HIT_NONE -> Unit
+            else -> state.primary?.let {
+                performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                if (it.kind == IslandKind.FLASHLIGHT) repo.torchOff() else openCard(it, bubble = false)
+            }
+        }
+    }
+
+    /** Opens [item]'s card, grown out of the pill or the bubble. */
+    fun openCard(item: IslandItem, bubble: Boolean = false) {
+        val repo = repository ?: return
+        val from = RectF(if (bubble) scene.bubble else scene.pill)
+        if (from.isEmpty) return
+        getLocationOnScreen(other)
+        from.offset(other[0].toFloat(), other[1].toFloat())
+        IslandCardWindow.open(context, repo, item, from, renderer.rimColor(faces.face(item)))
+    }
+
+    /** The app grows out of the pill, which hides while it does. */
+    private fun launchController(): ActivityTransitionAnimator.Controller? {
+        val container = rootView as? ViewGroup ?: return null
+        if (scene.pill.isEmpty) return null
+        getLocationOnScreen(other)
+        val bounds = Rect(
+            (scene.pill.left + other[0]).roundToInt(), (scene.pill.top + other[1]).roundToInt(),
+            (scene.pill.right + other[0]).roundToInt(), (scene.pill.bottom + other[1]).roundToInt())
+        val radius = scene.pill.height() / 2f
+        return object : ActivityTransitionAnimator.Controller {
+            override var transitionContainer: ViewGroup = container
+            override val isLaunching = true
+
+            override fun createAnimatorState() = TransitionAnimator.State(
+                top = bounds.top, bottom = bounds.bottom, left = bounds.left, right = bounds.right,
+                topCornerRadius = radius, bottomCornerRadius = radius)
+
+            override fun onIntentStarted(willAnimate: Boolean) {
+                if (!willAnimate) endLaunchNow()
+            }
+
+            override fun onTransitionAnimationStart(isExpandingFullyAbove: Boolean) {
+                removeCallbacks(endLaunch)
+                scene.launching = true
+            }
+
+            override fun onTransitionAnimationEnd(isExpandingFullyAbove: Boolean) {
+                // The app is in front, but the island hears so only when the task stack says:
+                // stay hidden until then so the pill doesn't flash back over the app.
+                removeCallbacks(endLaunch)
+                postDelayed(endLaunch, LAUNCH_HOLD_MS)
+            }
+
+            override fun onTransitionAnimationCancelled(newKeyguardOccludedState: Boolean?) {
+                endLaunchNow()
+            }
+        }
+    }
+
+    private fun endLaunchNow() {
+        removeCallbacks(endLaunch)
+        scene.launching = false
+    }
+
+    // Accessibility: the pill and the bubble as two nodes.
+
+    // Only the pill and the bubble take hovers, so TalkBack still finds the clock and icons below.
+    override fun dispatchHoverEvent(event: MotionEvent): Boolean = a11y.dispatchHoverEvent(event)
+
+    private inner class Accessibility : ExploreByTouchHelper(this@IslandView) {
+        override fun getVirtualViewAt(x: Float, y: Float): Int = when (scene.hit(x, y)) {
+            IslandScene.HIT_NONE -> ExploreByTouchHelper.INVALID_ID
+            IslandScene.HIT_BUBBLE -> ID_BUBBLE
+            else -> ID_PILL
+        }
+
+        override fun getVisibleVirtualViews(ids: MutableList<Int>) {
+            if (scene.pillFace != null) ids += ID_PILL
+            if (scene.shownBubble != null) ids += ID_BUBBLE
+        }
+
+        @Suppress("DEPRECATION")
+        override fun onPopulateNodeForVirtualView(id: Int, node: AccessibilityNodeInfoCompat) {
+            val pill = id == ID_PILL
+            val face = if (pill) scene.pillFace else scene.shownBubble
+            val r = if (pill) scene.pill else scene.bubble
+            node.contentDescription = face?.description ?: ""
+            node.setBoundsInParent(if (r.isEmpty) Rect(0, 0, 1, 1) else
+                Rect(r.left.toInt(), r.top.toInt(), r.right.toInt(), r.bottom.toInt()))
+            node.addAction(if (pill) AccessibilityActionCompat.ACTION_CLICK else
+                AccessibilityActionCompat(AccessibilityNodeInfoCompat.ACTION_CLICK,
+                    context.getString(R.string.rr_island_swap)))
+            node.addAction(AccessibilityActionCompat(AccessibilityNodeInfoCompat.ACTION_LONG_CLICK,
+                context.getString(R.string.rr_island_details)))
+            if (pill) {
+                node.addAction(AccessibilityActionCompat(R.id.rr_island_hide,
+                    context.getString(R.string.rr_island_hide)))
+            }
+        }
+
+        override fun onPerformActionForVirtualView(id: Int, action: Int, arguments: Bundle?): Boolean {
+            val pill = id == ID_PILL
+            when (action) {
+                AccessibilityNodeInfoCompat.ACTION_CLICK ->
+                    tap(if (pill) IslandScene.HIT_PILL else IslandScene.HIT_BUBBLE)
+                AccessibilityNodeInfoCompat.ACTION_LONG_CLICK -> {
+                    val item = (if (pill) state.primary else state.secondary) ?: return false
+                    openCard(item, bubble = !pill)
+                }
+                R.id.rr_island_hide -> state.primary?.let { repository?.tuck(it.key) } ?: return false
+                else -> return false
+            }
+            return true
+        }
+    }
+
+    companion object {
+        private const val ID_PILL = 1
+        private const val ID_BUBBLE = 2
+        /** A hole this far into either side of the bar is a corner camera. */
+        private const val CORNER = 0.3f
+        /** A swipe this long tucks the pill away. */
+        private const val TUCK_DP = 40f
+        /** A pill showing up this soon after a swipe home is where the app landed. */
+        private const val LAND_MS = 700L
+        /** How long the pill stays hidden after an app grew out of it. */
+        private const val LAUNCH_HOLD_MS = 600L
+        private const val RETRY_MS = 1000L
+
+        /** The island drawing on the built-in display, the one that sets what it can show. */
+        private var current: IslandView? = null
+    }
+}

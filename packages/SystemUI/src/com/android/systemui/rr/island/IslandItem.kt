@@ -203,6 +203,11 @@ class IslandState(
     val more: Int,
     /** Every item the island may show, in priority order (after a swap, the pair swapped). */
     val items: List<IslandItem>,
+    /**
+     * The pill's item, or the one that would have it were the island not stepping aside for the
+     * app in front: Launcher3 flies that app into the pill when it goes home.
+     */
+    val lead: IslandItem? = primary,
 ) {
     val isEmpty: Boolean get() = primary == null
 

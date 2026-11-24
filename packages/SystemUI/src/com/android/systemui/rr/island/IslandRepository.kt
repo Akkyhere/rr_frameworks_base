@@ -31,6 +31,10 @@ import android.os.SystemClock
 import android.os.UserHandle
 import android.provider.Settings
 import android.util.Log
+import android.view.Display
+import android.view.WindowInsets
+import com.android.internal.statusbar.LetterboxDetails
+import com.android.internal.view.AppearanceRegion
 import com.android.keyguard.KeyguardUpdateMonitor
 import com.android.keyguard.KeyguardUpdateMonitorCallback
 import com.android.systemui.CoreStartable
@@ -48,6 +52,7 @@ import com.android.systemui.rr.nowbar.NowBarType
 import com.android.systemui.shared.system.ActivityManagerWrapper
 import com.android.systemui.shared.system.TaskStackChangeListener
 import com.android.systemui.shared.system.TaskStackChangeListeners
+import com.android.systemui.statusbar.CommandQueue
 import com.android.systemui.statusbar.commandline.Command
 import com.android.systemui.statusbar.commandline.CommandRegistry
 import com.android.systemui.statusbar.notification.collection.NotifPipeline
@@ -88,6 +93,7 @@ constructor(
     private val wakefulnessLifecycle: WakefulnessLifecycle,
     private val commandRegistry: CommandRegistry,
     private val activityStarter: ActivityStarter,
+    private val commandQueue: CommandQueue,
     @Background private val bgExecutor: Executor,
 ) : CoreStartable {
 
@@ -96,6 +102,9 @@ constructor(
 
         /** A call just began ringing while the island can show: its card may open by itself. */
         fun onRinging(item: IslandItem) {}
+
+        /** [fullscreen] or [interactive] changed: check whether the island can show. */
+        fun onConditionsChanged() {}
     }
 
     private class Slider(val mode: Int, val icon: Drawable?, val label: CharSequence, val at: Long)
@@ -123,6 +132,17 @@ constructor(
 
     /** The one 1 Hz tick for chronometers; it stops while the screen is off. */
     val tick = IslandTicker(handler)
+
+    /** The screen is on. */
+    val interactive: Boolean get() = tick.interactive
+
+    /** The app in front hid the status bar: fullscreen video and games. */
+    var fullscreen = false
+        private set
+
+    /** elapsedRealtime when the last recents animation, a swipe home among them, ended. */
+    var recentsEndedAt = 0L
+        private set
 
     /** The app in front, which the island steps aside for. */
     internal var topPackage: String? = null
@@ -233,10 +253,38 @@ constructor(
     private val wakefulnessObserver = object : WakefulnessLifecycle.Observer {
         override fun onStartedWakingUp() {
             tick.interactive = true
+            listeners.toList().forEach { it.onConditionsChanged() }
         }
 
         override fun onFinishedGoingToSleep() {
             tick.interactive = false
+            listeners.toList().forEach { it.onConditionsChanged() }
+        }
+    }
+
+    private val commandCallbacks = object : CommandQueue.Callbacks {
+        override fun onSystemBarAttributesChanged(
+            displayId: Int,
+            appearance: Int,
+            appearanceRegions: Array<AppearanceRegion>?,
+            navbarColorManagedByIme: Boolean,
+            behavior: Int,
+            requestedVisibleTypes: Int,
+            packageName: String?,
+            letterboxDetails: Array<LetterboxDetails>?,
+        ) {
+            if (displayId != Display.DEFAULT_DISPLAY) return
+            val hidden = requestedVisibleTypes and WindowInsets.Type.statusBars() == 0
+            if (hidden == fullscreen) return
+            fullscreen = hidden
+            listeners.toList().forEach { it.onConditionsChanged() }
+        }
+
+        override fun onRecentsAnimationStateChanged(running: Boolean) {
+            if (running) return
+            recentsEndedAt = SystemClock.elapsedRealtime()
+            // Home is in front once a swipe home ends; the task stack only says so ~100 ms later.
+            if (listening) readTopTask()
         }
     }
 
@@ -294,6 +342,7 @@ constructor(
         keyguardUpdateMonitor.registerCallback(updateCallback)
         keyguardStateController.addCallback(keyguardCallback)
         wakefulnessLifecycle.addObserver(wakefulnessObserver)
+        commandQueue.addCallback(commandCallbacks)
         tick.interactive = wakefulnessLifecycle.wakefulness != WakefulnessLifecycle.WAKEFULNESS_ASLEEP
         // A System UI that died with the island up left Launcher3 a stale owner.
         bgExecutor.execute { writeOwner("", "") }
@@ -609,13 +658,14 @@ constructor(
         tucked.keys.retainAll(previous.keys)
         arts.keys.retainAll(previous.keys)
         timerLengths.keys.retainAll(previous.keys)
-        val ranked = swapIn(items.filter(::shows).sortedWith(ORDER))
+        val ranked = swapIn(items.filter { shows(it) }.sortedWith(ORDER))
         val primary = ranked.firstOrNull()
         val secondary = if (settings.duo) ranked.getOrNull(1) else null
         val more = if (secondary != null) ranked.size - 2 else 0
+        val lead = if (topPackage == null) primary else leadOf(items)
         if (primary !== state.primary || secondary !== state.secondary || more != state.more ||
-            !sameList(ranked, state.items)) {
-            state = IslandState(primary, secondary, more, ranked)
+            lead !== state.lead || !sameList(ranked, state.items)) {
+            state = IslandState(primary, secondary, more, ranked, lead)
             listeners.toList().forEach { it.onIslandChanged(state) }
         }
         notifications.takeRinging()?.let { key ->
@@ -627,10 +677,10 @@ constructor(
         }
     }
 
-    private fun shows(item: IslandItem): Boolean {
+    private fun shows(item: IslandItem, aside: Boolean = true): Boolean {
         if (!settings.shows(item.kind.id)) return false
         // Inside its own app the island steps aside, except for a ringing call.
-        if (item.kind != IslandKind.INCOMING_CALL && item.packageName != null &&
+        if (aside && item.kind != IslandKind.INCOMING_CALL && item.packageName != null &&
             item.packageName == topPackage) {
             return false
         }
@@ -648,6 +698,16 @@ constructor(
         IslandKind.MESSAGE, IslandKind.UNLOCK, IslandKind.SLIDER, IslandKind.CHARGING -> item.at
         // A call that is answered comes back; the rest stay tucked until they end.
         else -> item.kind
+    }
+
+    /** The pill's item as if nothing were in front, so Launcher3 knows where an app goes home to. */
+    private fun leadOf(items: List<IslandItem>): IslandItem? {
+        val all = items.filter { shows(it, aside = false) }.sortedWith(ORDER)
+        val pair = swapped
+        if (pair != null && all.size >= 2 && setOf(all[0].key, all[1].key) == setOf(pair.first, pair.second)) {
+            return if (all[0].key == pair.first) all[0] else all[1]
+        }
+        return all.firstOrNull()
     }
 
     private fun swapIn(ranked: List<IslandItem>): List<IslandItem> {
@@ -1143,7 +1203,8 @@ constructor(
     override fun dump(pw: PrintWriter, args: Array<out String>) {
         pw.println("RRIsland: enabled=${settings.enabled} hidden=${settings.hidden} duo=${settings.duo} " +
             "look=${settings.look} canShowNow=$canShowNow top=$topPackage")
-        pw.println("  primary=${state.primary} secondary=${state.secondary} more=${state.more}")
+        pw.println("  primary=${state.primary} secondary=${state.secondary} more=${state.more} " +
+            "lead=${state.lead} fullscreen=$fullscreen interactive=$interactive")
         pw.println("  items=${state.items} all=${previous.keys}")
         pw.println("  feed=${feed.map { "${it.type}:${it.key}" }}")
         notifications.dump(pw)

@@ -105,8 +105,10 @@ class NowBarChipView @JvmOverloads constructor(
     private fun update() {
         val repository = NowBarRepository.instance
         val top = items.firstOrNull()
+        // RR Island shows these in its pill instead.
         item = top?.takeIf {
-            repository?.settings?.chip == true && state == StatusBarState.SHADE &&
+            repository?.settings?.chip == true && !repository.islandOn &&
+                state == StatusBarState.SHADE &&
                 ((it.type == NowBarType.MUSIC && it.playing) || it.type == NowBarType.TIMER ||
                     it.type == NowBarType.LIVE ||
                     (it.type == NowBarType.SPORTS && it.score?.score1?.isNotEmpty() == true) ||

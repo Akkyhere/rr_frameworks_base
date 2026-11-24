@@ -291,4 +291,9 @@
 
     </com.android.keyguard.AlphaOptimizedLinearLayout>
 
+    <!-- RR Island: drawn over the whole bar, it takes touches only on the pill and bubble -->
+    <com.android.systemui.rr.island.IslandView
+        android:layout_width="match_parent"
+        android:layout_height="match_parent" />
+
 </com.android.systemui.statusbar.phone.PhoneStatusBarView>
