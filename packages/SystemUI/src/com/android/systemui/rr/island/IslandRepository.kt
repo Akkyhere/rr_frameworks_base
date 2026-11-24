@@ -53,6 +53,7 @@ import com.android.systemui.shared.system.ActivityManagerWrapper
 import com.android.systemui.shared.system.TaskStackChangeListener
 import com.android.systemui.shared.system.TaskStackChangeListeners
 import com.android.systemui.statusbar.CommandQueue
+import com.android.systemui.statusbar.NotificationLockscreenUserManager
 import com.android.systemui.statusbar.commandline.Command
 import com.android.systemui.statusbar.commandline.CommandRegistry
 import com.android.systemui.statusbar.notification.collection.NotifPipeline
@@ -82,6 +83,7 @@ constructor(
     notifPipeline: NotifPipeline,
     interruptions: VisualInterruptionDecisionProvider,
     protection: SensitiveNotificationProtectionController,
+    private val users: NotificationLockscreenUserManager,
     private val keyguardUpdateMonitor: KeyguardUpdateMonitor,
     private val keyguardStateController: KeyguardStateController,
     private val batteryController: BatteryController,
@@ -155,7 +157,7 @@ constructor(
 
     private val photos = IslandPhotos(context, launcherApps, bgExecutor, handler)
     private val notifications = IslandNotifications(context, this, notifPipeline, interruptions,
-        protection, photos, bgExecutor, handler)
+        protection, users, photos, bgExecutor, handler)
     private val listeners = ArrayList<Listener>()
     private val recomputeNow = Runnable { recompute() }
     private var feed: List<NowBarItem> = emptyList()
@@ -232,8 +234,11 @@ constructor(
         override fun onStartedGoingToSleep(why: Int) {
             unlockPendingAt = 0L
         }
+    }
 
-        override fun onUserSwitchComplete(userId: Int) = applySettings()
+    // Called once the new user's profiles are known, so the rescan keeps only theirs.
+    private val userListener = object : NotificationLockscreenUserManager.UserChangedListener {
+        override fun onUserChanged(userId: Int) = switchUser()
     }
 
     // The lock opens in the island once the keyguard is gone, so all of it is seen.
@@ -340,6 +345,7 @@ constructor(
         nowBar.addIslandListener(feedListener)
         batteryController.addCallback(batteryCallback)
         keyguardUpdateMonitor.registerCallback(updateCallback)
+        users.addUserChangedListener(userListener)
         keyguardStateController.addCallback(keyguardCallback)
         wakefulnessLifecycle.addObserver(wakefulnessObserver)
         commandQueue.addCallback(commandCallbacks)
@@ -365,6 +371,26 @@ constructor(
             setOwner(null, null)
         }
         recompute()
+        listeners.toList().forEach { it.onConditionsChanged() }
+    }
+
+    /** Nothing of the last user's stays: their items, photos, drafts and tucks. */
+    private fun switchUser() {
+        settings.read()
+        listen(settings.enabled)
+        notifications.clear()
+        photos.clear()
+        drafts.clear()
+        tucked.clear()
+        fakes.clear()
+        swapped = null
+        // The new user's own owner may be stale from a System UI that died.
+        owner = ""
+        bounds = ""
+        bgExecutor.execute { writeOwner("", "") }
+        if (settings.enabled) notifications.rescan()
+        recompute()
+        listeners.toList().forEach { it.onConditionsChanged() }
     }
 
     /** The task, torch and slider listeners run only while the island is on. */

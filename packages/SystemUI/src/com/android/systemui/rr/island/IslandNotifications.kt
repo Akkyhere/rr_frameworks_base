@@ -13,11 +13,13 @@ import android.graphics.Bitmap
 import android.graphics.drawable.Icon
 import android.os.Handler
 import android.os.SystemClock
+import android.os.UserHandle
 import android.service.notification.StatusBarNotification
 import android.telecom.TelecomManager
 import com.android.systemui.res.R
 import com.android.systemui.rr.nowbar.NowBarItem
 import com.android.systemui.rr.nowbar.NowBarType
+import com.android.systemui.statusbar.NotificationLockscreenUserManager
 import com.android.systemui.statusbar.notification.collection.NotifPipeline
 import com.android.systemui.statusbar.notification.collection.NotificationEntry
 import com.android.systemui.statusbar.notification.collection.notifcollection.NotifCollectionListener
@@ -41,6 +43,7 @@ class IslandNotifications(
     private val notifPipeline: NotifPipeline,
     private val interruptions: VisualInterruptionDecisionProvider,
     private val protection: SensitiveNotificationProtectionController,
+    private val users: NotificationLockscreenUserManager,
     private val photos: IslandPhotos,
     private val bgExecutor: Executor,
     private val handler: Handler,
@@ -112,6 +115,10 @@ class IslandNotifications(
         protection.registerSensitiveStateListener {
             if (calls.isNotEmpty() || conversations.isNotEmpty()) repo.recompute()
         }
+        // A work profile locking or unlocking redacts its entries or shows them again.
+        users.addNotificationStateChangedListener {
+            if (calls.isNotEmpty() || conversations.isNotEmpty()) repo.recompute()
+        }
     }
 
     /** What is posted now, read as the island turns on: none of it is new. */
@@ -164,13 +171,13 @@ class IslandNotifications(
     /** The larger photo of [key]'s caller or sender for its card, or null and [onLoaded] later. */
     fun cardPhoto(key: String, onLoaded: (Bitmap?) -> Unit): Bitmap? {
         calls[key]?.let { c ->
-            if (protection.shouldProtectNotification(c.entry)) return null
+            if (sensitive(c.entry)) return null
             val person = c.entry.sbn.notification.extras
                 .getParcelable(Notification.EXTRA_CALL_PERSON, Person::class.java)
             return callPhoto(c.entry, person, IslandPhotos.CARD, onLoaded)
         }
         val c = conversations[key] ?: return null
-        if (protection.shouldProtectNotification(c.entry)) return null
+        if (sensitive(c.entry)) return null
         val n = c.entry.sbn.notification
         return senderPhoto(c.entry, newestFromOthers(n)?.senderPerson, IslandPhotos.CARD, onLoaded)
     }
@@ -211,6 +218,11 @@ class IslandNotifications(
     ) {
         if (!repo.settings.enabled) return
         val key = entry.key
+        // Another user's, or a profile not running beside this one: never shown.
+        if (!users.isCurrentProfile(entry.sbn.user.identifier)) {
+            if (forget(key) && publish) repo.recompute()
+            return
+        }
         val changed = when {
             isCall(entry) -> forget(key, keep = calls) or updateCall(entry)
             isConversation(entry) -> forget(key, keep = conversations) or
@@ -320,7 +332,7 @@ class IslandNotifications(
         val n = sbn.notification
         val extras = n.extras
         val settings = repo.settings
-        val sensitive = protection.shouldProtectNotification(c.entry)
+        val sensitive = sensitive(c.entry)
         val person = extras.getParcelable(Notification.EXTRA_CALL_PERSON, Person::class.java)
         if (!c.ringing && repo.canShowNow && c.shownAt == 0L) c.shownAt = now
         val photoFirst = settings.photoFirst && !sensitive
@@ -490,6 +502,15 @@ class IslandNotifications(
         return true
     }
 
+    /** Kept from view: shared screens, and a locked work profile that redacts its notifications. */
+    private fun sensitive(entry: NotificationEntry): Boolean {
+        if (protection.shouldProtectNotification(entry)) return true
+        val user = entry.sbn.user.identifier
+        return user != UserHandle.USER_ALL && user != users.currentUserId &&
+            users.isLockscreenPublicMode(user) &&
+            users.getRedactionType(entry) != NotificationLockscreenUserManager.REDACTION_TYPE_NONE
+    }
+
     private fun wouldPopUp(entry: NotificationEntry): Boolean {
         deciding = true
         return try {
@@ -534,7 +555,7 @@ class IslandNotifications(
         val n = sbn.notification
         val extras = n.extras
         val settings = repo.settings
-        val sensitive = protection.shouldProtectNotification(entry)
+        val sensitive = sensitive(entry)
         val user = user(n)
         val all = messages(n)
         val newest = all.filter { !fromUser(it, user) }.maxByOrNull { it.timestamp }

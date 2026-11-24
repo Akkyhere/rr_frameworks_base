@@ -45,6 +45,7 @@ import com.android.systemui.res.R
 import com.android.systemui.rr.island.IslandSettings
 import com.android.systemui.rr.media.MediaArt
 import com.android.systemui.statusbar.NotificationListener
+import com.android.systemui.statusbar.NotificationLockscreenUserManager
 import android.bluetooth.BluetoothDevice
 import com.android.settingslib.bluetooth.BluetoothUtils
 import com.android.systemui.statusbar.commandline.Command
@@ -84,6 +85,7 @@ constructor(
     @Background private val bgExecutor: Executor,
     val activityStarter: ActivityStarter,
     private val commandRegistry: CommandRegistry,
+    private val users: NotificationLockscreenUserManager,
 ) : CoreStartable, NotificationListener.NotificationHandler {
 
     fun interface Listener {
@@ -222,15 +224,12 @@ constructor(
         commandRegistry.registerCommand("now-bar-goal") { GoalCommand() }
         commandRegistry.registerCommand("now-bar-appsearch", { AppSearchCommand() }, bgExecutor)
         val observer = object : ContentObserver(handler) {
-            override fun onChange(selfChange: Boolean) {
-                settings.read()
-                island.read()
-                readNotifications()
-                updateCharging()
-                scores.setSource(scoresSource())
-                if (collects(NowBarType.MUSIC)) updateMedia() else publish()
-            }
+            override fun onChange(selfChange: Boolean) = refresh()
         }
+        // Each user has their own switches and notifications.
+        users.addUserChangedListener(object : NotificationLockscreenUserManager.UserChangedListener {
+            override fun onUserChanged(userId: Int) = refresh()
+        })
         for (key in NowBarSettings.KEYS + ISLAND_KEYS) {
             context.contentResolver.registerContentObserver(
                 Settings.System.getUriFor(key), false, observer, UserHandle.USER_ALL
@@ -255,6 +254,15 @@ constructor(
         })
         updateScoresShown()
         scores.setSource(scoresSource())
+    }
+
+    private fun refresh() {
+        settings.read()
+        island.read()
+        readNotifications()
+        updateCharging()
+        scores.setSource(scoresSource())
+        if (collects(NowBarType.MUSIC)) updateMedia() else publish()
     }
 
     /** Collected for the Now Bar, RR Island or both. */
@@ -597,6 +605,8 @@ constructor(
     private fun notificationItem(sbn: StatusBarNotification): NowBarItem? {
         val n = sbn.notification
         val extras = n.extras
+        // SystemUI hears every user's notifications; only this user's and their profiles' count.
+        if (!users.isCurrentProfile(sbn.user.identifier)) return null
         val oneUi = NowBarOneUi.of(extras)
         val type = classify(sbn, oneUi) ?: return null
         if (!collects(type)) return null

@@ -6,7 +6,6 @@ package com.android.systemui.rr.island
 
 import android.content.Context
 import android.content.res.Configuration
-import android.database.ContentObserver
 import android.graphics.Canvas
 import android.graphics.Rect
 import android.graphics.RectF
@@ -15,8 +14,6 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
-import android.os.UserHandle
-import android.provider.Settings
 import android.util.AttributeSet
 import android.view.Display
 import android.view.HapticFeedbackConstants
@@ -58,7 +55,8 @@ class IslandView @JvmOverloads constructor(
     private val scene = IslandScene(context) { postInvalidateOnAnimation() }
     private val renderer = scene.renderer
     private val faces = IslandFaces(context)
-    private val settings = IslandSettings(context)
+    /** The repository's, once active: it reads them again on changes and user switches. */
+    private var settings = IslandSettings(context)
     private val main = Handler(Looper.getMainLooper())
     private val touchSlop = ViewConfiguration.get(context).scaledTouchSlop
     private val density = resources.displayMetrics.density
@@ -101,13 +99,6 @@ class IslandView @JvmOverloads constructor(
     private val longPress = Runnable { hold() }
     private val endLaunch = Runnable { scene.launching = false }
     private val sideListener = OnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> updateGeometry() }
-    private val observer = object : ContentObserver(main) {
-        override fun onChange(selfChange: Boolean) {
-            settings.read()
-            applyStyle()
-            update()
-        }
-    }
     private val a11y = Accessibility()
 
     init {
@@ -134,12 +125,8 @@ class IslandView @JvmOverloads constructor(
         repository = repo
         active = true
         current = this
-        settings.read()
+        settings = repo.settings
         applyStyle()
-        for (key in IslandSettings.KEYS) {
-            context.contentResolver.registerContentObserver(Settings.System.getUriFor(key), false,
-                observer, UserHandle.USER_ALL)
-        }
         barController = Dependency.get(StatusBarStateController::class.java).also {
             barState = it.state
             expanded = it.isExpanded
@@ -162,7 +149,6 @@ class IslandView @JvmOverloads constructor(
         active = false
         val repo = repository
         repo?.removeListener(this)
-        context.contentResolver.unregisterContentObserver(observer)
         barController?.removeCallback(this)
         startSide?.removeOnLayoutChangeListener(sideListener)
         endSide?.removeOnLayoutChangeListener(sideListener)
@@ -214,7 +200,10 @@ class IslandView @JvmOverloads constructor(
         a11y.invalidateRoot()
     }
 
-    override fun onConditionsChanged() = update()
+    override fun onConditionsChanged() {
+        applyStyle()
+        update()
+    }
 
     // A call that starts ringing while unlocked brings its card up by itself.
     override fun onRinging(item: IslandItem) {
@@ -232,10 +221,15 @@ class IslandView @JvmOverloads constructor(
     }
 
     private fun applyStyle() {
+        val accent = context.getColor(android.R.color.system_accent1_400)
+        if (renderer.look == settings.look && renderer.rimMode == settings.rim &&
+            renderer.calmBars == settings.calmBars && renderer.accent == accent) {
+            return
+        }
         renderer.look = settings.look
         renderer.rimMode = settings.rim
         renderer.calmBars = settings.calmBars
-        renderer.accent = context.getColor(android.R.color.system_accent1_400)
+        renderer.accent = accent
         invalidate()
     }
 
