@@ -498,6 +498,22 @@ public class KeyBoxManager {
         }
     }
 
+    private static final BigInteger ORDER_P256 = new BigInteger(
+            "FFFFFFFF00000000FFFFFFFFFFFFFFFFBCE6FAADA7179E84F3B9CAC2FC632551", 16);
+    private static final BigInteger ORDER_P384 = new BigInteger(
+            "FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFC7634D81F4372DDF581A0DB248B0A77AECEC196ACCC52973",
+            16);
+    private static final BigInteger ORDER_P521 = new BigInteger(
+            "01FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFA51868783BF2F966B7FCC0148F709A5D03BB5C9B8899C47AEBB6FB71E91386409",
+            16);
+
+    private static BigInteger curveOrder(BigInteger r, BigInteger s) {
+        int bits = Math.max(r.bitLength(), s.bitLength());
+        if (bits > 384) return ORDER_P521;
+        if (bits > 256) return ORDER_P384;
+        return ORDER_P256;
+    }
+
     /**
      * BoringSSL rejects an ECDSA signature whose S is larger than half the
      * curve order. Some keybox certificates are valid but use that form, so
@@ -512,16 +528,14 @@ public class KeyBoxManager {
                     || !algorithm.toUpperCase(java.util.Locale.ROOT).contains("ECDSA")) {
                 return certificate;
             }
-            if (!(cert.getPublicKey() instanceof java.security.interfaces.ECPublicKey)) {
-                return certificate;
-            }
             ASN1Sequence signature = ASN1Sequence.getInstance(cert.getSignature());
             if (signature.size() != 2) return certificate;
             BigInteger r = ASN1Integer.getInstance(signature.getObjectAt(0)).getPositiveValue();
             BigInteger s = ASN1Integer.getInstance(signature.getObjectAt(1)).getPositiveValue();
-            BigInteger order = ((java.security.interfaces.ECPublicKey) cert.getPublicKey())
-                    .getParams().getOrder();
-            if (order == null || s.compareTo(order.shiftRight(1)) <= 0) return certificate;
+            // The signer is the issuer, which may be a larger curve than the
+            // subject key. Pick the order from the signature size.
+            BigInteger order = curveOrder(r, s);
+            if (s.compareTo(order.shiftRight(1)) <= 0) return certificate;
             s = order.subtract(s);
             ASN1EncodableVector rs = new ASN1EncodableVector();
             rs.add(new ASN1Integer(r));
