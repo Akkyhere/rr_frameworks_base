@@ -112,7 +112,10 @@ constructor(
         /** A call just began ringing while the island can show: its card may open by itself. */
         fun onRinging(item: IslandItem) {}
 
-        /** [fullscreen] or [interactive] changed: check whether the island can show. */
+        /**
+         * [fullscreen], [revealed], [interactive], a setting or an open card changed: check
+         * whether and how the island shows.
+         */
         fun onConditionsChanged() {}
     }
 
@@ -147,6 +150,10 @@ constructor(
 
     /** The app in front hid the status bar: fullscreen video and games. */
     var fullscreen = false
+        private set
+
+    /** A swipe brought the hidden status bar back for a moment. */
+    var revealed = false
         private set
 
     /**
@@ -306,8 +313,15 @@ constructor(
             val hidden = requestedVisibleTypes and WindowInsets.Type.statusBars() == 0
             if (hidden == fullscreen) return
             fullscreen = hidden
+            if (!hidden) revealed = false
             listeners.toList().forEach { it.onConditionsChanged() }
         }
+
+        override fun showTransient(displayId: Int, types: Int, isGestureOnSystemBar: Boolean) =
+            transient(displayId, types, shown = true)
+
+        override fun abortTransient(displayId: Int, types: Int) =
+            transient(displayId, types, shown = false)
 
         override fun onRecentsAnimationStateChanged(running: Boolean) {
             if (running) return
@@ -417,6 +431,15 @@ constructor(
         listeners.toList().forEach { it.onConditionsChanged() }
     }
 
+    private fun transient(displayId: Int, types: Int, shown: Boolean) {
+        if (displayId != Display.DEFAULT_DISPLAY || types and WindowInsets.Type.statusBars() == 0 ||
+            revealed == shown) {
+            return
+        }
+        revealed = shown
+        listeners.toList().forEach { it.onConditionsChanged() }
+    }
+
     /** The task, torch and slider listeners run only while the island is on. */
     private fun listen(on: Boolean) {
         if (on == listening) return
@@ -473,10 +496,13 @@ constructor(
         openCards += key
         notifications.markRead(key)
         recompute()
+        listeners.toList().forEach { it.onConditionsChanged() }
     }
 
     fun closedCard(key: String) {
-        if (openCards.remove(key)) recompute()
+        if (!openCards.remove(key)) return
+        recompute()
+        listeners.toList().forEach { it.onConditionsChanged() }
     }
 
     /** The half-typed reply kept for [key]'s conversation. */

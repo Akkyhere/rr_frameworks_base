@@ -24,6 +24,7 @@ import android.graphics.drawable.AdaptiveIconDrawable
 import android.graphics.drawable.Drawable
 import android.text.TextPaint
 import android.text.TextUtils
+import android.util.LruCache
 import android.util.TypedValue
 import java.util.WeakHashMap
 import kotlin.math.cos
@@ -128,7 +129,8 @@ class IslandRenderer(context: Context) {
     private val matrix = Matrix()
     private val arc = Path()
     private val measure = PathMeasure()
-    private val shaders = WeakHashMap<Bitmap, BitmapShader>()
+    // A shader holds its bitmap, so a weak map would never let one go: keep a few.
+    private val shaders = LruCache<Bitmap, BitmapShader>(SHADERS)
     private val rasters = WeakHashMap<Drawable, Bitmap>()
     private var tintColor = 0
     private var tint: BlendModeColorFilter? = null
@@ -556,7 +558,8 @@ class IslandRenderer(context: Context) {
 
     private fun drawImage(c: Canvas, b: Bitmap, left: Float, top: Float, size: Float, radius: Float, alpha: Float) {
         if (b.isRecycled) return
-        val shader = shaders.getOrPut(b) { BitmapShader(b, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP) }
+        val shader = shaders.get(b)
+            ?: BitmapShader(b, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP).also { shaders.put(b, it) }
         matrix.setScale(size / b.width, size / b.height)
         matrix.postTranslate(left, top)
         shader.setLocalMatrix(matrix)
@@ -628,6 +631,7 @@ class IslandRenderer(context: Context) {
         private const val GLASS_FILL = 0x99180E12.toInt()
         private const val GREY_RIM = 0x40959595
         private const val MOON = 0xFF4A4A4A.toInt()
+        private const val SHADERS = 16
 
         /** The lock opens from 300 ms, the check draws from 550 ms. */
         const val LOCK_AT = 300L

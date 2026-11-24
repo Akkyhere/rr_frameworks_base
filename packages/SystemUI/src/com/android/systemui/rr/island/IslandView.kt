@@ -96,6 +96,7 @@ class IslandView @JvmOverloads constructor(
     private var lensCy = 0f
     private val box = RectF()
     private val second = Runnable { refresh(force = true) }
+    private val barFrame = Runnable { invalidate() }
     private val longPress = Runnable { hold() }
     private val endLaunch = Runnable { scene.launching = false }
     private val sideListener = OnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> updateGeometry() }
@@ -156,6 +157,7 @@ class IslandView @JvmOverloads constructor(
         endSide = null
         setTicking(false)
         setBars(false)
+        removeCallbacks(barFrame)
         removeCallbacks(longPress)
         removeCallbacks(endLaunch)
         scene.launching = false
@@ -250,9 +252,12 @@ class IslandView @JvmOverloads constructor(
                 allowed = settings.enabled && barState == StatusBarState.SHADE && !expanded &&
                     !(settings.hideLandscape && landscape) && repo.interactive
                 if (current === this) repo.canShowNow = allowed && !repo.fullscreen
-                visible = allowed && (!repo.fullscreen || !settings.hideFullscreen)
+                // A fullscreen app's bar is off screen until a swipe brings it back.
+                visible = allowed &&
+                    (!repo.fullscreen || (!settings.hideFullscreen && repo.revealed))
                 scene.setVisible(visible)
-                scene.barsAllowed = repo.interactive
+                // Nothing moves under an open card.
+                scene.barsAllowed = repo.interactive && repo.openCards.isEmpty()
                 if (!allowed) IslandCardWindow.dismiss()
                 refresh(force = false)
                 updateOwner()
@@ -390,7 +395,9 @@ class IslandView @JvmOverloads constructor(
         if (!active) return
         val delay = scene.draw(canvas, AnimationUtils.currentAnimationTimeMillis())
         setBars(delay == IslandScene.BAR_FRAME_MS)
-        if (delay == 0L) postInvalidateOnAnimation() else if (delay > 0L) postInvalidateDelayed(delay)
+        // One pending bar frame at most: every extra draw would start another chain.
+        removeCallbacks(barFrame)
+        if (delay == 0L) postInvalidateOnAnimation() else if (delay > 0L) postDelayed(barFrame, delay)
     }
 
     /** The bars run at 30 fps; let the display drop its rate while they are all that moves. */

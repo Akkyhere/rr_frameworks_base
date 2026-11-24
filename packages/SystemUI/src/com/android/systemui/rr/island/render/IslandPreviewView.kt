@@ -49,6 +49,7 @@ class IslandPreviewView @JvmOverloads constructor(
     private var running = false
     private var listener: OnSampleChangeListener? = null
     private val next = Runnable { advance() }
+    private val barFrame = Runnable { invalidate() }
 
     private val art = makeArt()
     private val photo = makePhoto()
@@ -150,6 +151,7 @@ class IslandPreviewView @JvmOverloads constructor(
         if (run == running) return
         running = run
         removeCallbacks(next)
+        removeCallbacks(barFrame)
         scene.setVisible(run)
         if (run) {
             sampleStart = SystemClock.uptimeMillis()
@@ -171,8 +173,10 @@ class IslandPreviewView @JvmOverloads constructor(
     override fun onDraw(canvas: Canvas) {
         if (statusBar) drawStatusBar(canvas)
         val delay = scene.draw(canvas, SystemClock.uptimeMillis())
+        // One pending bar frame at most: every extra draw would start another chain.
+        removeCallbacks(barFrame)
         if (!running) return
-        if (delay == 0L) postInvalidateOnAnimation() else if (delay > 0L) postInvalidateDelayed(delay)
+        if (delay == 0L) postInvalidateOnAnimation() else if (delay > 0L) postDelayed(barFrame, delay)
     }
 
     private fun drawStatusBar(c: Canvas) {
