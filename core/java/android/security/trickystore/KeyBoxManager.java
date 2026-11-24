@@ -412,21 +412,64 @@ public class KeyBoxManager {
      * Replaces the signature BIT STRING and leaves the signed TBS bytes untouched.
      * Re-encoding the TBS would make the existing signature invalid.
      */
-    private static byte[] replaceCertificateSignature(byte[] original, byte[] signatureDer) {
-        DerCursor cursor = new DerCursor(original);
-        cursor.expect(0x30);
-        cursor.readLength();
-        int tbsStart = cursor.pos;
-        cursor.skip();
-        int tbsEnd = cursor.pos;
-        int algStart = cursor.pos;
-        cursor.skip();
-        int algEnd = cursor.pos;
-        cursor.expect(0x03);
-        byte[] bitString = derElement(0x03, concat(new byte[] {0}, signatureDer));
-        byte[] body = concat(slice(original, tbsStart, tbsEnd),
-                slice(original, algStart, algEnd), bitString);
+    private static byte[] replaceCertificateSignature(byte[] original, byte[] oldSignature,
+            byte[] newSignature) {
+        int sigAt = lastIndexOf(original, oldSignature);
+        if (sigAt < 0 || sigAt + oldSignature.length != original.length || sigAt < 2
+                || original[sigAt - 1] != 0) {
+            throw new IllegalArgumentException("Unexpected certificate encoding");
+        }
+        int bitStart = bitStringHeaderStart(original, sigAt - 1);
+        int header = derHeaderSize(original);
+        byte[] bitString = derElement(0x03, concat(new byte[] {0}, newSignature));
+        byte[] body = concat(slice(original, header, bitStart), bitString);
         return derElement(0x30, body);
+    }
+
+    /** @param contentStart index of the BIT STRING's unused-bits byte. */
+    private static int bitStringHeaderStart(byte[] data, int contentStart) {
+        int contentLength = data.length - contentStart;
+        if (contentStart >= 2
+                && (data[contentStart - 2] & 0xff) == 0x03
+                && (data[contentStart - 1] & 0xff) == contentLength) {
+            return contentStart - 2;
+        }
+        if (contentStart >= 3
+                && (data[contentStart - 3] & 0xff) == 0x03
+                && (data[contentStart - 2] & 0xff) == 0x81
+                && (data[contentStart - 1] & 0xff) == contentLength) {
+            return contentStart - 3;
+        }
+        if (contentStart >= 4
+                && (data[contentStart - 4] & 0xff) == 0x03
+                && (data[contentStart - 3] & 0xff) == 0x82) {
+            int length = ((data[contentStart - 2] & 0xff) << 8)
+                    | (data[contentStart - 1] & 0xff);
+            if (length == contentLength) return contentStart - 4;
+        }
+        throw new IllegalArgumentException("Unexpected certificate encoding");
+    }
+
+    private static int derHeaderSize(byte[] data) {
+        int first = data[1] & 0xff;
+        if (first < 0x80) return 2;
+        return 2 + (first & 0x7f);
+    }
+
+    private static int lastIndexOf(byte[] data, byte[] needle) {
+        if (needle.length == 0 || needle.length > data.length) return -1;
+        int from = data.length - needle.length;
+        for (int i = from; i >= 0; i--) {
+            boolean match = true;
+            for (int j = 0; j < needle.length; j++) {
+                if (data[i + j] != needle[j]) {
+                    match = false;
+                    break;
+                }
+            }
+            if (match && i + needle.length == data.length) return i;
+        }
+        return -1;
     }
 
     private static byte[] derElement(int tag, byte[] content) {
@@ -464,38 +507,6 @@ public class KeyBoxManager {
             pos += part.length;
         }
         return out;
-    }
-
-    private static final class DerCursor {
-        final byte[] data;
-        int pos;
-
-        DerCursor(byte[] data) {
-            this.data = data;
-        }
-
-        void expect(int tag) {
-            if (pos >= data.length || (data[pos] & 0xff) != tag) {
-                throw new IllegalArgumentException("Unexpected certificate encoding");
-            }
-            pos++;
-        }
-
-        int readLength() {
-            int first = data[pos++] & 0xff;
-            if (first < 0x80) return first;
-            int count = first & 0x7f;
-            int length = 0;
-            for (int i = 0; i < count; i++) {
-                length = (length << 8) | (data[pos++] & 0xff);
-            }
-            return length;
-        }
-
-        void skip() {
-            pos++;
-            pos += readLength();
-        }
     }
 
     private static final BigInteger ORDER_P256 = new BigInteger(
@@ -541,7 +552,7 @@ public class KeyBoxManager {
             rs.add(new ASN1Integer(r));
             rs.add(new ASN1Integer(s));
             byte[] encoded = replaceCertificateSignature(cert.getEncoded(),
-                    new DERSequence(rs).getEncoded());
+                    cert.getSignature(), new DERSequence(rs).getEncoded());
             return CertificateFactory.getInstance("X.509").generateCertificate(
                     new ByteArrayInputStream(encoded));
         } catch (Exception e) {
