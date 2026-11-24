@@ -201,6 +201,19 @@ class IslandScene(context: Context, private val invalidate: () -> Unit) {
         fullRect(widthFor(f, fitsBubble(f)), out)
     }
 
+    /** Like [bounds], with the bubble and the sliver beside it when they would show; empty for null. */
+    fun span(f: IslandFace?, out: RectF) {
+        if (f == null || !hasGeometry) {
+            out.setEmpty()
+            return
+        }
+        bounds(f, out)
+        if (!fitsBubble(f)) return
+        val r = renderer
+        val extra = r.bubbleGap + r.bubbleSize + if (targetMore) r.moonGap + r.moonWidth else 0f
+        if (mode == MODE_RIGHT) out.left -= extra else out.right += extra
+    }
+
     /**
      * Whether a face would be readable: in the pill, or with [bubble] in a bubble beside it.
      * Ghost shows neither, and a crowded bar can squeeze the pill down to the lens.

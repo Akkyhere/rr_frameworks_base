@@ -37,6 +37,7 @@ import com.android.systemui.rr.island.render.IslandRenderer
 import com.android.systemui.rr.island.render.IslandScene
 import com.android.systemui.statusbar.StatusBarState
 import kotlin.math.abs
+import kotlin.math.ceil
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -81,7 +82,21 @@ class IslandView @JvmOverloads constructor(
     private var bars = false
     private var startSide: View? = null
     private var endSide: View? = null
+    private var clock: View? = null
     private var ownerKey: String? = null
+    private var mode = IslandScene.MODE_CENTER
+
+    // A corner island's own half: its side's container, where it spans and what it must still
+    // fit; and the container pushed along, by how much, on which side, from what padding.
+    private var near: View? = null
+    private var nearStart = 0f
+    private var nearEnd = 0f
+    private var nearKeep = 0f
+    private var pushedView: View? = null
+    private var pushed = 0
+    private var pushLeft = true
+    private var pushBase = 0
+    private var pushPending = false
 
     private var target = IslandScene.HIT_NONE
     private var downX = 0f
@@ -95,8 +110,13 @@ class IslandView @JvmOverloads constructor(
     /** The lens's centre height, for a card opened before the pill is drawn. */
     private var lensCy = 0f
     private val box = RectF()
+    private val span = RectF()
     private val second = Runnable { refresh(force = true) }
     private val barFrame = Runnable { invalidate() }
+    private val pushLater = Runnable {
+        pushPending = false
+        makeRoom()
+    }
     private val longPress = Runnable { hold() }
     private val endLaunch = Runnable { scene.launching = false }
     private val sideListener = OnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> updateGeometry() }
@@ -137,6 +157,7 @@ class IslandView @JvmOverloads constructor(
         (parent as? View)?.let { bar ->
             startSide = bar.findViewById(R.id.status_bar_start_side_content)
             endSide = bar.findViewById(R.id.status_bar_end_side_content)
+            clock = bar.findViewById(R.id.clock)
         }
         startSide?.addOnLayoutChangeListener(sideListener)
         endSide?.addOnLayoutChangeListener(sideListener)
@@ -153,8 +174,12 @@ class IslandView @JvmOverloads constructor(
         barController?.removeCallback(this)
         startSide?.removeOnLayoutChangeListener(sideListener)
         endSide?.removeOnLayoutChangeListener(sideListener)
+        near = null
+        removeCallbacks(pushLater)
+        unpush()
         startSide = null
         endSide = null
+        clock = null
         setTicking(false)
         setBars(false)
         removeCallbacks(barFrame)
@@ -262,6 +287,7 @@ class IslandView @JvmOverloads constructor(
                 refresh(force = false)
                 updateOwner()
                 publishRoom()
+                makeRoom()
             } while (again)
         } finally {
             updating = false
@@ -308,7 +334,7 @@ class IslandView @JvmOverloads constructor(
         var lensX = width / 2f
         var lensY = 0f
         var lensR = 0f
-        var mode = IslandScene.MODE_CENTER
+        mode = IslandScene.MODE_CENTER
         val cutout = rootWindowInsets?.displayCutout
         val top = cutout?.boundingRectTop
         if (cutout != null && top != null && !top.isEmpty) {
@@ -333,22 +359,101 @@ class IslandView @JvmOverloads constructor(
                 else -> IslandScene.MODE_CENTER
             }
         }
-        // The clock's side and the icons' side, by which half of the bar they are in. A corner
-        // pill grows over its own half, as approved, and only stops short of the far side.
+        // The clock's side and the icons' side, by which half of the bar their containers are
+        // in. A corner pill grows over its own half and pushes that side along past it, keeping
+        // room there for the clock (or the system icons); it stops short of the far side.
         var minX = 0f
         var maxX = width.toFloat()
+        var own: View? = null
         for (side in arrayOf(startSide, endSide)) {
-            if (side == null || side.visibility != VISIBLE || side.width == 0 || side.alpha == 0f) continue
+            if (side == null) continue
+            val container = side.parent as? View ?: side
+            container.getLocationInWindow(other)
+            val cl = (other[0] - loc[0]).toFloat()
+            val cr = cl + container.width
+            val onLeft = (cl + cr) / 2f < width / 2f
+            if ((mode == IslandScene.MODE_LEFT && onLeft) || (mode == IslandScene.MODE_RIGHT && !onLeft)) {
+                own = container
+                nearStart = cl
+                nearEnd = cr
+                // Read while it isn't pushed: pushing it squeezes what it holds.
+                if (pushedView !== container) nearKeep = keep(side)
+                continue
+            }
+            if (side.visibility != VISIBLE || side.width == 0 || side.alpha == 0f) continue
             side.getLocationInWindow(other)
             val l = (other[0] - loc[0]).toFloat()
             val r = l + side.width
-            if ((l + r) / 2f < width / 2f) minX = max(minX, r + renderer.clearance)
+            if (onLeft) minX = max(minX, r + renderer.clearance)
             else maxX = min(maxX, l - renderer.clearance)
+        }
+        near = own
+        if (own != null && mode == IslandScene.MODE_LEFT) {
+            maxX = min(maxX, nearEnd - nearKeep - renderer.clearance)
+        } else if (own != null) {
+            minX = max(minX, nearStart + nearKeep + renderer.clearance)
         }
         lensCy = if (lensR > 0f) lensY else NO_LENS_CY * resources.displayMetrics.density
         scene.setGeometry(lensX, lensY, lensR, mode, minX, maxX, height.toFloat())
         updateOwner()
         publishRoom()
+        makeRoom()
+    }
+
+    /** What the side in a corner island's half must still fit: the clock, or all its icons. */
+    private fun keep(side: View): Float {
+        if (side !== startSide) return side.width.toFloat()
+        var v: View? = clock?.takeIf { it.isShown } ?: return 0f
+        while (v != null && v !== side) v = v.parent as? View
+        return if (v === side) clock!!.width.toFloat() else 0f
+    }
+
+    /** Pushes the corner island's own half along so the island doesn't cover what is there. */
+    private fun makeRoom() {
+        var pad = 0
+        if (near != null && visible) {
+            scene.span(primaryFace, span)
+            if (!span.isEmpty) {
+                pad = if (mode == IslandScene.MODE_LEFT) {
+                    ceil(span.right + renderer.clearance - nearStart).toInt()
+                } else {
+                    ceil(nearEnd - span.left + renderer.clearance).toInt()
+                }
+            }
+        }
+        push(pad.coerceAtLeast(0))
+    }
+
+    /** Pads [near] by [pad] on the island's side, undoing an older push; never mid-layout. */
+    private fun push(pad: Int) {
+        val v = near
+        val want = if (v == null) 0 else pad
+        if (v === pushedView && want == pushed) return
+        if (isInLayout) {
+            if (!pushPending) {
+                pushPending = true
+                post(pushLater)
+            }
+            return
+        }
+        if (pushedView !== v || want == 0) unpush()
+        if (v == null || want == 0) return
+        if (pushedView == null) {
+            pushedView = v
+            pushLeft = mode == IslandScene.MODE_LEFT
+            pushBase = if (pushLeft) v.paddingLeft else v.paddingRight
+        }
+        pushed = want
+        if (pushLeft) v.setPadding(pushBase + want, v.paddingTop, v.paddingRight, v.paddingBottom)
+        else v.setPadding(v.paddingLeft, v.paddingTop, pushBase + want, v.paddingBottom)
+    }
+
+    private fun unpush() {
+        val old = pushedView ?: return
+        if (pushLeft) old.setPadding(pushBase, old.paddingTop, old.paddingRight, old.paddingBottom)
+        else old.setPadding(old.paddingLeft, old.paddingTop, pushBase, old.paddingBottom)
+        pushedView = null
+        pushed = 0
     }
 
     /** Tells the repository whether a message would be readable, before it holds a heads-up back. */
