@@ -4,6 +4,7 @@
  */
 package com.android.systemui.rr.island
 
+import android.app.ActivityOptions
 import android.app.Notification
 import android.app.PendingIntent
 import android.app.Person
@@ -16,6 +17,7 @@ import android.os.SystemClock
 import android.os.UserHandle
 import android.service.notification.StatusBarNotification
 import android.telecom.TelecomManager
+import com.android.systemui.power.domain.interactor.PowerInteractor
 import com.android.systemui.res.R
 import com.android.systemui.rr.nowbar.NowBarItem
 import com.android.systemui.rr.nowbar.NowBarType
@@ -47,6 +49,7 @@ class IslandNotifications(
     private val interruptions: VisualInterruptionDecisionProvider,
     private val headsUpManager: HeadsUpManager,
     private val headsUpViewBinder: HeadsUpViewBinder,
+    private val power: PowerInteractor,
     private val protection: SensitiveNotificationProtectionController,
     private val users: NotificationLockscreenUserManager,
     private val photos: IslandPhotos,
@@ -94,8 +97,12 @@ class IslandNotifications(
     private val conversations = LinkedHashMap<String, Conversation>()
     private val downloads = LinkedHashMap<String, Download>()
     private var ringingKey: String? = null
+    /** The ringing call whose card is on screen. */
     private var held: String? = null
-    private var taken = false
+    /** Calls whose heads-up the island took down and still owes: under the card, or in the pill. */
+    private val taken = LinkedHashSet<String>()
+    /** Calls whose heads-up is on its way back. */
+    private val returning = HashSet<String>()
     /** Our own heads-up question must not be answered by our own filter. */
     private var deciding = false
     private var dialer: String? = null
@@ -141,7 +148,10 @@ class IslandNotifications(
 
     private val headsUpListener = object : OnHeadsUpChangedListener {
         override fun onHeadsUpStateChanged(entry: NotificationEntry, isHeadsUp: Boolean) {
-            if (isHeadsUp && entry.key == held) handler.post { takeDown(entry.key) }
+            if (!isHeadsUp) return
+            returning -= entry.key
+            // Not inside HeadsUpManager's own listener loop.
+            if (entry.key == held) handler.post { takeDown(entry.key) }
         }
     }
 
@@ -182,29 +192,63 @@ class IslandNotifications(
     /** The call that just began ringing, once. */
     fun takeRinging(): String? = ringingKey.also { ringingKey = null }
 
+    /**
+     * [key]'s card is on screen: its heads-up goes. Only a call with a full-screen intent, whose
+     * heads-up stays up for good, so it comes back as it went and goes full screen as stock's does.
+     */
     fun holdHeadsUp(key: String) {
-        if (calls[key]?.ringing != true) return
+        val call = calls[key] ?: return
+        if (!call.ringing || call.entry.sbn.notification.fullScreenIntent == null) return
         held = key
-        taken = false
         takeDown(key)
     }
 
-    fun releaseHeadsUp(key: String, keep: Boolean) {
+    /**
+     * [key]'s card closed. A button or a tap in it ends the hold; otherwise the pill keeps the call
+     * while it can answer it, or the heads-up comes back.
+     */
+    fun releaseHeadsUp(key: String, acted: Boolean) {
         if (key != held) return
-        val owed = taken
         held = null
-        taken = false
-        val entry = notifPipeline.getEntry(key)
-        if (!owed || keep || entry == null || !isRinging(entry.sbn.notification) ||
-            headsUpManager.isHeadsUpEntry(key)) {
-            return
+        if (acted) taken -= key
+        settle()
+    }
+
+    /** Gives back each heads-up taken that neither its card nor the pill stands in for now. */
+    fun settle() {
+        if (taken.isEmpty()) return
+        for (key in taken.filter { it != held && !repo.pillAnswers(it) }) {
+            taken -= key
+            giveBack(key)
         }
-        headsUpViewBinder.bindHeadsUpView(entry, false) { bound, _ ->
-            if (headsUpManager.isHeadsUpEntry(key)) return@bindHeadsUpView
-            if (notifPipeline.getEntry(key) === bound && isRinging(bound.sbn.notification)) {
-                headsUpManager.showNotification(bound)
-            } else {
-                headsUpViewBinder.unbindHeadsUpView(bound)
+    }
+
+    /**
+     * The screen starts going off, a dream starts or the keyguard shows: CentralSurfaces sends the
+     * full-screen intent of each heads-up up then, and drops them all. The calls whose heads-up the
+     * island holds go the same way, and nothing comes back on top.
+     */
+    fun escalate() {
+        val keys = taken + returning
+        held = null
+        taken.clear()
+        returning.clear()
+        for (key in keys) {
+            val entry = notifPipeline.getEntry(key) ?: continue
+            val n = entry.sbn.notification
+            val intent = n.fullScreenIntent ?: continue
+            // One whose heads-up is up again is CentralSurfaces' to send, or it just sent it.
+            if (!isRinging(n) || headsUpManager.isHeadsUpEntry(key) ||
+                entry.hasJustLaunchedFullScreenIntent()) {
+                continue
+            }
+            power.wakeUpForFullScreenIntent()
+            try {
+                intent.send(ActivityOptions.makeBasic().setPendingIntentBackgroundActivityStartMode(
+                    ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED).toBundle())
+                entry.notifyFullScreenIntentLaunched()
+            } catch (e: PendingIntent.CanceledException) {
+                // The app took it back.
             }
         }
     }
@@ -212,9 +256,42 @@ class IslandNotifications(
     private fun takeDown(key: String) {
         if (key != held || calls[key]?.ringing != true) return
         if (!headsUpManager.isHeadsUpEntry(key)) return
-        taken = true
+        taken += key
         headsUpManager.removeNotification(key, releaseImmediately = true,
             reason = "RR Island's ringing card")
+    }
+
+    /** Shows [key]'s heads-up again the way HeadsUpCoordinator does: bound, then system-pinned. */
+    private fun giveBack(key: String) {
+        returning += key
+        // Posted, so it runs after the unbind HeadsUpCoordinator queues when a heads-up ends,
+        // which would cancel this bind.
+        handler.post {
+            if (key !in returning) return@post
+            val entry = notifPipeline.getEntry(key)
+            if (entry == null || !isRinging(entry.sbn.notification) ||
+                headsUpManager.isHeadsUpEntry(key)) {
+                returning -= key
+                return@post
+            }
+            headsUpViewBinder.bindHeadsUpView(entry, false) { bound, _ ->
+                val wanted = returning.remove(key)
+                if (headsUpManager.isHeadsUpEntry(key)) return@bindHeadsUpView
+                if (wanted && notifPipeline.getEntry(key) === bound &&
+                    isRinging(bound.sbn.notification)) {
+                    headsUpManager.showNotification(bound)
+                } else {
+                    headsUpViewBinder.unbindHeadsUpView(bound)
+                }
+            }
+        }
+    }
+
+    /** [key] stopped ringing or went: nothing of it is held or owed. */
+    private fun drop(key: String) {
+        if (held == key) held = null
+        taken -= key
+        returning -= key
     }
 
     /** The card opened: its count starts again. */
@@ -290,7 +367,7 @@ class IslandNotifications(
             "$k unread=${c.unread} freshAt=${c.freshAt} pillAt=${c.pillAt}"
         }}")
         pw.println("  downloads=${downloads.keys} dialer=$dialer")
-        pw.println("  heldHeadsUp=$held taken=$taken")
+        pw.println("  heldHeadsUp=$held taken=$taken returning=$returning")
     }
 
     // Classifying
@@ -321,7 +398,10 @@ class IslandNotifications(
     /** Drops [key] from every map but [keep]; true if it was in one. */
     private fun forget(key: String, keep: Map<String, *>? = null): Boolean {
         var changed = false
-        if (keep !== calls) changed = calls.remove(key) != null
+        if (keep !== calls && calls.remove(key) != null) {
+            drop(key)
+            changed = true
+        }
         if (keep !== conversations) changed = conversations.remove(key) != null || changed
         if (keep !== downloads) {
             downloads.remove(key)?.let {
@@ -402,7 +482,7 @@ class IslandNotifications(
             // Answered: the photo again for 3 s, from the call's own start.
             call.shownAt = 0L
             call.since = now
-            releaseHeadsUp(entry.key, keep = true)
+            drop(entry.key)
         }
         if (ringing && !call.rang) {
             call.rang = true

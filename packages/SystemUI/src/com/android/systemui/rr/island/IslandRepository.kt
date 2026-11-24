@@ -45,6 +45,8 @@ import com.android.systemui.dagger.SysUISingleton
 import com.android.systemui.dagger.qualifiers.Background
 import com.android.systemui.keyguard.WakefulnessLifecycle
 import com.android.systemui.plugins.ActivityStarter
+import com.android.systemui.plugins.statusbar.StatusBarStateController
+import com.android.systemui.power.domain.interactor.PowerInteractor
 import com.android.systemui.res.R
 import com.android.systemui.rr.nowbar.NowBarAction
 import com.android.systemui.rr.nowbar.NowBarItem
@@ -57,6 +59,7 @@ import com.android.systemui.shared.system.TaskStackChangeListeners
 import com.android.systemui.statusbar.CommandQueue
 import com.android.systemui.statusbar.NotificationClickNotifier
 import com.android.systemui.statusbar.NotificationLockscreenUserManager
+import com.android.systemui.statusbar.StatusBarState
 import com.android.systemui.statusbar.chips.call.ui.viewmodel.CallChipViewModel
 import com.android.systemui.statusbar.commandline.Command
 import com.android.systemui.statusbar.commandline.CommandRegistry
@@ -93,6 +96,7 @@ constructor(
     interruptions: VisualInterruptionDecisionProvider,
     headsUpManager: HeadsUpManager,
     headsUpViewBinder: HeadsUpViewBinder,
+    power: PowerInteractor,
     protection: SensitiveNotificationProtectionController,
     private val users: NotificationLockscreenUserManager,
     private val clickNotifier: NotificationClickNotifier,
@@ -107,6 +111,7 @@ constructor(
     private val taskStackChangeListeners: TaskStackChangeListeners,
     private val activityManagerWrapper: ActivityManagerWrapper,
     private val wakefulnessLifecycle: WakefulnessLifecycle,
+    private val barStateController: StatusBarStateController,
     private val commandRegistry: CommandRegistry,
     private val activityStarter: ActivityStarter,
     private val commandQueue: CommandQueue,
@@ -195,7 +200,7 @@ constructor(
 
     private val photos = IslandPhotos(context, launcherApps, bgExecutor, handler)
     private val notifications = IslandNotifications(context, this, notifPipeline, interruptions,
-        headsUpManager, headsUpViewBinder, protection, users, photos, bgExecutor, handler)
+        headsUpManager, headsUpViewBinder, power, protection, users, photos, bgExecutor, handler)
     private val listeners = ArrayList<Listener>()
     private val recomputeNow = Runnable { recompute() }
     private var feed: List<NowBarItem> = emptyList()
@@ -272,6 +277,19 @@ constructor(
         override fun onStartedGoingToSleep(why: Int) {
             unlockPendingAt = 0L
         }
+
+        // The calls whose heads-up the island holds go full screen with CentralSurfaces' heads-ups:
+        // as a dream starts, as the keyguard shows and as the screen starts going off.
+        override fun onDreamingStateChanged(dreaming: Boolean) {
+            if (dreaming) notifications.escalate()
+        }
+    }
+
+    // Before the keyguard closes the card, which would give the heads-up back.
+    private val barStateListener = object : StatusBarStateController.StateListener {
+        override fun onStatePreChange(oldState: Int, newState: Int) {
+            if (newState == StatusBarState.KEYGUARD) notifications.escalate()
+        }
     }
 
     // Called once the new user's profiles are known, so the rescan keeps only theirs.
@@ -294,6 +312,9 @@ constructor(
     }
 
     private val wakefulnessObserver = object : WakefulnessLifecycle.Observer {
+        // Before going to sleep closes the card, which would give the heads-up back.
+        override fun onStartedGoingToSleep() = notifications.escalate()
+
         override fun onStartedWakingUp() {
             tick.interactive = true
             listeners.toList().forEach { it.onConditionsChanged() }
@@ -393,6 +414,7 @@ constructor(
         users.addUserChangedListener(userListener)
         keyguardStateController.addCallback(keyguardCallback)
         wakefulnessLifecycle.addObserver(wakefulnessObserver)
+        barStateController.addCallback(barStateListener)
         commandQueue.addCallback(commandCallbacks)
         tick.interactive = wakefulnessLifecycle.wakefulness != WakefulnessLifecycle.WAKEFULNESS_ASLEEP
         // A System UI that died with the island up left Launcher3 a stale owner.
@@ -513,11 +535,12 @@ constructor(
     fun closedCard(key: String, acted: Boolean) {
         if (!openCards.remove(key)) return
         recompute()
-        notifications.releaseHeadsUp(key, keep = acted || pillAnswers(key))
+        notifications.releaseHeadsUp(key, acted)
         listeners.toList().forEach { it.onConditionsChanged() }
     }
 
-    private fun pillAnswers(key: String): Boolean {
+    /** The pill can show [key] ringing, with its answer and decline. */
+    internal fun pillAnswers(key: String): Boolean {
         val p = state.primary ?: return false
         return canShowNow && settings.look != IslandSettings.LOOK_GHOST && p.key == key &&
             p.kind == IslandKind.INCOMING_CALL && p.answer != null && p.decline != null
@@ -795,6 +818,8 @@ constructor(
             val item = ranked.firstOrNull { it.key == key }
             if (item != null && canShowNow) listeners.toList().forEach { it.onRinging(item) }
         }
+        // A call parked in the pill gets its heads-up back once the pill can't answer it.
+        notifications.settle()
         if (next != Long.MAX_VALUE) {
             handler.postAtTime(recomputeNow, SystemClock.uptimeMillis() + (next - now))
         }
