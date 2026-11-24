@@ -1,0 +1,686 @@
+/*
+ * SPDX-FileCopyrightText: The Resurrected Remix Project
+ * SPDX-License-Identifier: Apache-2.0
+ */
+package com.android.systemui.rr.island.render
+
+import android.content.Context
+import android.graphics.Canvas
+import android.graphics.RectF
+import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.sin
+
+/**
+ * RR Island's motion, shared by the status bar and Remixer's preview: the pill grows out of the
+ * lens and shrinks back into it, resizes on a spring, crossfades what it shows, and lets a second
+ * activity pinch off into a bubble. The host hands over the lens, the room it has and the faces
+ * to show, then calls [draw] from onDraw and schedules the next frame by what it returns.
+ * Every time is uptime in ms.
+ */
+class IslandScene(context: Context, private val invalidate: () -> Unit) {
+    val renderer = IslandRenderer(context)
+
+    var lensX = 0f
+        private set
+    var lensR = 0f
+        private set
+    private var lensY = 0f
+    private var mode = MODE_CENTER
+    private var minX = 0f
+    private var maxX = 0f
+    private var height = 0f
+    var hasGeometry = false
+        private set
+
+    /** Draws a stand-in camera; for previews. */
+    var drawLens = false
+    /** Music bars may move: the screen is on. */
+    var barsAllowed = true
+        set(value) {
+            if (field == value) return
+            field = value
+            invalidate()
+        }
+    /**
+     * The pill is hidden while the app it opened grows out of it; whatever leaves meanwhile goes
+     * at once, so nothing shrinks over the app that just opened.
+     */
+    var launching = false
+        set(value) {
+            if (field == value) return
+            field = value
+            invalidate()
+        }
+
+    private var visible = false
+    private var target: IslandFace? = null
+    private var targetBubble: IslandFace? = null
+    private var targetMore = false
+    private var landUntil = 0L
+
+    // The pill
+    private var phase = HIDDEN
+    private val appear = IslandSpring(threshold = 0.002f)
+    private val width = IslandSpring(threshold = 0.5f)
+    private val drag = IslandSpring(threshold = 0.5f)
+    private var face: IslandFace? = null
+    private var last: IslandFace? = null
+    private var faceAt = 0L
+    private var inAt = NEVER
+    private var old: IslandFace? = null
+    private var oldAt = 0L
+    private var resizeAt = 0L
+    private var resizeSpan = 0f
+    private var exitAt = 0L
+    private var ringFrom = 0f
+    private var ringTo = -1f
+    private var ringAt = 0L
+
+    // The bubble
+    private var bubblePhase = HIDDEN
+    private val grow = IslandSpring(IslandSpring.STIFFNESS, 0.62f, 0.002f)
+    private var bubbleFace: IslandFace? = null
+    private var bubbleAt = 0L
+    private var bubbleIn = 0L
+    private var bubbleOld: IslandFace? = null
+    private var bubbleOldAt = 0L
+    private var squishAt = NEVER
+    private var moonFrom = 0f
+    private var moonTo = 0f
+    private var moonAt = 0L
+
+    private var naturalFace: IslandFace? = null
+    private var naturalWidth = 0f
+
+    /** The pill and the bubble as last drawn, before any drag. */
+    val pill = RectF()
+    val bubble = RectF()
+    private val full = RectF()
+    private val decline = RectF()
+    private val answer = RectF()
+
+    /** The face the pill shows, once it has grown in. */
+    val pillFace: IslandFace?
+        get() = if (phase == SHOWN && !launching) face else null
+    /** The face the bubble shows, once it is out. */
+    val shownBubble: IslandFace?
+        get() = if (bubblePhase == SHOWN && grow.value > 0.5f && !launching) bubbleFace else null
+    /** Nothing is drawn, nor about to be. */
+    val idle: Boolean
+        get() = phase == HIDDEN && bubblePhase == HIDDEN
+
+    private fun dp(v: Float) = renderer.dp(v)
+
+    /**
+     * Where the lens is and how much room the island has: the hole's centre and radius (0 for no
+     * hole), [mode] for where it sits, and the span between the clock and the system icons.
+     */
+    fun setGeometry(lensX: Float, lensY: Float, lensR: Float, mode: Int, minX: Float, maxX: Float, height: Float) {
+        if (hasGeometry && this.lensX == lensX && this.lensY == lensY && this.lensR == lensR &&
+            this.mode == mode && this.minX == minX && this.maxX == maxX && this.height == height) {
+            return
+        }
+        this.lensX = lensX
+        this.lensY = lensY
+        this.lensR = lensR
+        this.mode = mode
+        this.minX = minX
+        this.maxX = maxX
+        this.height = height
+        hasGeometry = true
+        naturalFace = null
+        invalidate()
+    }
+
+    fun setVisible(visible: Boolean) {
+        if (this.visible == visible) return
+        this.visible = visible
+        invalidate()
+    }
+
+    /** The pill's face, the bubble's, and whether more wait beyond the bubble. */
+    fun setState(primary: IslandFace?, secondary: IslandFace?, more: Boolean) {
+        if (primary === target && secondary === targetBubble && more == targetMore) return
+        target = primary
+        targetBubble = secondary
+        targetMore = more
+        invalidate()
+    }
+
+    /**
+     * If the pill shows within the next moment, it is there at full size at once: an app's
+     * window just flew into its place.
+     */
+    fun land(now: Long) {
+        if (phase != SHOWN) landUntil = now + LAND_WINDOW_MS
+    }
+
+    /** Follows a sideways swipe; [dx] from where it began. */
+    fun setDrag(dx: Float) {
+        drag.snap(dx * 0.5f)
+        invalidate()
+    }
+
+    fun releaseDrag(now: Long) {
+        drag.animateTo(0f, now)
+        invalidate()
+    }
+
+    /** What is under ([x], [y]): one of the HIT_ constants. */
+    fun hit(x: Float, y: Float): Int {
+        if (phase != SHOWN || face == null || launching || !hasGeometry) return HIT_NONE
+        val slop = dp(8f)
+        val top = min(pill.top, bubble.top) - slop * 2f
+        val bottom = max(pill.bottom, bubble.bottom) + slop * 2f
+        if (y < top || y > bottom) return HIT_NONE
+        if (renderer.look == IslandRenderer.LOOK_GHOST) {
+            val r = renderer.ringRadius(lensR) + slop
+            val right = renderer.ghostDotX(lensX, lensR) + renderer.ghostDot / 2f + slop
+            return if (x >= lensX - r && x <= right) HIT_PILL else HIT_NONE
+        }
+        if (bubblePhase == SHOWN && grow.value > 0.5f && x >= bubble.left - slop / 2f &&
+            x <= bubble.right + slop) {
+            return HIT_BUBBLE
+        }
+        if (x < pill.left - slop || x > pill.right + slop / 2f) return HIT_NONE
+        if (!decline.isEmpty && x >= decline.left - slop / 2f && x <= decline.right + slop / 2f) return HIT_DECLINE
+        if (!answer.isEmpty && x >= answer.left - slop / 2f && x <= answer.right + slop) return HIT_ANSWER
+        return HIT_PILL
+    }
+
+    /** Where the pill will sit, full size, when it shows [f]: for Launcher3 to fly an app into. */
+    fun bounds(f: IslandFace, out: RectF) {
+        if (renderer.look == IslandRenderer.LOOK_GHOST) {
+            val r = renderer.ringRadius(lensR) + renderer.ringStroke
+            out.set(lensX - r, centerY() - r, renderer.ghostDotX(lensX, lensR) + renderer.ghostDot / 2f, centerY() + r)
+            return
+        }
+        fullRect(widthFor(f, fitsBubble(f)), out)
+    }
+
+    /**
+     * Draws a frame at [now]. Returns 0 when the next frame should follow at once, a delay in
+     * ms when only the music bars move, or -1 when nothing will change by itself.
+     */
+    fun draw(c: Canvas, now: Long): Long {
+        if (!hasGeometry) return -1L
+        step(now)
+        if (phase == HIDDEN && bubblePhase == HIDDEN) {
+            pill.setEmpty()
+            bubble.setEmpty()
+            return -1L
+        }
+        val r = renderer
+        val cy = centerY()
+        val p = appear.value.coerceAtLeast(0f)
+        fullRect(width.value, full)
+        val d = r.dotSize / 2f
+        pill.set(lerp(lensX - d, full.left, p), lerp(cy - d, full.top, p),
+            lerp(lensX + d, full.right, p), lerp(cy + d, full.bottom, p))
+        layoutBubble(now, cy)
+
+        c.save()
+        c.translate(drag.value, 0f)
+        if (!launching) {
+            if (r.look == IslandRenderer.LOOK_GHOST) {
+                (face ?: old ?: last)?.let {
+                    r.drawGhost(c, lensX, cy, lensR, it, ringValue(now), p, 1f)
+                }
+            } else {
+                drawBubble(c, now)
+                drawPill(c, now, cy, p)
+            }
+            if (drawLens && lensR > 0f) r.drawLens(c, lensX, cy, lensR)
+        }
+        c.restore()
+        return nextFrame(now)
+    }
+
+    private fun drawPill(c: Canvas, now: Long, cy: Float, p: Float) {
+        if (phase == HIDDEN) return
+        val r = renderer
+        val f = face
+        val o = old
+        val inAlpha = contentAlpha(now)
+        val outAlpha = oldAlpha(now)
+        decline.setEmpty()
+        answer.setEmpty()
+        val rim = when {
+            f != null && o != null -> IslandRenderer.blend(r.rimColor(o), r.rimColor(f), inAlpha)
+            f != null -> r.rimColor(f)
+            else -> r.rimColor(o ?: last)
+        }
+        val flashFace = f ?: last
+        var flash = 0
+        if (flashFace != null && flashFace.flash != 0 && now < flashFace.flashEnd) {
+            val k = (flashFace.flashEnd - now) / FLASH_MS.toFloat()
+            flash = IslandRenderer.withAlpha(flashFace.flash, if (k > 0.3f) 1f else k / 0.3f)
+        }
+        r.drawBody(c, pill, rim, flash, (p * 2.5f).coerceAtMost(1f))
+        if (o != null && outAlpha > 0f) drawFace(c, o, now, cy, outAlpha, oldRing = true)
+        if (f != null && inAlpha > 0f) drawFace(c, f, now, cy, inAlpha, oldRing = false)
+    }
+
+    private fun drawFace(c: Canvas, f: IslandFace, now: Long, cy: Float, alpha: Float, oldRing: Boolean) {
+        val r = renderer
+        val half = r.lensHalf(lensR)
+        val slotW = r.leadSlotWidth(f)
+        val leadStart: Float
+        val leadLimit: Float
+        val trailEnd: Float
+        val trailLimit: Float
+        when (mode) {
+            MODE_LEFT -> {
+                leadStart = lensX + half + r.cornerGap
+                trailEnd = pill.right - r.trailInset
+                leadLimit = trailEnd - r.trailWidth(f) - dp(8f)
+                trailLimit = leadStart + slotW + dp(8f)
+            }
+            MODE_RIGHT -> {
+                leadStart = pill.left + r.leadInset
+                trailEnd = lensX - half - r.cornerGap
+                leadLimit = trailEnd - r.trailWidth(f) - dp(8f)
+                trailLimit = leadStart + slotW + dp(8f)
+            }
+            else -> {
+                leadStart = pill.left + r.leadInset
+                leadLimit = lensX - half - dp(4f)
+                trailEnd = pill.right - r.trailInset
+                trailLimit = lensX + half + dp(4f)
+            }
+        }
+        c.save()
+        c.clipRect(pill)
+        r.drawContent(c, f, cy, leadStart, leadLimit, trailEnd, trailLimit, alpha, now, now - faceAt)
+        c.restore()
+        if (!oldRing) r.callButtons(f, trailEnd, cy, decline, answer)
+        val ring = if (oldRing) f.ring else ringValue(now)
+        if (ring >= 0f) r.drawRing(c, lensX, cy, r.ringRadius(lensR), f.color, ring, alpha)
+    }
+
+    private fun layoutBubble(now: Long, cy: Float) {
+        if (bubblePhase == HIDDEN) {
+            bubble.setEmpty()
+            return
+        }
+        val r = renderer
+        val b = grow.value
+        val k = b.coerceIn(0f, 1f)
+        val size = lerp(dp(18f), r.bubbleSize, b)
+        val toLeft = mode == MODE_RIGHT
+        val end = if (toLeft) pill.left else pill.right
+        val dir = if (toLeft) -1f else 1f
+        val cx = lerp(end - dir * r.bubbleSize / 2f, end + dir * (r.bubbleGap + r.bubbleSize / 2f), b)
+        val stretch = 0.2f * sin(PI.toFloat() * k) + squish(now)
+        val w = size * (1f + stretch)
+        val h = size * (1f - 0.5f * stretch)
+        bubble.set(cx - w / 2f, cy - h / 2f, cx + w / 2f, cy + h / 2f)
+    }
+
+    private fun drawBubble(c: Canvas, now: Long) {
+        val f = bubbleFace ?: return
+        if (bubblePhase == HIDDEN) return
+        val r = renderer
+        val b = grow.value
+        val body = (b * 3f).coerceIn(0f, 1f)
+        val show = ((b - 0.3f) / 0.5f).coerceIn(0f, 1f)
+        val o = bubbleOld
+        if (o != null) {
+            val out = 1f - ((now - bubbleOldAt) / FADE_OUT.toFloat()).coerceIn(0f, 1f)
+            r.drawBubble(c, bubble, o, out * show, body, now, now - bubbleAt)
+        }
+        val inAlpha = if (now < bubbleIn) 0f else ((now - bubbleIn) / FADE_IN.toFloat()).coerceAtMost(1f)
+        // With the old face fading out on top, only the new content is drawn here.
+        if (o == null) {
+            r.drawBubble(c, bubble, f, inAlpha * show, body, now, now - bubbleAt)
+        } else if (inAlpha > 0f) {
+            r.drawBubble(c, bubble, f, inAlpha * show, body * inAlpha, now, now - bubbleAt)
+        }
+        val moon = moonAlpha(now) * body
+        if (moon > 0f) {
+            val x = if (mode == MODE_RIGHT) bubble.left - r.moonGap - r.moonWidth else bubble.right + r.moonGap
+            r.drawMoon(c, x, bubble.centerY(), moon)
+        }
+    }
+
+    // Reconciling what shows with what should
+
+    private fun step(now: Long) {
+        val want = if (visible && hasGeometry) target else null
+        when (phase) {
+            HIDDEN -> if (want != null) enter(want, now)
+            SHOWN -> if (want == null) exit(now) else if (want !== face) change(want, now)
+            EXIT -> if (want != null) reenter(want, now)
+        }
+        val f = face
+        if (f != null && now >= resizeAt) {
+            val w = targetWidth(f)
+            if (w != width.target) width.animateTo(w, now)
+        }
+        if (phase == EXIT && now >= exitAt && appear.target != 0f) appear.animateTo(0f, now)
+        appear.update(now)
+        width.update(now)
+        drag.update(now)
+        if (f != null && inAt == NEVER && now >= resizeAt &&
+            (!width.running || abs(width.value - width.target) <= max(dp(4f), resizeSpan * 0.25f))) {
+            inAt = now
+        }
+        if (old != null && now - oldAt >= FADE_OUT) old = null
+        if (phase == EXIT && appear.target == 0f && appear.value <= 0.001f) {
+            phase = HIDDEN
+            old = null
+            appear.snap(0f)
+        }
+        stepBubble(now, want)
+    }
+
+    private fun enter(want: IslandFace, now: Long) {
+        phase = SHOWN
+        face = want
+        last = want
+        faceAt = now
+        old = null
+        width.snap(targetWidth(want))
+        resizeAt = now
+        resizeSpan = 0f
+        startRing(want, now, fresh = true)
+        if (now < landUntil) {
+            appear.snap(1f)
+            inAt = now
+        } else {
+            appear.snap(0f)
+            appear.animateTo(1f, now)
+            inAt = now + ENTER_DELAY
+        }
+        landUntil = 0L
+    }
+
+    private fun exit(now: Long) {
+        if (launching) {
+            phase = HIDDEN
+            face = null
+            old = null
+            inAt = NEVER
+            appear.snap(0f)
+            return
+        }
+        phase = EXIT
+        val alpha = contentAlpha(now)
+        if (alpha > 0f) {
+            old = face
+            oldAt = now - ((1f - alpha) * FADE_OUT).toLong()
+        }
+        face = null
+        inAt = NEVER
+        exitAt = if (old != null) oldAt + FADE_OUT else now
+    }
+
+    private fun change(want: IslandFace, now: Long) {
+        val f = face ?: return
+        last = want
+        if (f.sameLayout(want)) {
+            face = want
+            startRing(want, now, fresh = false)
+            return
+        }
+        val alpha = contentAlpha(now)
+        if (alpha > 0.05f) {
+            old = f
+            oldAt = now - ((1f - alpha) * FADE_OUT).toLong()
+        }
+        val fresh = want.key != f.key
+        face = want
+        if (fresh) faceAt = now
+        startRing(want, now, fresh)
+        inAt = NEVER
+        resizeAt = old?.let { oldAt + FADE_OUT } ?: now
+        resizeSpan = abs(targetWidth(want) - width.value)
+    }
+
+    private fun reenter(want: IslandFace, now: Long) {
+        phase = SHOWN
+        val fresh = want.key != last?.key
+        face = want
+        last = want
+        if (fresh) faceAt = now
+        startRing(want, now, fresh)
+        if (now < landUntil) appear.snap(1f) else appear.animateTo(1f, now)
+        landUntil = 0L
+        val o = old
+        if (o != null && o.key == want.key) {
+            // The same activity came straight back: pick its content up where it was.
+            inAt = now - (oldAlpha(now) * FADE_IN).toLong()
+            old = null
+            resizeAt = now
+        } else {
+            inAt = NEVER
+            resizeAt = o?.let { max(now, oldAt + FADE_OUT) } ?: now
+        }
+        resizeSpan = abs(targetWidth(want) - width.value)
+    }
+
+    private fun stepBubble(now: Long, want: IslandFace?) {
+        val wantB = if (want != null && phase == SHOWN && fitsBubble(want)) targetBubble else null
+        when (bubblePhase) {
+            HIDDEN -> if (wantB != null) {
+                bubblePhase = SHOWN
+                bubbleFace = wantB
+                bubbleOld = null
+                bubbleAt = now
+                bubbleIn = now
+                grow.snap(0f)
+                grow.animateTo(1f, now)
+            }
+            SHOWN -> if (wantB == null) {
+                bubblePhase = EXIT
+                if (launching) grow.snap(0f) else grow.animateTo(0f, now)
+            } else if (wantB !== bubbleFace) {
+                swapBubble(wantB, now)
+            }
+            EXIT -> if (wantB != null) {
+                bubblePhase = SHOWN
+                if (wantB !== bubbleFace) swapBubble(wantB, now)
+                grow.animateTo(1f, now)
+            }
+        }
+        grow.update(now)
+        if (bubblePhase == EXIT && grow.value <= 0.001f) {
+            bubblePhase = HIDDEN
+            bubbleFace = null
+            bubbleOld = null
+            grow.snap(0f)
+        }
+        if (bubbleOld != null && now - bubbleOldAt >= FADE_OUT) bubbleOld = null
+        val m = if (bubblePhase == SHOWN && targetMore) 1f else 0f
+        if (m != moonTo) {
+            moonFrom = moonAlpha(now)
+            moonTo = m
+            moonAt = now
+        }
+    }
+
+    private fun swapBubble(want: IslandFace, now: Long) {
+        val b = bubbleFace
+        if (b != null && b.sameLayout(want)) {
+            bubbleFace = want
+            return
+        }
+        bubbleOld = b
+        bubbleOldAt = now
+        bubbleFace = want
+        bubbleIn = now + FADE_OUT
+        if (b == null || b.key != want.key) {
+            bubbleAt = now
+            squishAt = now
+        }
+    }
+
+    // Sizes
+
+    private fun centerY(): Float {
+        val h = renderer.pillHeight
+        val y = if (lensR > 0f) lensY else renderer.topInset + h / 2f
+        return y.coerceIn(h / 2f, max(h / 2f, height - h / 2f))
+    }
+
+    private fun fullRect(w: Float, out: RectF) {
+        val h = renderer.pillHeight / 2f
+        val cy = centerY()
+        when (mode) {
+            MODE_LEFT -> {
+                val left = lensX - lensR - renderer.cornerInset
+                out.set(left, cy - h, left + w, cy + h)
+            }
+            MODE_RIGHT -> {
+                val right = lensX + lensR + renderer.cornerInset
+                out.set(right - w, cy - h, right, cy + h)
+            }
+            else -> out.set(lensX - w / 2f, cy - h, lensX + w / 2f, cy + h)
+        }
+    }
+
+    /** The width [f] asks for: what it shows around the lens, 84 to 200 dp (168 in a corner). */
+    private fun natural(f: IslandFace): Float {
+        if (f === naturalFace) return naturalWidth
+        val r = renderer
+        val lead = r.leadWidth(f)
+        val trail = r.trailWidth(f)
+        val w = if (mode == MODE_CENTER) {
+            2f * (r.lensHalf(lensR) + r.lensGap + max(r.leadInset + lead, trail + r.trailInset))
+        } else {
+            r.cornerInset + lensR + r.lensHalf(lensR) + r.cornerGap + lead +
+                (if (lead > 0f && trail > 0f) r.lensGap else 0f) + trail + r.trailInset
+        }
+        naturalFace = f
+        naturalWidth = max(w, f.minWidth)
+        return naturalWidth
+    }
+
+    /** The widest the pill may be before it reaches the clock or the system icons. */
+    private fun cap(withBubble: Boolean): Float {
+        val r = renderer
+        val extra = if (withBubble) {
+            r.bubbleGap + r.bubbleSize + if (targetMore) r.moonGap + r.moonWidth else 0f
+        } else {
+            0f
+        }
+        return when (mode) {
+            MODE_LEFT -> min(r.maxCornerWidth, maxX - extra - (lensX - lensR - r.cornerInset))
+            MODE_RIGHT -> min(r.maxCornerWidth, lensX + lensR + r.cornerInset - minX - extra)
+            else -> min(r.maxWidth, 2f * min(lensX - minX, maxX - extra - lensX))
+        }
+    }
+
+    private fun widthFor(f: IslandFace, withBubble: Boolean): Float {
+        val r = renderer
+        val floor = if (mode == MODE_CENTER) 2f * r.lensHalf(lensR) + dp(2f) else 2f * (lensR + r.cornerInset)
+        return max(natural(f), r.minWidth).coerceAtMost(cap(withBubble)).coerceAtLeast(floor)
+    }
+
+    /** The bubble fits beside [f]'s pill without squeezing the pill under 84 dp. */
+    @Suppress("UNUSED_PARAMETER")
+    private fun fitsBubble(f: IslandFace): Boolean = targetBubble != null &&
+        renderer.look != IslandRenderer.LOOK_GHOST && cap(true) >= renderer.minWidth
+
+    private fun targetWidth(f: IslandFace) = widthFor(f, fitsBubble(f))
+
+    // Fades and tweens
+
+    private fun contentAlpha(now: Long): Float =
+        if (inAt == NEVER || now < inAt) 0f else ((now - inAt) / FADE_IN.toFloat()).coerceAtMost(1f)
+
+    private fun oldAlpha(now: Long): Float =
+        if (old == null) 0f else (1f - (now - oldAt) / FADE_OUT.toFloat()).coerceIn(0f, 1f)
+
+    private fun moonAlpha(now: Long): Float {
+        val k = ((now - moonAt) / FADE_IN.toFloat()).coerceIn(0f, 1f)
+        return moonFrom + (moonTo - moonFrom) * k
+    }
+
+    private fun squish(now: Long): Float {
+        if (squishAt == NEVER || now - squishAt >= SQUISH_MS) return 0f
+        val k = (now - squishAt) / SQUISH_MS.toFloat()
+        return 0.16f * sin(2f * PI.toFloat() * k) * (1f - k)
+    }
+
+    /** A new activity's ring fills from empty; big jumps glide, small steps just land. */
+    private fun startRing(f: IslandFace, now: Long, fresh: Boolean) {
+        val value = f.ring
+        if (value < 0f) {
+            ringTo = -1f
+            return
+        }
+        val shown = ringValue(now)
+        if (fresh || shown < 0f) {
+            ringFrom = 0f
+            ringAt = now
+        } else if (abs(value - ringTo) >= 0.1f) {
+            ringFrom = shown
+            ringAt = now
+        } else {
+            ringFrom = value
+            ringAt = 0L
+        }
+        ringTo = value
+    }
+
+    private fun ringValue(now: Long): Float {
+        if (ringTo < 0f) return -1f
+        val k = ((now - ringAt) / RING_MS.toFloat()).coerceIn(0f, 1f)
+        return ringFrom + (ringTo - ringFrom) * (1f - (1f - k) * (1f - k))
+    }
+
+    private fun nextFrame(now: Long): Long {
+        val f = face
+        val moving = appear.running || width.running || drag.running || grow.running ||
+            phase == EXIT || bubblePhase == EXIT || old != null || bubbleOld != null ||
+            (f != null && contentAlpha(now) < 1f) || now < bubbleIn + FADE_IN ||
+            (ringTo >= 0f && ringAt != 0L && now - ringAt < RING_MS) ||
+            (f != null && f.lead == IslandFace.LEAD_LOCK && now - faceAt < IslandRenderer.UNLOCK_MS) ||
+            (f != null && f.flash != 0 && now < f.flashEnd) ||
+            (squishAt != NEVER && now - squishAt < SQUISH_MS) || now - moonAt < FADE_IN
+        if (moving) return 0L
+        val bars = f != null && f.trail == IslandFace.TRAIL_BARS && f.playing &&
+            !renderer.calmBars && barsAllowed && !launching &&
+            renderer.look != IslandRenderer.LOOK_GHOST
+        return if (bars) BAR_FRAME_MS else -1L
+    }
+
+    /** Whether the music bars are what keeps frames coming. */
+    fun barsMoving(now: Long): Boolean = nextFrame(now) == BAR_FRAME_MS
+
+    companion object {
+        /** Centred on a hole in the middle of the top, or at the top without one. */
+        const val MODE_CENTER = 0
+        /** Around a hole in the top left corner, growing right. */
+        const val MODE_LEFT = 1
+        /** Around a hole in the top right corner, growing left. */
+        const val MODE_RIGHT = 2
+
+        const val HIT_NONE = 0
+        const val HIT_PILL = 1
+        const val HIT_BUBBLE = 2
+        const val HIT_DECLINE = 3
+        const val HIT_ANSWER = 4
+
+        /** The bars' frame interval: 30 fps. */
+        const val BAR_FRAME_MS = 33L
+
+        private const val HIDDEN = 0
+        private const val SHOWN = 1
+        private const val EXIT = 2
+        private const val NEVER = Long.MAX_VALUE
+        private const val FADE_OUT = 120L
+        private const val FADE_IN = 150L
+        private const val ENTER_DELAY = 100L
+        private const val RING_MS = 600L
+        private const val SQUISH_MS = 320L
+        private const val FLASH_MS = 1200L
+        private const val LAND_WINDOW_MS = 300L
+
+        private fun lerp(a: Float, b: Float, t: Float) = a + (b - a) * t
+    }
+}

@@ -1,0 +1,420 @@
+/*
+ * SPDX-FileCopyrightText: The Resurrected Remix Project
+ * SPDX-License-Identifier: Apache-2.0
+ */
+package com.android.systemui.rr.island.render
+
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.LinearGradient
+import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.RectF
+import android.graphics.Shader
+import android.graphics.Typeface
+import android.graphics.drawable.BitmapDrawable
+import android.graphics.drawable.Drawable
+import android.os.SystemClock
+import android.text.format.DateFormat
+import android.util.AttributeSet
+import android.util.TypedValue
+import android.view.View
+import java.util.Locale
+
+/**
+ * Remixer's stage for RR Island: a mock status bar with a stand-in camera, and the island looping
+ * through sample activities with the real renderer and springs. It only runs while shown.
+ */
+class IslandPreviewView @JvmOverloads constructor(
+    context: Context,
+    attrs: AttributeSet? = null,
+) : View(context, attrs) {
+
+    fun interface OnSampleChangeListener {
+        fun onSampleChanged(sample: Int)
+    }
+
+    private val scene = IslandScene(context) { postInvalidateOnAnimation() }
+    private val renderer = scene.renderer
+    private val density = resources.displayMetrics.density
+
+    private var fixed = SAMPLE_LOOP
+    private var showing = SAMPLE_MUSIC
+    private var sampleStart = 0L
+    private var duo = true
+    private var photoFirst = true
+    private var statusBar = true
+    private var running = false
+    private var listener: OnSampleChangeListener? = null
+    private val next = Runnable { advance() }
+
+    private val art = makeArt()
+    private val photo = makePhoto()
+    private val messages: Drawable = BitmapDrawable(resources, makeAppIcon())
+    private val crest1: Drawable = BitmapDrawable(resources, makeCrest(home = true))
+    private val crest2: Drawable = BitmapDrawable(resources, makeCrest(home = false))
+
+    private val clockPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = BAR_TEXT
+        textSize = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 14f, resources.displayMetrics)
+        typeface = Typeface.create(Typeface.DEFAULT, 600, false)
+        fontFeatureSettings = "tnum"
+    }
+    private val battery = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val box = RectF()
+    private var clockRight = 0f
+    private var batteryLeft = 0f
+
+    init {
+        scene.drawLens = true
+    }
+
+    /** IslandRenderer.LOOK_HALO, LOOK_GLASS, LOOK_NEON or LOOK_GHOST. */
+    fun setLook(look: Int) {
+        renderer.look = look
+        invalidate()
+    }
+
+    /** IslandRenderer.RIM_ACTIVITY, RIM_ACCENT, RIM_GREY or RIM_OFF. */
+    fun setRim(rim: Int) {
+        renderer.rimMode = rim
+        invalidate()
+    }
+
+    fun setAccent(color: Int) {
+        renderer.accent = color
+        invalidate()
+    }
+
+    fun setDuo(duo: Boolean) {
+        if (this.duo == duo) return
+        this.duo = duo
+        restartSample()
+    }
+
+    fun setCalmBars(calm: Boolean) {
+        renderer.calmBars = calm
+        invalidate()
+    }
+
+    fun setPhotoFirst(photoFirst: Boolean) {
+        if (this.photoFirst == photoFirst) return
+        this.photoFirst = photoFirst
+        restartSample()
+    }
+
+    /** Draws a clock and a battery around the island, as the status bar has. */
+    fun setStatusBar(shown: Boolean) {
+        statusBar = shown
+        requestLayout()
+        invalidate()
+    }
+
+    /** Holds the stage on one of the SAMPLE_ constants, or loops through all with [SAMPLE_LOOP]. */
+    fun setSample(sample: Int) {
+        fixed = if (sample in 0 until SAMPLE_COUNT) sample else SAMPLE_LOOP
+        show(if (fixed == SAMPLE_LOOP) showing else fixed)
+    }
+
+    /** The sample on stage now. */
+    fun getSample(): Int = showing
+
+    fun getSampleCount(): Int = SAMPLE_COUNT
+
+    /** English names for logs; Remixer labels the samples with its own strings. */
+    fun sampleName(sample: Int): String = NAMES.getOrElse(sample) { "" }
+
+    fun setOnSampleChangeListener(listener: OnSampleChangeListener?) {
+        this.listener = listener
+    }
+
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        updateRunning()
+    }
+
+    override fun onDetachedFromWindow() {
+        super.onDetachedFromWindow()
+        updateRunning()
+    }
+
+    override fun onVisibilityAggregated(isVisible: Boolean) {
+        super.onVisibilityAggregated(isVisible)
+        updateRunning()
+    }
+
+    private fun updateRunning() {
+        val run = isAttachedToWindow && isShown && windowVisibility == VISIBLE
+        if (run == running) return
+        running = run
+        removeCallbacks(next)
+        scene.setVisible(run)
+        if (run) {
+            sampleStart = SystemClock.uptimeMillis()
+            advance()
+        }
+    }
+
+    override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
+        super.onLayout(changed, left, top, right, bottom)
+        val w = width.toFloat()
+        val barCy = paddingTop + BAR_HEIGHT * density / 2f
+        clockRight = paddingLeft + dp(24f) + clockPaint.measureText("12:00")
+        batteryLeft = w - paddingRight - dp(44f)
+        val minX = if (statusBar) clockRight + renderer.clearance else paddingLeft + renderer.clearance
+        val maxX = if (statusBar) batteryLeft - renderer.clearance else w - paddingRight - renderer.clearance
+        scene.setGeometry(w / 2f, barCy, dp(LENS_RADIUS), IslandScene.MODE_CENTER, minX, maxX, height.toFloat())
+    }
+
+    override fun onDraw(canvas: Canvas) {
+        if (statusBar) drawStatusBar(canvas)
+        val delay = scene.draw(canvas, SystemClock.uptimeMillis())
+        if (!running) return
+        if (delay == 0L) postInvalidateOnAnimation() else if (delay > 0L) postInvalidateDelayed(delay)
+    }
+
+    private fun drawStatusBar(c: Canvas) {
+        val cy = paddingTop + BAR_HEIGHT * density / 2f
+        val time = DateFormat.format(if (DateFormat.is24HourFormat(context)) "H:mm" else "h:mm",
+            System.currentTimeMillis()).toString()
+        c.drawText(time, paddingLeft + dp(24f), cy - (clockPaint.ascent() + clockPaint.descent()) / 2f, clockPaint)
+        val left = batteryLeft
+        box.set(left, cy - dp(5.5f), left + dp(22f), cy + dp(5.5f))
+        battery.style = Paint.Style.STROKE
+        battery.strokeWidth = dp(1.5f)
+        battery.color = BATTERY
+        c.drawRoundRect(box, dp(3f), dp(3f), battery)
+        battery.style = Paint.Style.FILL
+        box.set(left + dp(2.5f), cy - dp(3f), left + dp(2.5f) + dp(17f) * 0.68f, cy + dp(3f))
+        c.drawRoundRect(box, dp(1f), dp(1f), battery)
+    }
+
+    // The loop
+
+    private fun restartSample() {
+        show(showing)
+    }
+
+    private fun show(sample: Int) {
+        val changed = sample != showing
+        showing = sample
+        sampleStart = SystemClock.uptimeMillis()
+        if (changed) listener?.onSampleChanged(sample)
+        if (running) {
+            removeCallbacks(next)
+            advance()
+        }
+    }
+
+    private fun advance() {
+        if (!running) return
+        var now = SystemClock.uptimeMillis()
+        if (now - sampleStart >= duration(showing)) {
+            val upcoming = if (fixed == SAMPLE_LOOP) (showing + 1) % SAMPLE_COUNT else fixed
+            val changed = upcoming != showing
+            showing = upcoming
+            sampleStart = now
+            if (changed) listener?.onSampleChanged(upcoming)
+            now = sampleStart
+        }
+        val t = now - sampleStart
+        var primary: IslandFace? = null
+        var secondary: IslandFace? = null
+        // When the faces next change: phase ends, the next second for clocks, the sample's end.
+        var due = duration(showing)
+        when (showing) {
+            SAMPLE_MUSIC -> primary = music()
+            SAMPLE_MESSAGE -> {
+                primary = if (photoFirst && t < PHOTO_MS) messagePhoto() else messageIcon()
+                if (photoFirst && t < PHOTO_MS) due = PHOTO_MS
+            }
+            SAMPLE_TIMER -> {
+                primary = timer(t)
+                due = (t / 1000 + 1) * 1000
+            }
+            SAMPLE_CALL -> {
+                val photoPhase = photoFirst && t < PHOTO_MS
+                primary = call(t, photoPhase)
+                due = (t / 1000 + 1) * 1000
+            }
+            SAMPLE_CHARGING -> primary = charging()
+            SAMPLE_SCORE -> {
+                primary = score(t >= GOAL_AT)
+                if (t < GOAL_AT) due = GOAL_AT
+            }
+            SAMPLE_UNLOCK -> if (t < UNLOCK_SHOWN) {
+                primary = unlock()
+                due = UNLOCK_SHOWN
+            }
+            SAMPLE_DUO -> {
+                val swapped = t >= SWAP_AT
+                primary = if (swapped) timer(t) else music()
+                secondary = if (swapped) music() else timer(t)
+                due = (t / 1000 + 1) * 1000
+            }
+        }
+        scene.setState(primary, if (duo) secondary else null, false)
+        removeCallbacks(next)
+        postDelayed(next, (due.coerceAtMost(duration(showing)) - t).coerceAtLeast(16L))
+    }
+
+    private fun duration(sample: Int): Long = when (sample) {
+        SAMPLE_MESSAGE, SAMPLE_CALL -> if (photoFirst) 6000L else 3000L
+        SAMPLE_SCORE -> 4000L
+        SAMPLE_UNLOCK -> 2600L
+        SAMPLE_DUO -> if (duo) 7000L else 3000L
+        else -> 3000L
+    }
+
+    // Sample faces
+
+    private fun music() = IslandFace("music", PINK, lead = IslandFace.LEAD_ART, image = art,
+        trail = IslandFace.TRAIL_BARS, playing = true, minWidth = dp(140f),
+        description = "Nightcall, Kavinsky")
+
+    private fun timer(t: Long): IslandFace {
+        val left = (299L - t / 1000L).coerceAtLeast(0L)
+        return IslandFace("timer", AMBER, lead = IslandFace.LEAD_GLYPH, glyph = IslandGlyphs.TIMER,
+            trail = IslandFace.TRAIL_TEXT, text = clock(left), ring = left / 300f, bubbleRing = true)
+    }
+
+    private fun messagePhoto() = IslandFace("message", BLUE, lead = IslandFace.LEAD_PHOTO,
+        image = photo, title = "Alex", trail = IslandFace.TRAIL_TEXT, text = "On my way",
+        textColor = BLUE_TEXT)
+
+    private fun messageIcon() = IslandFace("message", BLUE, lead = IslandFace.LEAD_APP,
+        drawable = messages, trail = IslandFace.TRAIL_BADGE, count = 2)
+
+    private fun call(t: Long, photoPhase: Boolean): IslandFace {
+        val text = clock(42L + t / 1000L)
+        return if (photoPhase) {
+            IslandFace("call", GREEN, lead = IslandFace.LEAD_PHOTO, image = photo, title = "Alex",
+                trail = IslandFace.TRAIL_TEXT, text = text)
+        } else {
+            IslandFace("call", GREEN, lead = IslandFace.LEAD_GLYPH, glyph = IslandGlyphs.PHONE,
+                trail = IslandFace.TRAIL_TEXT, text = text)
+        }
+    }
+
+    private fun charging() = IslandFace("charging", RED, lead = IslandFace.LEAD_GLYPH,
+        glyph = IslandGlyphs.BOLT, trail = IslandFace.TRAIL_TEXT, text = "78%", ring = 0.78f)
+
+    private fun score(goal: Boolean) = IslandFace("score", Color.WHITE,
+        rim = IslandRenderer.withAlpha(Color.WHITE, 0.28f), lead = IslandFace.LEAD_CREST,
+        drawable = crest1, title = if (goal) "MEX 2" else "MEX 1", trail = IslandFace.TRAIL_TEXT,
+        text = "0 JAM", textColor = Color.WHITE, trailDrawable = crest2,
+        flash = if (goal) MEX_GREEN else 0, flashEnd = if (goal) sampleStart + GOAL_AT + 1200L else 0L)
+
+    private fun unlock() = IslandFace("unlock", Color.WHITE, lead = IslandFace.LEAD_LOCK,
+        trail = IslandFace.TRAIL_CHECK)
+
+    private fun clock(seconds: Long) =
+        String.format(Locale.getDefault(), "%d:%02d", seconds / 60, seconds % 60)
+
+    // Sample pictures, drawn so the preview needs no resources
+
+    private fun makeArt(): Bitmap = square { c, s ->
+        val p = Paint(Paint.ANTI_ALIAS_FLAG)
+        p.shader = LinearGradient(0f, 0f, s, s, intArrayOf(0xFFFF4D6D.toInt(), 0xFF7B2CBF.toInt(),
+            0xFF240046.toInt()), floatArrayOf(0f, 0.7f, 1f), Shader.TileMode.CLAMP)
+        c.drawRect(0f, 0f, s, s, p)
+    }
+
+    private fun makePhoto(): Bitmap = square { c, s ->
+        val p = Paint(Paint.ANTI_ALIAS_FLAG)
+        p.shader = LinearGradient(0f, 0f, s, s * 0.8f, 0xFFF5A25D.toInt(), 0xFFE0605B.toInt(),
+            Shader.TileMode.CLAMP)
+        c.drawRect(0f, 0f, s, s, p)
+        p.shader = null
+        p.color = 0xFF2F4F86.toInt()
+        c.drawOval(s * 0.05f, s * 0.67f, s * 0.95f, s * 1.37f, p)
+        p.color = 0xFFF2CFAE.toInt()
+        c.drawCircle(s * 0.5f, s * 0.38f, s * 0.23f, p)
+    }
+
+    private fun makeAppIcon(): Bitmap = square { c, s ->
+        val p = Paint(Paint.ANTI_ALIAS_FLAG)
+        p.color = BADGE_BLUE
+        c.drawRect(0f, 0f, s, s, p)
+        p.color = Color.WHITE
+        IslandGlyphs.draw(c, IslandGlyphs.MESSAGE, s / 2f, s / 2f, s * 0.62f, p)
+    }
+
+    private fun makeCrest(home: Boolean): Bitmap = square { c, s ->
+        val p = Paint(Paint.ANTI_ALIAS_FLAG)
+        if (home) {
+            p.color = 0xFF0B7A3B.toInt()
+            c.drawRect(0f, 0f, s / 3f, s, p)
+            p.color = 0xFFF1F1F1.toInt()
+            c.drawRect(s / 3f, 0f, s * 2f / 3f, s, p)
+            p.color = 0xFFCE1126.toInt()
+            c.drawRect(s * 2f / 3f, 0f, s, s, p)
+        } else {
+            p.color = 0xFF009B3A.toInt()
+            c.drawRect(0f, 0f, s, s, p)
+            p.color = Color.BLACK
+            val side = Path()
+            side.moveTo(0f, 0f)
+            side.lineTo(s / 2f, s / 2f)
+            side.lineTo(0f, s)
+            side.close()
+            side.moveTo(s, 0f)
+            side.lineTo(s / 2f, s / 2f)
+            side.lineTo(s, s)
+            side.close()
+            c.drawPath(side, p)
+            p.color = 0xFFFED100.toInt()
+            p.strokeWidth = s * 0.14f
+            c.drawLine(0f, 0f, s, s, p)
+            c.drawLine(s, 0f, 0f, s, p)
+        }
+    }
+
+    private fun square(draw: (Canvas, Float) -> Unit): Bitmap {
+        val b = Bitmap.createBitmap(ASSET_PX, ASSET_PX, Bitmap.Config.ARGB_8888)
+        draw(Canvas(b), ASSET_PX.toFloat())
+        return b
+    }
+
+    private fun dp(v: Float) = v * density
+
+    companion object {
+        /** Loop through every sample. */
+        const val SAMPLE_LOOP = -1
+        const val SAMPLE_MUSIC = 0
+        /** The sender's photo first, then the app and how many are new. */
+        const val SAMPLE_MESSAGE = 1
+        const val SAMPLE_TIMER = 2
+        /** The caller's photo first, then the phone and the call's time. */
+        const val SAMPLE_CALL = 3
+        const val SAMPLE_CHARGING = 4
+        const val SAMPLE_SCORE = 5
+        const val SAMPLE_UNLOCK = 6
+        /** Music and a timer as the pill and the bubble, swapping halfway. */
+        const val SAMPLE_DUO = 7
+        const val SAMPLE_COUNT = 8
+
+        private val NAMES = arrayOf("Music", "Message", "Timer", "Call", "Charging", "Score", "Unlock", "Duo")
+
+        private const val PHOTO_MS = 3000L
+        private const val GOAL_AT = 1500L
+        private const val UNLOCK_SHOWN = 1200L
+        private const val SWAP_AT = 3500L
+        private const val BAR_HEIGHT = 40f
+        private const val LENS_RADIUS = 6f
+        private const val ASSET_PX = 72
+
+        private const val PINK = 0xFFFF5C8A.toInt()
+        private const val BLUE = 0xFF60A5FA.toInt()
+        private const val BLUE_TEXT = 0xFFBFDBFE.toInt()
+        private const val AMBER = 0xFFF5A524.toInt()
+        private const val GREEN = 0xFF34D399.toInt()
+        private const val RED = 0xFFFF003F.toInt()
+        private const val MEX_GREEN = 0xFF0B7A3B.toInt()
+        private const val BADGE_BLUE = 0xFF1A73E8.toInt()
+        private const val BAR_TEXT = 0xFFF0DEE0.toInt()
+        private const val BATTERY = 0xFFD9C4C7.toInt()
+    }
+}

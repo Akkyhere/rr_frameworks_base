@@ -1144,3 +1144,8 @@ filegroup {
         "src/com/android/systemui/charging/ChargingAnimationView.kt",
     ],
 }
+
+filegroup {
+    name: "RRIslandViews-srcs",
+    srcs: ["src/com/android/systemui/rr/island/render/*.kt"],
+}

@@ -1,0 +1,666 @@
+/*
+ * SPDX-FileCopyrightText: The Resurrected Remix Project
+ * SPDX-License-Identifier: Apache-2.0
+ */
+package com.android.systemui.rr.island.render
+
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapShader
+import android.graphics.BlendMode
+import android.graphics.BlendModeColorFilter
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.LinearGradient
+import android.graphics.Matrix
+import android.graphics.Paint
+import android.graphics.PathMeasure
+import android.graphics.Path
+import android.graphics.RadialGradient
+import android.graphics.RectF
+import android.graphics.Shader
+import android.graphics.Typeface
+import android.graphics.drawable.AdaptiveIconDrawable
+import android.graphics.drawable.Drawable
+import android.text.TextPaint
+import android.text.TextUtils
+import android.util.TypedValue
+import java.util.WeakHashMap
+import kotlin.math.cos
+import kotlin.math.min
+import kotlin.math.roundToInt
+
+/**
+ * Draws RR Island: the pill and its rim in each look, the two slots, the ring around the lens,
+ * the music bars, the bubble and the sliver beyond it. Stateless apart from its style and caches;
+ * [IslandScene] decides where things are and how far along they are.
+ */
+class IslandRenderer(context: Context) {
+    private val res = context.resources
+    private val density = res.displayMetrics.density
+
+    /** One of the LOOK_ constants. */
+    var look = LOOK_HALO
+    /** One of the RIM_ constants. */
+    var rimMode = RIM_ACTIVITY
+    /** The accent rim and Neon's outline. */
+    var accent = DEFAULT_ACCENT
+    /** Music bars hold still. */
+    var calmBars = false
+
+    val pillHeight = dp(30f)
+    val dotSize = dp(20f)
+    val minWidth = dp(84f)
+    val maxWidth = dp(200f)
+    val maxCornerWidth = dp(168f)
+    /** A corner pill starts this far before the hole. */
+    val cornerInset = dp(4f)
+    /** Without a hole the pill sits this far from the top. */
+    val topInset = dp(4f)
+    val bubbleSize = dp(30f)
+    val bubbleGap = dp(6f)
+    val moonWidth = dp(4f)
+    val moonHeight = dp(20f)
+    val moonGap = dp(3f)
+    /** The pill keeps this far from the clock and the system icons. */
+    val clearance = dp(8f)
+    val ringStroke = dp(2f)
+    val leadInset = dp(7f)
+    val trailInset = dp(10f)
+    /** Between the lens and the content on either side. */
+    val lensGap = dp(12f)
+    /** Between a corner lens and the content after it. */
+    val cornerGap = dp(6f)
+    val ghostDot = dp(12f)
+
+    private val slot = dp(20f)
+    private val glyphSize = dp(17f)
+    private val crest = dp(16f)
+    private val gap = dp(6f)
+    private val corner = dp(6f)
+    private val rimWidth = dp(1.2f)
+    private val neonWidth = dp(1.8f)
+    private val barWidth = dp(3f)
+    private val barGap = dp(2.5f)
+    private val barMax = dp(14f)
+    private val badgeHeight = dp(18f)
+    private val callButton = dp(20f)
+
+    private val semibold = Typeface.create(Typeface.DEFAULT, 600, false)
+    private val bold = Typeface.create(Typeface.DEFAULT, 700, false)
+
+    private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
+    private val neon = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeWidth = neonWidth
+    }
+    private val highlight = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeWidth = dp(1f)
+    }
+    private val glyph = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val image = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+    private val ring = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeCap = Paint.Cap.ROUND
+        strokeWidth = ringStroke
+    }
+    private val text = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+        textSize = sp(13f)
+        typeface = semibold
+        fontFeatureSettings = "tnum"
+    }
+    private val badgeText = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+        textSize = sp(11.5f)
+        typeface = bold
+        color = Color.WHITE
+        textAlign = Paint.Align.CENTER
+    }
+    private val initialsText = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+        textSize = sp(8.5f)
+        typeface = bold
+        color = Color.WHITE
+        textAlign = Paint.Align.CENTER
+    }
+
+    private val box = RectF()
+    private val matrix = Matrix()
+    private val arc = Path()
+    private val measure = PathMeasure()
+    private val shaders = WeakHashMap<Bitmap, BitmapShader>()
+    private val rasters = WeakHashMap<Drawable, Bitmap>()
+    private var tintColor = 0
+    private var tint: BlendModeColorFilter? = null
+    private var highlightShader: LinearGradient? = null
+    private var lensShader: RadialGradient? = null
+    private var lensKey = 0f
+
+    fun dp(v: Float) = v * density
+
+    private fun sp(v: Float) = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, v, res.displayMetrics)
+
+    // Sizes
+
+    /** The camera ring's radius around a hole of [lensR], or around the pill's middle. */
+    fun ringRadius(lensR: Float): Float =
+        if (lensR > 0f) min(lensR + dp(3f), pillHeight / 2f - ringStroke / 2f - dp(1f)) else dp(9.5f)
+
+    /** Half the width the lens and its ring keep clear in the middle of the pill. */
+    fun lensHalf(lensR: Float) = ringRadius(lensR) + ringStroke / 2f + dp(1f)
+
+    fun leadSlotWidth(f: IslandFace): Float = when (f.lead) {
+        IslandFace.LEAD_NONE -> 0f
+        IslandFace.LEAD_CREST -> crest
+        else -> slot
+    }
+
+    /** The leading slot plus the title after it, unclipped. */
+    fun leadWidth(f: IslandFace): Float {
+        val s = leadSlotWidth(f)
+        val title = f.title?.takeIf { it.isNotEmpty() } ?: return s
+        return s + (if (s > 0f) gap else 0f) + text.measureText(title, 0, title.length)
+    }
+
+    /** The trailing slot, unclipped. */
+    fun trailWidth(f: IslandFace): Float = when (f.trail) {
+        IslandFace.TRAIL_TEXT -> {
+            val t = f.text ?: ""
+            text.measureText(t, 0, t.length) + if (f.trailDrawable != null) gap + crest else 0f
+        }
+        IslandFace.TRAIL_BARS -> barWidth * 4 + barGap * 3
+        IslandFace.TRAIL_BADGE -> badgeWidth(f.count)
+        IslandFace.TRAIL_CALL -> callButtonsWidth(f)
+        IslandFace.TRAIL_CHECK -> slot
+        else -> 0f
+    }
+
+    private fun badgeWidth(count: Int) =
+        maxOf(badgeHeight, badgeText.measureText(badge(count)) + dp(10f))
+
+    private fun callButtonsWidth(f: IslandFace): Float {
+        val n = (if (f.decline) 1 else 0) + (if (f.answer) 1 else 0)
+        return if (n == 0) 0f else n * callButton + (n - 1) * gap
+    }
+
+    /** Where decline and answer sit when the trailing slot ends at [end]; empty when absent. */
+    fun callButtons(f: IslandFace, end: Float, cy: Float, decline: RectF, answer: RectF) {
+        decline.setEmpty()
+        answer.setEmpty()
+        if (f.trail != IslandFace.TRAIL_CALL) return
+        var right = end
+        if (f.answer) {
+            answer.set(right - callButton, cy - callButton / 2f, right, cy + callButton / 2f)
+            right -= callButton + gap
+        }
+        if (f.decline) decline.set(right - callButton, cy - callButton / 2f, right, cy + callButton / 2f)
+    }
+
+    /** The rim for [f] in this look and rim mode; 0 for none. */
+    fun rimColor(f: IslandFace?): Int = when {
+        f == null -> 0
+        look == LOOK_NEON -> accent
+        rimMode == RIM_ACCENT -> accent
+        rimMode == RIM_GREY -> GREY_RIM
+        rimMode == RIM_OFF -> 0
+        else -> f.rim
+    }
+
+    // The pill and the bubble
+
+    /**
+     * The body: black, or Glass's tint; then a goal's [flash] and the rim ([rim], or Neon's
+     * outline), the rim faded by [rimAlpha]. Nothing in Ghost.
+     */
+    fun drawBody(c: Canvas, r: RectF, rim: Int, flash: Int, rimAlpha: Float) {
+        if (look == LOOK_GHOST) return
+        val radius = min(r.width(), r.height()) / 2f
+        fill.shader = null
+        fill.color = if (look == LOOK_GLASS) GLASS_FILL else Color.BLACK
+        c.drawRoundRect(r, radius, radius, fill)
+        if (Color.alpha(flash) > 0) {
+            fill.color = flash
+            c.drawRoundRect(r, radius, radius, fill)
+        }
+        if (look == LOOK_NEON) {
+            neon.color = withAlpha(accent, rimAlpha)
+            // The glow is a static shadow under the outline, never animated.
+            neon.setShadowLayer(dp(6f), 0f, 0f, withAlpha(accent, 0.7f * rimAlpha))
+            box.set(r)
+            box.inset(neonWidth / 2f, neonWidth / 2f)
+            c.drawRoundRect(box, radius - neonWidth / 2f, radius - neonWidth / 2f, neon)
+            return
+        }
+        if (Color.alpha(rim) > 0 && rimAlpha > 0f) {
+            stroke.strokeWidth = rimWidth
+            stroke.color = scaleAlpha(rim, rimAlpha)
+            box.set(r)
+            box.inset(rimWidth / 2f, rimWidth / 2f)
+            c.drawRoundRect(box, radius - rimWidth / 2f, radius - rimWidth / 2f, stroke)
+        }
+        if (look == LOOK_GLASS) {
+            // Light catching the top edge: white at 35% fading out by the middle.
+            val shader = highlightShader ?: LinearGradient(0f, 0f, 0f, pillHeight / 2f,
+                0x59FFFFFF, 0, Shader.TileMode.CLAMP).also { highlightShader = it }
+            matrix.setTranslate(0f, r.top)
+            shader.setLocalMatrix(matrix)
+            highlight.shader = shader
+            highlight.alpha = (255 * rimAlpha).roundToInt()
+            box.set(r)
+            box.inset(dp(0.5f), dp(0.5f))
+            c.drawRoundRect(box, radius - dp(0.5f), radius - dp(0.5f), highlight)
+        }
+    }
+
+    /**
+     * The two slots of [f] in the pill: the leading one from [leadStart], its title clipped at
+     * [leadLimit]; the trailing one ending at [trailEnd], its text clipped at [trailLimit].
+     * [age] is how long [f] has shown, for the lock that opens.
+     */
+    fun drawContent(
+        c: Canvas,
+        f: IslandFace,
+        cy: Float,
+        leadStart: Float,
+        leadLimit: Float,
+        trailEnd: Float,
+        trailLimit: Float,
+        alpha: Float,
+        now: Long,
+        age: Long,
+    ) {
+        if (alpha <= 0f) return
+        val slotW = leadSlotWidth(f)
+        drawLead(c, f, leadStart + slotW / 2f, cy, slot, alpha, age)
+        val title = f.title
+        if (!title.isNullOrEmpty()) {
+            val x = leadStart + slotW + if (slotW > 0f) gap else 0f
+            drawText(c, title, x, leadLimit - x, cy, TITLE, alpha, end = false)
+        }
+        when (f.trail) {
+            IslandFace.TRAIL_TEXT -> {
+                var end = trailEnd
+                f.trailDrawable?.let {
+                    drawRound(c, raster(it, crest.toInt(), unmask = false), end - crest / 2f, cy, crest, crest / 2f, alpha)
+                    end -= crest + gap
+                }
+                f.text?.let { drawText(c, it, end, end - trailLimit, cy, f.textColor, alpha, end = true) }
+            }
+            IslandFace.TRAIL_BARS -> drawBars(c, f, trailEnd, cy, alpha, now)
+            IslandFace.TRAIL_BADGE -> if (f.count > 0) drawBadge(c, f.count, trailEnd, cy, alpha)
+            IslandFace.TRAIL_CALL -> drawCallButtons(c, f, trailEnd, cy, alpha)
+            IslandFace.TRAIL_CHECK -> {
+                val k = ((age - CHECK_AT) / CHECK_MS.toFloat()).coerceIn(0f, 1f)
+                if (k > 0f) drawPartial(c, IslandGlyphs.CHECK, trailEnd - slot / 2f, cy, glyphSize, CHECK_GREEN, alpha, k)
+            }
+        }
+    }
+
+    /** The bubble: a circle in the pill's look with [f]'s leading visual or its ring. */
+    fun drawBubble(c: Canvas, r: RectF, f: IslandFace, contentAlpha: Float, bodyAlpha: Float, now: Long, age: Long) {
+        if (bodyAlpha <= 0f) return
+        if (bodyAlpha < 1f) c.saveLayerAlpha(r.left - dp(8f), r.top - dp(8f), r.right + dp(8f), r.bottom + dp(8f), (255 * bodyAlpha).roundToInt())
+        drawBody(c, r, rimColor(f), 0, 1f)
+        if (contentAlpha > 0f) {
+            val cx = r.centerX()
+            val cy = r.centerY()
+            if (f.bubbleRing && f.ring >= 0f) {
+                drawRing(c, cx, cy, dp(8f), f.color, f.ring, contentAlpha)
+            } else {
+                drawLead(c, f, cx, cy, dp(22f), contentAlpha, age, bubble = true)
+            }
+        }
+        if (bodyAlpha < 1f) c.restore()
+    }
+
+    /** The sliver after the bubble that says more are waiting. */
+    fun drawMoon(c: Canvas, left: Float, cy: Float, alpha: Float) {
+        if (alpha <= 0f) return
+        fill.shader = null
+        fill.color = withAlpha(MOON, alpha)
+        box.set(left, cy - moonHeight / 2f, left + moonWidth, cy + moonHeight / 2f)
+        c.drawRoundRect(box, moonWidth / 2f, moonWidth / 2f, fill)
+    }
+
+    /** The camera ring: a track at 25% and an arc from 12 o'clock, clockwise, to [value]. */
+    fun drawRing(c: Canvas, cx: Float, cy: Float, radius: Float, color: Int, value: Float, alpha: Float) {
+        if (alpha <= 0f) return
+        box.set(cx - radius, cy - radius, cx + radius, cy + radius)
+        ring.color = withAlpha(color, 0.25f * alpha)
+        c.drawOval(box, ring)
+        if (value <= 0f) return
+        ring.color = withAlpha(color, alpha)
+        c.drawArc(box, -90f, 360f * value.coerceAtMost(1f), false, ring)
+    }
+
+    /** Ghost: no pill, only the ring around the lens and a dot for who or what, scaled by [p]. */
+    fun drawGhost(c: Canvas, lensX: Float, lensY: Float, lensR: Float, f: IslandFace, ringValue: Float, p: Float, alpha: Float) {
+        if (p <= 0f || alpha <= 0f) return
+        val r = ringRadius(lensR) * p.coerceAtMost(1.1f)
+        if (ringValue >= 0f) {
+            drawRing(c, lensX, lensY, r, f.color, ringValue, alpha)
+        } else {
+            ring.color = withAlpha(f.color, 0.7f * alpha)
+            c.drawCircle(lensX, lensY, r, ring)
+        }
+        val size = ghostDot * p.coerceAtMost(1.1f)
+        val cx = ghostDotX(lensX, lensR)
+        val img = f.image
+        if (img != null) {
+            drawImage(c, img, cx - size / 2f, lensY - size / 2f, size, size / 2f, alpha)
+        } else {
+            fill.shader = null
+            fill.color = withAlpha(f.color, alpha)
+            c.drawCircle(cx, lensY, size / 2f, fill)
+        }
+    }
+
+    fun ghostDotX(lensX: Float, lensR: Float): Float =
+        maxOf(lensX + lensR + dp(14f), lensX + ringRadius(lensR) + ringStroke + dp(4f) + ghostDot / 2f)
+
+    /** A stand-in camera for previews, where there is no hole to frame. */
+    fun drawLens(c: Canvas, cx: Float, cy: Float, r: Float) {
+        val key = cx * 31f + cy * 17f + r
+        val shader = lensShader?.takeIf { lensKey == key } ?: RadialGradient(cx - r * 0.28f,
+            cy - r * 0.32f, r * 1.4f, intArrayOf(0xFF3A4150.toInt(), 0xFF0D0E12.toInt(), Color.BLACK),
+            floatArrayOf(0f, 0.42f, 0.7f), Shader.TileMode.CLAMP).also {
+            lensShader = it
+            lensKey = key
+        }
+        fill.shader = shader
+        c.drawCircle(cx, cy, r, fill)
+        fill.shader = null
+    }
+
+    // Slots
+
+    private fun drawLead(c: Canvas, f: IslandFace, cx: Float, cy: Float, size: Float, alpha: Float, age: Long, bubble: Boolean = false) {
+        val half = size / 2f
+        when (f.lead) {
+            IslandFace.LEAD_GLYPH -> {
+                val g = if (bubble) dp(16f) else glyphSize
+                val d = f.drawable
+                if (d != null) {
+                    drawTinted(c, d, cx, cy, g, f.color, alpha)
+                } else {
+                    glyph.color = withAlpha(f.color, alpha)
+                    IslandGlyphs.draw(c, f.glyph, cx, cy, g, glyph)
+                }
+            }
+            IslandFace.LEAD_ART -> f.image?.let {
+                drawImage(c, it, cx - half, cy - half, size, if (bubble) half else corner, alpha)
+            }
+            IslandFace.LEAD_PHOTO -> f.image?.let { drawImage(c, it, cx - half, cy - half, size, half, alpha) }
+            IslandFace.LEAD_INITIALS -> {
+                fill.shader = null
+                fill.color = withAlpha(blend(f.color, Color.BLACK, 0.55f), alpha)
+                c.drawCircle(cx, cy, half, fill)
+                val initials = initials(f.title)
+                if (initials.isNotEmpty()) {
+                    initialsText.alpha = (255 * alpha).roundToInt()
+                    c.drawText(initials, cx, baseline(initialsText, cy), initialsText)
+                } else {
+                    glyph.color = withAlpha(Color.WHITE, alpha)
+                    IslandGlyphs.draw(c, IslandGlyphs.PHONE, cx, cy, half, glyph)
+                }
+            }
+            IslandFace.LEAD_APP -> {
+                val d = f.drawable
+                if (d != null) {
+                    val s = if (bubble) dp(20f) else size
+                    drawRound(c, raster(d, s.roundToInt(), unmask = true), cx, cy, s, if (bubble) s / 2f else corner, alpha)
+                } else {
+                    drawTile(c, f, cx, cy, if (bubble) dp(20f) else size, alpha)
+                }
+            }
+            IslandFace.LEAD_APP_DISC -> {
+                fill.shader = null
+                fill.color = withAlpha(Color.WHITE, alpha)
+                c.drawCircle(cx, cy, if (bubble) dp(10f) else half, fill)
+                f.drawable?.let {
+                    val s = (if (bubble) dp(20f) else size) * 0.72f
+                    drawRound(c, raster(it, s.roundToInt(), unmask = false), cx, cy, s, s / 2f, alpha)
+                }
+            }
+            IslandFace.LEAD_TILE -> drawTile(c, f, cx, cy, if (bubble) dp(20f) else size, alpha)
+            IslandFace.LEAD_DOT -> {
+                fill.shader = null
+                fill.color = withAlpha(f.color, alpha)
+                c.drawCircle(cx, cy, dp(5f), fill)
+            }
+            IslandFace.LEAD_LOCK -> drawLock(c, cx, cy, glyphSize, alpha, ((age - LOCK_AT) / LOCK_MS.toFloat()).coerceIn(0f, 1f))
+            IslandFace.LEAD_CREST -> {
+                val s = if (bubble) dp(20f) else crest
+                val d = f.drawable
+                if (d != null) {
+                    drawRound(c, raster(d, s.roundToInt(), unmask = false), cx, cy, s, s / 2f, alpha)
+                } else {
+                    fill.shader = null
+                    fill.color = withAlpha(f.color, alpha)
+                    c.drawCircle(cx, cy, s / 2f, fill)
+                }
+            }
+        }
+    }
+
+    private fun drawTile(c: Canvas, f: IslandFace, cx: Float, cy: Float, size: Float, alpha: Float) {
+        fill.shader = null
+        fill.color = withAlpha(f.color, alpha)
+        box.set(cx - size / 2f, cy - size / 2f, cx + size / 2f, cy + size / 2f)
+        c.drawRoundRect(box, corner, corner, fill)
+        val inner = size * 0.7f
+        val img = f.image
+        when {
+            img != null -> drawImage(c, img, cx - inner / 2f, cy - inner / 2f, inner, 0f, alpha)
+            f.drawable != null -> drawTinted(c, f.drawable, cx, cy, inner, Color.WHITE, alpha)
+            else -> {
+                glyph.color = withAlpha(Color.WHITE, alpha)
+                IslandGlyphs.draw(c, f.glyph, cx, cy, inner, glyph)
+            }
+        }
+    }
+
+    private fun drawLock(c: Canvas, cx: Float, cy: Float, size: Float, alpha: Float, open: Float) {
+        glyph.color = withAlpha(Color.WHITE, alpha)
+        IslandGlyphs.draw(c, IslandGlyphs.LOCK_BODY, cx, cy, size, glyph)
+        val s = size / 24f
+        c.save()
+        c.translate(cx - size / 2f, cy - size / 2f)
+        c.scale(s, s)
+        // The shackle lifts and swings open around its left leg.
+        c.translate(0f, -2.5f * open)
+        c.rotate(-28f * open, 8f, 11f)
+        IslandGlyphs.draw(c, IslandGlyphs.LOCK_SHACKLE, 12f, 12f, 24f, glyph)
+        c.restore()
+    }
+
+    /** Glyph [id], drawn up to [k] of its length. */
+    private fun drawPartial(c: Canvas, id: Int, cx: Float, cy: Float, size: Float, color: Int, alpha: Float, k: Float) {
+        val path = IslandGlyphs.path(id) ?: return
+        arc.reset()
+        measure.setPath(path, false)
+        measure.getSegment(0f, measure.length * k, arc, true)
+        glyph.color = withAlpha(color, alpha)
+        glyph.style = Paint.Style.STROKE
+        glyph.strokeWidth = 2.4f
+        glyph.strokeCap = Paint.Cap.ROUND
+        glyph.strokeJoin = Paint.Join.ROUND
+        val s = size / 24f
+        c.save()
+        c.translate(cx - size / 2f, cy - size / 2f)
+        c.scale(s, s)
+        c.drawPath(arc, glyph)
+        c.restore()
+    }
+
+    private fun drawBars(c: Canvas, f: IslandFace, end: Float, cy: Float, alpha: Float, now: Long) {
+        fill.shader = null
+        fill.color = withAlpha(f.color, alpha)
+        val moving = f.playing && !calmBars
+        var x = end - barWidth
+        for (i in 3 downTo 0) {
+            val h = if (moving) {
+                val phase = ((now % BAR_PERIOD) / BAR_PERIOD.toFloat() + BAR_PHASES[i]) % 1f
+                barMax * (0.35f + 0.65f * (0.5f - 0.5f * cos(phase * 2f * Math.PI.toFloat())))
+            } else {
+                dp(BAR_STILL[i])
+            }
+            box.set(x, cy - h / 2f, x + barWidth, cy + h / 2f)
+            c.drawRoundRect(box, barWidth / 2f, barWidth / 2f, fill)
+            x -= barWidth + barGap
+        }
+    }
+
+    private fun drawBadge(c: Canvas, count: Int, end: Float, cy: Float, alpha: Float) {
+        val label = badge(count)
+        val w = badgeWidth(count)
+        fill.shader = null
+        fill.color = withAlpha(BADGE_BLUE, alpha)
+        box.set(end - w, cy - badgeHeight / 2f, end, cy + badgeHeight / 2f)
+        c.drawRoundRect(box, badgeHeight / 2f, badgeHeight / 2f, fill)
+        badgeText.alpha = (255 * alpha).roundToInt()
+        c.drawText(label, box.centerX(), baseline(badgeText, cy), badgeText)
+    }
+
+    private val declineBox = RectF()
+    private val answerBox = RectF()
+
+    private fun drawCallButtons(c: Canvas, f: IslandFace, end: Float, cy: Float, alpha: Float) {
+        callButtons(f, end, cy, declineBox, answerBox)
+        glyph.color = withAlpha(Color.WHITE, alpha)
+        fill.shader = null
+        if (!declineBox.isEmpty) {
+            fill.color = withAlpha(DECLINE_RED, alpha)
+            c.drawCircle(declineBox.centerX(), cy, callButton / 2f, fill)
+            IslandGlyphs.draw(c, IslandGlyphs.CLOSE, declineBox.centerX(), cy, dp(12f), glyph)
+        }
+        if (!answerBox.isEmpty) {
+            fill.color = withAlpha(ANSWER_GREEN, alpha)
+            c.drawCircle(answerBox.centerX(), cy, callButton / 2f, fill)
+            IslandGlyphs.draw(c, IslandGlyphs.PHONE, answerBox.centerX(), cy, dp(12f), glyph)
+        }
+    }
+
+    /** [t] from [x] (or ending at [x]), cut short with an ellipsis to fit [avail]. */
+    private fun drawText(c: Canvas, t: CharSequence, x: Float, avail: Float, cy: Float, color: Int, alpha: Float, end: Boolean) {
+        if (avail < dp(10f)) return
+        val shown = if (text.measureText(t, 0, t.length) <= avail) t
+            else TextUtils.ellipsize(t, text, avail, TextUtils.TruncateAt.END)
+        if (shown.isEmpty()) return
+        text.color = withAlpha(color, alpha)
+        text.textAlign = if (end) Paint.Align.RIGHT else Paint.Align.LEFT
+        c.drawText(shown, 0, shown.length, x, baseline(text, cy), text)
+    }
+
+    // Images
+
+    private fun drawImage(c: Canvas, b: Bitmap, left: Float, top: Float, size: Float, radius: Float, alpha: Float) {
+        if (b.isRecycled) return
+        val shader = shaders.getOrPut(b) { BitmapShader(b, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP) }
+        matrix.setScale(size / b.width, size / b.height)
+        matrix.postTranslate(left, top)
+        shader.setLocalMatrix(matrix)
+        image.shader = shader
+        image.alpha = (255 * alpha).roundToInt()
+        box.set(left, top, left + size, top + size)
+        if (radius > 0f) c.drawRoundRect(box, radius, radius, image) else c.drawRect(box, image)
+        image.shader = null
+    }
+
+    private fun drawRound(c: Canvas, b: Bitmap, cx: Float, cy: Float, size: Float, radius: Float, alpha: Float) =
+        drawImage(c, b, cx - size / 2f, cy - size / 2f, size, radius, alpha)
+
+    private fun drawTinted(c: Canvas, d: Drawable, cx: Float, cy: Float, size: Float, color: Int, alpha: Float) {
+        val b = raster(d, size.roundToInt(), unmask = false)
+        val opaque = color or 0xFF000000.toInt()
+        if (tint == null || tintColor != opaque) {
+            tint = BlendModeColorFilter(opaque, BlendMode.SRC_IN)
+            tintColor = opaque
+        }
+        image.colorFilter = tint
+        image.alpha = (255 * alpha).roundToInt()
+        c.drawBitmap(b, cx - b.width / 2f, cy - b.height / 2f, image)
+        image.colorFilter = null
+    }
+
+    /**
+     * [d] drawn once into a [size] px square and kept while [d] lives. Drawn from a copy, so the
+     * shared drawable's bounds are left alone; [unmask] shows an adaptive icon square, to be
+     * rounded off by the caller.
+     */
+    private fun raster(d: Drawable, size: Int, unmask: Boolean): Bitmap {
+        val s = size.coerceAtLeast(1)
+        rasters[d]?.takeIf { it.width == s }?.let { return it }
+        val b = Bitmap.createBitmap(s, s, Bitmap.Config.ARGB_8888)
+        val c = Canvas(b)
+        val copy = d.constantState?.newDrawable(res)?.mutate() ?: d
+        if (unmask && copy is AdaptiveIconDrawable) {
+            // Layers are 108 units with 72 showing: grow them so the 72 fill the square.
+            val inset = (s * 0.25f).roundToInt()
+            copy.background?.apply { setBounds(-inset, -inset, s + inset, s + inset) }?.draw(c)
+            copy.foreground?.apply { setBounds(-inset, -inset, s + inset, s + inset) }?.draw(c)
+        } else {
+            copy.setBounds(0, 0, s, s)
+            copy.draw(c)
+        }
+        rasters[d] = b
+        return b
+    }
+
+    companion object {
+        const val LOOK_HALO = 0
+        const val LOOK_GLASS = 1
+        const val LOOK_NEON = 2
+        const val LOOK_GHOST = 3
+
+        const val RIM_ACTIVITY = 0
+        const val RIM_ACCENT = 1
+        const val RIM_GREY = 2
+        const val RIM_OFF = 3
+
+        /** RR's red, for previews that have no theme to read. */
+        const val DEFAULT_ACCENT = 0xFFFF0A4E.toInt()
+        const val TITLE = 0xFFF4E9EB.toInt()
+        const val CHECK_GREEN = 0xFF34D399.toInt()
+        const val BADGE_BLUE = 0xFF1A73E8.toInt()
+        const val DECLINE_RED = 0xFFE5484D.toInt()
+        const val ANSWER_GREEN = 0xFF22A06B.toInt()
+        private const val GLASS_FILL = 0x99180E12.toInt()
+        private const val GREY_RIM = 0x40959595
+        private const val MOON = 0xFF4A4A4A.toInt()
+
+        /** The lock opens from 300 ms, the check draws from 550 ms. */
+        const val LOCK_AT = 300L
+        const val LOCK_MS = 250L
+        const val CHECK_AT = 550L
+        const val CHECK_MS = 300L
+        /** The lock-and-check runs this long. */
+        const val UNLOCK_MS = CHECK_AT + CHECK_MS
+
+        private const val BAR_PERIOD = 900L
+        private val BAR_PHASES = floatArrayOf(0f, 0.333f, 0.667f, 0.167f)
+        private val BAR_STILL = floatArrayOf(7f, 14f, 10f, 5f)
+
+        fun withAlpha(color: Int, alpha: Float): Int =
+            (color and 0xFFFFFF) or ((255 * alpha.coerceIn(0f, 1f)).roundToInt() shl 24)
+
+        fun scaleAlpha(color: Int, alpha: Float): Int =
+            (color and 0xFFFFFF) or ((Color.alpha(color) * alpha.coerceIn(0f, 1f)).roundToInt() shl 24)
+
+        /** [a] moved [k] of the way to [b], alpha included. */
+        fun blend(a: Int, b: Int, k: Float): Int {
+            val t = k.coerceIn(0f, 1f)
+            fun ch(x: Int, y: Int) = (x + (y - x) * t).roundToInt()
+            return Color.argb(ch(Color.alpha(a), Color.alpha(b)), ch(Color.red(a), Color.red(b)),
+                ch(Color.green(a), Color.green(b)), ch(Color.blue(a), Color.blue(b)))
+        }
+
+        fun badge(count: Int) = if (count > 99) "99+" else count.toString()
+
+        private fun baseline(p: Paint, cy: Float) = cy - (p.ascent() + p.descent()) / 2f
+
+        private fun initials(title: CharSequence?): String =
+            title?.toString()?.split(' ', '-')?.filter { it.firstOrNull()?.isLetter() == true }
+                ?.take(2)?.joinToString("") { it.substring(0, 1) }?.uppercase() ?: ""
+    }
+}

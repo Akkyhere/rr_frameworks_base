@@ -1,0 +1,79 @@
+/*
+ * SPDX-FileCopyrightText: The Resurrected Remix Project
+ * SPDX-License-Identifier: Apache-2.0
+ */
+package com.android.systemui.rr.island.render
+
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.Path
+import android.util.PathParser
+
+/**
+ * The island's glyphs as paths on a 24 unit grid, stroked 2.2 units wide with round ends, so
+ * they need no resources and look the same in System UI and in Remixer's preview.
+ */
+object IslandGlyphs {
+    const val NONE = 0
+    const val TIMER = 1
+    const val BOLT = 2
+    const val PHONE = 3
+    const val TORCH = 4
+    const val BELL = 5
+    const val VIBRATE = 6
+    const val BELL_OFF = 7
+    const val CHECK = 8
+    const val CLOSE = 9
+    const val DOWNLOAD = 10
+    const val TURN = 11
+    const val MESSAGE = 12
+    const val NOTE = 13
+    const val HANG_UP = 14
+    const val LOCK_BODY = 15
+    const val LOCK_SHACKLE = 16
+
+    private const val STROKE = 2.2f
+
+    private val DATA = arrayOf(
+        "",
+        "M10 2.5h4M12 2.5v3M12 21.5a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM12 9.5v4l2.5 2",
+        "M13.5 2 5 13.5h6L10 22l9-11.5h-6z",
+        "M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2",
+        "M7 2.5h10v3.5l-3 4v11.5h-4V10L7 6zM7 6h10M12 13.5v2.5",
+        "M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 1.5h-15zM10 20.5a2 2 0 0 0 4 0",
+        "M8.5 3.5h7A1.5 1.5 0 0 1 17 5v14a1.5 1.5 0 0 1-1.5 1.5h-7A1.5 1.5 0 0 1 7 19V5a1.5 1.5 0 0 1 1.5-1.5zM3.5 9v6M20.5 9v6",
+        "M8.5 5.5A6 6 0 0 1 18 11v4M6 11v5.5L4.5 18H17M10 20.5a2 2 0 0 0 4 0M3 3l18 18",
+        "M5 12.5l4.5 4.5L19 7.5",
+        "M7 7l10 10M17 7 7 17",
+        "M12 4v11M7 10l5 5 5-5M5 20h14",
+        "M8 20v-6a4 4 0 0 1 4-4h7M15 6l4 4-4 4",
+        "M4 5h16a1.5 1.5 0 0 1 1.5 1.5v9A1.5 1.5 0 0 1 20 17H9l-5 4v-4a1.5 1.5 0 0 1-1.5-1.5v-9A1.5 1.5 0 0 1 4 5z",
+        "M9 18V5l12-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM21 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0z",
+        "M3 14c5-5 13-5 18 0l-2 3-4-1v-3a10 10 0 0 0-6 0v3l-4 1z",
+        "M7 11h10a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-6a2 2 0 0 1 2-2z",
+        "M8 11V7.5a4 4 0 0 1 8 0V11",
+    )
+
+    private val paths = arrayOfNulls<Path>(DATA.size)
+
+    fun path(id: Int): Path? {
+        if (id <= NONE || id >= DATA.size) return null
+        return paths[id] ?: PathParser.createPathFromPathData(DATA[id]).also { paths[id] = it }
+    }
+
+    /** Draws glyph [id] [size] px wide around ([cx], [cy]) with [paint]'s colour and alpha. */
+    fun draw(canvas: Canvas, id: Int, cx: Float, cy: Float, size: Float, paint: Paint) {
+        val path = path(id) ?: return
+        val filled = id == BOLT
+        paint.style = if (filled) Paint.Style.FILL else Paint.Style.STROKE
+        paint.strokeWidth = STROKE
+        paint.strokeCap = Paint.Cap.ROUND
+        paint.strokeJoin = Paint.Join.ROUND
+        val s = size / 24f
+        canvas.save()
+        canvas.translate(cx - size / 2f, cy - size / 2f)
+        canvas.scale(s, s)
+        canvas.drawPath(path, paint)
+        canvas.restore()
+    }
+}
