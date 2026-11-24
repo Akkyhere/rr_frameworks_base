@@ -356,6 +356,17 @@ public final class GlassSettings {
     /** Launcher3's folders, while one is open. */
     public static final String PLACE_FOLDERS = "rr_glass_folders";
 
+    /** Launcher3's closed folders on the home screen and dock. */
+    public static final String PLACE_FOLDER_CARDS = "rr_glass_folder_cards";
+
+    /** How much {@link #PLACE_FOLDER_CARDS} cover what's behind them, 0 to 100, glass or not. */
+    public static final String FOLDER_CARD_OPACITY = "rr_glass_folder_card_opacity";
+
+    /** Every folder card key outside {@link #KEYS}. Only the launcher watches them. */
+    public static final String[] FOLDER_CARD_KEYS = {
+        FOLDER_CARD_OPACITY,
+    };
+
     /**
      * 1 (the default) grows panels out of what opened them and shrinks them back into it, where
      * that panel's own switch is on too: the volume panel out of the volume keys
@@ -447,10 +458,13 @@ public final class GlassSettings {
     /** Every place key. */
     public static final String[] PLACES = {
         PLACE_SHADE, PLACE_NOTIFICATIONS, PLACE_LOCKSCREEN, PLACE_VOLUME, PLACE_POWER_MENU,
-        PLACE_DIALOGS, PLACE_FOLDERS,
+        PLACE_DIALOGS, PLACE_FOLDERS, PLACE_FOLDER_CARDS,
     };
 
-    /** Every glass key but the Glass clock's ({@link #CLOCK_KEYS}), for watching them at once. */
+    /**
+     * Every glass key but the Glass clock's ({@link #CLOCK_KEYS}) and the folder cards'
+     * ({@link #FOLDER_CARD_KEYS}), for watching them at once.
+     */
     public static final String[] KEYS = {
         ENABLED, BLUR_STRENGTH, COLOR, TINT, STYLE, EDGE_STYLE, BEND, RIM_WIDTH, RIM_LIGHT,
         RAINBOW, SHADOW,
@@ -460,7 +474,7 @@ public final class GlassSettings {
         PLACE_NOTIFICATIONS, PLACE_LOCKSCREEN, PLACE_VOLUME, VOLUME_FROSTED, PLACE_POWER_MENU,
         PLACE_DIALOGS, POWER_MENU_BLUR_BEHIND, PLACE_FOLDERS, MORPH, MORPH_STYLE, MORPH_SPEED,
         MORPH_VOLUME, MORPH_POWER_MENU, MORPH_TILES, MORPH_NOTIFICATIONS, MORPH_HEADS_UP, MELT,
-        MELT_REACH,
+        MELT_REACH, PLACE_FOLDER_CARDS,
     };
 
     public static final int MIN_BLUR_STRENGTH = 0;
@@ -472,6 +486,10 @@ public final class GlassSettings {
     public static final int MAX_TINT = 100;
     /** Light enough that what's behind shows clearly, enough to tell glass from a hole. */
     public static final int DEFAULT_TINT = 20;
+
+    public static final int MIN_FOLDER_CARD_OPACITY = 0;
+    public static final int MAX_FOLDER_CARD_OPACITY = 100;
+    public static final int DEFAULT_FOLDER_CARD_OPACITY = DEFAULT_TINT;
 
     public static final int DEFAULT_STYLE = STYLE_CLEAR;
     public static final int DEFAULT_EDGE_STYLE = EDGE_RR;
@@ -692,8 +710,15 @@ public final class GlassSettings {
         if (!isOn(resolver, place)) {
             return androidColor;
         }
-        return tintColor(context, color(resolver), getInt(resolver, TINT, DEFAULT_TINT),
-                androidColor);
+        return placeTint(context, place, androidColor);
+    }
+
+    private static int placeTint(Context context, String place, int androidColor) {
+        final ContentResolver resolver = context.getContentResolver();
+        final int tint = PLACE_FOLDER_CARDS.equals(place)
+                ? getInt(resolver, FOLDER_CARD_OPACITY, DEFAULT_FOLDER_CARD_OPACITY)
+                : getInt(resolver, TINT, DEFAULT_TINT);
+        return tintColor(context, color(resolver), tint, androidColor);
     }
 
     /**
@@ -733,8 +758,15 @@ public final class GlassSettings {
      */
     @Nullable
     public static GlassLook look(Context context, String place, int androidColor) {
+        return look(context, place, androidColor, false);
+    }
+
+    /** {@link #look(Context, String, int)}, but {@code ignorePlaceSwitch} needs only glass on. */
+    @Nullable
+    public static GlassLook look(Context context, String place, int androidColor,
+            boolean ignorePlaceSwitch) {
         final ContentResolver resolver = context.getContentResolver();
-        if (!isOn(resolver, place)) {
+        if (ignorePlaceSwitch ? !isEnabled(resolver) : !isOn(resolver, place)) {
             return null;
         }
         final int style = style(resolver);
@@ -745,6 +777,7 @@ public final class GlassSettings {
         final boolean carriesText = PLACE_DIALOGS.equals(place)
                 || PLACE_POWER_MENU.equals(place) || PLACE_SHADE.equals(place)
                 || PLACE_NOTIFICATIONS.equals(place) || PLACE_FOLDERS.equals(place)
+                || PLACE_FOLDER_CARDS.equals(place)
                 || (PLACE_VOLUME.equals(place)
                         && getInt(resolver, VOLUME_FROSTED, 1) == 1);
         final boolean adapts = getInt(resolver, ADAPTIVE, 1) == 1
@@ -758,7 +791,7 @@ public final class GlassSettings {
                 getInt(resolver, RIM_LIGHT, DEFAULT_RIM_LIGHT),
                 getInt(resolver, RAINBOW, DEFAULT_RAINBOW),
                 getInt(resolver, SHADOW, DEFAULT_SHADOW),
-                tintColor(context, place, androidColor),
+                placeTint(context, place, androidColor),
                 carriesText ? Math.min(MAX_PERCENT, Math.round(smoke * TEXT_SMOKE_SCALE)) : smoke,
                 getInt(resolver, SMOKE_COLOR, SMOKE_BLACK),
                 adapts ? 1 : 0,
