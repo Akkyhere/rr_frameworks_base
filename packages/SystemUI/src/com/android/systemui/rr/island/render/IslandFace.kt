@@ -51,6 +51,8 @@ class IslandFace(
     /** The narrowest the pill gets with this face, in px. */
     val minWidth: Float = 0f,
     val description: CharSequence? = null,
+    /** [LEAD_TILE]'s fill, or 0 for [color]. */
+    val tile: Int = 0,
 ) {
     /** Faces that only differ in text, count or ring swap in place instead of crossfading. */
     fun sameLayout(other: IslandFace?): Boolean = other != null && key == other.key &&

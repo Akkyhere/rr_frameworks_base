@@ -46,23 +46,25 @@ class IslandFaces(context: Context) {
                 bubbleRing = true, description = description)
             IslandKind.CHARGING -> IslandFace(key, color, lead = IslandFace.LEAD_GLYPH,
                 glyph = IslandGlyphs.BOLT, trail = text(item.shortText), text = item.shortText,
-                ring = item.ring(now), description = description)
+                textColor = CHARGING_TEXT, ring = item.ring(now), description = description)
             IslandKind.SCORE -> score(item, description)
             IslandKind.NAVIGATION -> IslandFace(key, color, lead = when {
                 item.art != null -> IslandFace.LEAD_TILE
                 item.appIcon != null -> IslandFace.LEAD_APP
                 else -> IslandFace.LEAD_TILE
             }, glyph = IslandGlyphs.TURN, image = item.art, drawable = if (item.art == null) item.appIcon else null,
-                trail = text(item.shortText), text = item.shortText, description = description)
+                trail = text(item.shortText), text = item.shortText, textColor = NAVIGATION_TEXT,
+                tile = NAVIGATION_TILE, description = description)
             IslandKind.LIVE -> {
                 val short = clock ?: item.shortText ?: item.title
-                IslandFace(key, color, lead = if (item.appIcon != null) IslandFace.LEAD_APP_DISC else IslandFace.LEAD_GLYPH,
+                IslandFace(key, color, rim = WHITE_RIM,
+                    lead = if (item.appIcon != null) IslandFace.LEAD_APP_DISC else IslandFace.LEAD_GLYPH,
                     drawable = item.appIcon ?: item.icon, trail = text(short), text = short,
-                    description = description)
+                    textColor = SOFT_WHITE, description = description)
             }
             IslandKind.RECORDING -> IslandFace(key, color, lead = IslandFace.LEAD_DOT,
-                trail = text(clock), text = clock, description = description)
-            IslandKind.UNLOCK -> IslandFace(key, color, lead = IslandFace.LEAD_LOCK,
+                trail = text(clock), text = clock, textColor = RECORDING_TEXT, description = description)
+            IslandKind.UNLOCK -> IslandFace(key, color, rim = WHITE_RIM, lead = IslandFace.LEAD_LOCK,
                 trail = IslandFace.TRAIL_CHECK, description = description)
             IslandKind.SLIDER -> {
                 val glyph = when (item.sliderMode) {
@@ -71,9 +73,10 @@ class IslandFaces(context: Context) {
                     IslandItem.SLIDER_SILENT -> IslandGlyphs.BELL_OFF
                     else -> IslandGlyphs.NONE
                 }
-                IslandFace(key, color, lead = IslandFace.LEAD_GLYPH, glyph = glyph,
+                IslandFace(key, color, rim = WHITE_RIM, lead = IslandFace.LEAD_GLYPH, glyph = glyph,
                     drawable = if (glyph == IslandGlyphs.NONE) item.icon else null,
-                    trail = text(item.shortText), text = item.shortText, description = description)
+                    trail = text(item.shortText), text = item.shortText, textColor = SOFT_WHITE,
+                    description = description)
             }
             IslandKind.FLASHLIGHT -> IslandFace(key, color, lead = IslandFace.LEAD_GLYPH,
                 glyph = IslandGlyphs.TORCH, trail = text(item.shortText), text = item.shortText,
@@ -81,8 +84,8 @@ class IslandFaces(context: Context) {
             IslandKind.DOWNLOAD -> IslandFace(key, color,
                 lead = if (item.appIcon != null) IslandFace.LEAD_APP else IslandFace.LEAD_TILE,
                 glyph = IslandGlyphs.DOWNLOAD, drawable = item.appIcon, trail = text(item.shortText),
-                text = item.shortText, ring = item.ring(now), bubbleRing = true,
-                description = description)
+                text = item.shortText, textColor = DOWNLOAD_TEXT, ring = item.ring(now),
+                bubbleRing = true, description = description, tile = DOWNLOAD_TILE)
         }
     }
 
@@ -103,10 +106,9 @@ class IslandFaces(context: Context) {
 
     /** Crest, team and score on each side of the lens; a goal floods the pill in its team's colour. */
     private fun score(item: IslandItem, description: String): IslandFace {
-        val score = item.score ?: return IslandFace(item.key, item.color,
-            rim = IslandRenderer.withAlpha(Color.WHITE, SCORE_RIM), lead = IslandFace.LEAD_GLYPH,
-            drawable = item.icon, trail = text(item.shortText), text = item.shortText,
-            description = description)
+        val score = item.score ?: return IslandFace(item.key, item.color, rim = WHITE_RIM,
+            lead = IslandFace.LEAD_GLYPH, drawable = item.icon, trail = text(item.shortText),
+            text = item.shortText, textColor = SOFT_WHITE, description = description)
         val goal = item.goal
         var flash = 0
         var flashEnd = 0L
@@ -118,10 +120,10 @@ class IslandFaces(context: Context) {
                 flashEnd = SystemClock.uptimeMillis() + (FLASH_MS - age)
             }
         }
-        return IslandFace(item.key, Color.WHITE, rim = IslandRenderer.withAlpha(Color.WHITE, SCORE_RIM),
+        return IslandFace(item.key, Color.WHITE, rim = WHITE_RIM,
             lead = IslandFace.LEAD_CREST, drawable = score.logo1, title = "${score.team1} ${score.score1}",
             trail = IslandFace.TRAIL_TEXT, text = "${score.score2} ${score.team2}",
-            textColor = Color.WHITE, trailDrawable = score.logo2, flash = flash, flashEnd = flashEnd,
+            textColor = SOFT_WHITE, trailDrawable = score.logo2, flash = flash, flashEnd = flashEnd,
             description = "${score.team1} ${score.score1}, ${score.team2} ${score.score2}")
     }
 
@@ -134,7 +136,16 @@ class IslandFaces(context: Context) {
     companion object {
         /** Music keeps room for its art and bars, as approved. */
         private const val MUSIC_WIDTH = 140f
-        private const val SCORE_RIM = 0.28f
         private const val FLASH_MS = 1200L
+        /** White-rimmed states (scores, rides, unlock, the slider) at 28%, as the States board. */
+        private val WHITE_RIM = IslandRenderer.withAlpha(Color.WHITE, 0.28f)
+        // The board's lighter tints for text on black, and darker tiles behind white glyphs.
+        private const val SOFT_WHITE = 0xFFF0DEE0.toInt()
+        private const val CHARGING_TEXT = 0xFFFF6B8B.toInt()
+        private const val NAVIGATION_TEXT = 0xFF93C5FD.toInt()
+        private const val NAVIGATION_TILE = 0xFF1D4ED8.toInt()
+        private const val RECORDING_TEXT = 0xFFFF8A80.toInt()
+        private const val DOWNLOAD_TEXT = 0xFF5EEAD4.toInt()
+        private const val DOWNLOAD_TILE = 0xFF0F766E.toInt()
     }
 }

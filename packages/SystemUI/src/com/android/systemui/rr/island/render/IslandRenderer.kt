@@ -447,7 +447,7 @@ class IslandRenderer(context: Context) {
 
     private fun drawTile(c: Canvas, f: IslandFace, cx: Float, cy: Float, size: Float, alpha: Float) {
         fill.shader = null
-        fill.color = withAlpha(f.color, alpha)
+        fill.color = withAlpha(if (f.tile != 0) f.tile else f.color, alpha)
         box.set(cx - size / 2f, cy - size / 2f, cx + size / 2f, cy + size / 2f)
         c.drawRoundRect(box, corner, corner, fill)
         val inner = size * 0.7f
