@@ -83,7 +83,11 @@ class IslandCardWindow private constructor(
     private var closing = false
     private var ticking = false
     private var removed = false
+    private var acted = false
     private val back = OnBackInvokedCallback { close() }
+    private val drawn = Runnable {
+        if (!closing && !removed && root.isAttachedToWindow) repository.shownCard(key)
+    }
     // ALT_FOCUSABLE_IM keeps the keyboard with the app until a reply box asks for it with
     // setImeFocusable; without focus, taps outside and a swipe up still fold the card.
     private val focusFlags = if (focusable) {
@@ -130,6 +134,7 @@ class IslandCardWindow private constructor(
             reveal.snap(0f)
             reveal.animateTo(1f, SystemClock.uptimeMillis())
             step()
+            if (!focusable && !removed) root.viewTreeObserver.registerFrameCommitCallback(drawn)
         }
         return true
     }
@@ -164,12 +169,14 @@ class IslandCardWindow private constructor(
 
     /** Runs a button through the island, closing the card when it opens an activity. */
     fun perform(action: IslandAction) {
+        acted = true
         repository.perform(action)
         if (action.intent?.isActivity == true) dismissNow()
     }
 
     /** Opens the item's app and folds the card away. */
     fun openItem() {
+        acted = true
         repository.open(item)
         dismissNow()
     }
@@ -201,7 +208,7 @@ class IslandCardWindow private constructor(
         root.findOnBackInvokedDispatcher()?.unregisterOnBackInvokedCallback(back)
         if (root.isAttachedToWindow) windowManager.removeViewImmediate(root)
         content.onClose()
-        repository.closedCard(key)
+        repository.closedCard(key, acted)
         if (current === this) current = null
     }
 

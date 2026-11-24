@@ -62,6 +62,8 @@ import com.android.systemui.statusbar.commandline.Command
 import com.android.systemui.statusbar.commandline.CommandRegistry
 import com.android.systemui.statusbar.notification.collection.NotifPipeline
 import com.android.systemui.statusbar.notification.collection.render.NotificationVisibilityProvider
+import com.android.systemui.statusbar.notification.headsup.HeadsUpManager
+import com.android.systemui.statusbar.notification.interruption.HeadsUpViewBinder
 import com.android.systemui.statusbar.notification.interruption.VisualInterruptionDecisionProvider
 import com.android.systemui.statusbar.policy.BatteryController
 import com.android.systemui.statusbar.policy.FlashlightController
@@ -89,6 +91,8 @@ constructor(
     private val nowBar: NowBarRepository,
     private val notifPipeline: NotifPipeline,
     interruptions: VisualInterruptionDecisionProvider,
+    headsUpManager: HeadsUpManager,
+    headsUpViewBinder: HeadsUpViewBinder,
     protection: SensitiveNotificationProtectionController,
     private val users: NotificationLockscreenUserManager,
     private val clickNotifier: NotificationClickNotifier,
@@ -191,7 +195,7 @@ constructor(
 
     private val photos = IslandPhotos(context, launcherApps, bgExecutor, handler)
     private val notifications = IslandNotifications(context, this, notifPipeline, interruptions,
-        protection, users, photos, bgExecutor, handler)
+        headsUpManager, headsUpViewBinder, protection, users, photos, bgExecutor, handler)
     private val listeners = ArrayList<Listener>()
     private val recomputeNow = Runnable { recompute() }
     private var feed: List<NowBarItem> = emptyList()
@@ -502,10 +506,21 @@ constructor(
         listeners.toList().forEach { it.onConditionsChanged() }
     }
 
-    fun closedCard(key: String) {
+    fun shownCard(key: String) {
+        if (canShowNow && key in openCards) notifications.holdHeadsUp(key)
+    }
+
+    fun closedCard(key: String, acted: Boolean) {
         if (!openCards.remove(key)) return
         recompute()
+        notifications.releaseHeadsUp(key, keep = acted || pillAnswers(key))
         listeners.toList().forEach { it.onConditionsChanged() }
+    }
+
+    private fun pillAnswers(key: String): Boolean {
+        val p = state.primary ?: return false
+        return canShowNow && settings.look != IslandSettings.LOOK_GHOST && p.key == key &&
+            p.kind == IslandKind.INCOMING_CALL && p.answer != null && p.decline != null
     }
 
     /** The island shows slider moves now, so the device's own slider dialog stays down. */

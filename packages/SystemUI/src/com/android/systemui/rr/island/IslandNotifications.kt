@@ -24,6 +24,9 @@ import com.android.systemui.statusbar.notification.collection.NotifPipeline
 import com.android.systemui.statusbar.notification.collection.NotificationEntry
 import com.android.systemui.statusbar.notification.collection.notifcollection.NotifCollectionListener
 import com.android.systemui.statusbar.notification.collection.notifcollection.UpdateSource
+import com.android.systemui.statusbar.notification.headsup.HeadsUpManager
+import com.android.systemui.statusbar.notification.headsup.OnHeadsUpChangedListener
+import com.android.systemui.statusbar.notification.interruption.HeadsUpViewBinder
 import com.android.systemui.statusbar.notification.interruption.VisualInterruptionDecisionProvider
 import com.android.systemui.statusbar.notification.interruption.VisualInterruptionFilter
 import com.android.systemui.statusbar.notification.interruption.VisualInterruptionType
@@ -42,6 +45,8 @@ class IslandNotifications(
     private val repo: IslandRepository,
     private val notifPipeline: NotifPipeline,
     private val interruptions: VisualInterruptionDecisionProvider,
+    private val headsUpManager: HeadsUpManager,
+    private val headsUpViewBinder: HeadsUpViewBinder,
     private val protection: SensitiveNotificationProtectionController,
     private val users: NotificationLockscreenUserManager,
     private val photos: IslandPhotos,
@@ -89,6 +94,8 @@ class IslandNotifications(
     private val conversations = LinkedHashMap<String, Conversation>()
     private val downloads = LinkedHashMap<String, Download>()
     private var ringingKey: String? = null
+    private var held: String? = null
+    private var taken = false
     /** Our own heads-up question must not be answered by our own filter. */
     private var deciding = false
     private var dialer: String? = null
@@ -132,9 +139,16 @@ class IslandNotifications(
                 !deciding && replacesHeadsUp(entry)
         }
 
+    private val headsUpListener = object : OnHeadsUpChangedListener {
+        override fun onHeadsUpStateChanged(entry: NotificationEntry, isHeadsUp: Boolean) {
+            if (isHeadsUp && entry.key == held) handler.post { takeDown(entry.key) }
+        }
+    }
+
     fun start() {
         notifPipeline.addCollectionListener(listener)
         interruptions.addFilter(filter)
+        headsUpManager.addListener(headsUpListener)
         protection.registerSensitiveStateListener {
             if (calls.isNotEmpty() || conversations.isNotEmpty()) repo.recompute()
         }
@@ -167,6 +181,41 @@ class IslandNotifications(
 
     /** The call that just began ringing, once. */
     fun takeRinging(): String? = ringingKey.also { ringingKey = null }
+
+    fun holdHeadsUp(key: String) {
+        if (calls[key]?.ringing != true) return
+        held = key
+        taken = false
+        takeDown(key)
+    }
+
+    fun releaseHeadsUp(key: String, keep: Boolean) {
+        if (key != held) return
+        val owed = taken
+        held = null
+        taken = false
+        val entry = notifPipeline.getEntry(key)
+        if (!owed || keep || entry == null || !isRinging(entry.sbn.notification) ||
+            headsUpManager.isHeadsUpEntry(key)) {
+            return
+        }
+        headsUpViewBinder.bindHeadsUpView(entry, false) { bound, _ ->
+            if (headsUpManager.isHeadsUpEntry(key)) return@bindHeadsUpView
+            if (notifPipeline.getEntry(key) === bound && isRinging(bound.sbn.notification)) {
+                headsUpManager.showNotification(bound)
+            } else {
+                headsUpViewBinder.unbindHeadsUpView(bound)
+            }
+        }
+    }
+
+    private fun takeDown(key: String) {
+        if (key != held || calls[key]?.ringing != true) return
+        if (!headsUpManager.isHeadsUpEntry(key)) return
+        taken = true
+        headsUpManager.removeNotification(key, releaseImmediately = true,
+            reason = "RR Island's ringing card")
+    }
 
     /** The card opened: its count starts again. */
     fun markRead(key: String) {
@@ -241,6 +290,7 @@ class IslandNotifications(
             "$k unread=${c.unread} freshAt=${c.freshAt} pillAt=${c.pillAt}"
         }}")
         pw.println("  downloads=${downloads.keys} dialer=$dialer")
+        pw.println("  heldHeadsUp=$held taken=$taken")
     }
 
     // Classifying
@@ -352,6 +402,7 @@ class IslandNotifications(
             // Answered: the photo again for 3 s, from the call's own start.
             call.shownAt = 0L
             call.since = now
+            releaseHeadsUp(entry.key, keep = true)
         }
         if (ringing && !call.rang) {
             call.rang = true
