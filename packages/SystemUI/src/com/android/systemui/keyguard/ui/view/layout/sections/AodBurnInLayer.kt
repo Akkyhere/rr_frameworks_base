@@ -20,6 +20,7 @@ import android.content.Context
 import android.view.View
 import android.view.ViewTreeObserver.OnPreDrawListener
 import androidx.constraintlayout.helper.widget.Layer
+import androidx.constraintlayout.widget.ConstraintLayout
 
 class AodBurnInLayer(
     context: Context,
@@ -47,6 +48,26 @@ class AodBurnInLayer(
     // avoid adding views with same ids
     override fun addView(view: View?) {
         view?.let { if (it.id !in referencedIds) super.addView(view) }
+    }
+
+    // RR: a view can leave the root while its id stays referenced, and Layer then calls
+    // getLeft() on null (RR-C6CUJ). Drop such ids before Layer looks the views up.
+    override fun updatePreLayout(container: ConstraintLayout?) {
+        dropMissingViews(container)
+        super.updatePreLayout(container)
+    }
+
+    override fun updatePostLayout(container: ConstraintLayout?) {
+        dropMissingViews(container)
+        super.updatePostLayout(container)
+    }
+
+    private fun dropMissingViews(container: ConstraintLayout?) {
+        val root = parent as? ConstraintLayout ?: container ?: return
+        val ids = referencedIds
+        if (ids.any { root.getViewById(it) == null }) {
+            referencedIds = ids.filter { root.getViewById(it) != null }.toIntArray()
+        }
     }
 
     fun registerListener(rootView: View) {
