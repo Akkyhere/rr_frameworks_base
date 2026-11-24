@@ -133,8 +133,30 @@ public final class AttestationUtils {
         return isNullOrZeroBootKey(hash);
     }
 
+    private static volatile boolean sMeasureCallbackRegistered;
+
     private static boolean measureVbmetaFromPartition() {
         return SystemProperties.getBoolean("ro.rr.measure_vbmeta", false);
+    }
+
+    /**
+     * The vbmeta helper runs from init and publishes vendor properties that
+     * only system_server may read. Copy them into the boot properties when
+     * they appear so app processes do not touch the vendor properties.
+     */
+    private static void ensureMeasureCallback() {
+        if (sMeasureCallbackRegistered || !measureVbmetaFromPartition()) return;
+        sMeasureCallbackRegistered = true;
+        SystemProperties.addChangeCallback(AttestationUtils::publishMeasuredBootProperties);
+    }
+
+    private static void publishMeasuredBootProperties() {
+        if (!measureVbmetaFromPartition()) return;
+        if (parseDigestProp(VBMETA_DIGEST_PROP) == null
+                || parseDigestProp(VBMETA_PUBLIC_KEY_DIGEST_PROP) == null) {
+            initBootHash(true);
+            initBootKey();
+        }
     }
 
     public static byte[] getBootKey() {
@@ -146,18 +168,14 @@ public final class AttestationUtils {
         synchronized (AttestationUtils.class) {
             key = sBootKey;
             if (isNullOrZeroBootKey(key)) {
-                key = measuredBootKey();
+                // Apps cannot read the vendor vbmeta properties. Use only the
+                // boot property system_server published, never a keybox digest.
+                key = parseDigestProp(VBMETA_PUBLIC_KEY_DIGEST_PROP);
                 if (!isNullOrZeroBootKey(key)) {
                     sBootKeyFallback = false;
                     sBootKey = key;
-                    setBootDigestProp(VBMETA_PUBLIC_KEY_DIGEST_PROP, bytesToHex(key));
                 } else {
-                    // Do not cache a keybox digest. The vbmeta helper may publish
-                    // the real key after this call.
-                    key = deriveFromKeybox(false);
-                    if (isNullOrZeroBootKey(key)) key = readPersisted(BOOT_KEY_FILE_NAME);
-                    if (isNullOrZeroBootKey(key)) key = generateRandomBytes(DIGEST_SIZE_BYTES);
-                    return key;
+                    return new byte[DIGEST_SIZE_BYTES];
                 }
             }
         }
@@ -238,19 +256,12 @@ public final class AttestationUtils {
         synchronized (AttestationUtils.class) {
             hash = sBootHash;
             if (isNullOrZeroBootHash(hash)) {
-                hash = measuredBootHash();
+                hash = parseDigestProp(VBMETA_DIGEST_PROP);
                 if (!isNullOrZeroBootHash(hash)) {
                     sBootHashFallback = false;
                     sBootHash = hash;
-                    writePersisted(HBK_FILE_NAME, hash);
-                    setBootDigestProp(VBMETA_DIGEST_PROP, bytesToHex(hash));
                 } else {
-                    hash = readPersisted(HBK_FILE_NAME);
-                    if (isNullOrZeroBootHash(hash)) hash = deriveFromKeybox(true);
-                    if (isNullOrZeroBootHash(hash)) {
-                        hash = generateRandomBytes(DIGEST_SIZE_BYTES);
-                    }
-                    return hash;
+                    return new byte[DIGEST_SIZE_BYTES];
                 }
             }
         }
@@ -275,9 +286,10 @@ public final class AttestationUtils {
             initBootHashLegacy(allowSpoofFallback);
             return;
         }
+        ensureMeasureCallback();
         synchronized (AttestationUtils.class) {
             Log.i(TAG, "initBootHash: Starting boot hash initialization");
-            byte[] hash = measuredBootHash();
+            byte[] hash = systemMeasuredBootHash();
             if (hash != null) {
                 sBootHashFallback = false;
                 sBootHash = hash;
@@ -295,32 +307,20 @@ public final class AttestationUtils {
     }
 
     /**
-     * Boot hash that came from the bootloader, the vbmeta partition, or a
-     * non-zero TEE leaf. A keybox digest is not a measurement.
+     * Reads the partition measurement from system_server. App processes cannot
+     * read {@code vendor.rr.vbmeta_*} and this device has no TEE attestation
+     * key, so those are not consulted here.
      */
-    private static byte[] measuredBootHash() {
+    private static byte[] systemMeasuredBootHash() {
         byte[] hash = parseDigestProp(VBMETA_DIGEST_PROP);
         if (!isNullOrZeroBootHash(hash)) return hash;
-        hash = parseDigestProp(VENDOR_VBMETA_DIGEST_PROP);
-        if (!isNullOrZeroBootHash(hash)) return hash;
-        if (!sTeeBroken) {
-            hash = extractBootHashFromTee();
-            if (!isNullOrZeroBootHash(hash)) return hash;
-        }
-        return null;
+        return parseDigestProp(VENDOR_VBMETA_DIGEST_PROP);
     }
 
-    /** Same sources as {@link #measuredBootHash}, for the AVB public key. */
-    private static byte[] measuredBootKey() {
+    private static byte[] systemMeasuredBootKey() {
         byte[] key = parseDigestProp(VBMETA_PUBLIC_KEY_DIGEST_PROP);
         if (!isNullOrZeroBootKey(key)) return key;
-        key = parseDigestProp(VENDOR_VBMETA_PUBLIC_KEY_PROP);
-        if (!isNullOrZeroBootKey(key)) return key;
-        if (!sTeeBroken) {
-            key = teeBootKey();
-            if (!isNullOrZeroBootKey(key)) return key;
-        }
-        return null;
+        return parseDigestProp(VENDOR_VBMETA_PUBLIC_KEY_PROP);
     }
 
     /**
@@ -333,7 +333,7 @@ public final class AttestationUtils {
             return;
         }
         synchronized (AttestationUtils.class) {
-            byte[] key = measuredBootKey();
+            byte[] key = systemMeasuredBootKey();
             if (isNullOrZeroBootKey(key)) {
                 Log.i(TAG, "initBootKey: Measured boot key is not ready");
                 return;
