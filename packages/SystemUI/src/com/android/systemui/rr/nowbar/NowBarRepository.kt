@@ -42,6 +42,7 @@ import com.android.systemui.dagger.qualifiers.Background
 import com.android.systemui.keyguard.WakefulnessLifecycle
 import com.android.systemui.plugins.ActivityStarter
 import com.android.systemui.res.R
+import com.android.systemui.rr.island.IslandSettings
 import com.android.systemui.rr.media.MediaArt
 import com.android.systemui.statusbar.NotificationListener
 import android.bluetooth.BluetoothDevice
@@ -65,6 +66,8 @@ import kotlin.math.max
 /**
  * Everything happening right now, for the Now Bar: music from media sessions; calls, navigation,
  * timers, recording and Live Updates from ongoing notifications; charging and the flashlight.
+ * RR Island reads the same items through [addIslandListener], collected for it even where the
+ * Now Bar's own switches leave them out.
  */
 @SysUISingleton
 class NowBarRepository
@@ -87,14 +90,30 @@ constructor(
         fun onNowBarChanged(items: List<NowBarItem>)
     }
 
+    fun interface IslandListener {
+        fun onIslandFeedChanged(items: List<NowBarItem>)
+    }
+
     val settings = NowBarSettings(context)
+
+    /** RR Island's switches: what it wants collected, whatever the Now Bar's own say. */
+    val island = IslandSettings(context)
 
     /** What the Now Bar shows, most important first. */
     var items: List<NowBarItem> = emptyList()
         private set
 
+    /** What RR Island may show, in the Now Bar's order: not filtered by the Now Bar's settings. */
+    var islandItems: List<NowBarItem> = emptyList()
+        private set
+
+    /** For the Now Bar's status bar chip, which steps aside for the island. */
+    val islandOn: Boolean get() = island.enabled
+
     private val handler = Handler(Looper.getMainLooper())
     private val listeners = ArrayList<Listener>()
+    private val islandListeners = ArrayList<IslandListener>()
+    private var islandGoal: NowBarGoal? = null
     private val notificationItems = LinkedHashMap<String, NowBarItem>()
     private val hidden = HashSet<String>()
     private var lockscreenCallKeys = emptySet<String>()
@@ -160,7 +179,7 @@ constructor(
     }
 
     private fun updateCharging(): Boolean {
-        val item = if (batteryPlugged && settings.shows(NowBarType.CHARGING)) {
+        val item = if (batteryPlugged && collects(NowBarType.CHARGING)) {
             chargingItem(batteryLevel, batteryCharging)
         } else {
             null
@@ -205,13 +224,14 @@ constructor(
         val observer = object : ContentObserver(handler) {
             override fun onChange(selfChange: Boolean) {
                 settings.read()
+                island.read()
                 readNotifications()
                 updateCharging()
-                scores.setSource(if (settings.enabled) settings.scores else NowBarScores.SOURCE_OFF)
-                if (settings.shows(NowBarType.MUSIC)) updateMedia() else publish()
+                scores.setSource(scoresSource())
+                if (collects(NowBarType.MUSIC)) updateMedia() else publish()
             }
         }
-        for (key in NowBarSettings.KEYS) {
+        for (key in NowBarSettings.KEYS + ISLAND_KEYS) {
             context.contentResolver.registerContentObserver(
                 Settings.System.getUriFor(key), false, observer, UserHandle.USER_ALL
             )
@@ -234,8 +254,35 @@ constructor(
             override fun onStartedGoingToSleep() = updateScoresShown()
         })
         updateScoresShown()
-        scores.setSource(if (settings.enabled) settings.scores else NowBarScores.SOURCE_OFF)
+        scores.setSource(scoresSource())
     }
+
+    /** Collected for the Now Bar, RR Island or both. */
+    private fun collects(type: NowBarType) = settings.shows(type) || islandWants(type)
+
+    private fun islandWants(type: NowBarType): Boolean {
+        val id = when (type) {
+            NowBarType.MUSIC -> IslandSettings.ID_MUSIC
+            NowBarType.NAVIGATION -> IslandSettings.ID_NAVIGATION
+            NowBarType.TIMER -> IslandSettings.ID_TIMERS
+            NowBarType.RECORDING -> IslandSettings.ID_RECORDING
+            NowBarType.SPORTS -> IslandSettings.ID_SCORES
+            NowBarType.LIVE -> IslandSettings.ID_LIVE
+            NowBarType.CHARGING -> IslandSettings.ID_CHARGING
+            NowBarType.FLASHLIGHT -> IslandSettings.ID_FLASHLIGHT
+            // The island reads calls from the notification pipeline itself.
+            NowBarType.CALL, NowBarType.BUDS, NowBarType.MODE -> return false
+        }
+        return island.shows(id)
+    }
+
+    /** The Now Bar takes Live Updates from the apps picked for it, RR Island from every app. */
+    private fun livesFrom(packageName: String) =
+        settings.showsLiveFrom(packageName) || islandWants(NowBarType.LIVE)
+
+    private fun scoresSource() =
+        if (settings.enabled || islandWants(NowBarType.SPORTS)) settings.scores
+        else NowBarScores.SOURCE_OFF
 
     private fun updateScoresShown() {
         val awake = wakefulnessLifecycle.wakefulness == WakefulnessLifecycle.WAKEFULNESS_WAKING ||
@@ -252,6 +299,8 @@ constructor(
                 "${it.key}:${it.team}:${it.label}"
             }}")
         pw.println("  items=${items.map { "${it.type}:${it.key}" }}")
+        pw.println("  island=${island.enabled} hidden=${island.hidden} " +
+            "feed=${islandItems.map { "${it.type}:${it.key}" }}")
         for (listener in listeners) {
             val view = listener as? android.view.View
             if (view == null) {
@@ -328,6 +377,16 @@ constructor(
         listeners -= listener
     }
 
+    /** RR Island's feed, on the main thread: [islandItems] now, then each time it changes. */
+    fun addIslandListener(listener: IslandListener) {
+        islandListeners += listener
+        listener.onIslandFeedChanged(islandItems)
+    }
+
+    fun removeIslandListener(listener: IslandListener) {
+        islandListeners -= listener
+    }
+
     /** Pins [packageName]'s Live Update first and on the always-on display; null unpins. */
     fun pin(packageName: String?) {
         Settings.System.putStringForUser(context.contentResolver, NowBarSettings.KEY_PIN,
@@ -351,9 +410,14 @@ constructor(
         hidden.retainAll(all.map { it.key }.toSet())
         val pinned = settings.pinned
         // A pinned Live Update leads, so it is what the always-on display shows.
-        items = all.filter { settings.shows(it.type) && it.key !in hidden }
+        val sorted = all.filter { it.key !in hidden }
             .sortedWith(compareBy({ !(it.type == NowBarType.LIVE && it.packageName == pinned) },
                 { it.type.ordinal }))
+        // Live Updates collected for the island alone stay out of the bar.
+        items = sorted.filter {
+            settings.shows(it.type) &&
+                (it.type != NowBarType.LIVE || it.packageName?.let(settings::showsLiveFrom) != false)
+        }
         val callKeys = if (settings.hidesLockscreenCalls()) {
             items.filter { it.type == NowBarType.CALL }.map { it.key }.toSet()
         } else {
@@ -364,6 +428,13 @@ constructor(
         scoreNotifier.update(scores.items.filter { settings.shows(it.type) }, ::lineFor)
         listeners.toList().forEach { it.onNowBarChanged(items) }
         if (callsChanged) lockscreenListener?.invoke()
+        // A goal can land with the game's item unchanged.
+        val feed = sorted.filter { islandWants(it.type) }
+        if (feed != islandItems || scores.goal !== islandGoal) {
+            islandItems = feed
+            islandGoal = scores.goal
+            islandListeners.toList().forEach { it.onIslandFeedChanged(feed) }
+        }
     }
 
     /** True while this notification is the call the Now Bar is showing. */
@@ -389,7 +460,7 @@ constructor(
     }
 
     private fun updateMedia() {
-        if (!settings.shows(NowBarType.MUSIC)) {
+        if (!collects(NowBarType.MUSIC)) {
             if (mediaItem != null) {
                 mediaItem = null
                 publish()
@@ -517,8 +588,8 @@ constructor(
             sbn.packageName in RECORDER_PACKAGES -> NowBarType.RECORDING
             (n.flags and Notification.FLAG_PROMOTED_ONGOING != 0 ||
                 n.isStyle(Notification.ProgressStyle::class.java)) &&
-                settings.showsLiveFrom(sbn.packageName) -> NowBarType.LIVE
-            oneUi != null && settings.showsLiveFrom(sbn.packageName) -> NowBarType.LIVE
+                livesFrom(sbn.packageName) -> NowBarType.LIVE
+            oneUi != null && livesFrom(sbn.packageName) -> NowBarType.LIVE
             else -> null
         }
     }
@@ -528,7 +599,7 @@ constructor(
         val extras = n.extras
         val oneUi = NowBarOneUi.of(extras)
         val type = classify(sbn, oneUi) ?: return null
-        if (!settings.shows(type)) return null
+        if (!collects(type)) return null
         val packageContext = try {
             sbn.getPackageContext(context)
         } catch (e: RuntimeException) {
@@ -842,6 +913,7 @@ constructor(
         var lockscreenListener: (() -> Unit)? = null
 
         private const val TAG = "NowBar"
+        private val ISLAND_KEYS = arrayOf(IslandSettings.KEY_ENABLED, IslandSettings.KEY_HIDDEN)
         private const val KEY_CHARGING = "charging"
         private const val KEY_FLASHLIGHT = "flashlight"
         private const val KEY_MODE = "mode"
