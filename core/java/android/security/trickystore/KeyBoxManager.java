@@ -8,7 +8,6 @@ import com.android.internal.org.bouncycastle.asn1.ASN1Integer;
 import com.android.internal.org.bouncycastle.asn1.ASN1ObjectIdentifier;
 import com.android.internal.org.bouncycastle.asn1.ASN1Primitive;
 import com.android.internal.org.bouncycastle.asn1.ASN1Sequence;
-import com.android.internal.org.bouncycastle.asn1.DERBitString;
 import com.android.internal.org.bouncycastle.asn1.DERSequence;
 import com.android.internal.org.bouncycastle.asn1.pkcs.PrivateKeyInfo;
 import com.android.internal.org.bouncycastle.asn1.pkcs.RSAPrivateKey;
@@ -410,6 +409,96 @@ public class KeyBoxManager {
     }
 
     /**
+     * Replaces the signature BIT STRING and leaves the signed TBS bytes untouched.
+     * Re-encoding the TBS would make the existing signature invalid.
+     */
+    private static byte[] replaceCertificateSignature(byte[] original, byte[] signatureDer) {
+        DerCursor cursor = new DerCursor(original);
+        cursor.expect(0x30);
+        cursor.readLength();
+        int tbsStart = cursor.pos;
+        cursor.skip();
+        int tbsEnd = cursor.pos;
+        int algStart = cursor.pos;
+        cursor.skip();
+        int algEnd = cursor.pos;
+        cursor.expect(0x03);
+        byte[] bitString = derElement(0x03, concat(new byte[] {0}, signatureDer));
+        byte[] body = concat(slice(original, tbsStart, tbsEnd),
+                slice(original, algStart, algEnd), bitString);
+        return derElement(0x30, body);
+    }
+
+    private static byte[] derElement(int tag, byte[] content) {
+        byte[] length = derLength(content.length);
+        byte[] out = new byte[1 + length.length + content.length];
+        out[0] = (byte) tag;
+        System.arraycopy(length, 0, out, 1, length.length);
+        System.arraycopy(content, 0, out, 1 + length.length, content.length);
+        return out;
+    }
+
+    private static byte[] derLength(int length) {
+        if (length < 0x80) return new byte[] {(byte) length};
+        if (length <= 0xff) return new byte[] {(byte) 0x81, (byte) length};
+        if (length <= 0xffff) {
+            return new byte[] {(byte) 0x82, (byte) (length >> 8), (byte) length};
+        }
+        return new byte[] {(byte) 0x83, (byte) (length >> 16), (byte) (length >> 8),
+                (byte) length};
+    }
+
+    private static byte[] slice(byte[] data, int start, int end) {
+        byte[] out = new byte[end - start];
+        System.arraycopy(data, start, out, 0, out.length);
+        return out;
+    }
+
+    private static byte[] concat(byte[]... parts) {
+        int length = 0;
+        for (byte[] part : parts) length += part.length;
+        byte[] out = new byte[length];
+        int pos = 0;
+        for (byte[] part : parts) {
+            System.arraycopy(part, 0, out, pos, part.length);
+            pos += part.length;
+        }
+        return out;
+    }
+
+    private static final class DerCursor {
+        final byte[] data;
+        int pos;
+
+        DerCursor(byte[] data) {
+            this.data = data;
+        }
+
+        void expect(int tag) {
+            if (pos >= data.length || (data[pos] & 0xff) != tag) {
+                throw new IllegalArgumentException("Unexpected certificate encoding");
+            }
+            pos++;
+        }
+
+        int readLength() {
+            int first = data[pos++] & 0xff;
+            if (first < 0x80) return first;
+            int count = first & 0x7f;
+            int length = 0;
+            for (int i = 0; i < count; i++) {
+                length = (length << 8) | (data[pos++] & 0xff);
+            }
+            return length;
+        }
+
+        void skip() {
+            pos++;
+            pos += readLength();
+        }
+    }
+
+    /**
      * BoringSSL rejects an ECDSA signature whose S is larger than half the
      * curve order. Some keybox certificates are valid but use that form, so
      * rewrite S to N-S before the chain is checked or served.
@@ -437,12 +526,8 @@ public class KeyBoxManager {
             ASN1EncodableVector rs = new ASN1EncodableVector();
             rs.add(new ASN1Integer(r));
             rs.add(new ASN1Integer(s));
-            ASN1Sequence full = ASN1Sequence.getInstance(cert.getEncoded());
-            ASN1EncodableVector rebuilt = new ASN1EncodableVector();
-            rebuilt.add(full.getObjectAt(0));
-            rebuilt.add(full.getObjectAt(1));
-            rebuilt.add(new DERBitString(new DERSequence(rs).getEncoded()));
-            byte[] encoded = new DERSequence(rebuilt).getEncoded();
+            byte[] encoded = replaceCertificateSignature(cert.getEncoded(),
+                    new DERSequence(rs).getEncoded());
             return CertificateFactory.getInstance("X.509").generateCertificate(
                     new ByteArrayInputStream(encoded));
         } catch (Exception e) {
