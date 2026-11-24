@@ -93,6 +93,13 @@ class IslandNotifications(
         val buttons: List<IslandAction>,
     )
 
+    private class TelegramCall(
+        val incoming: Boolean,
+        val answer: PendingIntent?,
+        val decline: PendingIntent?,
+        val hangUp: PendingIntent?,
+    )
+
     private val calls = LinkedHashMap<String, Call>()
     private val conversations = LinkedHashMap<String, Conversation>()
     private val downloads = LinkedHashMap<String, Download>()
@@ -243,7 +250,7 @@ class IslandNotifications(
             val n = entry.sbn.notification
             val intent = n.fullScreenIntent ?: continue
             // One whose heads-up is up again is CentralSurfaces' to send, or it just sent it.
-            if (!isRinging(n) || headsUpManager.isHeadsUpEntry(key) ||
+            if (!isRinging(entry.sbn) || headsUpManager.isHeadsUpEntry(key) ||
                 entry.hasJustLaunchedFullScreenIntent()) {
                 continue
             }
@@ -274,7 +281,7 @@ class IslandNotifications(
         handler.post {
             if (key !in returning) return@post
             val entry = notifPipeline.getEntry(key)
-            if (entry == null || !isRinging(entry.sbn.notification) ||
+            if (entry == null || !isRinging(entry.sbn) ||
                 headsUpManager.isHeadsUpEntry(key)) {
                 returning -= key
                 return@post
@@ -283,7 +290,7 @@ class IslandNotifications(
                 val wanted = returning.remove(key)
                 if (headsUpManager.isHeadsUpEntry(key)) return@bindHeadsUpView
                 if (wanted && notifPipeline.getEntry(key) === bound &&
-                    isRinging(bound.sbn.notification)) {
+                    isRinging(bound.sbn)) {
                     headsUpManager.showNotification(bound)
                 } else {
                     headsUpViewBinder.unbindHeadsUpView(bound)
@@ -426,27 +433,63 @@ class IslandNotifications(
         if (n.isStyle(Notification.CallStyle::class.java) || n.category == Notification.CATEGORY_CALL) {
             return ongoing || n.fullScreenIntent != null
         }
+        if (telegramCall(sbn) != null) return true
         // The in-tree Dialer's call under way: no CallStyle, no category, but its chronometer or
         // foreground service and the dialer role.
         return ongoing && (n.extras.getBoolean(Notification.EXTRA_SHOW_CHRONOMETER) ||
             n.flags and Notification.FLAG_FOREGROUND_SERVICE != 0) && sbn.packageName == dialer()
     }
 
-    private fun isRinging(n: Notification): Boolean =
-        if (n.isStyle(Notification.CallStyle::class.java)) {
+    private fun telegramCall(sbn: StatusBarNotification): TelegramCall? {
+        val n = sbn.notification
+        if (n.category != Notification.CATEGORY_CALL && !sbn.isOngoing) return null
+        val pkg = sbn.packageName
+        var answer: PendingIntent? = null
+        var decline: PendingIntent? = null
+        var hangUp: PendingIntent? = null
+        for (a in n.actions.orEmpty()) {
+            if (!a.remoteInputs.isNullOrEmpty()) continue
+            val pi = a.actionIntent ?: continue
+            val intent = runCatching { pi.intent }.getOrNull() ?: continue
+            val component = intent.component ?: continue
+            if (pi.creatorPackage != pkg || component.packageName != pkg ||
+                component.className != TELEGRAM_CALL_RECEIVER) {
+                continue
+            }
+            when (intent.action) {
+                "$pkg.ANSWER_CALL" -> answer = pi
+                "$pkg.DECLINE_CALL" -> decline = pi
+                "$pkg.END_CALL" -> hangUp = pi
+            }
+        }
+        val incoming = n.category == Notification.CATEGORY_CALL && answer != null && decline != null
+        val active = sbn.isOngoing && hangUp != null &&
+            runCatching { n.contentIntent?.intent?.action }.getOrNull() == "voip"
+        if (!incoming && !active) return null
+        return TelegramCall(incoming, answer, decline, hangUp)
+    }
+
+    private fun isRinging(sbn: StatusBarNotification): Boolean {
+        telegramCall(sbn)?.let { return it.incoming }
+        val n = sbn.notification
+        return if (n.isStyle(Notification.CallStyle::class.java)) {
             n.extras.getInt(Notification.EXTRA_CALL_TYPE) == Notification.CallStyle.CALL_TYPE_INCOMING
         } else {
             n.category == Notification.CATEGORY_CALL && n.fullScreenIntent != null &&
                 !n.extras.getBoolean(Notification.EXTRA_SHOW_CHRONOMETER)
         }
+    }
 
     /** Connected, not a ringing call shown quietly for a moment. */
-    private fun isUnderWay(n: Notification): Boolean =
-        if (n.isStyle(Notification.CallStyle::class.java)) {
+    private fun isUnderWay(sbn: StatusBarNotification): Boolean {
+        telegramCall(sbn)?.let { return !it.incoming }
+        val n = sbn.notification
+        return if (n.isStyle(Notification.CallStyle::class.java)) {
             n.extras.getInt(Notification.EXTRA_CALL_TYPE) == Notification.CallStyle.CALL_TYPE_ONGOING
         } else {
             n.extras.getBoolean(Notification.EXTRA_SHOW_CHRONOMETER)
         }
+    }
 
     private fun isConversation(entry: NotificationEntry): Boolean {
         val sbn = entry.sbn
@@ -484,7 +527,7 @@ class IslandNotifications(
     // Calls
 
     private fun updateCall(entry: NotificationEntry): Boolean {
-        val ringing = isRinging(entry.sbn.notification)
+        val ringing = isRinging(entry.sbn)
         val now = SystemClock.elapsedRealtime()
         val call = calls[entry.key]
         if (call == null) {
@@ -500,7 +543,7 @@ class IslandNotifications(
         }
         // A dialer keeps one notification for every call it has: once this one is under way, a
         // ring is another call waiting.
-        if (!ringing && isUnderWay(entry.sbn.notification)) call.rang = false
+        if (!ringing && isUnderWay(entry.sbn)) call.rang = false
         if (ringing && !call.rang) {
             call.rang = true
             ringingKey = entry.key
@@ -591,6 +634,24 @@ class IslandNotifications(
                 intent(Notification.EXTRA_HANG_UP_INTENT, hangUpTitle),
                 own.take(MAX_ACTIONS).map(::action),
             )
+        }
+        telegramCall(c.entry.sbn)?.let { tg ->
+            return if (tg.incoming) {
+                CallActions(
+                    tg.answer?.let { IslandAction(answerTitle, intent = it) },
+                    tg.decline?.let { IslandAction(declineTitle, intent = it) },
+                    null,
+                    emptyList(),
+                )
+            } else {
+                val skip = setOfNotNull(tg.answer, tg.decline, tg.hangUp)
+                CallActions(
+                    null,
+                    null,
+                    tg.hangUp?.let { IslandAction(hangUpTitle, intent = it) },
+                    own.filter { it.actionIntent !in skip }.take(MAX_ACTIONS).map(::action),
+                )
+            }
         }
         // Without CallStyle the buttons are told apart by their icons, as the in-tree Dialer draws
         // them; Telecom stands in for the default dialer when one is missing.
@@ -917,6 +978,7 @@ class IslandNotifications(
     companion object {
         private const val ONGOING =
             Notification.FLAG_ONGOING_EVENT or Notification.FLAG_FOREGROUND_SERVICE
+        private const val TELEGRAM_CALL_RECEIVER = "org.telegram.messenger.voip.VoIPActionsReceiver"
         /** A caller's or sender's photo leads for this long. */
         const val PHOTO_MS = 3000L
         /** A conversation folds away this long after its last new message. */
