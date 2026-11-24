@@ -205,9 +205,12 @@ class IslandView @JvmOverloads constructor(
         update()
     }
 
-    // A call that starts ringing while unlocked brings its card up by itself.
+    // A call that starts ringing while unlocked brings its card up by itself: not over the
+    // dialer's own screen, and without focus, so typing in an app goes on.
     override fun onRinging(item: IslandItem) {
-        if (current === this && IslandCardWindow.current?.key != item.key) openCard(item)
+        if (current !== this || IslandCardWindow.current?.key == item.key) return
+        if (item.packageName != null && item.packageName == repository?.topPackage) return
+        openCard(item, focusable = false)
     }
 
     override fun onStateChanged(newState: Int) {
@@ -490,7 +493,7 @@ class IslandView @JvmOverloads constructor(
     }
 
     /** Opens [item]'s card, grown out of the pill or the bubble. */
-    fun openCard(item: IslandItem, bubble: Boolean = false) {
+    fun openCard(item: IslandItem, bubble: Boolean = false, focusable: Boolean = true) {
         val repo = repository ?: return
         val from = RectF(if (bubble) scene.bubble else scene.pill)
         if (from.isEmpty) {
@@ -500,7 +503,7 @@ class IslandView @JvmOverloads constructor(
         }
         getLocationOnScreen(other)
         from.offset(other[0].toFloat(), other[1].toFloat())
-        IslandCardWindow.open(context, repo, item, from, renderer.rimColor(faces.face(item)))
+        IslandCardWindow.open(context, repo, item, from, renderer.rimColor(faces.face(item)), focusable)
     }
 
     /** The app grows out of the pill, which hides while it does. */

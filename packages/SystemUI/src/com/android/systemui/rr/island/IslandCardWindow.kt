@@ -42,6 +42,8 @@ class IslandCardWindow private constructor(
     private val from: RectF,
     /** The rim colour, as the pill draws it. */
     private val rim: Int,
+    /** Takes focus, so Back reaches it; a card that opens by itself leaves focus with the app. */
+    private val focusable: Boolean,
 ) : IslandRepository.Listener {
 
     /**
@@ -82,13 +84,18 @@ class IslandCardWindow private constructor(
     private var ticking = false
     private var removed = false
     private val back = OnBackInvokedCallback { close() }
+    // ALT_FOCUSABLE_IM keeps the keyboard with the app until a reply box asks for it with
+    // setImeFocusable; without focus, taps outside and a swipe up still fold the card.
+    private val focusFlags = if (focusable) {
+        WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM
+    } else {
+        WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+    }
     private val lp = WindowManager.LayoutParams(
         WindowManager.LayoutParams.MATCH_PARENT,
         WindowManager.LayoutParams.MATCH_PARENT,
         WindowManager.LayoutParams.TYPE_STATUS_BAR_SUB_PANEL,
-        // Focusable so Back reaches it; ALT_FOCUSABLE_IM keeps the keyboard with the app until
-        // a reply box asks for it with setImeFocusable.
-        WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM or
+        focusFlags or
             WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
             WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED,
         PixelFormat.TRANSLUCENT,
@@ -147,8 +154,9 @@ class IslandCardWindow private constructor(
 
     /** Lets a reply box take the keyboard, or gives it back to the app. */
     fun setImeFocusable(focusable: Boolean) {
-        val flags = if (focusable) lp.flags and WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM.inv()
-            else lp.flags or WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM
+        val bits = WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM or
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+        val flags = if (focusable) lp.flags and bits.inv() else (lp.flags and bits.inv()) or focusFlags
         if (flags == lp.flags || !root.isAttachedToWindow) return
         lp.flags = flags
         windowManager.updateViewLayout(root, lp)
@@ -377,9 +385,16 @@ class IslandCardWindow private constructor(
          * Opens [item]'s card growing out of [from], the pill or bubble in screen pixels, with
          * the pill's [rim]; any other card goes first. Null if the window could not be added.
          */
-        fun open(context: Context, repository: IslandRepository, item: IslandItem, from: RectF, rim: Int): IslandCardWindow? {
+        fun open(
+            context: Context,
+            repository: IslandRepository,
+            item: IslandItem,
+            from: RectF,
+            rim: Int,
+            focusable: Boolean = true,
+        ): IslandCardWindow? {
             current?.dismissNow()
-            val card = IslandCardWindow(context, repository, item, RectF(from), rim)
+            val card = IslandCardWindow(context, repository, item, RectF(from), rim, focusable)
             if (!card.show()) return null
             current = card
             return card
