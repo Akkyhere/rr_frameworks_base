@@ -55,6 +55,7 @@ import android.widget.ImageView;
 import android.widget.TextView;
 
 import com.android.systemui.res.R;
+import com.android.systemui.rr.island.IslandRepository;
 import com.android.systemui.tristate.TriStateUiController;
 import com.android.systemui.tristate.TriStateUiController.UserActivityListener;
 import com.android.systemui.plugins.VolumeDialogController;
@@ -670,6 +671,11 @@ public class TriStateUiControllerImpl implements TriStateUiController,
 
     private void handleShow() {
         mHandler.removeMessages(MSG_DIALOG_SHOW);
+        // RR Island shows the move itself while it can be seen.
+        IslandRepository island = IslandRepository.Companion.getInstance();
+        if (island != null && island.showsSlider()) {
+            return;
+        }
         if (!mShowing) {
             registerOrientationListener(true);
             checkOrientationType();

@@ -368,4 +368,6 @@
     <string name="rr_island_torch_hint">Drag to set the strength</string>
     <!-- RR Island's music card: where the seek bar is, for TalkBack -->
     <string name="rr_island_position"><xliff:g id="elapsed" example="1:12">%1$s</xliff:g> of <xliff:g id="total" example="4:18">%2$s</xliff:g></string>
+    <!-- RR Island: the alert slider set to silent -->
+    <string name="rr_island_silent">Silent</string>
 </resources>

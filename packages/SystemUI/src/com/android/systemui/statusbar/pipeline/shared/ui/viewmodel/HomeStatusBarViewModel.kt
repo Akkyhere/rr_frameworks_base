@@ -47,6 +47,7 @@ import com.android.systemui.log.table.TableLogBufferFactory
 import com.android.systemui.log.table.logDiffsForTable
 import com.android.systemui.plugins.DarkIconDispatcher
 import com.android.systemui.res.R
+import com.android.systemui.rr.island.IslandRepository
 import com.android.systemui.scene.domain.interactor.SceneInteractor
 import com.android.systemui.scene.shared.flag.SceneContainerFlag
 import com.android.systemui.scene.shared.model.Scenes
@@ -454,8 +455,13 @@ constructor(
                 combine(
                         ongoingActivityChipsViewModel.chips,
                         statusBarVisibilityInteractor.canShowOngoingActivityChips,
-                    ) { chips, canShow ->
-                        ChipsVisibilityModel(chips, areChipsAllowed = canShow)
+                        IslandRepository.claimedChips,
+                    ) { chips, canShow, claimed ->
+                        // RR Island shows these itself.
+                        val shown =
+                            if (claimed.isEmpty()) chips
+                            else chips.copy(active = chips.active.filter { it.key !in claimed })
+                        ChipsVisibilityModel(shown, areChipsAllowed = canShow)
                     }
                     .traceEach(trackGroup(TRACK_GROUP, "chips"), logcat = true) {
                         "Chips[allowed=${it.areChipsAllowed} numChips=${it.chips.active.size}]"

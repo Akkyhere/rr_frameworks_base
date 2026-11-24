@@ -57,6 +57,7 @@ import com.android.systemui.shared.system.TaskStackChangeListeners
 import com.android.systemui.statusbar.CommandQueue
 import com.android.systemui.statusbar.NotificationClickNotifier
 import com.android.systemui.statusbar.NotificationLockscreenUserManager
+import com.android.systemui.statusbar.chips.call.ui.viewmodel.CallChipViewModel
 import com.android.systemui.statusbar.commandline.Command
 import com.android.systemui.statusbar.commandline.CommandRegistry
 import com.android.systemui.statusbar.notification.collection.NotifPipeline
@@ -71,6 +72,8 @@ import java.text.NumberFormat
 import java.util.WeakHashMap
 import java.util.concurrent.Executor
 import javax.inject.Inject
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 
 /**
  * RR Island's brain. Merges the Now Bar's feed with calls, conversations and downloads from the
@@ -505,6 +508,10 @@ constructor(
         listeners.toList().forEach { it.onConditionsChanged() }
     }
 
+    /** The island shows slider moves now, so the device's own slider dialog stays down. */
+    fun showsSlider(): Boolean = canShowNow && sliderAction.isNotEmpty() &&
+        settings.shows(IslandSettings.ID_SLIDER) && settings.look != IslandSettings.LOOK_GHOST
+
     /** The half-typed reply kept for [key]'s conversation. */
     fun draft(key: String): CharSequence? = drafts[key]
 
@@ -764,6 +771,7 @@ constructor(
             state = IslandState(primary, secondary, more, ranked, lead)
             listeners.toList().forEach { it.onIslandChanged(state) }
         }
+        claimChips(primary, secondary)
         // A message's photo leads from when it first shows in the pill.
         if (canShowNow && primary?.kind == IslandKind.MESSAGE && notifications.tookPill(primary.key, now)) {
             handler.post(recomputeNow)
@@ -775,6 +783,18 @@ constructor(
         if (next != Long.MAX_VALUE) {
             handler.postAtTime(recomputeNow, SystemClock.uptimeMillis() + (next - now))
         }
+    }
+
+    /** AOSP's call chip steps aside while the pill or a bubble shows that call with its timer. */
+    private fun claimChips(primary: IslandItem?, secondary: IslandItem?) {
+        val claimed = if (!canShowNow || settings.look == IslandSettings.LOOK_GHOST) {
+            emptySet()
+        } else {
+            listOfNotNull(primary, secondary?.takeIf { bubbleRoom })
+                .filter { it.kind == IslandKind.CALL || it.kind == IslandKind.INCOMING_CALL }
+                .mapTo(HashSet()) { CallChipViewModel.KEY_PREFIX + it.key }
+        }
+        if (claimed != chips.value) chips.value = claimed
     }
 
     private fun shows(item: IslandItem, aside: Boolean = true): Boolean {
@@ -1065,7 +1085,7 @@ constructor(
             MODE_VIBRATE -> of(IslandItem.SLIDER_VIBRATE, R.drawable.ic_volume_ringer_vibrate,
                 R.string.volume_ringer_status_vibrate)
             MODE_SILENT -> of(IslandItem.SLIDER_SILENT, R.drawable.ic_volume_ringer_mute,
-                R.string.volume_ringer_status_silent)
+                R.string.rr_island_silent)
             MODE_PRIORITY_ONLY ->
                 of(IslandItem.SLIDER_OTHER, R.drawable.ic_qs_dnd_on, R.string.volume_ringer_priority_only)
             MODE_ALARMS_ONLY ->
@@ -1200,7 +1220,7 @@ constructor(
                 IslandItem(IslandKind.UNLOCK, key, null, at = start)
             }
             "slider" -> transientFake(IslandKind.SLIDER, key, start, SLIDER_MS) {
-                val label = context.getString(R.string.volume_ringer_status_silent)
+                val label = context.getString(R.string.rr_island_silent)
                 IslandItem(IslandKind.SLIDER, key, null, icon = glyph(R.drawable.ic_volume_ringer_mute),
                     title = label, shortText = label, sliderMode = IslandItem.SLIDER_SILENT, at = start)
             }
@@ -1338,7 +1358,8 @@ constructor(
             "plugAt=$plugAt unlockAt=$unlockAt slider=${slider?.label}")
         pw.println("  tucked=${tucked.keys} swapped=$swapped cards=$openCards drafts=${drafts.keys} " +
             "fakes=${fakes.keys} ticks=${tick.size} photos=${photos.size}")
-        pw.println("  owner=$owner bounds=$bounds listeners=${listeners.size}")
+        pw.println("  owner=$owner bounds=$bounds listeners=${listeners.size} revealed=$revealed " +
+            "pillRoom=$pillRoom bubbleRoom=$bubbleRoom chips=${chips.value}")
     }
 
     companion object {
@@ -1346,6 +1367,12 @@ constructor(
         @Volatile
         var instance: IslandRepository? = null
             private set
+
+        private val chips = MutableStateFlow<Set<String>>(emptySet())
+
+        /** Keys of AOSP status bar chips the island shows instead; HomeStatusBarViewModel drops them. */
+        @JvmStatic
+        val claimedChips: StateFlow<Set<String>> = chips
 
         private const val TAG = "RRIsland"
         private const val KEY_UNLOCK = "unlock"
