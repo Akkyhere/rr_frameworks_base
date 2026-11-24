@@ -94,6 +94,8 @@ class IslandView @JvmOverloads constructor(
 
     private val loc = IntArray(2)
     private val other = IntArray(2)
+    /** The lens's centre height, for a card opened before the pill is drawn. */
+    private var lensCy = 0f
     private val box = RectF()
     private val second = Runnable { refresh(force = true) }
     private val longPress = Runnable { hold() }
@@ -213,6 +215,11 @@ class IslandView @JvmOverloads constructor(
     }
 
     override fun onConditionsChanged() = update()
+
+    // A call that starts ringing while unlocked brings its card up by itself.
+    override fun onRinging(item: IslandItem) {
+        if (current === this && IslandCardWindow.current?.key != item.key) openCard(item)
+    }
 
     override fun onStateChanged(newState: Int) {
         barState = newState
@@ -335,6 +342,7 @@ class IslandView @JvmOverloads constructor(
             if ((l + r) / 2f < width / 2f) minX = max(minX, r + renderer.clearance)
             else maxX = min(maxX, l - renderer.clearance)
         }
+        lensCy = if (lensR > 0f) lensY else NO_LENS_CY * resources.displayMetrics.density
         scene.setGeometry(lensX, lensY, lensR, mode, minX, maxX, height.toFloat())
         updateOwner()
     }
@@ -481,7 +489,11 @@ class IslandView @JvmOverloads constructor(
     fun openCard(item: IslandItem, bubble: Boolean = false) {
         val repo = repository ?: return
         val from = RectF(if (bubble) scene.bubble else scene.pill)
-        if (from.isEmpty) return
+        if (from.isEmpty) {
+            // Not drawn yet, as when a call rings into an empty island: grow out of the lens.
+            val r = 10f * resources.displayMetrics.density
+            from.set(scene.lensX - r, lensCy - r, scene.lensX + r, lensCy + r)
+        }
         getLocationOnScreen(other)
         from.offset(other[0].toFloat(), other[1].toFloat())
         IslandCardWindow.open(context, repo, item, from, renderer.rimColor(faces.face(item)))
@@ -595,6 +607,8 @@ class IslandView @JvmOverloads constructor(
         /** How long the pill stays hidden after an app grew out of it. */
         private const val LAUNCH_HOLD_MS = 600L
         private const val RETRY_MS = 1000L
+        /** Without a hole the pill sits 4 dp down, 30 dp tall. */
+        private const val NO_LENS_CY = 19f
 
         /** The island drawing on the built-in display, the one that sets what it can show. */
         private var current: IslandView? = null
