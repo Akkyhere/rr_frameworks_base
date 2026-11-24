@@ -6,6 +6,7 @@ package com.android.systemui.rr.island
 
 import android.app.ActivityOptions
 import android.app.PendingIntent
+import android.app.RemoteInput
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -23,6 +24,7 @@ import android.graphics.drawable.Icon
 import android.hardware.biometrics.BiometricSourceType
 import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraManager
+import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
@@ -49,6 +51,7 @@ import com.android.systemui.shared.system.TaskStackChangeListeners
 import com.android.systemui.statusbar.commandline.Command
 import com.android.systemui.statusbar.commandline.CommandRegistry
 import com.android.systemui.statusbar.notification.collection.NotifPipeline
+import com.android.systemui.statusbar.notification.interruption.VisualInterruptionDecisionProvider
 import com.android.systemui.statusbar.policy.BatteryController
 import com.android.systemui.statusbar.policy.FlashlightController
 import com.android.systemui.statusbar.policy.KeyguardStateController
@@ -60,8 +63,8 @@ import java.util.concurrent.Executor
 import javax.inject.Inject
 
 /**
- * RR Island's brain. Merges the Now Bar's feed with calls and downloads from the notification
- * pipeline, biometric unlocks, the alert slider and the torch's strength; ranks them,
+ * RR Island's brain. Merges the Now Bar's feed with calls, conversations and downloads from the
+ * notification pipeline, biometric unlocks, the alert slider and the torch's strength; ranks them,
  * pairs the first two for the pill and the bubble, and publishes an [IslandState] whenever that
  * changes. Main thread throughout, unless a method says otherwise.
  */
@@ -72,6 +75,7 @@ constructor(
     private val context: Context,
     private val nowBar: NowBarRepository,
     notifPipeline: NotifPipeline,
+    interruptions: VisualInterruptionDecisionProvider,
     protection: SensitiveNotificationProtectionController,
     private val keyguardUpdateMonitor: KeyguardUpdateMonitor,
     private val keyguardStateController: KeyguardStateController,
@@ -108,7 +112,7 @@ constructor(
 
     /**
      * Set by the island's view: true while it can be seen (unlocked, status bar showing, shade
-     * closed, not hidden for landscape or fullscreen).
+     * closed, not hidden for landscape or fullscreen). Conversations replace heads-ups only then.
      */
     var canShowNow = false
         set(value) {
@@ -130,14 +134,15 @@ constructor(
     internal val onImage: (Bitmap?) -> Unit = { recompute() }
 
     private val photos = IslandPhotos(context, launcherApps, bgExecutor, handler)
-    private val notifications = IslandNotifications(context, this, notifPipeline, protection,
-        photos, bgExecutor, handler)
+    private val notifications = IslandNotifications(context, this, notifPipeline, interruptions,
+        protection, photos, bgExecutor, handler)
     private val listeners = ArrayList<Listener>()
     private val recomputeNow = Runnable { recompute() }
     private var feed: List<NowBarItem> = emptyList()
     private var previous = HashMap<String, IslandItem>()
     private val tucked = HashMap<String, Any>()
     private var swapped: Pair<String, String>? = null
+    private val drafts = HashMap<String, CharSequence>()
     private val fakes = LinkedHashMap<String, Fake>()
     private val timerLengths = HashMap<String, Long>()
     private val arts = HashMap<String, Pair<Bitmap, Bitmap>>()
@@ -364,9 +369,10 @@ constructor(
         recompute()
     }
 
-    /** [key]'s card opened: it stays while the card shows. */
+    /** [key]'s card opened: it stays while the card shows, and its unread count clears. */
     fun openedCard(key: String) {
         openCards += key
+        notifications.markRead(key)
         recompute()
     }
 
@@ -374,7 +380,14 @@ constructor(
         if (openCards.remove(key)) recompute()
     }
 
-    /** The caller's photo, or album art, at [IslandPhotos.CARD] px; null and [onLoaded] later. */
+    /** The half-typed reply kept for [key]'s conversation. */
+    fun draft(key: String): CharSequence? = drafts[key]
+
+    fun setDraft(key: String, text: CharSequence?) {
+        if (text.isNullOrEmpty()) drafts.remove(key) else drafts[key] = text
+    }
+
+    /** The caller's or sender's photo, or album art, at [IslandPhotos.CARD] px; null and [onLoaded] later. */
     fun cardImage(item: IslandItem, onLoaded: (Bitmap?) -> Unit): Bitmap? {
         if (item.kind == IslandKind.MUSIC || item.kind == IslandKind.NAVIGATION) {
             val raw = item.source?.art ?: return null
@@ -457,6 +470,31 @@ constructor(
         item.hangUp?.let(::perform)
     }
 
+    fun markAsRead(item: IslandItem) {
+        item.markAsRead?.let(::perform)
+        notifications.markRead(item.key)
+        recompute()
+    }
+
+    /**
+     * Sends [text] through the conversation's reply action, as the shade's reply box does;
+     * [fromChoice] for one of [IslandReply.choices]. False if the app no longer takes it.
+     */
+    fun sendReply(item: IslandItem, text: CharSequence, fromChoice: Boolean = false): Boolean {
+        val reply = item.reply ?: return false
+        if (text.isBlank()) return false
+        val fillIn = Intent().addFlags(Intent.FLAG_RECEIVER_FOREGROUND)
+        RemoteInput.addResultsToIntent(reply.remoteInputs, fillIn,
+            Bundle().apply { putString(reply.input.resultKey, text.toString()) })
+        RemoteInput.setResultsSource(fillIn,
+            if (fromChoice) RemoteInput.SOURCE_CHOICE else RemoteInput.SOURCE_FREE_FORM_INPUT)
+        if (!send(reply.intent, fillIn)) return false
+        drafts.remove(item.key)
+        notifications.markRead(item.key)
+        recompute()
+        return true
+    }
+
     fun torchOn() = flashlightController.setFlashlight(true)
 
     fun torchOff() = flashlightController.setFlashlight(false)
@@ -496,6 +534,7 @@ constructor(
     // Shared with IslandNotifications
 
     internal fun onRemoved(key: String) {
+        drafts.remove(key)
         recompute()
     }
 
@@ -954,6 +993,21 @@ constructor(
         val key = "fake:$what"
         val name = "Alex"
         val build: (Long, (Long) -> Unit) -> IslandItem? = when (what) {
+            "message" -> { now, wake ->
+                if (now < start + IslandNotifications.MESSAGE_MS || key in openCards) {
+                    wake(start + IslandNotifications.PHOTO_MS)
+                    wake(start + IslandNotifications.MESSAGE_MS)
+                    IslandItem(IslandKind.MESSAGE, key, null, photo = fakePhoto(name), title = name,
+                        text = "On my way", unread = 2,
+                        photoPhase = settings.photoFirst && now < start + IslandNotifications.PHOTO_MS,
+                        photoUntil = if (settings.photoFirst) start + IslandNotifications.PHOTO_MS else 0L,
+                        messages = listOf(IslandMessage(name, "Leaving work now", wall - 60_000L),
+                            IslandMessage(name, "On my way", wall)),
+                        at = start)
+                } else {
+                    null
+                }
+            }
             "call", "incoming" -> fakeCall(key, name, ringing = what == "incoming", start)
             "timer" -> { now, wake ->
                 val end = start + 299_000L
@@ -1068,13 +1122,14 @@ constructor(
 
         override fun help(pw: PrintWriter) {
             pw.println("Usage: adb shell cmd statusbar island " +
-                "<call|incoming|timer|charging|unlock|slider|download|clear>")
+                "<message|call|incoming|timer|charging|unlock|slider|download|clear>")
             pw.println("Shows a made-up item in RR Island; clear takes them away.")
         }
     }
 
     private fun fakeHidden(what: String): Boolean {
         val id = when (what) {
+            "message" -> IslandSettings.ID_MESSAGES
             "call", "incoming" -> IslandSettings.ID_CALLS
             "timer" -> IslandSettings.ID_TIMERS
             "charging" -> IslandSettings.ID_CHARGING
@@ -1094,7 +1149,7 @@ constructor(
         notifications.dump(pw)
         pw.println("  torch=$torchId level=$torchLevel/$torchMax onAt=$torchOnAt ignored=$torchIgnored " +
             "plugAt=$plugAt unlockAt=$unlockAt slider=${slider?.label}")
-        pw.println("  tucked=${tucked.keys} swapped=$swapped cards=$openCards " +
+        pw.println("  tucked=${tucked.keys} swapped=$swapped cards=$openCards drafts=${drafts.keys} " +
             "fakes=${fakes.keys} ticks=${tick.size} photos=${photos.size}")
         pw.println("  owner=$owner bounds=$bounds listeners=${listeners.size}")
     }

@@ -22,20 +22,24 @@ import com.android.systemui.statusbar.notification.collection.NotifPipeline
 import com.android.systemui.statusbar.notification.collection.NotificationEntry
 import com.android.systemui.statusbar.notification.collection.notifcollection.NotifCollectionListener
 import com.android.systemui.statusbar.notification.collection.notifcollection.UpdateSource
+import com.android.systemui.statusbar.notification.interruption.VisualInterruptionDecisionProvider
+import com.android.systemui.statusbar.notification.interruption.VisualInterruptionFilter
+import com.android.systemui.statusbar.notification.interruption.VisualInterruptionType
 import com.android.systemui.statusbar.policy.SensitiveNotificationProtectionController
 import java.io.PrintWriter
 import java.text.NumberFormat
 import java.util.concurrent.Executor
 
 /**
- * The island's own reading of the notification pipeline: calls, and downloads with a progress
- * bar. Calls aren't left to the Now Bar, since the in-tree Dialer posts its call without
- * CallStyle. Everything is keyed by notification key; main thread only.
+ * The island's own reading of the notification pipeline: calls, conversations as they come in,
+ * and downloads with a progress bar. Calls aren't left to the Now Bar, since the in-tree Dialer
+ * posts its call without CallStyle. Everything is keyed by notification key; main thread only.
  */
 class IslandNotifications(
     private val context: Context,
     private val repo: IslandRepository,
     private val notifPipeline: NotifPipeline,
+    private val interruptions: VisualInterruptionDecisionProvider,
     private val protection: SensitiveNotificationProtectionController,
     private val photos: IslandPhotos,
     private val bgExecutor: Executor,
@@ -45,6 +49,15 @@ class IslandNotifications(
         /** When the island could first show it since it began or was answered; 0 until then. */
         var shownAt = 0L
         var rang = ringing
+    }
+
+    private class Conversation(var entry: NotificationEntry, var unread: Int) {
+        /** The last notification seen, to tell a new message from a re-post. */
+        var notification: Notification = entry.sbn.notification
+        /** When the last new message came in, or 0. */
+        var freshAt = 0L
+        /** Bumped as the card clears [unread], so a count still on its way is dropped. */
+        var reads = 0
     }
 
     private inner class Download(val key: String, var sbn: StatusBarNotification) {
@@ -66,8 +79,11 @@ class IslandNotifications(
     )
 
     private val calls = LinkedHashMap<String, Call>()
+    private val conversations = LinkedHashMap<String, Conversation>()
     private val downloads = LinkedHashMap<String, Download>()
     private var ringingKey: String? = null
+    /** Our own heads-up question must not be answered by our own filter. */
+    private var deciding = false
     private var dialer: String? = null
     private var dialerReadAt = 0L
 
@@ -83,10 +99,18 @@ class IslandNotifications(
         }
     }
 
+    /** Keeps a conversation's heads-up down while the island shows it instead. */
+    private val filter =
+        object : VisualInterruptionFilter(setOf(VisualInterruptionType.PEEK), "shown in RR Island") {
+            override fun shouldSuppress(entry: NotificationEntry) =
+                !deciding && replacesHeadsUp(entry)
+        }
+
     fun start() {
         notifPipeline.addCollectionListener(listener)
+        interruptions.addFilter(filter)
         protection.registerSensitiveStateListener {
-            if (calls.isNotEmpty()) repo.recompute()
+            if (calls.isNotEmpty() || conversations.isNotEmpty()) repo.recompute()
         }
     }
 
@@ -101,6 +125,7 @@ class IslandNotifications(
     fun clear() {
         downloads.values.forEach { handler.removeCallbacks(it.refresh) }
         calls.clear()
+        conversations.clear()
         downloads.clear()
         ringingKey = null
     }
@@ -113,10 +138,20 @@ class IslandNotifications(
     /** The call that just began ringing, once. */
     fun takeRinging(): String? = ringingKey.also { ringingKey = null }
 
-    /** Calls and downloads; [wake] gets the next time one of them changes. */
+    /** The card opened: its count starts again. */
+    fun markRead(key: String) {
+        val c = conversations[key] ?: return
+        c.unread = 0
+        c.reads++
+    }
+
+    /** Calls, fresh conversations and downloads; [wake] gets the next time one of them changes. */
     fun collect(now: Long, feed: List<NowBarItem>, out: MutableList<IslandItem>, wake: (Long) -> Unit) {
         val settings = repo.settings
         if (settings.shows(IslandSettings.ID_CALLS)) calls.values.mapTo(out) { call(it, now, wake) }
+        if (settings.shows(IslandSettings.ID_MESSAGES)) {
+            conversations.values.mapNotNullTo(out) { message(it, now, wake) }
+        }
         if (settings.shows(IslandSettings.ID_DOWNLOADS) && downloads.isNotEmpty()) {
             // A Live Update says it better, and the Now Bar's own kinds win their keys.
             val live = feed.filter { it.type == NowBarType.LIVE }.mapNotNullTo(HashSet()) { it.packageName }
@@ -126,17 +161,43 @@ class IslandNotifications(
         }
     }
 
-    /** The larger photo of [key]'s caller for its card, or null and [onLoaded] later. */
+    /** The larger photo of [key]'s caller or sender for its card, or null and [onLoaded] later. */
     fun cardPhoto(key: String, onLoaded: (Bitmap?) -> Unit): Bitmap? {
-        val c = calls[key] ?: return null
+        calls[key]?.let { c ->
+            if (protection.shouldProtectNotification(c.entry)) return null
+            val person = c.entry.sbn.notification.extras
+                .getParcelable(Notification.EXTRA_CALL_PERSON, Person::class.java)
+            return callPhoto(c.entry, person, IslandPhotos.CARD, onLoaded)
+        }
+        val c = conversations[key] ?: return null
         if (protection.shouldProtectNotification(c.entry)) return null
-        val person = c.entry.sbn.notification.extras
-            .getParcelable(Notification.EXTRA_CALL_PERSON, Person::class.java)
-        return callPhoto(c.entry, person, IslandPhotos.CARD, onLoaded)
+        val n = c.entry.sbn.notification
+        return senderPhoto(c.entry, newestFromOthers(n)?.senderPerson, IslandPhotos.CARD, onLoaded)
+    }
+
+    /**
+     * True while the island shows [entry] instead of its heads-up. No side effects: it also runs
+     * for bubble and full-screen intent decisions.
+     */
+    fun replacesHeadsUp(entry: NotificationEntry): Boolean {
+        val settings = repo.settings
+        if (!settings.messagesPopup || !settings.shows(IslandSettings.ID_MESSAGES) ||
+            !repo.canShowNow) {
+            return false
+        }
+        if (!isConversation(entry) || entry.sbn.packageName == repo.topPackage) return false
+        if (System.currentTimeMillis() - entry.sbn.postTime >= FRESH_POST_MS) return false
+        if (newestIsFromUser(entry.sbn.notification)) return false
+        // Calls rank above messages, and the pill and the bubble hold two.
+        val above = if (settings.shows(IslandSettings.ID_CALLS)) calls.size else 0
+        return above < if (settings.duo) 2 else 1
     }
 
     fun dump(pw: PrintWriter) {
         pw.println("  calls=${calls.map { (k, c) -> "$k ringing=${c.ringing} shownAt=${c.shownAt}" }}")
+        pw.println("  conversations=${conversations.map { (k, c) ->
+            "$k unread=${c.unread} freshAt=${c.freshAt}"
+        }}")
         pw.println("  downloads=${downloads.keys} dialer=$dialer")
     }
 
@@ -152,8 +213,8 @@ class IslandNotifications(
         val key = entry.key
         val changed = when {
             isCall(entry) -> forget(key, keep = calls) or updateCall(entry)
-            // Conversations aren't downloads.
-            isConversation(entry) -> forget(key)
+            isConversation(entry) -> forget(key, keep = conversations) or
+                updateConversation(entry, source, added)
             isDownload(entry) -> forget(key, keep = downloads) or updateDownload(entry)
             else -> forget(key)
         }
@@ -164,6 +225,7 @@ class IslandNotifications(
     private fun forget(key: String, keep: Map<String, *>? = null): Boolean {
         var changed = false
         if (keep !== calls) changed = calls.remove(key) != null
+        if (keep !== conversations) changed = conversations.remove(key) != null || changed
         if (keep !== downloads) {
             downloads.remove(key)?.let {
                 handler.removeCallbacks(it.refresh)
@@ -391,6 +453,205 @@ class IslandNotifications(
         }
     }
 
+    // Conversations
+
+    private fun updateConversation(
+        entry: NotificationEntry,
+        source: UpdateSource,
+        added: Boolean,
+    ): Boolean {
+        val n = entry.sbn.notification
+        val incoming = !newestIsFromUser(n)
+        // New: someone else's message, posted just now (not read back at start), and one that
+        // would have popped up, so silent, Do Not Disturb, snoozed and alert-once stay quiet.
+        val fresh = incoming && System.currentTimeMillis() - entry.sbn.postTime < FRESH_POST_MS &&
+            (added || (source == UpdateSource.App && (!entry.hasInterrupted() ||
+                n.flags and Notification.FLAG_ONLY_ALERT_ONCE == 0))) &&
+            wouldPopUp(entry)
+        val now = SystemClock.elapsedRealtime()
+        val c = conversations[entry.key]
+        if (c == null) {
+            conversations[entry.key] =
+                Conversation(entry, if (incoming) n.number.coerceAtLeast(1) else 0).also {
+                    if (fresh) it.freshAt = now
+                }
+        } else {
+            val old = c.notification
+            c.entry = entry
+            c.notification = n
+            if (fresh) c.freshAt = now
+            if (source == UpdateSource.App && incoming &&
+                n.flags and Notification.FLAG_ONLY_ALERT_ONCE == 0) {
+                count(c, old, n)
+            }
+        }
+        // Standing in for the heads-up, it counts as one, so alert-once updates stay quiet.
+        if (fresh && replacesHeadsUp(entry)) entry.setInterruption()
+        return true
+    }
+
+    private fun wouldPopUp(entry: NotificationEntry): Boolean {
+        deciding = true
+        return try {
+            interruptions.makeUnloggedHeadsUpDecision(entry).shouldInterrupt
+        } catch (e: IllegalStateException) {
+            // Not started yet.
+            false
+        } finally {
+            deciding = false
+        }
+    }
+
+    /** One more unread when the update shows something new, as the shade counts them. */
+    private fun count(c: Conversation, old: Notification, new: Notification) {
+        val reads = c.reads
+        val key = c.entry.key
+        bgExecutor.execute {
+            val different = try {
+                Notification.areStyledNotificationsVisiblyDifferent(
+                    Notification.Builder.recoverBuilder(context, old),
+                    Notification.Builder.recoverBuilder(context, new))
+            } catch (e: RuntimeException) {
+                true
+            }
+            if (!different) return@execute
+            handler.post {
+                // An open card is being read.
+                if (conversations[key] !== c || c.reads != reads || key in repo.openCards) return@post
+                c.unread++
+                repo.recompute()
+            }
+        }
+    }
+
+    private fun message(c: Conversation, now: Long, wake: (Long) -> Unit): IslandItem? {
+        val key = c.entry.key
+        val fresh = c.freshAt > 0L && now < c.freshAt + MESSAGE_MS
+        if (!fresh && key !in repo.openCards) return null
+        if (fresh) wake(c.freshAt + MESSAGE_MS)
+        val entry = c.entry
+        val sbn = entry.sbn
+        val n = sbn.notification
+        val extras = n.extras
+        val settings = repo.settings
+        val sensitive = protection.shouldProtectNotification(entry)
+        val user = user(n)
+        val all = messages(n)
+        val newest = all.filter { !fromUser(it, user) }.maxByOrNull { it.timestamp }
+        val sender = newest?.senderPerson
+        val group = extras.getBoolean(Notification.EXTRA_IS_GROUP_CONVERSATION)
+        val conversation = extras.getCharSequence(Notification.EXTRA_CONVERSATION_TITLE)
+        val name = (if (group) conversation ?: sender?.name else sender?.name ?: conversation)
+            ?: extras.getCharSequence(Notification.EXTRA_TITLE)
+        val said = newest?.text ?: extras.getCharSequence(Notification.EXTRA_TEXT)
+        val preview = if (group && sender?.name != null && said != null) "${sender.name}: $said" else said
+        val photoUntil = if (settings.photoFirst && !sensitive && fresh) c.freshAt + PHOTO_MS else 0L
+        if (photoUntil > now) wake(photoUntil)
+        val actions = n.actions.orEmpty()
+        val read = actions.firstOrNull {
+            it.semanticAction == Notification.Action.SEMANTIC_ACTION_MARK_AS_READ && it.actionIntent != null
+        }
+        return IslandItem(
+            kind = IslandKind.MESSAGE,
+            key = key,
+            packageName = sbn.packageName,
+            appIcon = repo.appIcon(sbn.packageName),
+            photo = if (sensitive) null else senderPhoto(entry, sender, IslandPhotos.PILL, repo.onImage),
+            title = (if (sensitive) null else name) ?: repo.appLabel(sbn.packageName) ?: "",
+            text = if (sensitive || !settings.messagePreview) null else preview,
+            unread = c.unread,
+            contentIntent = n.contentIntent,
+            photoPhase = now < photoUntil,
+            photoUntil = photoUntil,
+            sensitive = sensitive,
+            reply = if (sensitive) null else replyOf(entry),
+            markAsRead = read?.let(::action),
+            messages = if (sensitive) emptyList() else cardMessages(all, user),
+            group = group,
+            actions = if (sensitive) {
+                emptyList()
+            } else {
+                actions.filter {
+                    it !== read && it.actionIntent != null && it.title != null &&
+                        it.remoteInputs.isNullOrEmpty() && !it.isContextual
+                }.take(MAX_ACTIONS).map(::action)
+            },
+            at = c.freshAt,
+        )
+    }
+
+    /** Photo order: the conversation's shortcut, the sender's Person icon, the large icon. */
+    private fun senderPhoto(
+        entry: NotificationEntry,
+        sender: Person?,
+        size: Int,
+        onLoaded: (Bitmap?) -> Unit,
+    ): Bitmap? {
+        val shortcut = entry.ranking.conversationShortcutInfo
+        val icon = sender?.icon
+        val large = entry.sbn.notification.getLargeIcon()
+        val id = if (shortcut != null) {
+            "shortcut:${shortcut.userId}:${shortcut.`package`}:${shortcut.id}"
+        } else {
+            "message:${entry.key}:${sender?.key ?: sender?.name}:${icon != null}:${large != null}"
+        }
+        return photos.get(id, size, {
+            shortcut?.let { photos.fromShortcut(it, size) }
+                ?: photos.fromIcon(icon, size)
+                ?: photos.fromIcon(large, size)
+        }, onLoaded)
+    }
+
+    private fun replyOf(entry: NotificationEntry): IslandReply? {
+        val n = entry.sbn.notification
+        val candidates = n.actions.orEmpty().filter { a ->
+            a.actionIntent != null && a.remoteInputs?.any { it.allowFreeFormInput } == true
+        }
+        val action = candidates.firstOrNull {
+            it.semanticAction == Notification.Action.SEMANTIC_ACTION_REPLY
+        } ?: candidates.firstOrNull() ?: return null
+        val inputs = action.remoteInputs
+        val input = inputs.first { it.allowFreeFormInput }
+        val choices = input.choices?.toList()?.takeIf { it.isNotEmpty() }
+            ?: entry.ranking.smartReplies.takeIf {
+                action.allowGeneratedReplies && n.allowSystemGeneratedContextualActions
+            }.orEmpty()
+        return IslandReply(action.actionIntent, inputs, input, choices.take(MAX_CHOICES))
+    }
+
+    private fun messages(n: Notification): List<Notification.MessagingStyle.Message> =
+        if (n.isStyle(Notification.MessagingStyle::class.java)) {
+            Notification.MessagingStyle.Message.getMessagesFromBundleArray(
+                n.extras.getParcelableArray(Notification.EXTRA_MESSAGES))
+        } else {
+            emptyList()
+        }
+
+    private fun user(n: Notification) =
+        n.extras.getParcelable(Notification.EXTRA_MESSAGING_PERSON, Person::class.java)
+
+    private fun fromUser(m: Notification.MessagingStyle.Message, user: Person?): Boolean {
+        val sender = m.senderPerson ?: return true
+        return user != null && (sender == user || (sender.key != null && sender.key == user.key))
+    }
+
+    private fun newestFromOthers(n: Notification): Notification.MessagingStyle.Message? {
+        val user = user(n)
+        return messages(n).filter { !fromUser(it, user) }.maxByOrNull { it.timestamp }
+    }
+
+    /** The user's own reply posted back: nothing new to show. */
+    private fun newestIsFromUser(n: Notification): Boolean {
+        val newest = messages(n).maxByOrNull { it.timestamp } ?: return false
+        return fromUser(newest, user(n))
+    }
+
+    private fun cardMessages(all: List<Notification.MessagingStyle.Message>, user: Person?) =
+        all.filter { it.text != null }.sortedBy { it.timestamp }.takeLast(CARD_MESSAGES).map {
+            IslandMessage(if (fromUser(it, user)) null else it.senderPerson?.name ?: "",
+                it.text!!, it.timestamp)
+        }
+
     // Downloads
 
     private fun updateDownload(entry: NotificationEntry): Boolean {
@@ -441,8 +702,14 @@ class IslandNotifications(
             Notification.FLAG_ONGOING_EVENT or Notification.FLAG_FOREGROUND_SERVICE
         /** A caller's or sender's photo leads for this long. */
         const val PHOTO_MS = 3000L
+        /** A conversation folds away this long after its last new message. */
+        const val MESSAGE_MS = 6000L
+        /** Older posts are read back, not new: at start, or after System UI restarts. */
+        private const val FRESH_POST_MS = 10_000L
         private const val DOWNLOAD_MS = 1000L
         private const val DIALER_MS = 30_000L
         private const val MAX_ACTIONS = 3
+        private const val MAX_CHOICES = 3
+        private const val CARD_MESSAGES = 3
     }
 }
