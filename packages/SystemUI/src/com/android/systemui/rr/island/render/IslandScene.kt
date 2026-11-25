@@ -27,6 +27,7 @@ class IslandScene(context: Context, private val invalidate: () -> Unit) {
         private set
     var lensR = 0f
         private set
+    private var lensDx = 0f
     private var lensY = 0f
     private var mode = MODE_CENTER
     private var minX = 0f
@@ -122,14 +123,16 @@ class IslandScene(context: Context, private val invalidate: () -> Unit) {
      * Where the lens is and how much room the island has: the hole's centre and radius (0 for no
      * hole), [mode] for where it sits, and the span between the clock and the system icons.
      */
-    fun setGeometry(lensX: Float, lensY: Float, lensR: Float, mode: Int, minX: Float, maxX: Float, height: Float) {
+    fun setGeometry(lensX: Float, lensY: Float, lensR: Float, lensDx: Float, mode: Int, minX: Float, maxX: Float, height: Float) {
         if (hasGeometry && this.lensX == lensX && this.lensY == lensY && this.lensR == lensR &&
-            this.mode == mode && this.minX == minX && this.maxX == maxX && this.height == height) {
+            this.lensDx == lensDx && this.mode == mode && this.minX == minX && this.maxX == maxX &&
+            this.height == height) {
             return
         }
         this.lensX = lensX
         this.lensY = lensY
         this.lensR = lensR
+        this.lensDx = lensDx
         this.mode = mode
         this.minX = minX
         this.maxX = maxX
@@ -184,9 +187,9 @@ class IslandScene(context: Context, private val invalidate: () -> Unit) {
         if (y < top || y > bottom) return HIT_NONE
         if (renderer.look == IslandRenderer.LOOK_GHOST) {
             val r = renderer.ringRadius(lensR) + slop
-            val dot = renderer.ghostDotX(lensX, lensR, mode == MODE_RIGHT)
-            val left = if (mode == MODE_RIGHT) dot - renderer.ghostDot / 2f - slop else lensX - r
-            val right = if (mode == MODE_RIGHT) lensX + r else dot + renderer.ghostDot / 2f + slop
+            val dot = renderer.ghostDotX(lensX, lensR, lensDx, mode == MODE_RIGHT)
+            val left = if (mode == MODE_RIGHT) dot - renderer.ghostDot / 2f - slop else lensX - lensDx - r
+            val right = if (mode == MODE_RIGHT) lensX + lensDx + r else dot + renderer.ghostDot / 2f + slop
             return if (x >= left && x <= right) HIT_PILL else HIT_NONE
         }
         if (bubblePhase == SHOWN && grow.value > 0.5f && x >= bubble.left - slop / 2f &&
@@ -203,11 +206,11 @@ class IslandScene(context: Context, private val invalidate: () -> Unit) {
     fun bounds(f: IslandFace, out: RectF) {
         if (renderer.look == IslandRenderer.LOOK_GHOST) {
             val r = renderer.ringRadius(lensR) + renderer.ringStroke
-            val dot = renderer.ghostDotX(lensX, lensR, mode == MODE_RIGHT)
+            val dot = renderer.ghostDotX(lensX, lensR, lensDx, mode == MODE_RIGHT)
             if (mode == MODE_RIGHT) {
-                out.set(dot - renderer.ghostDot / 2f, centerY() - r, lensX + r, centerY() + r)
+                out.set(dot - renderer.ghostDot / 2f, centerY() - r, lensX + lensDx + r, centerY() + r)
             } else {
-                out.set(lensX - r, centerY() - r, dot + renderer.ghostDot / 2f, centerY() + r)
+                out.set(lensX - lensDx - r, centerY() - r, dot + renderer.ghostDot / 2f, centerY() + r)
             }
             return
         }
@@ -232,7 +235,7 @@ class IslandScene(context: Context, private val invalidate: () -> Unit) {
      * Ghost shows neither, and a crowded bar can squeeze the pill down to the lens.
      */
     fun hasRoom(bubble: Boolean): Boolean = hasGeometry &&
-        renderer.look != IslandRenderer.LOOK_GHOST && cap(bubble, more = bubble) >= renderer.minWidth
+        renderer.look != IslandRenderer.LOOK_GHOST && cap(bubble, more = bubble) >= minWidth
 
     /**
      * Draws a frame at [now]. Returns 0 when the next frame should follow at once, a delay in
@@ -251,8 +254,8 @@ class IslandScene(context: Context, private val invalidate: () -> Unit) {
         val p = appear.value.coerceAtLeast(0f)
         fullRect(width.value, full)
         val d = r.dotSize / 2f
-        pill.set(lerp(lensX - d, full.left, p), lerp(cy - d, full.top, p),
-            lerp(lensX + d, full.right, p), lerp(cy + d, full.bottom, p))
+        pill.set(lerp(lensX - d - lensDx, full.left, p), lerp(cy - d, full.top, p),
+            lerp(lensX + d + lensDx, full.right, p), lerp(cy + d, full.bottom, p))
         landPill(now)
         layoutBubble(now, cy)
 
@@ -261,13 +264,13 @@ class IslandScene(context: Context, private val invalidate: () -> Unit) {
         if (!launching) {
             if (r.look == IslandRenderer.LOOK_GHOST) {
                 (face ?: old ?: last)?.let {
-                    r.drawGhost(c, lensX, cy, lensR, it, ringValue(now), p, 1f, mode == MODE_RIGHT)
+                    r.drawGhost(c, lensX, cy, lensR, lensDx, it, ringValue(now), p, 1f, mode == MODE_RIGHT)
                 }
             } else {
                 drawBubble(c, now)
                 drawPill(c, now, cy, p)
             }
-            if (drawLens && lensR > 0f) r.drawLens(c, lensX, cy, lensR)
+            if (drawLens && lensR > 0f) r.drawLens(c, lensX, cy, lensR, lensDx)
         }
         c.restore()
         return nextFrame(now)
@@ -318,7 +321,7 @@ class IslandScene(context: Context, private val invalidate: () -> Unit) {
 
     private fun drawFace(c: Canvas, f: IslandFace, now: Long, cy: Float, alpha: Float, oldRing: Boolean) {
         val r = renderer
-        val half = r.lensHalf(lensR)
+        val half = r.lensHalf(lensR) + lensDx
         val slotW = r.leadSlotWidth(f)
         val leadStart: Float
         val leadLimit: Float
@@ -350,7 +353,7 @@ class IslandScene(context: Context, private val invalidate: () -> Unit) {
         c.restore()
         if (!oldRing) r.callButtons(f, trailEnd, cy, decline, answer)
         val ring = if (oldRing) f.ring else ringValue(now)
-        if (ring >= 0f) r.drawRing(c, lensX, cy, r.ringRadius(lensR), f.color, ring, alpha)
+        if (ring >= 0f) r.drawRing(c, lensX, cy, r.ringRadius(lensR), f.color, ring, alpha, lensDx)
     }
 
     private fun layoutBubble(now: Long, cy: Float) {
@@ -594,11 +597,11 @@ class IslandScene(context: Context, private val invalidate: () -> Unit) {
         val cy = centerY()
         when (mode) {
             MODE_LEFT -> {
-                val left = lensX - lensR - renderer.cornerInset
+                val left = lensX - lensDx - lensR - renderer.cornerInset
                 out.set(left, cy - h, left + w, cy + h)
             }
             MODE_RIGHT -> {
-                val right = lensX + lensR + renderer.cornerInset
+                val right = lensX + lensDx + lensR + renderer.cornerInset
                 out.set(right - w, cy - h, right, cy + h)
             }
             else -> out.set(lensX - w / 2f, cy - h, lensX + w / 2f, cy + h)
@@ -612,13 +615,13 @@ class IslandScene(context: Context, private val invalidate: () -> Unit) {
         val lead = r.leadWidth(f)
         val trail = r.trailWidth(f)
         val w = if (mode == MODE_CENTER) {
-            2f * (r.lensHalf(lensR) + r.lensGap + max(r.leadInset + lead, trail + r.trailInset))
+            2f * (r.lensHalf(lensR) + lensDx + r.lensGap + max(r.leadInset + lead, trail + r.trailInset))
         } else {
-            r.cornerInset + lensR + r.lensHalf(lensR) + r.cornerGap + lead +
+            r.cornerInset + lensR + r.lensHalf(lensR) + 2f * lensDx + r.cornerGap + lead +
                 (if (lead > 0f && trail > 0f) r.lensGap else 0f) + trail + r.trailInset
         }
         naturalFace = f
-        naturalWidth = max(w, f.minWidth)
+        naturalWidth = max(w, f.minWidth + 2f * lensDx)
         return naturalWidth
     }
 
@@ -631,22 +634,29 @@ class IslandScene(context: Context, private val invalidate: () -> Unit) {
             0f
         }
         return when (mode) {
-            MODE_LEFT -> min(r.maxCornerWidth, maxX - extra - (lensX - lensR - r.cornerInset))
-            MODE_RIGHT -> min(r.maxCornerWidth, lensX + lensR + r.cornerInset - minX - extra)
-            else -> min(r.maxWidth, 2f * min(lensX - minX, maxX - extra - lensX))
+            MODE_LEFT -> min(r.maxCornerWidth + 2f * lensDx, maxX - extra - (lensX - lensDx - lensR - r.cornerInset))
+            MODE_RIGHT -> min(r.maxCornerWidth + 2f * lensDx, lensX + lensDx + lensR + r.cornerInset - minX - extra)
+            else -> min(r.maxWidth + 2f * lensDx, 2f * min(lensX - minX, maxX - extra - lensX))
         }
     }
 
+    private val minWidth: Float
+        get() = renderer.minWidth + 2f * lensDx
+
     private fun widthFor(f: IslandFace, withBubble: Boolean): Float {
         val r = renderer
-        val floor = if (mode == MODE_CENTER) 2f * r.lensHalf(lensR) + dp(2f) else 2f * (lensR + r.cornerInset)
-        return max(natural(f), r.minWidth).coerceAtMost(cap(withBubble)).coerceAtLeast(floor)
+        val floor = if (mode == MODE_CENTER) {
+            2f * (r.lensHalf(lensR) + lensDx) + dp(2f)
+        } else {
+            2f * (lensR + lensDx + r.cornerInset)
+        }
+        return max(natural(f), minWidth).coerceAtMost(cap(withBubble)).coerceAtLeast(floor)
     }
 
     /** The bubble fits beside [f]'s pill without squeezing the pill under 84 dp. */
     @Suppress("UNUSED_PARAMETER")
     private fun fitsBubble(f: IslandFace): Boolean = targetBubble != null &&
-        renderer.look != IslandRenderer.LOOK_GHOST && cap(true) >= renderer.minWidth
+        renderer.look != IslandRenderer.LOOK_GHOST && cap(true) >= minWidth
 
     private fun targetWidth(f: IslandFace) = widthFor(f, fitsBubble(f))
 

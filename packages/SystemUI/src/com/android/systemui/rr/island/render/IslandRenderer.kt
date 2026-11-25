@@ -128,6 +128,7 @@ class IslandRenderer(context: Context) {
     private val box = RectF()
     private val matrix = Matrix()
     private val arc = Path()
+    private val track = Path()
     private val measure = PathMeasure()
     // A shader holds its bitmap, so a weak map would never let one go: keep a few.
     private val shaders = LruCache<Bitmap, BitmapShader>(SHADERS)
@@ -325,8 +326,13 @@ class IslandRenderer(context: Context) {
     }
 
     /** The camera ring: a track at 25% and an arc from 12 o'clock, clockwise, to [value]. */
-    fun drawRing(c: Canvas, cx: Float, cy: Float, radius: Float, color: Int, value: Float, alpha: Float) {
+    @JvmOverloads
+    fun drawRing(c: Canvas, cx: Float, cy: Float, radius: Float, color: Int, value: Float, alpha: Float, dx: Float = 0f) {
         if (alpha <= 0f) return
+        if (dx > 0f) {
+            drawStadiumRing(c, cx, cy, radius, dx, color, value, alpha)
+            return
+        }
         box.set(cx - radius, cy - radius, cx + radius, cy + radius)
         ring.color = withAlpha(color, 0.25f * alpha)
         c.drawOval(box, ring)
@@ -335,18 +341,38 @@ class IslandRenderer(context: Context) {
         c.drawArc(box, -90f, 360f * value.coerceAtMost(1f), false, ring)
     }
 
+    private fun drawStadiumRing(c: Canvas, cx: Float, cy: Float, radius: Float, dx: Float, color: Int, value: Float, alpha: Float) {
+        track.rewind()
+        track.moveTo(cx, cy - radius)
+        box.set(cx + dx - radius, cy - radius, cx + dx + radius, cy + radius)
+        track.arcTo(box, -90f, 180f, false)
+        box.offset(-2f * dx, 0f)
+        track.arcTo(box, 90f, 180f, false)
+        track.close()
+        ring.color = withAlpha(color, 0.25f * alpha)
+        c.drawPath(track, ring)
+        if (value <= 0f) return
+        measure.setPath(track, false)
+        arc.rewind()
+        measure.getSegment(0f, measure.length * value.coerceAtMost(1f), arc, true)
+        ring.color = withAlpha(color, alpha)
+        c.drawPath(arc, ring)
+    }
+
     /** Ghost: no pill, only the ring around the lens and a dot for who or what, scaled by [p]. */
-    fun drawGhost(c: Canvas, lensX: Float, lensY: Float, lensR: Float, f: IslandFace, ringValue: Float, p: Float, alpha: Float, toLeft: Boolean) {
+    fun drawGhost(c: Canvas, lensX: Float, lensY: Float, lensR: Float, lensDx: Float, f: IslandFace, ringValue: Float, p: Float, alpha: Float, toLeft: Boolean) {
         if (p <= 0f || alpha <= 0f) return
         val r = ringRadius(lensR) * p.coerceAtMost(1.1f)
+        val dx = lensDx * p.coerceAtMost(1.1f)
         if (ringValue >= 0f) {
-            drawRing(c, lensX, lensY, r, f.color, ringValue, alpha)
+            drawRing(c, lensX, lensY, r, f.color, ringValue, alpha, dx)
         } else {
             ring.color = withAlpha(f.color, 0.7f * alpha)
-            c.drawCircle(lensX, lensY, r, ring)
+            if (dx > 0f) c.drawRoundRect(lensX - dx - r, lensY - r, lensX + dx + r, lensY + r, r, r, ring)
+            else c.drawCircle(lensX, lensY, r, ring)
         }
         val size = ghostDot * p.coerceAtMost(1.1f)
-        val cx = ghostDotX(lensX, lensR, toLeft)
+        val cx = ghostDotX(lensX, lensR, lensDx, toLeft)
         val img = f.image
         if (img != null) {
             drawImage(c, img, cx - size / 2f, lensY - size / 2f, size, size / 2f, alpha)
@@ -357,13 +383,27 @@ class IslandRenderer(context: Context) {
         }
     }
 
-    fun ghostDotX(lensX: Float, lensR: Float, toLeft: Boolean): Float {
-        val x = maxOf(lensX + lensR + dp(14f), lensX + ringRadius(lensR) + ringStroke + dp(4f) + ghostDot / 2f)
+    fun ghostDotX(lensX: Float, lensR: Float, lensDx: Float, toLeft: Boolean): Float {
+        val x = maxOf(lensX + lensDx + lensR + dp(14f),
+            lensX + lensDx + ringRadius(lensR) + ringStroke + dp(4f) + ghostDot / 2f)
         return if (toLeft) 2f * lensX - x else x
     }
 
     /** A stand-in camera for previews, where there is no hole to frame. */
-    fun drawLens(c: Canvas, cx: Float, cy: Float, r: Float) {
+    @JvmOverloads
+    fun drawLens(c: Canvas, cx: Float, cy: Float, r: Float, dx: Float = 0f) {
+        if (dx > 0f) {
+            fill.shader = null
+            fill.color = Color.BLACK
+            c.drawRoundRect(cx - dx - r, cy - r, cx + dx + r, cy + r, r, r, fill)
+            c.save()
+            c.translate(-dx, 0f)
+            drawLens(c, cx, cy, r)
+            c.translate(2f * dx, 0f)
+            drawLens(c, cx, cy, r)
+            c.restore()
+            return
+        }
         val key = cx * 31f + cy * 17f + r
         val shader = lensShader?.takeIf { lensKey == key } ?: RadialGradient(cx - r * 0.28f,
             cy - r * 0.32f, r * 1.4f, intArrayOf(0xFF3A4150.toInt(), 0xFF0D0E12.toInt(), Color.BLACK),

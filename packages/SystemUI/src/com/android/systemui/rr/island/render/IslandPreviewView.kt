@@ -167,7 +167,7 @@ class IslandPreviewView @JvmOverloads constructor(
         batteryLeft = w - paddingRight - dp(44f)
         val minX = if (statusBar) clockRight + renderer.clearance else paddingLeft + renderer.clearance
         val maxX = if (statusBar) batteryLeft - renderer.clearance else w - paddingRight - renderer.clearance
-        scene.setGeometry(w / 2f, barCy, dp(LENS_RADIUS), IslandScene.MODE_CENTER, minX, maxX, height.toFloat())
+        scene.setGeometry(w / 2f, barCy, dp(LENS_RADIUS), 0f, IslandScene.MODE_CENTER, minX, maxX, height.toFloat())
     }
 
     override fun onDraw(canvas: Canvas) {

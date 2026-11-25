@@ -351,6 +351,7 @@ class IslandView @JvmOverloads constructor(
         var lensX = width / 2f
         var lensY = 0f
         var lensR = 0f
+        var lensDx = 0f
         mode = IslandScene.MODE_CENTER
         val cutout = rootWindowInsets?.displayCutout
         val top = cutout?.boundingRectTop
@@ -370,6 +371,7 @@ class IslandView @JvmOverloads constructor(
             lensX = hole.centerX() - loc[0]
             lensY = hole.centerY() - loc[1]
             lensR = min(hole.width(), hole.height()) / 2f
+            if (hole.width() - hole.height() > ROUND_SLACK) lensDx = (hole.width() - hole.height()) / 2f
             mode = when {
                 lensX < width * CORNER -> IslandScene.MODE_LEFT
                 lensX > width * (1f - CORNER) -> IslandScene.MODE_RIGHT
@@ -411,7 +413,7 @@ class IslandView @JvmOverloads constructor(
             minX = max(minX, nearStart + nearKeep + renderer.clearance)
         }
         lensCy = if (lensR > 0f) lensY else NO_LENS_CY * resources.displayMetrics.density
-        scene.setGeometry(lensX, lensY, lensR, mode, minX, maxX, height.toFloat())
+        scene.setGeometry(lensX, lensY, lensR, lensDx, mode, minX, maxX, height.toFloat())
         updateOwner()
         publishRoom()
         makeRoom()
@@ -736,6 +738,7 @@ class IslandView @JvmOverloads constructor(
         private const val ID_BUBBLE = 2
         /** A hole this far into either side of the bar is a corner camera. */
         private const val CORNER = 0.3f
+        private const val ROUND_SLACK = 2f
         /** A swipe this long tucks the pill away. */
         private const val TUCK_DP = 40f
         /** A pill showing up this soon after a swipe home is where the app landed. */
