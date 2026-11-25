@@ -379,7 +379,7 @@ public class KeyBoxManager {
             for (String certPem : certificatePems) {
                 byte[] certBytes = parsePemContent(certPem);
                 Certificate cert = certFactory.generateCertificate(new ByteArrayInputStream(certBytes));
-                certificates.add(canonicalizeEcdsaSignature(cert));
+                certificates.add(canonicalizeEcdsaSignature(cert, certBytes));
             }
 
             if (certificates.isEmpty()) return false;
@@ -539,7 +539,8 @@ public class KeyBoxManager {
      * curve order. Some keybox certificates are valid but use that form, so
      * rewrite S to N-S before the chain is checked or served.
      */
-    private static Certificate canonicalizeEcdsaSignature(Certificate certificate) {
+    private static Certificate canonicalizeEcdsaSignature(Certificate certificate,
+            byte[] originalEncoding) {
         try {
             if (!(certificate instanceof X509Certificate)) return certificate;
             X509Certificate cert = (X509Certificate) certificate;
@@ -557,7 +558,7 @@ public class KeyBoxManager {
             BigInteger order = curveOrder(r, s);
             if (s.compareTo(order.shiftRight(1)) <= 0) return certificate;
             s = order.subtract(s);
-            byte[] encoded = replaceCertificateSignature(cert.getEncoded(),
+            byte[] encoded = replaceCertificateSignature(originalEncoding,
                     cert.getSignature(), ecdsaSignatureDer(r, s));
             return CertificateFactory.getInstance("X.509").generateCertificate(
                     new ByteArrayInputStream(encoded));
