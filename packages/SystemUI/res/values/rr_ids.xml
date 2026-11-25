@@ -6,8 +6,9 @@
 <resources>
     <!-- Now Bar capsule above the device entry icon -->
     <item type="id" name="now_bar" />
-    <!-- RR Island's TalkBack action that tucks the pill away -->
+    <!-- RR Island's TalkBack actions that tuck the pill away and swap the bubble in -->
     <item type="id" name="rr_island_hide" />
+    <item type="id" name="rr_island_swap" />
     <!-- RR Island in the status bar -->
     <item type="id" name="rr_island" />
 </resources>

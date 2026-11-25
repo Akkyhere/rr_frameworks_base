@@ -71,6 +71,7 @@ class IslandScene(context: Context, private val invalidate: () -> Unit) {
     private val appear = IslandSpring(threshold = 0.002f)
     private val width = IslandSpring(threshold = 0.5f)
     private val drag = IslandSpring(threshold = 0.5f)
+    private val bubbleDrag = IslandSpring(threshold = 0.5f)
     private var face: IslandFace? = null
     private var last: IslandFace? = null
     private var faceAt = 0L
@@ -167,14 +168,15 @@ class IslandScene(context: Context, private val invalidate: () -> Unit) {
         landLift = lift
     }
 
-    /** Follows a sideways swipe; [dx] from where it began. */
-    fun setDrag(dx: Float) {
-        drag.snap(dx * 0.5f)
+    /** Follows a sideways swipe; [dx] from where it began, with [bubble] by the bubble alone. */
+    fun setDrag(dx: Float, bubble: Boolean = false) {
+        (if (bubble) bubbleDrag else drag).snap(dx * 0.5f)
         invalidate()
     }
 
     fun releaseDrag(now: Long) {
         drag.animateTo(0f, now)
+        bubbleDrag.animateTo(0f, now)
         invalidate()
     }
 
@@ -273,7 +275,9 @@ class IslandScene(context: Context, private val invalidate: () -> Unit) {
                     r.drawGhost(c, lensX, cy, lensR, lensDx, it, ringValue(now), p, 1f, mode == MODE_RIGHT)
                 }
             } else {
+                c.translate(bubbleDrag.value, 0f)
                 drawBubble(c, now)
+                c.translate(-bubbleDrag.value, 0f)
                 drawPill(c, now, cy, p)
             }
             if (drawLens && lensR > 0f) r.drawLens(c, lensX, cy, lensR, lensDx)
@@ -425,6 +429,7 @@ class IslandScene(context: Context, private val invalidate: () -> Unit) {
         appear.update(now)
         width.update(now)
         drag.update(now)
+        bubbleDrag.update(now)
         if (f != null && inAt == NEVER && now >= resizeAt &&
             (!width.running || abs(width.value - width.target) <= max(dp(4f), resizeSpan * 0.25f))) {
             inAt = now
@@ -714,7 +719,7 @@ class IslandScene(context: Context, private val invalidate: () -> Unit) {
 
     private fun nextFrame(now: Long): Long {
         val f = face
-        val moving = appear.running || width.running || drag.running || grow.running ||
+        val moving = appear.running || width.running || drag.running || bubbleDrag.running || grow.running ||
             phase == EXIT || bubblePhase == EXIT || old != null || bubbleOld != null ||
             (f != null && contentAlpha(now) < 1f) || now < bubbleIn + FADE_IN ||
             (ringTo >= 0f && ringAt != 0L && now - ringAt < RING_MS) ||

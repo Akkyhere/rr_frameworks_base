@@ -44,9 +44,9 @@ import kotlin.math.roundToInt
 
 /**
  * RR Island in the status bar: one drawn view over the whole bar for the pill around the camera
- * and the bubble beside it. Tap opens the activity's card, hold opens its app out of the pill,
- * a sideways swipe tucks it away and a tap on the bubble swaps the two. Draws nothing, and asks
- * for no frames, while nothing changes.
+ * and the bubble beside it. A tap on either opens its activity's card and a hold its app, grown
+ * out of it; a sideways swipe tucks the pill away, or swaps the bubble in. Draws nothing, and
+ * asks for no frames, while nothing changes.
  */
 class IslandView @JvmOverloads constructor(
     context: Context,
@@ -536,13 +536,14 @@ class IslandView @JvmOverloads constructor(
                 if (!moved && (abs(dx) > touchSlop || abs(dy) > touchSlop)) {
                     moved = true
                     removeCallbacks(longPress)
-                    // Sideways on the pill tucks it; down still pulls the shade, which intercepts.
-                    if (target != IslandScene.HIT_BUBBLE && !held && abs(dx) > abs(dy)) {
+                    // Sideways tucks the pill or swaps the bubble in; down still pulls the shade,
+                    // which intercepts.
+                    if (!held && abs(dx) > abs(dy)) {
                         swiping = true
                         parent?.requestDisallowInterceptTouchEvent(true)
                     }
                 }
-                if (swiping) scene.setDrag(dx)
+                if (swiping) scene.setDrag(dx, bubble = target == IslandScene.HIT_BUBBLE)
                 return true
             }
             MotionEvent.ACTION_UP -> {
@@ -552,7 +553,11 @@ class IslandView @JvmOverloads constructor(
                 if (swiping) {
                     swiping = false
                     val dx = e.x - downX
-                    if (abs(dx) > TUCK_DP * density) state.primary?.let { repository?.tuck(it.key) }
+                    when {
+                        abs(dx) <= TUCK_DP * density -> Unit
+                        hit == IslandScene.HIT_BUBBLE -> swap()
+                        else -> state.primary?.let { repository?.tuck(it.key) }
+                    }
                     scene.releaseDrag(SystemClock.uptimeMillis())
                 } else if (!moved && !held) {
                     tap(hit)
@@ -577,10 +582,7 @@ class IslandView @JvmOverloads constructor(
             IslandScene.HIT_PILL -> openCard(primary, bubble = false)
             IslandScene.HIT_DECLINE -> repo.decline(primary)
             IslandScene.HIT_ANSWER -> repo.answer(primary)
-            IslandScene.HIT_BUBBLE -> {
-                performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
-                repo.swap()
-            }
+            IslandScene.HIT_BUBBLE -> state.secondary?.let { openCard(it, bubble = true) }
         }
     }
 
@@ -590,23 +592,29 @@ class IslandView @JvmOverloads constructor(
         when (hit) {
             IslandScene.HIT_BUBBLE -> state.secondary?.let {
                 performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
-                openCard(it, bubble = true)
+                openApp(it, bubble = true)
             }
             IslandScene.HIT_NONE -> Unit
             else -> state.primary?.let {
                 performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
-                if (hit == IslandScene.HIT_PILL) openApp(it) else openCard(it, bubble = false)
+                if (hit == IslandScene.HIT_PILL) openApp(it, bubble = false) else openCard(it)
             }
         }
     }
 
     /** Opens [item]'s app, or its card when it has none; the flashlight turns off instead. */
-    private fun openApp(item: IslandItem) {
+    private fun openApp(item: IslandItem, bubble: Boolean) {
         val repo = repository ?: return
         when {
             item.kind == IslandKind.FLASHLIGHT -> repo.torchOff()
-            !repo.open(item, launchController()) -> openCard(item, bubble = false)
+            !repo.open(item, launchController(if (bubble) scene.bubble else scene.pill)) ->
+                openCard(item, bubble)
         }
+    }
+
+    private fun swap() {
+        performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+        repository?.swap()
     }
 
     /** Opens [item]'s card, grown out of the pill or the bubble. */
@@ -623,15 +631,18 @@ class IslandView @JvmOverloads constructor(
         IslandCardWindow.open(context, repo, item, from, renderer.rimColor(faces.face(item)), focusable)
     }
 
-    /** The app grows out of the pill, which hides while it does; Ghost has none. */
-    private fun launchController(): ActivityTransitionAnimator.Controller? {
+    /**
+     * The app grows out of [from], the pill or the bubble, and both hide while it does; Ghost
+     * has neither.
+     */
+    private fun launchController(from: RectF): ActivityTransitionAnimator.Controller? {
         val container = rootView as? ViewGroup ?: return null
-        if (scene.pill.isEmpty || renderer.look == IslandRenderer.LOOK_GHOST) return null
+        if (from.isEmpty || renderer.look == IslandRenderer.LOOK_GHOST) return null
         getLocationOnScreen(other)
         val bounds = Rect(
-            (scene.pill.left + other[0]).roundToInt(), (scene.pill.top + other[1]).roundToInt(),
-            (scene.pill.right + other[0]).roundToInt(), (scene.pill.bottom + other[1]).roundToInt())
-        val radius = scene.pill.height() / 2f
+            (from.left + other[0]).roundToInt(), (from.top + other[1]).roundToInt(),
+            (from.right + other[0]).roundToInt(), (from.bottom + other[1]).roundToInt())
+        val radius = from.height() / 2f
         return object : ActivityTransitionAnimator.Controller {
             override var transitionContainer: ViewGroup = container
             override val isLaunching = true
@@ -693,8 +704,8 @@ class IslandView @JvmOverloads constructor(
             node.setBoundsInParent(if (r.isEmpty) Rect(0, 0, 1, 1) else
                 Rect(r.left.toInt(), r.top.toInt(), r.right.toInt(), r.bottom.toInt()))
             node.addAction(AccessibilityActionCompat(AccessibilityNodeInfoCompat.ACTION_CLICK,
-                context.getString(if (pill) R.string.rr_island_details else R.string.rr_island_swap)))
-            val hold = if (pill) holdLabel(state.primary) else R.string.rr_island_details
+                context.getString(R.string.rr_island_details)))
+            val hold = holdLabel(if (pill) state.primary else state.secondary)
             if (hold != 0) {
                 node.addAction(AccessibilityActionCompat(AccessibilityNodeInfoCompat.ACTION_LONG_CLICK,
                     context.getString(hold)))
@@ -702,6 +713,9 @@ class IslandView @JvmOverloads constructor(
             if (pill) {
                 node.addAction(AccessibilityActionCompat(R.id.rr_island_hide,
                     context.getString(R.string.rr_island_hide)))
+            } else {
+                node.addAction(AccessibilityActionCompat(R.id.rr_island_swap,
+                    context.getString(R.string.rr_island_swap)))
             }
         }
 
@@ -712,9 +726,10 @@ class IslandView @JvmOverloads constructor(
                     tap(if (pill) IslandScene.HIT_PILL else IslandScene.HIT_BUBBLE)
                 AccessibilityNodeInfoCompat.ACTION_LONG_CLICK -> {
                     val item = (if (pill) state.primary else state.secondary) ?: return false
-                    if (pill) openApp(item) else openCard(item, bubble = true)
+                    openApp(item, bubble = !pill)
                 }
                 R.id.rr_island_hide -> state.primary?.let { repository?.tuck(it.key) } ?: return false
+                R.id.rr_island_swap -> swap()
                 else -> return false
             }
             return true
@@ -732,7 +747,7 @@ class IslandView @JvmOverloads constructor(
     companion object {
         private const val ID_PILL = 1
         private const val ID_BUBBLE = 2
-        /** A swipe this long tucks the pill away. */
+        /** A swipe this long tucks the pill away, or swaps the bubble in. */
         private const val TUCK_DP = 40f
         /** A pill showing up this soon after a swipe home is where the app landed. */
         private const val LAND_MS = 700L
