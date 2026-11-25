@@ -192,11 +192,17 @@ class IslandScene(context: Context, private val invalidate: () -> Unit) {
             val right = if (mode == MODE_RIGHT) lensX + lensDx + r else dot + renderer.ghostDot / 2f + slop
             return if (x >= left && x <= right) HIT_PILL else HIT_NONE
         }
-        if (bubblePhase == SHOWN && grow.value > 0.5f && x >= bubble.left - slop / 2f &&
-            x <= bubble.right + slop) {
+        // Half the slop where the pill and the bubble face each other: the bubble sits right of
+        // the pill, or left of it for a right-hand hole.
+        val toLeft = mode == MODE_RIGHT
+        val half = slop / 2f
+        if (bubblePhase == SHOWN && grow.value > 0.5f && x >= bubble.left - (if (toLeft) slop else half) &&
+            x <= bubble.right + (if (toLeft) half else slop)) {
             return HIT_BUBBLE
         }
-        if (x < pill.left - slop || x > pill.right + slop / 2f) return HIT_NONE
+        if (x < pill.left - (if (toLeft) half else slop) || x > pill.right + (if (toLeft) slop else half)) {
+            return HIT_NONE
+        }
         if (!decline.isEmpty && x >= decline.left - slop / 2f && x <= decline.right + slop / 2f) return HIT_DECLINE
         if (!answer.isEmpty && x >= answer.left - slop / 2f && x <= answer.right + slop) return HIT_ANSWER
         return HIT_PILL
