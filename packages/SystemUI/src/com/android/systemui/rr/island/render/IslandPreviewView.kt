@@ -194,9 +194,13 @@ class IslandPreviewView @JvmOverloads constructor(
             lensDx = IslandLens.stretch(hole)
             mode = IslandLens.mode(x, screen.width().toFloat())
         }
+        // At rest they stay clear of a corner hole, as the status bar's cutout insets keep them.
+        val clear = lensDx + lensR + renderer.clearance
         clockLeft = paddingLeft + dp(24f)
+        if (mode == IslandScene.MODE_LEFT) clockLeft = max(clockLeft, lensX + clear)
         clockRight = clockLeft + clockPaint.measureText("12:00")
         batteryLeft = w - paddingRight - dp(44f)
+        if (mode == IslandScene.MODE_RIGHT) batteryLeft = min(batteryLeft, lensX - clear - dp(BATTERY_WIDTH))
         var minX = if (statusBar) clockRight + renderer.clearance else paddingLeft + renderer.clearance
         var maxX = if (statusBar) batteryLeft - renderer.clearance else w - paddingRight - renderer.clearance
         if (statusBar && mode == IslandScene.MODE_LEFT) maxX -= clockRight - clockLeft + renderer.clearance
