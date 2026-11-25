@@ -44,7 +44,7 @@ import kotlin.math.roundToInt
 
 /**
  * RR Island in the status bar: one drawn view over the whole bar for the pill around the camera
- * and the bubble beside it. Tap opens the activity's app out of the pill, hold opens its card,
+ * and the bubble beside it. Tap opens the activity's card, hold opens its app out of the pill,
  * a sideways swipe tucks it away and a tap on the bubble swaps the two. Draws nothing, and asks
  * for no frames, while nothing changes.
  */
@@ -574,12 +574,7 @@ class IslandView @JvmOverloads constructor(
         val repo = repository ?: return
         val primary = state.primary ?: return
         when (hit) {
-            IslandScene.HIT_PILL -> when {
-                // Ghost has no pill to grow an app out of; its card stands in.
-                renderer.look == IslandRenderer.LOOK_GHOST || primary.kind == IslandKind.FLASHLIGHT ->
-                    openCard(primary, bubble = false)
-                else -> repo.open(primary, launchController())
-            }
+            IslandScene.HIT_PILL -> openCard(primary, bubble = false)
             IslandScene.HIT_DECLINE -> repo.decline(primary)
             IslandScene.HIT_ANSWER -> repo.answer(primary)
             IslandScene.HIT_BUBBLE -> {
@@ -592,7 +587,6 @@ class IslandView @JvmOverloads constructor(
     private fun hold() {
         held = true
         val hit = target
-        val repo = repository ?: return
         when (hit) {
             IslandScene.HIT_BUBBLE -> state.secondary?.let {
                 performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
@@ -601,8 +595,17 @@ class IslandView @JvmOverloads constructor(
             IslandScene.HIT_NONE -> Unit
             else -> state.primary?.let {
                 performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
-                if (it.kind == IslandKind.FLASHLIGHT) repo.torchOff() else openCard(it, bubble = false)
+                if (hit == IslandScene.HIT_PILL) openApp(it) else openCard(it, bubble = false)
             }
+        }
+    }
+
+    /** Opens [item]'s app, or its card when it has none; the flashlight turns off instead. */
+    private fun openApp(item: IslandItem) {
+        val repo = repository ?: return
+        when {
+            item.kind == IslandKind.FLASHLIGHT -> repo.torchOff()
+            !repo.open(item, launchController()) -> openCard(item, bubble = false)
         }
     }
 
@@ -620,10 +623,10 @@ class IslandView @JvmOverloads constructor(
         IslandCardWindow.open(context, repo, item, from, renderer.rimColor(faces.face(item)), focusable)
     }
 
-    /** The app grows out of the pill, which hides while it does. */
+    /** The app grows out of the pill, which hides while it does; Ghost has none. */
     private fun launchController(): ActivityTransitionAnimator.Controller? {
         val container = rootView as? ViewGroup ?: return null
-        if (scene.pill.isEmpty) return null
+        if (scene.pill.isEmpty || renderer.look == IslandRenderer.LOOK_GHOST) return null
         getLocationOnScreen(other)
         val bounds = Rect(
             (scene.pill.left + other[0]).roundToInt(), (scene.pill.top + other[1]).roundToInt(),
@@ -689,11 +692,13 @@ class IslandView @JvmOverloads constructor(
             node.contentDescription = face?.description ?: ""
             node.setBoundsInParent(if (r.isEmpty) Rect(0, 0, 1, 1) else
                 Rect(r.left.toInt(), r.top.toInt(), r.right.toInt(), r.bottom.toInt()))
-            node.addAction(if (pill) AccessibilityActionCompat.ACTION_CLICK else
-                AccessibilityActionCompat(AccessibilityNodeInfoCompat.ACTION_CLICK,
-                    context.getString(R.string.rr_island_swap)))
-            node.addAction(AccessibilityActionCompat(AccessibilityNodeInfoCompat.ACTION_LONG_CLICK,
-                context.getString(R.string.rr_island_details)))
+            node.addAction(AccessibilityActionCompat(AccessibilityNodeInfoCompat.ACTION_CLICK,
+                context.getString(if (pill) R.string.rr_island_details else R.string.rr_island_swap)))
+            val hold = if (pill) holdLabel(state.primary) else R.string.rr_island_details
+            if (hold != 0) {
+                node.addAction(AccessibilityActionCompat(AccessibilityNodeInfoCompat.ACTION_LONG_CLICK,
+                    context.getString(hold)))
+            }
             if (pill) {
                 node.addAction(AccessibilityActionCompat(R.id.rr_island_hide,
                     context.getString(R.string.rr_island_hide)))
@@ -707,12 +712,20 @@ class IslandView @JvmOverloads constructor(
                     tap(if (pill) IslandScene.HIT_PILL else IslandScene.HIT_BUBBLE)
                 AccessibilityNodeInfoCompat.ACTION_LONG_CLICK -> {
                     val item = (if (pill) state.primary else state.secondary) ?: return false
-                    openCard(item, bubble = !pill)
+                    if (pill) openApp(item) else openCard(item, bubble = true)
                 }
                 R.id.rr_island_hide -> state.primary?.let { repository?.tuck(it.key) } ?: return false
                 else -> return false
             }
             return true
+        }
+
+        /** The label for a hold on [item]; 0 when it opens the card, as a tap does. */
+        private fun holdLabel(item: IslandItem?): Int = when {
+            item == null -> 0
+            item.kind == IslandKind.FLASHLIGHT -> R.string.now_bar_turn_off
+            repository?.opens(item) == true -> R.string.rr_island_open
+            else -> 0
         }
     }
 

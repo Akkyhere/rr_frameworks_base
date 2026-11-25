@@ -601,19 +601,25 @@ constructor(
 
     // Actions
 
-    /** Opens [item]'s app, growing out of the pill when [controller] says so. */
-    fun open(item: IslandItem, controller: ActivityTransitionAnimator.Controller? = null) {
+    /** Opens [item]'s app, growing out of the pill when [controller] says so; false if it has none. */
+    fun open(item: IslandItem, controller: ActivityTransitionAnimator.Controller? = null): Boolean {
         val intent = item.contentIntent
         if (intent != null) {
             activityStarter.postStartActivityDismissingKeyguard(intent, controller)
             reportClick(item.key)
-            return
+            return true
         }
-        val launch = item.packageName?.let { context.packageManager.getLaunchIntentForPackage(it) }
-            ?: return
+        val launch = launchIntent(item) ?: return false
         activityStarter.postStartActivityDismissingKeyguard(
             launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), 0, controller)
+        return true
     }
+
+    /** Whether [open] has an app to open for [item]. */
+    fun opens(item: IslandItem): Boolean = item.contentIntent != null || launchIntent(item) != null
+
+    private fun launchIntent(item: IslandItem): Intent? =
+        item.packageName?.let { context.packageManager.getLaunchIntentForPackage(it) }
 
     /** Runs a button: its own code, an activity through the keyguard, or a broadcast. */
     fun perform(action: IslandAction) {

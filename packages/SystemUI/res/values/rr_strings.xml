@@ -363,6 +363,7 @@
     <string name="quick_settings_screenshot_label">Screenshot</string>
     <!-- RR Island: what TalkBack offers on the pill and the bubble -->
     <string name="rr_island_details">Show details</string>
+    <string name="rr_island_open">Open app</string>
     <string name="rr_island_hide">Hide until it changes</string>
     <string name="rr_island_swap">Swap with the island</string>
     <!-- RR Island's cards: how many messages are new, the reply box's hint when the app gives none -->
