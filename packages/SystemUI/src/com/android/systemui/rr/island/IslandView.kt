@@ -100,6 +100,8 @@ class IslandView @JvmOverloads constructor(
     private var pushPending = false
 
     private var target = IslandScene.HIT_NONE
+    /** The item under the finger when the press began; transients can reorder the pair mid-press. */
+    private var pressedKey: String? = null
     private var downX = 0f
     private var downY = 0f
     private var moved = false
@@ -521,6 +523,9 @@ class IslandView @JvmOverloads constructor(
             MotionEvent.ACTION_DOWN -> {
                 target = scene.hit(e.x, e.y)
                 if (target == IslandScene.HIT_NONE) return false
+                val pressedItem =
+                    if (target == IslandScene.HIT_BUBBLE) state.secondary else state.primary
+                pressedKey = pressedItem?.key
                 downX = e.x
                 downY = e.y
                 moved = false
@@ -555,8 +560,8 @@ class IslandView @JvmOverloads constructor(
                     val dx = e.x - downX
                     when {
                         abs(dx) <= TUCK_DP * density -> Unit
-                        hit == IslandScene.HIT_BUBBLE -> swap()
-                        else -> state.primary?.let { repository?.tuck(it.key) }
+                        hit == IslandScene.HIT_BUBBLE -> if (pressed(bubble = true) != null) swap()
+                        else -> pressed(bubble = false)?.let { repository?.tuck(it.key) }
                     }
                     scene.releaseDrag(SystemClock.uptimeMillis())
                 } else if (!moved && !held) {
@@ -575,30 +580,31 @@ class IslandView @JvmOverloads constructor(
         return target != IslandScene.HIT_NONE
     }
 
+    /** The pressed item, if it still holds the slot it was pressed in; null if it left or moved. */
+    private fun pressed(bubble: Boolean): IslandItem? =
+        (if (bubble) state.secondary else state.primary)?.takeIf { it.key == pressedKey }
+
     private fun tap(hit: Int) {
         val repo = repository ?: return
-        val primary = state.primary ?: return
+        val item = pressed(bubble = hit == IslandScene.HIT_BUBBLE) ?: return
         when (hit) {
-            IslandScene.HIT_PILL -> openCard(primary, bubble = false)
-            IslandScene.HIT_DECLINE -> repo.decline(primary)
-            IslandScene.HIT_ANSWER -> repo.answer(primary)
-            IslandScene.HIT_BUBBLE -> state.secondary?.let { openCard(it, bubble = true) }
+            IslandScene.HIT_PILL -> openCard(item, bubble = false)
+            IslandScene.HIT_DECLINE -> repo.decline(item)
+            IslandScene.HIT_ANSWER -> repo.answer(item)
+            IslandScene.HIT_BUBBLE -> openCard(item, bubble = true)
         }
     }
 
     private fun hold() {
         held = true
         val hit = target
+        if (hit == IslandScene.HIT_NONE) return
+        val item = pressed(bubble = hit == IslandScene.HIT_BUBBLE) ?: return
+        performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
         when (hit) {
-            IslandScene.HIT_BUBBLE -> state.secondary?.let {
-                performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
-                openApp(it, bubble = true)
-            }
-            IslandScene.HIT_NONE -> Unit
-            else -> state.primary?.let {
-                performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
-                if (hit == IslandScene.HIT_PILL) openApp(it, bubble = false) else openCard(it)
-            }
+            IslandScene.HIT_BUBBLE -> openApp(item, bubble = true)
+            IslandScene.HIT_PILL -> openApp(item, bubble = false)
+            else -> openCard(item)
         }
     }
 

@@ -29,7 +29,7 @@ import com.android.systemui.rr.island.render.IslandSpring
 import kotlin.math.min
 
 /**
- * The card a held pill grows into: a status bar panel window added when it opens and removed
+ * The card a tapped pill grows into: a status bar panel window added when it opens and removed
  * when it closes, black with the pill's rim and the camera inside its top edge. It folds back
  * into the pill on a tap outside, a swipe up or Back. What it holds comes from [Content], one
  * per kind ([IslandCards]).

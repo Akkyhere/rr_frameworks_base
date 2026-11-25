@@ -608,7 +608,7 @@ constructor(
 
     // Actions
 
-    /** Opens [item]'s app, growing out of the pill when [controller] says so; false if it has none. */
+    /** Opens [item]'s app, growing out of the pill or bubble [controller] names; false if it has none. */
     fun open(item: IslandItem, controller: ActivityTransitionAnimator.Controller? = null): Boolean {
         val intent = item.contentIntent
         if (intent != null) {
