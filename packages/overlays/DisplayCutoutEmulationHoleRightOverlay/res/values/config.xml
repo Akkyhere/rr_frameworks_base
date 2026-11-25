@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+     SPDX-FileCopyrightText: The Resurrected Remix Project
+     SPDX-License-Identifier: Apache-2.0
+-->
+<resources>
+    <string translatable="false" name="config_mainBuiltInDisplayCutout">
+        M -154,83
+        M -111,83
+        A 43,43 0 1,0 -197,83
+        A 43,43 0 1,0 -111,83
+        Z
+        @right
+    </string>
+
+    <string translatable="false" name="config_mainBuiltInDisplayCutoutRectApproximation">
+        M 0,0
+        H -236
+        V 136
+        H 0
+        Z
+        @right
+    </string>
+
+    <bool name="config_fillMainBuiltInDisplayCutout">true</bool>
+
+    <dimen name="status_bar_height_portrait">136px</dimen>
+    <dimen name="status_bar_height_landscape">28dp</dimen>
+</resources>

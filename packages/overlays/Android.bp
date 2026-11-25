@@ -25,7 +25,9 @@ phony {
     required: [
         "DisplayCutoutEmulationCornerOverlay",
         "DisplayCutoutEmulationDoubleOverlay",
+        "DisplayCutoutEmulationHoleLeftOverlay",
         "DisplayCutoutEmulationHoleOverlay",
+        "DisplayCutoutEmulationHoleRightOverlay",
         "DisplayCutoutEmulationTallOverlay",
         "DisplayCutoutEmulationWaterfallOverlay",
         "FontNotoSerifSourceOverlay",

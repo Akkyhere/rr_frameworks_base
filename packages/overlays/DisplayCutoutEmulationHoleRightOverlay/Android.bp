@@ -1,0 +1,9 @@
+package {
+    default_applicable_licenses: ["frameworks_base_license"],
+}
+
+runtime_resource_overlay {
+    name: "DisplayCutoutEmulationHoleRightOverlay",
+    theme: "DisplayCutoutEmulationHoleRight",
+    product_specific: true,
+}
