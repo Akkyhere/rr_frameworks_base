@@ -30,6 +30,7 @@ phony {
         "DisplayCutoutEmulationHoleRightOverlay",
         "DisplayCutoutEmulationTallOverlay",
         "DisplayCutoutEmulationWaterfallOverlay",
+        "DisplayCutoutEmulationWideHoleOverlay",
         "FontNotoSerifSourceOverlay",
         "NavigationBarMode3ButtonOverlay",
         "NavigationBarModeGesturalOverlay",

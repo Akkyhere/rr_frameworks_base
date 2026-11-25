@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+     SPDX-FileCopyrightText: The Resurrected Remix Project
+     SPDX-License-Identifier: Apache-2.0
+-->
+<resources>
+    <!-- A dual camera's pill-shaped hole in the left corner, 160 x 80 px -->
+    <string translatable="false" name="config_mainBuiltInDisplayCutout">
+        M 130,43
+        H 210
+        A 40,40 0 0,1 210,123
+        H 130
+        A 40,40 0 0,1 130,43
+        Z
+        @left
+    </string>
+
+    <string translatable="false" name="config_mainBuiltInDisplayCutoutRectApproximation">
+        M 0,0
+        H 290
+        V 136
+        H 0
+        Z
+        @left
+    </string>
+
+    <bool name="config_fillMainBuiltInDisplayCutout">true</bool>
+
+    <dimen name="status_bar_height_portrait">136px</dimen>
+    <dimen name="status_bar_height_landscape">28dp</dimen>
+</resources>
