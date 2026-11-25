@@ -9,7 +9,6 @@ import android.content.res.Configuration
 import android.graphics.Canvas
 import android.graphics.Rect
 import android.graphics.RectF
-import android.graphics.Region
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -33,6 +32,7 @@ import com.android.systemui.animation.TransitionAnimator
 import com.android.systemui.plugins.statusbar.StatusBarStateController
 import com.android.systemui.res.R
 import com.android.systemui.rr.island.render.IslandFace
+import com.android.systemui.rr.island.render.IslandLens
 import com.android.systemui.rr.island.render.IslandRenderer
 import com.android.systemui.rr.island.render.IslandScene
 import com.android.systemui.statusbar.StatusBarState
@@ -112,6 +112,7 @@ class IslandView @JvmOverloads constructor(
     private var lensCy = 0f
     private val box = RectF()
     private val span = RectF()
+    private val hole = RectF()
     private val second = Runnable { refresh(force = true) }
     private val barFrame = Runnable { invalidate() }
     private val pushLater = Runnable {
@@ -353,30 +354,12 @@ class IslandView @JvmOverloads constructor(
         var lensR = 0f
         var lensDx = 0f
         mode = IslandScene.MODE_CENTER
-        val cutout = rootWindowInsets?.displayCutout
-        val top = cutout?.boundingRectTop
-        if (cutout != null && top != null && !top.isEmpty) {
-            val hole = RectF(top)
-            // The bounding rect is coarse; the cutout's own path gives the real hole, as AOSP's
-            // decorations use it. The path is in display coordinates, the rect in the window's.
-            cutout.cutoutPath?.let { path ->
-                val region = Region()
-                val clip = Region(top.left + winX, top.top + winY, top.right + winX, top.bottom + winY)
-                if (region.setPath(path, clip)) {
-                    val b = region.bounds
-                    hole.set((b.left - winX).toFloat(), (b.top - winY).toFloat(),
-                        (b.right - winX).toFloat(), (b.bottom - winY).toFloat())
-                }
-            }
+        if (IslandLens.hole(rootWindowInsets?.displayCutout, winX, winY, hole)) {
             lensX = hole.centerX() - loc[0]
             lensY = hole.centerY() - loc[1]
-            lensR = min(hole.width(), hole.height()) / 2f
-            if (hole.width() - hole.height() > ROUND_SLACK) lensDx = (hole.width() - hole.height()) / 2f
-            mode = when {
-                lensX < width * CORNER -> IslandScene.MODE_LEFT
-                lensX > width * (1f - CORNER) -> IslandScene.MODE_RIGHT
-                else -> IslandScene.MODE_CENTER
-            }
+            lensR = IslandLens.radius(hole)
+            lensDx = IslandLens.stretch(hole)
+            mode = IslandLens.mode(lensX, width.toFloat())
         }
         // The clock's side and the icons' side, by which half of the bar their containers are
         // in. A corner pill grows over its own half and pushes that side along past it, keeping
@@ -736,9 +719,6 @@ class IslandView @JvmOverloads constructor(
     companion object {
         private const val ID_PILL = 1
         private const val ID_BUBBLE = 2
-        /** A hole this far into either side of the bar is a corner camera. */
-        private const val CORNER = 0.3f
-        private const val ROUND_SLACK = 2f
         /** A swipe this long tucks the pill away. */
         private const val TUCK_DP = 40f
         /** A pill showing up this soon after a swipe home is where the app landed. */

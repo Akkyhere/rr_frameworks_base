@@ -411,6 +411,7 @@ class IslandRenderer(context: Context) {
             lensShader = it
             lensKey = key
         }
+        fill.color = Color.BLACK
         fill.shader = shader
         c.drawCircle(cx, cy, r, fill)
         fill.shader = null

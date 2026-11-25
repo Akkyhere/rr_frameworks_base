@@ -21,7 +21,11 @@ import android.text.format.DateFormat
 import android.util.AttributeSet
 import android.util.TypedValue
 import android.view.View
+import android.view.WindowInsets
+import android.view.WindowManager
 import java.util.Locale
+import kotlin.math.max
+import kotlin.math.min
 
 /**
  * Remixer's stage for RR Island: a mock status bar with a stand-in camera, and the island looping
@@ -65,6 +69,11 @@ class IslandPreviewView @JvmOverloads constructor(
     }
     private val battery = Paint(Paint.ANTI_ALIAS_FLAG)
     private val box = RectF()
+    private val hole = RectF()
+    private val span = RectF()
+    private var mode = IslandScene.MODE_CENTER
+    private var face: IslandFace? = null
+    private var clockLeft = 0f
     private var clockRight = 0f
     private var batteryLeft = 0f
 
@@ -161,13 +170,38 @@ class IslandPreviewView @JvmOverloads constructor(
 
     override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
         super.onLayout(changed, left, top, right, bottom)
+        updateGeometry()
+    }
+
+    override fun onApplyWindowInsets(insets: WindowInsets): WindowInsets {
+        post { updateGeometry() }
+        return super.onApplyWindowInsets(insets)
+    }
+
+    private fun updateGeometry() {
+        if (width == 0) return
         val w = width.toFloat()
         val barCy = paddingTop + BAR_HEIGHT * density / 2f
-        clockRight = paddingLeft + dp(24f) + clockPaint.measureText("12:00")
+        var lensX = w / 2f
+        var lensR = dp(LENS_RADIUS)
+        var lensDx = 0f
+        mode = IslandScene.MODE_CENTER
+        val screen = context.getSystemService(WindowManager::class.java)?.maximumWindowMetrics?.bounds
+        if (screen != null && screen.width() > 0 && IslandLens.hole(display?.cutout, 0, 0, hole)) {
+            val x = hole.centerX() - screen.left
+            lensX = paddingLeft + x / screen.width() * (w - paddingLeft - paddingRight)
+            lensR = IslandLens.radius(hole)
+            lensDx = IslandLens.stretch(hole)
+            mode = IslandLens.mode(x, screen.width().toFloat())
+        }
+        clockLeft = paddingLeft + dp(24f)
+        clockRight = clockLeft + clockPaint.measureText("12:00")
         batteryLeft = w - paddingRight - dp(44f)
-        val minX = if (statusBar) clockRight + renderer.clearance else paddingLeft + renderer.clearance
-        val maxX = if (statusBar) batteryLeft - renderer.clearance else w - paddingRight - renderer.clearance
-        scene.setGeometry(w / 2f, barCy, dp(LENS_RADIUS), 0f, IslandScene.MODE_CENTER, minX, maxX, height.toFloat())
+        var minX = if (statusBar) clockRight + renderer.clearance else paddingLeft + renderer.clearance
+        var maxX = if (statusBar) batteryLeft - renderer.clearance else w - paddingRight - renderer.clearance
+        if (statusBar && mode == IslandScene.MODE_LEFT) maxX -= clockRight - clockLeft + renderer.clearance
+        if (statusBar && mode == IslandScene.MODE_RIGHT) minX += dp(BATTERY_WIDTH) + renderer.clearance
+        scene.setGeometry(lensX, barCy, lensR, lensDx, mode, minX, maxX, height.toFloat())
     }
 
     override fun onDraw(canvas: Canvas) {
@@ -183,9 +217,17 @@ class IslandPreviewView @JvmOverloads constructor(
         val cy = paddingTop + BAR_HEIGHT * density / 2f
         val time = DateFormat.format(if (DateFormat.is24HourFormat(context)) "H:mm" else "h:mm",
             System.currentTimeMillis()).toString()
-        c.drawText(time, paddingLeft + dp(24f), cy - (clockPaint.ascent() + clockPaint.descent()) / 2f, clockPaint)
-        val left = batteryLeft
-        box.set(left, cy - dp(5.5f), left + dp(22f), cy + dp(5.5f))
+        var clockX = clockLeft
+        var left = batteryLeft
+        if (mode != IslandScene.MODE_CENTER) {
+            scene.span(face, span)
+            if (!span.isEmpty && mode == IslandScene.MODE_LEFT) clockX = max(clockX, span.right + renderer.clearance)
+            if (!span.isEmpty && mode == IslandScene.MODE_RIGHT) {
+                left = min(left, span.left - renderer.clearance - dp(BATTERY_WIDTH))
+            }
+        }
+        c.drawText(time, clockX, cy - (clockPaint.ascent() + clockPaint.descent()) / 2f, clockPaint)
+        box.set(left, cy - dp(5.5f), left + dp(BATTERY_WIDTH), cy + dp(5.5f))
         battery.style = Paint.Style.STROKE
         battery.strokeWidth = dp(1.5f)
         battery.color = BATTERY
@@ -259,6 +301,7 @@ class IslandPreviewView @JvmOverloads constructor(
                 due = (t / 1000 + 1) * 1000
             }
         }
+        face = primary
         scene.setState(primary, if (duo) secondary else null, false)
         removeCallbacks(next)
         postDelayed(next, (due.coerceAtMost(duration(showing)) - t).coerceAtLeast(16L))
@@ -408,6 +451,7 @@ class IslandPreviewView @JvmOverloads constructor(
         private const val SWAP_AT = 3500L
         private const val BAR_HEIGHT = 40f
         private const val LENS_RADIUS = 6f
+        private const val BATTERY_WIDTH = 22f
         private const val ASSET_PX = 72
 
         private const val PINK = 0xFFFF5C8A.toInt()
