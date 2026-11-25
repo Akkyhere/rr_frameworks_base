@@ -109,6 +109,7 @@ class IslandScene(context: Context, private val invalidate: () -> Unit) {
     val pill = RectF()
     val bubble = RectF()
     private val full = RectF()
+    private val fit = RectF()
     private val decline = RectF()
     private val answer = RectF()
 
@@ -380,17 +381,24 @@ class IslandScene(context: Context, private val invalidate: () -> Unit) {
                 trailLimit = lensX + half + dp(4f)
             }
         }
-        // A pill squeezed narrower than its slots leaves out what doesn't fit, rather than drawing
-        // it over the lens or cutting it in half.
-        val trailW = r.trailWidth(f, essential = true)
-        val lead: Boolean
-        val trail: Boolean
-        if (mode == MODE_CENTER) {
-            lead = leadStart + slotW <= lensX - half
-            trail = trailEnd - trailW >= lensX + half
-        } else {
-            lead = leadStart + slotW <= trailEnd
-            trail = trailEnd - trailW >= if (lead) leadStart + slotW else leadStart
+        // A pill left narrower than its slots once it has finished resizing leaves out what
+        // doesn't fit, rather than drawing it over the lens or cutting it in half. Mid-resize the
+        // clip reveals it as before; what fades out keeps all it had.
+        var lead = true
+        var trail = true
+        if (!oldRing) {
+            fullRect(width.target, fit)
+            val trailW = r.trailWidth(f, essential = true)
+            if (mode == MODE_CENTER) {
+                lead = fit.left + r.leadInset + slotW <= lensX - half
+                trail = fit.right - r.trailInset - trailW >= lensX + half
+            } else {
+                val start = if (mode == MODE_LEFT) leadStart else fit.left + r.leadInset
+                val end = if (mode == MODE_LEFT) fit.right - r.trailInset else trailEnd
+                // The trailing slot goes last: a ringing call keeps decline and answer.
+                trail = end - trailW >= start
+                lead = start + slotW <= if (trail) end - trailW else end
+            }
         }
         c.save()
         c.clipRect(pill)

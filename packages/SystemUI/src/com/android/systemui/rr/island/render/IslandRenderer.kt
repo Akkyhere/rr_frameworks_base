@@ -124,6 +124,11 @@ class IslandRenderer(context: Context) {
         color = Color.WHITE
         textAlign = Paint.Align.CENTER
     }
+    /**
+     * A title or text no wider than a long time always shows whole: a time, a score or a first
+     * name, in any script. Anything longer may be cut short.
+     */
+    private val short = text.measureText("00:00:00")
 
     private val box = RectF()
     private val matrix = Matrix()
@@ -164,15 +169,18 @@ class IslandRenderer(context: Context) {
      */
     fun leadWidth(f: IslandFace, essential: Boolean = false): Float {
         val s = leadSlotWidth(f)
-        val title = f.title?.takeIf { it.isNotEmpty() && !(essential && it.length > SHORT) } ?: return s
-        return s + (if (s > 0f) gap else 0f) + text.measureText(title, 0, title.length)
+        val title = f.title?.takeIf { it.isNotEmpty() } ?: return s
+        val w = text.measureText(title, 0, title.length)
+        if (essential && w > short) return s
+        return s + (if (s > 0f) gap else 0f) + w
     }
 
     /** The trailing slot, unclipped; with [essential], text longer than a short word doesn't count. */
     fun trailWidth(f: IslandFace, essential: Boolean = false): Float = when (f.trail) {
         IslandFace.TRAIL_TEXT -> {
-            val t = f.text?.takeIf { !(essential && it.length > SHORT) } ?: ""
-            text.measureText(t, 0, t.length) + if (f.trailDrawable != null) gap + crest else 0f
+            val t = f.text ?: ""
+            val w = text.measureText(t, 0, t.length)
+            (if (essential && w > short) 0f else w) + if (f.trailDrawable != null) gap + crest else 0f
         }
         IslandFace.TRAIL_BARS -> barWidth * 4 + barGap * 3
         IslandFace.TRAIL_BADGE -> badgeWidth(f.count)
@@ -684,8 +692,6 @@ class IslandRenderer(context: Context) {
         private const val GREY_RIM = 0x40959595
         private const val MOON = 0xFF4A4A4A.toInt()
         private const val SHADERS = 16
-        /** A title or text this long or shorter, like a time, a score or a first name, shows whole. */
-        private const val SHORT = 8
 
         /** The lock opens from 300 ms, the check draws from 550 ms. */
         const val LOCK_AT = 300L

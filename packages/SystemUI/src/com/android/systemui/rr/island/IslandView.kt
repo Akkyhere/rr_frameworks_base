@@ -7,6 +7,7 @@ package com.android.systemui.rr.island
 import android.content.Context
 import android.content.res.Configuration
 import android.graphics.Canvas
+import android.graphics.Paint
 import android.graphics.Rect
 import android.graphics.RectF
 import android.os.Bundle
@@ -14,6 +15,7 @@ import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import android.text.Layout
+import android.text.SpannableStringBuilder
 import android.util.AttributeSet
 import android.view.Display
 import android.view.HapticFeedbackConstants
@@ -23,6 +25,9 @@ import android.view.ViewConfiguration
 import android.view.ViewGroup
 import android.view.WindowInsets
 import android.view.animation.AnimationUtils
+import android.widget.FrameLayout
+import android.widget.LinearLayout
+import android.widget.RelativeLayout
 import android.widget.TextView
 import androidx.core.view.ViewCompat
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
@@ -38,6 +43,9 @@ import com.android.systemui.rr.island.render.IslandLens
 import com.android.systemui.rr.island.render.IslandRenderer
 import com.android.systemui.rr.island.render.IslandScene
 import com.android.systemui.statusbar.StatusBarState
+import com.android.systemui.statusbar.StatusIconDisplayable
+import com.android.systemui.statusbar.phone.NotificationIconContainer
+import com.android.systemui.statusbar.phone.StatusIconContainer
 import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.max
@@ -95,6 +103,11 @@ class IslandView @JvmOverloads constructor(
     private var startRow: ViewGroup? = null
     private var notificationIcons: ViewGroup? = null
     private var statusIcons: View? = null
+    // As the bar's icon containers read them.
+    private var iconFrame = 0
+    private var iconSpacing = 0
+    private var notificationLimit = 0
+    private val digit = CharArray(1)
 
     private var target = IslandScene.HIT_NONE
     /** The item under the finger when the press began; transients can reorder the pair mid-press. */
@@ -115,6 +128,7 @@ class IslandView @JvmOverloads constructor(
     private val second = Runnable {
         refresh(force = true)
         // A clock that gains a digit widens the pill.
+        publishRoom()
         makeRoom()
     }
     private val barFrame = Runnable { invalidate() }
@@ -371,15 +385,20 @@ class IslandView @JvmOverloads constructor(
             mode = IslandLens.mode(lensX, width.toFloat())
         }
         // The clock's half and the icons' half, by where their containers are. The pill grows
-        // its text into the room they leave as they are (minX to maxX). What it can't do without
-        // takes more (hardMin to hardMax): the notification and status icons nearest it fold into
-        // their overflow dots, but the clock and the battery stay. A corner pill also pushes its
-        // own half along past it, and there the notification icons always fold.
+        // its text into the room they leave with all they hold (minX to maxX). What it can't do
+        // without takes more (hardMin to hardMax): the notification and status icons nearest it
+        // fold into their overflow dots, but the clock and the battery stay. A corner pill also
+        // pushes its own half along past it, and there the notification icons always fold.
+        // Both are measured as the halves would lay out unpadded, so the padding the island adds
+        // never feeds back into how wide it gets.
         var minX = 0f
         var maxX = width.toFloat()
         var hardMin = 0f
         var hardMax = width.toFloat()
         val clear = renderer.clearance
+        iconFrame = resources.getDimensionPixelSize(com.android.internal.R.dimen.status_bar_icon_size_sp)
+        iconSpacing = resources.getDimensionPixelSize(R.dimen.status_bar_system_icon_spacing)
+        notificationLimit = resources.getInteger(R.integer.max_notif_static_icons)
         for ((i, side) in arrayOf(startSide, endSide).withIndex()) {
             val half = halves[i]
             half.box = null
@@ -397,7 +416,7 @@ class IslandView @JvmOverloads constructor(
             half.left = cl + half.base(box, onLeft = true)
             half.right = cr - half.base(box, onLeft = false)
             val hard = if (side === startSide) startKeep(side) else endKeep(side)
-            val soft = if (own && side === startSide) hard else max(side.width.toFloat(), hard)
+            val soft = if (own && side === startSide) hard else max(natural(side), hard)
             if (half.after) {
                 maxX = min(maxX, half.right - soft - clear)
                 hardMax = min(hardMax, half.right - hard - clear)
@@ -418,29 +437,29 @@ class IslandView @JvmOverloads constructor(
      * the notification icons, then room for the icons' overflow dot.
      */
     private fun startKeep(side: View): Float {
-        val row = startRow ?: return side.width.toFloat()
+        val row = startRow ?: return natural(side)
         var keep = (row.paddingLeft + row.paddingRight).toFloat()
         for (i in 0 until row.childCount) {
             val child = row.getChildAt(i)
             if (child.id == R.id.start_side_notif_and_chip_container) break
-            if (child.visibility == GONE) continue
-            val lp = child.layoutParams as? ViewGroup.MarginLayoutParams
-            keep += natural(child) + (lp?.leftMargin ?: 0) + (lp?.rightMargin ?: 0)
+            keep += natural(child) + margins(child)
         }
         val icons = notificationIcons
             ?: side.findViewById<ViewGroup>(R.id.notificationIcons)?.also { notificationIcons = it }
-        if (icons != null && icons.isShown && icons.childCount > 0) keep += icons.getChildAt(0).width
+        if (icons != null && icons.isShown && icons.childCount > 0) {
+            keep += icons.paddingLeft + icons.paddingRight + icons.getChildAt(0).width
+        }
         return keep
     }
 
     /** What the end half keeps when the pill needs its room: all but its status icons, which fold into their dot. */
     private fun endKeep(side: View): Float {
+        val all = natural(side)
         val icons = statusIcons
-        if (icons == null || !icons.isShown || !icons.isInside(side)) return side.width.toFloat()
+        if (icons == null || !icons.isShown || !icons.isInside(side)) return all
         // StatusIconContainer's dot takes one icon's frame.
-        val dot = icons.paddingLeft + icons.paddingRight +
-            resources.getDimensionPixelSize(com.android.internal.R.dimen.status_bar_icon_size_sp)
-        return (side.width - icons.width + min(icons.width, dot)).toFloat()
+        val own = natural(icons)
+        return all - own + min(own, (icons.paddingLeft + icons.paddingRight + iconFrame).toFloat())
     }
 
     private fun View.isInside(ancestor: View): Boolean {
@@ -449,11 +468,90 @@ class IslandView @JvmOverloads constructor(
         return v === ancestor
     }
 
-    /** [v]'s width with room to spare: the clock grows at 10:00 even while the pill is beside it. */
+    private fun margins(v: View): Int =
+        (v.layoutParams as? ViewGroup.MarginLayoutParams)?.let { it.leftMargin + it.rightMargin } ?: 0
+
+    /**
+     * [v]'s width as it would lay out with room to spare, which the island's padding doesn't
+     * change: icons it folded away count again, and text counts with its widest digits, so the
+     * clock ticking over doesn't move the pill.
+     */
     private fun natural(v: View): Float {
-        if (v !is TextView) return v.width.toFloat()
-        val w = ceil(Layout.getDesiredWidth(v.text, v.paint)) + v.compoundPaddingLeft + v.compoundPaddingRight
-        return max(v.width.toFloat(), w)
+        if (v.visibility == GONE) return 0f
+        val fixed = v.layoutParams?.width ?: 0
+        if (fixed > 0) return fixed.toFloat()
+        val pads = (v.paddingLeft + v.paddingRight).toFloat()
+        return when (v) {
+            // As its onMeasure adds them up: icons to the limit, and one more for the dot.
+            is NotificationIconContainer -> {
+                var w = pads
+                for (i in 0 until min(v.childCount, notificationLimit + 1)) w += v.getChildAt(i).width
+                w
+            }
+            is StatusIconContainer -> pads + statusIconsWidth(v)
+            is TextView -> max(textWidth(v), v.minimumWidth.toFloat())
+            is LinearLayout -> {
+                if (v.orientation != LinearLayout.HORIZONTAL) return v.width.toFloat()
+                var w = pads
+                for (i in 0 until v.childCount) w += v.getChildAt(i).let { natural(it) + margins(it) }
+                w
+            }
+            is FrameLayout, is RelativeLayout -> {
+                val g = v as ViewGroup
+                var w = 0f
+                for (i in 0 until g.childCount) w = max(w, g.getChildAt(i).let { natural(it) + margins(it) })
+                pads + w
+            }
+            else -> v.width.toFloat()
+        }
+    }
+
+    /** StatusIconContainer's icons as its onMeasure adds them up, from the battery end: seven, or six and the dot. */
+    private fun statusIconsWidth(v: ViewGroup): Float {
+        var count = 0
+        for (i in 0 until v.childCount) if (v.getChildAt(i).showsIcon()) count++
+        val most = if (count <= MAX_STATUS_ICONS) MAX_STATUS_ICONS else MAX_STATUS_ICONS - 1
+        var w = 0f
+        var n = 0
+        for (i in v.childCount - 1 downTo 0) {
+            val c = v.getChildAt(i)
+            if (!c.showsIcon()) continue
+            if (n == most) {
+                w += iconFrame
+                break
+            }
+            w += c.width + c.paddingStart + c.paddingEnd + if (n == count - 1) 0 else iconSpacing
+            n++
+        }
+        return w
+    }
+
+    private fun View.showsIcon(): Boolean =
+        this is StatusIconDisplayable && isIconVisible && !isIconBlocked
+
+    private fun textWidth(v: TextView): Float {
+        var text: CharSequence = v.text
+        if (text.any { it in '0'..'9' }) {
+            val wide = widestDigit(v.paint).toString()
+            text = SpannableStringBuilder(text).also { b ->
+                for (i in b.indices) if (b[i] in '0'..'9') b.replace(i, i + 1, wide)
+            }
+        }
+        return ceil(Layout.getDesiredWidth(text, v.paint)) + v.compoundPaddingLeft + v.compoundPaddingRight
+    }
+
+    private fun widestDigit(p: Paint): Char {
+        var widest = '0'
+        var most = 0f
+        for (d in '0'..'9') {
+            digit[0] = d
+            val w = p.measureText(digit, 0, 1)
+            if (w > most) {
+                most = w
+                widest = d
+            }
+        }
+        return widest
     }
 
     /** Pads each half on the pill's side by as far as the pill, its bubble and the clearance reach in. */
@@ -500,6 +598,7 @@ class IslandView @JvmOverloads constructor(
         private var padLeft = false
         private var base = 0
         private var pad = 0
+        private var clips = true
 
         val settled: Boolean
             get() = if (want == 0 || box == null) padded == null else padded === box && padLeft == after && pad == want
@@ -519,6 +618,12 @@ class IslandView @JvmOverloads constructor(
                 padded = v
                 padLeft = after
                 base = if (after) v.paddingLeft else v.paddingRight
+                // Padding would clip what moves past it, like the system event slide; the
+                // halves draw unclipped.
+                (v as? ViewGroup)?.let {
+                    clips = it.clipToPadding
+                    it.clipToPadding = false
+                }
             }
             if (pad == want) return
             pad = want
@@ -530,6 +635,7 @@ class IslandView @JvmOverloads constructor(
             val v = padded ?: return
             if (padLeft) v.setPadding(base, v.paddingTop, v.paddingRight, v.paddingBottom)
             else v.setPadding(v.paddingLeft, v.paddingTop, base, v.paddingBottom)
+            (v as? ViewGroup)?.clipToPadding = clips
             padded = null
             pad = 0
         }
@@ -837,6 +943,8 @@ class IslandView @JvmOverloads constructor(
         private const val RETRY_MS = 1000L
         /** Without a hole the pill sits 4 dp down, 30 dp tall. */
         private const val NO_LENS_CY = 19f
+        /** StatusIconContainer.MAX_ICONS. */
+        private const val MAX_STATUS_ICONS = 7
 
         /** The island drawing on the built-in display, the one that sets what it can show. */
         private var current: IslandView? = null
