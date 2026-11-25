@@ -33,6 +33,7 @@ import com.android.systemui.qs.tiles.LookTile
 import com.android.systemui.qs.tiles.RrMediaTile
 import com.android.systemui.qs.tiles.RrBrightnessTile
 import com.android.systemui.qs.tiles.RrSoundTile
+import com.android.systemui.qs.tiles.RrUsbTile
 import com.android.systemui.qs.tiles.RrVolumeTile
 import com.android.systemui.qs.tiles.SyncTile
 import com.android.systemui.qs.tiles.UsbTetherTile
@@ -103,6 +104,12 @@ interface LineageModule {
     @IntoMap
     @StringKey(RrSoundTile.TILE_SPEC)
     fun bindRrSoundTile(rrSoundTile: RrSoundTile): QSTileImpl<*>
+
+    /** Inject RrUsbTile into tileMap in QSModule */
+    @Binds
+    @IntoMap
+    @StringKey(RrUsbTile.TILE_SPEC)
+    fun bindRrUsbTile(rrUsbTile: RrUsbTile): QSTileImpl<*>
 
     /** Inject HeadsUpTile into tileMap in QSModule */
     @Binds
@@ -336,6 +343,21 @@ interface LineageModule {
                     ),
                 instanceId = uiEventLogger.getNewInstanceId(),
                 category = TileCategory.UTILITIES,
+            )
+
+        @Provides
+        @IntoMap
+        @StringKey(RrUsbTile.TILE_SPEC)
+        fun provideRrUsbTileConfig(uiEventLogger: QsEventLogger): QSTileConfig =
+            QSTileConfig(
+                tileSpec = TileSpec.create(RrUsbTile.TILE_SPEC),
+                uiConfig =
+                    QSTileUIConfig.Resource(
+                        iconRes = R.drawable.ic_qs_usb_always,
+                        labelRes = R.string.qs_usb_tile_label
+                    ),
+                instanceId = uiEventLogger.getNewInstanceId(),
+                category = TileCategory.PRIVACY,
             )
 
         @Provides

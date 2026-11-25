@@ -192,6 +192,10 @@
     <string name="qs_sound_tile_ring">Ring</string>
     <string name="qs_sound_tile_vibrate">Vibrate</string>
     <string name="qs_sound_tile_silent">Silent</string>
+    <string name="qs_usb_tile_label">USB access</string>
+    <string name="qs_usb_tile_always">Always</string>
+    <string name="qs_usb_tile_unlocked">When unlocked</string>
+    <string name="qs_usb_tile_blocked">Blocked</string>
     <string name="qs_custom_volume_half">Half</string>
     <string name="qs_custom_volume_slider">Slider</string>
     <string name="qs_custom_volume_fill">Fill</string>
