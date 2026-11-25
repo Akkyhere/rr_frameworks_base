@@ -15,7 +15,10 @@ import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import android.text.Layout
-import android.text.SpannableStringBuilder
+import android.text.SpannableString
+import android.text.Spanned
+import android.text.TextUtils
+import android.text.style.MetricAffectingSpan
 import android.util.AttributeSet
 import android.view.Display
 import android.view.HapticFeedbackConstants
@@ -51,6 +54,7 @@ import kotlin.math.ceil
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
+import org.lineageos.internal.statusbar.NetworkTraffic
 
 /**
  * RR Island in the status bar: one drawn view over the whole bar for the pill around the camera
@@ -415,8 +419,9 @@ class IslandView @JvmOverloads constructor(
             half.after = if (mode == IslandScene.MODE_CENTER) !onLeft else mode == IslandScene.MODE_LEFT
             half.left = cl + half.base(box, onLeft = true)
             half.right = cr - half.base(box, onLeft = false)
-            val hard = if (side === startSide) startKeep(side) else endKeep(side)
-            val soft = if (own && side === startSide) hard else max(natural(side), hard)
+            val all = natural(side)
+            val hard = if (side === startSide) startKeep(side) else endKeep(side, all)
+            val soft = if (own && side === startSide) hard else max(all, hard)
             if (half.after) {
                 maxX = min(maxX, half.right - soft - clear)
                 hardMax = min(hardMax, half.right - hard - clear)
@@ -434,7 +439,9 @@ class IslandView @JvmOverloads constructor(
 
     /**
      * What the start half keeps when the pill needs its room: the clock and whatever sits before
-     * the notification icons, then room for the icons' overflow dot.
+     * the notification icons, then one icon's room after them. That is the notification icons'
+     * overflow dot, or room for a chip only measured as laid out (screen recording, cast) to grow
+     * into before the pill backs off.
      */
     private fun startKeep(side: View): Float {
         val row = startRow ?: return natural(side)
@@ -446,15 +453,19 @@ class IslandView @JvmOverloads constructor(
         }
         val icons = notificationIcons
             ?: side.findViewById<ViewGroup>(R.id.notificationIcons)?.also { notificationIcons = it }
-        if (icons != null && icons.isShown && icons.childCount > 0) {
-            keep += icons.paddingLeft + icons.paddingRight + icons.getChildAt(0).width
+        keep += if (icons != null && icons.isShown && icons.childCount > 0) {
+            icons.paddingLeft + icons.paddingRight + icons.getChildAt(0).width
+        } else {
+            iconFrame
         }
         return keep
     }
 
-    /** What the end half keeps when the pill needs its room: all but its status icons, which fold into their dot. */
-    private fun endKeep(side: View): Float {
-        val all = natural(side)
+    /**
+     * What the end half keeps when the pill needs its room: all it holds ([all]) but its status
+     * icons, which fold into their dot.
+     */
+    private fun endKeep(side: View, all: Float): Float {
         val icons = statusIcons
         if (icons == null || !icons.isShown || !icons.isInside(side)) return all
         // StatusIconContainer's dot takes one icon's frame.
@@ -468,7 +479,7 @@ class IslandView @JvmOverloads constructor(
         return v === ancestor
     }
 
-    private fun margins(v: View): Int =
+    private fun margins(v: View): Int = if (v.visibility == GONE) 0 else
         (v.layoutParams as? ViewGroup.MarginLayoutParams)?.let { it.leftMargin + it.rightMargin } ?: 0
 
     /**
@@ -489,6 +500,8 @@ class IslandView @JvmOverloads constructor(
                 w
             }
             is StatusIconContainer -> pads + statusIconsWidth(v)
+            // It draws its readout itself rather than as text.
+            is NetworkTraffic -> pads + v.contentWidth
             is TextView -> max(textWidth(v), v.minimumWidth.toFloat())
             is LinearLayout -> {
                 if (v.orientation != LinearLayout.HORIZONTAL) return v.width.toFloat()
@@ -532,10 +545,17 @@ class IslandView @JvmOverloads constructor(
     private fun textWidth(v: TextView): Float {
         var text: CharSequence = v.text
         if (text.any { it in '0'..'9' }) {
-            val wide = widestDigit(v.paint).toString()
-            text = SpannableStringBuilder(text).also { b ->
-                for (i in b.indices) if (b[i] in '0'..'9') b.replace(i, i + 1, wide)
+            // A fresh copy with only the spans that size text: copying the TextView's own text
+            // would carry its watchers, and changing the copy would tell the TextView it changed.
+            val wide = widestDigit(v.paint)
+            val source = text
+            val copy = SpannableString(String(CharArray(source.length) { i ->
+                source[i].let { if (it in '0'..'9') wide else it }
+            }))
+            if (source is Spanned) {
+                TextUtils.copySpansFrom(source, 0, source.length, MetricAffectingSpan::class.java, copy, 0)
             }
+            text = copy
         }
         return ceil(Layout.getDesiredWidth(text, v.paint)) + v.compoundPaddingLeft + v.compoundPaddingRight
     }
