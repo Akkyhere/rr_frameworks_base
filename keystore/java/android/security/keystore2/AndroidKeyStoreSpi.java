@@ -125,9 +125,38 @@ public class AndroidKeyStoreSpi extends KeyStoreSpi {
     // Defined in RFC 8410.
     private static final String ED25519_OID = "1.3.101.112";
 
+    private static final String ATTEST_SIGNER_ALIAS_PREFIX = "__trickystore_attest_signer__:";
+
+    static boolean isInternalAttestSignerAlias(String alias) {
+        return alias != null && alias.startsWith(ATTEST_SIGNER_ALIAS_PREFIX);
+    }
+
+    static String attestSignerAlias(String alias) {
+        return ATTEST_SIGNER_ALIAS_PREFIX + alias;
+    }
+
+    static void deleteInternalAttestSignerQuietly(
+            KeyStore2 keyStore, @Domain int domain, long namespace, String alias) {
+        if (keyStore == null || alias == null || isInternalAttestSignerAlias(alias)) {
+            return;
+        }
+        KeyDescriptor signer = new KeyDescriptor();
+        signer.domain = domain;
+        signer.nspace = domain == Domain.APP ? KeyProperties.NAMESPACE_APPLICATION : namespace;
+        signer.alias = attestSignerAlias(alias);
+        signer.blob = null;
+        try {
+            keyStore.deleteKey(signer);
+        } catch (Exception ignored) {
+        }
+    }
+
     @Override
     public Key engineGetKey(String alias, char[] password) throws NoSuchAlgorithmException,
             UnrecoverableKeyException {
+        if (isInternalAttestSignerAlias(alias)) {
+            return null;
+        }
         try {
             return AndroidKeyStoreProvider.loadAndroidKeyStoreKeyFromKeystore(mKeyStore,
                                                                               alias,
@@ -170,6 +199,9 @@ public class AndroidKeyStoreSpi extends KeyStoreSpi {
     private KeyEntryResponse getKeyMetadata(String alias) {
         if (alias == null) {
             throw new NullPointerException("alias == null");
+        }
+        if (isInternalAttestSignerAlias(alias)) {
+            return null;
         }
 
         KeyDescriptor descriptor = makeKeyDescriptor(alias);
@@ -289,9 +321,10 @@ public class AndroidKeyStoreSpi extends KeyStoreSpi {
 
     private static Certificate[] hackCertificateChainIfNeeded(
             String alias, Certificate[] chain) {
-        if (chain == null || chain.length == 0
+        if (chain == null || chain.length <= 1
                 || "TrickyStoreTeeCheck".equals(alias)
-                || "trickystore_attestation_key".equals(alias)) {
+                || "trickystore_attestation_key".equals(alias)
+                || isInternalAttestSignerAlias(alias)) {
             return chain;
         }
         if (sInHack.get()) {
@@ -1186,6 +1219,9 @@ public class AndroidKeyStoreSpi extends KeyStoreSpi {
 
     @Override
     public void engineDeleteEntry(String alias) throws KeyStoreException {
+        if (isInternalAttestSignerAlias(alias)) {
+            return;
+        }
         KeyDescriptor descriptor = makeKeyDescriptor(alias);
         try {
             StrictMode.noteDiskWrite();
@@ -1195,6 +1231,7 @@ public class AndroidKeyStoreSpi extends KeyStoreSpi {
                 throw new KeyStoreException("Failed to delete entry: " + alias, e);
             }
         }
+        deleteInternalAttestSignerQuietly(mKeyStore, getTargetDomain(), mNamespace, alias);
     }
 
     private KeyDescriptor[] getAliasesBatch(String startPastAlias) {
@@ -1228,10 +1265,20 @@ public class AndroidKeyStoreSpi extends KeyStoreSpi {
     public int engineSize() {
         try {
             StrictMode.noteDiskRead();
-            return mKeyStore.getNumberOfEntries(
+            KeyDescriptor[] entries = mKeyStore.list(
                     getTargetDomain(),
                     mNamespace
             );
+            if (entries == null) {
+                return 0;
+            }
+            int count = 0;
+            for (KeyDescriptor entry : entries) {
+                if (!isInternalAttestSignerAlias(entry.alias)) {
+                    count++;
+                }
+            }
+            return count;
         } catch (android.security.KeyStoreException e) {
             Log.e(TAG, "Failed to get the number of keystore entries.", e);
             return 0;
@@ -1431,26 +1478,39 @@ public class AndroidKeyStoreSpi extends KeyStoreSpi {
         private void getAndValidateNextBatch() {
             mCurrentBatch = getAliasesBatch(mLastAlias);
             mCurrentEntry = 0;
+            advanceToVisibleEntry();
+        }
+
+        private void advanceToVisibleEntry() {
+            while (mCurrentBatch != null && mCurrentBatch.length > 0) {
+                while (mCurrentEntry < mCurrentBatch.length
+                        && isInternalAttestSignerAlias(mCurrentBatch[mCurrentEntry].alias)) {
+                    mLastAlias = mCurrentBatch[mCurrentEntry].alias;
+                    mCurrentEntry++;
+                }
+                if (mCurrentEntry < mCurrentBatch.length) {
+                    return;
+                }
+                mCurrentBatch = getAliasesBatch(mLastAlias);
+                mCurrentEntry = 0;
+            }
         }
 
         public boolean hasMoreElements() {
-            return (mCurrentBatch != null) && (mCurrentBatch.length > 0);
+            return (mCurrentBatch != null) && (mCurrentEntry < mCurrentBatch.length);
         }
 
         public String nextElement() {
-            if ((mCurrentBatch == null) || (mCurrentBatch.length == 0)) {
+            if (!hasMoreElements()) {
                 throw new NoSuchElementException("Error while fetching entries.");
             }
             final KeyDescriptor currentEntry = mCurrentBatch[mCurrentEntry];
             mLastAlias = currentEntry.alias;
 
             mCurrentEntry++;
-            // This was the last entry in the batch.
-            if (mCurrentEntry >= mCurrentBatch.length) {
-                getAndValidateNextBatch();
-            }
+            advanceToVisibleEntry();
 
-            return mLastAlias;
+            return currentEntry.alias;
         }
     }
 }

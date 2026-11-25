@@ -15,27 +15,33 @@ import com.android.internal.org.bouncycastle.asn1.ASN1Enumerated;
 import com.android.internal.org.bouncycastle.asn1.ASN1Integer;
 import com.android.internal.org.bouncycastle.asn1.ASN1ObjectIdentifier;
 import com.android.internal.org.bouncycastle.asn1.ASN1OctetString;
+import com.android.internal.org.bouncycastle.asn1.ASN1Sequence;
 import com.android.internal.org.bouncycastle.asn1.DEROctetString;
 import com.android.internal.org.bouncycastle.asn1.DERSequence;
 import com.android.internal.org.bouncycastle.asn1.DERSet;
 import com.android.internal.org.bouncycastle.asn1.DERTaggedObject;
 import com.android.internal.org.bouncycastle.asn1.DERNull;
 import com.android.internal.org.bouncycastle.asn1.x500.X500Name;
+import com.android.internal.org.bouncycastle.asn1.x509.AlgorithmIdentifier;
 import com.android.internal.org.bouncycastle.asn1.x509.Extension;
 import com.android.internal.org.bouncycastle.asn1.x509.KeyUsage;
 import com.android.internal.org.bouncycastle.asn1.x509.SubjectPublicKeyInfo;
 import com.android.internal.org.bouncycastle.cert.X509CertificateHolder;
 import com.android.internal.org.bouncycastle.cert.X509v3CertificateBuilder;
 import com.android.internal.org.bouncycastle.operator.ContentSigner;
+import com.android.internal.org.bouncycastle.operator.DefaultSignatureAlgorithmIdentifierFinder;
 import com.android.internal.org.bouncycastle.operator.jcajce.JcaContentSignerBuilder;
 
 import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.OutputStream;
 import java.math.BigInteger;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.security.KeyPair;
 import java.security.KeyPairGenerator;
 import java.security.MessageDigest;
+import java.security.PrivateKey;
 import java.security.SecureRandom;
 import java.security.cert.Certificate;
 import java.security.cert.CertificateFactory;
@@ -165,6 +171,152 @@ public final class CertificateGenerator {
         } catch (Exception e) {
             Log.e(TAG, "Failed to generate certificate chain", e);
             return null;
+        }
+    }
+
+    public static X509Certificate generateAttestedLeaf(
+            KeyPair keyPair,
+            X509Certificate attestIssuerCert,
+            PrivateKey attestSignerKey,
+            KeyGenParameters params,
+            int securityLevel,
+            int uid) {
+        if (params.attestationChallenge != null
+                && params.attestationChallenge.length > MAX_ATTESTATION_CHALLENGE_SIZE) {
+            Log.e(TAG, "Attestation challenge too large: " + params.attestationChallenge.length
+                    + " bytes (max " + MAX_ATTESTATION_CHALLENGE_SIZE + ")");
+            return null;
+        }
+        if (keyPair == null || keyPair.getPublic() == null
+                || attestIssuerCert == null || attestSignerKey == null
+                || (params.algorithm != 3 && params.algorithm != 1)) {
+            Log.e(TAG, "Invalid key pair, attest key, or unsupported requested algorithm");
+            return null;
+        }
+        String algorithm = params.algorithm == 3 ? "EC" : "RSA";
+        if (!algorithm.equalsIgnoreCase(keyPair.getPublic().getAlgorithm())) {
+            Log.e(TAG, "Requested algorithm differs from generated key material");
+            return null;
+        }
+
+        try {
+            X500Name issuer = X500Name.getInstance(
+                    attestIssuerCert.getSubjectX500Principal().getEncoded());
+            BigInteger serial = params.certificateSerial != null
+                    ? params.certificateSerial : generateRandomSerial();
+            Date notBefore = params.certificateNotBefore != null
+                    ? params.certificateNotBefore : new Date();
+            Date notAfter = params.certificateNotAfter != null
+                    ? params.certificateNotAfter : attestIssuerCert.getNotAfter();
+            X500Name subject = params.certificateSubject != null
+                    ? X500Name.getInstance(params.certificateSubject.getEncoded())
+                    : new X500Name("CN=Android Keystore Key");
+            SubjectPublicKeyInfo publicKeyInfo = SubjectPublicKeyInfo.getInstance(
+                    keyPair.getPublic().getEncoded());
+
+            X509v3CertificateBuilder builder = new X509v3CertificateBuilder(
+                    issuer, serial, notBefore, notAfter, subject, publicKeyInfo);
+
+            int keyUsage = keyUsageFromPurposes(params.purpose);
+            if (keyUsage != 0) {
+                builder.addExtension(Extension.keyUsage, true, new KeyUsage(keyUsage));
+            }
+            Extension attestExtension = buildAttestExtension(params, securityLevel, uid);
+            if (attestExtension == null) {
+                return null;
+            }
+            builder.addExtension(attestExtension);
+
+            boolean ecIssuer = "EC".equalsIgnoreCase(
+                    attestIssuerCert.getPublicKey().getAlgorithm());
+            String sigAlg = ecIssuer ? "SHA256withECDSA" : "SHA256withRSA";
+            ContentSigner signer = new JcaSignatureContentSigner(sigAlg, attestSignerKey);
+
+            X509CertificateHolder holder = builder.build(signer);
+            CertificateFactory certFactory = CertificateFactory.getInstance("X.509");
+            X509Certificate result = (X509Certificate) certFactory.generateCertificate(
+                    new ByteArrayInputStream(holder.getEncoded()));
+            result.verify(attestIssuerCert.getPublicKey());
+            return result;
+        } catch (Exception e) {
+            Log.e(TAG, "Failed to generate attest-key leaf certificate", e);
+            return null;
+        }
+    }
+
+    private static final BigInteger ORDER_P256 = new BigInteger(
+            "FFFFFFFF00000000FFFFFFFFFFFFFFFFBCE6FAADA7179E84F3B9CAC2FC632551", 16);
+    private static final BigInteger ORDER_P384 = new BigInteger(
+            "FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFC7634D81F4372DDF581A0DB248B0A77AECEC196ACCC52973",
+            16);
+    private static final BigInteger ORDER_P521 = new BigInteger(
+            "01FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFA51868783BF2F966B7FCC0148F709A5D03BB5C9B8899C47AEBB6FB71E91386409",
+            16);
+
+    private static BigInteger curveOrder(BigInteger r, BigInteger s) {
+        int bits = Math.max(r.bitLength(), s.bitLength());
+        if (bits > 384) return ORDER_P521;
+        if (bits > 256) return ORDER_P384;
+        return ORDER_P256;
+    }
+
+    private static byte[] canonicalizeEcdsaSignatureDer(String sigAlgorithm, byte[] signatureBytes) {
+        if (sigAlgorithm == null
+                || !sigAlgorithm.toUpperCase(java.util.Locale.ROOT).contains("ECDSA")) {
+            return signatureBytes;
+        }
+        try {
+            ASN1Sequence seq = ASN1Sequence.getInstance(signatureBytes);
+            if (seq.size() != 2) return signatureBytes;
+            BigInteger r = ASN1Integer.getInstance(seq.getObjectAt(0)).getPositiveValue();
+            BigInteger s = ASN1Integer.getInstance(seq.getObjectAt(1)).getPositiveValue();
+            BigInteger order = curveOrder(r, s);
+            if (s.compareTo(order.shiftRight(1)) <= 0) {
+                return signatureBytes;
+            }
+            s = order.subtract(s);
+            ASN1EncodableVector v = new ASN1EncodableVector();
+            v.add(new ASN1Integer(r));
+            v.add(new ASN1Integer(s));
+            return new DERSequence(v).getEncoded();
+        } catch (Exception e) {
+            return signatureBytes;
+        }
+    }
+
+    private static final class JcaSignatureContentSigner implements ContentSigner {
+        private final AlgorithmIdentifier mAlgId;
+        private final PrivateKey mPrivateKey;
+        private final String mSigAlgorithm;
+        private final ByteArrayOutputStream mStream = new ByteArrayOutputStream();
+
+        JcaSignatureContentSigner(String sigAlgorithm, PrivateKey privateKey) {
+            mSigAlgorithm = sigAlgorithm;
+            mPrivateKey = privateKey;
+            mAlgId = new DefaultSignatureAlgorithmIdentifierFinder().find(sigAlgorithm);
+        }
+
+        @Override
+        public AlgorithmIdentifier getAlgorithmIdentifier() {
+            return mAlgId;
+        }
+
+        @Override
+        public OutputStream getOutputStream() {
+            return mStream;
+        }
+
+        @Override
+        public byte[] getSignature() {
+            try {
+                java.security.Signature signature =
+                        java.security.Signature.getInstance(mSigAlgorithm);
+                signature.initSign(mPrivateKey);
+                signature.update(mStream.toByteArray());
+                return canonicalizeEcdsaSignatureDer(mSigAlgorithm, signature.sign());
+            } catch (Exception e) {
+                throw new RuntimeException("Failed to sign with attest key", e);
+            }
         }
     }
 

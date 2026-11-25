@@ -831,19 +831,21 @@ public abstract class AndroidKeyStoreKeyPairGeneratorSpi extends KeyPairGenerato
             // Only attested, standard RSA/EC keys are eligible. Ordinary keys,
             // StrongBox keys, Curve25519 keys (XDH/Ed25519 normalize to EC but a
             // plain EC software keypair generator cannot express them),
-            // attest-key-rooted chains, internal hardware probes and oversized
-            // challenges must follow Keystore, so the app gets the same answer as
-            // without TrickyStore.
+            // hardware-backed attest-key chains, internal hardware probes and
+            // oversized challenges must follow Keystore, so the app gets the
+            // same answer as without TrickyStore.
             final boolean eligible = mSpec.getAttestationChallenge() != null
                     && mSpec.getAttestationChallenge().length
                         <= MAX_ATTESTATION_CHALLENGE_SIZE_BYTES
                     && !mSpec.isStrongBoxBacked()
                     && (mKeymasterAlgorithm == KeymasterDefs.KM_ALGORITHM_EC
                         || mKeymasterAlgorithm == KeymasterDefs.KM_ALGORITHM_RSA)
-                    && mAttestKeyDescriptor == null
+                    && (mAttestKeyDescriptor == null
+                        || hasSoftwareAttestSigner(mAttestKeyDescriptor))
                     && !isCurve25519(mEcCurveName)
                     && !"TrickyStoreTeeCheck".equals(mEntryAlias)
-                    && !"trickystore_attestation_key".equals(mEntryAlias);
+                    && !"trickystore_attestation_key".equals(mEntryAlias)
+                    && !AndroidKeyStoreSpi.isInternalAttestSignerAlias(mEntryAlias);
             if (eligible) {
                 try {
                     if (ActivityThread.getPackageManager() != null) {
@@ -873,6 +875,8 @@ public abstract class AndroidKeyStoreKeyPairGeneratorSpi extends KeyPairGenerato
                     metadata = iSecurityLevel.generateKey(descriptor,
                             mAttestKeyDescriptor,
                             constructKeyGenerationArguments(), flags, additionalEntropy);
+                    AndroidKeyStoreSpi.deleteInternalAttestSignerQuietly(
+                            mKeyStore, descriptor.domain, descriptor.nspace, descriptor.alias);
                 } catch (KeyStoreException e) {
                     // Leaf hack needs a TEE certificate. This device either has no
                     // attestation key, or KeyMint rejects the spoofed device ids
@@ -926,6 +930,8 @@ public abstract class AndroidKeyStoreKeyPairGeneratorSpi extends KeyPairGenerato
                                 + "generation failed unexpectedly.", e);
                     }
                 }
+                AndroidKeyStoreSpi.deleteInternalAttestSignerQuietly(
+                        mKeyStore, descriptor.domain, descriptor.nspace, mEntryAlias);
             }
         }
     }
@@ -1042,22 +1048,63 @@ public abstract class AndroidKeyStoreKeyPairGeneratorSpi extends KeyPairGenerato
         KeyPair kp = CertificateGenerator.generateKeyPair(params);
         if (kp == null) throw new ProviderException("Failed to generate software key");
 
-        List<Certificate> chain = CertificateGenerator.generateCertificateChain(
-                kp, params, securityLevel, requesterUid);
-        if (chain == null || chain.isEmpty()) {
-            throw new ProviderException("Failed to generate software certificate chain");
+        byte[] userCert;
+        byte[] chainBytes;
+        if (mAttestKeyDescriptor != null) {
+            KeyEntryResponse attestKeyEntry = mKeyStore.getKeyEntry(mAttestKeyDescriptor);
+            if (attestKeyEntry == null || attestKeyEntry.metadata == null
+                    || attestKeyEntry.metadata.certificate == null) {
+                throw new ProviderException("Attest key certificate unavailable");
+            }
+            java.security.cert.X509Certificate attestIssuerCert =
+                    AndroidKeyStoreSpi.toCertificate(attestKeyEntry.metadata.certificate);
+            if (attestIssuerCert == null) {
+                throw new ProviderException("Failed to parse attest key certificate");
+            }
+            KeyDescriptor signerDescriptor = makeAttestSignerDescriptor(
+                    mAttestKeyDescriptor.alias, mAttestKeyDescriptor.domain,
+                    mAttestKeyDescriptor.nspace);
+            AndroidKeyStoreKey loadedSigner =
+                    AndroidKeyStoreProvider.loadAndroidKeyStoreKeyFromKeystore(
+                            mKeyStore, signerDescriptor.alias, signerDescriptor.nspace,
+                            signerDescriptor.domain);
+            if (!(loadedSigner instanceof java.security.PrivateKey)) {
+                throw new ProviderException("Attest key signing material unavailable");
+            }
+            java.security.cert.X509Certificate leaf = CertificateGenerator.generateAttestedLeaf(
+                    kp, attestIssuerCert, (java.security.PrivateKey) loadedSigner,
+                    params, securityLevel, requesterUid);
+            if (leaf == null) {
+                throw new ProviderException("Failed to generate attest-key leaf certificate");
+            }
+            userCert = leaf.getEncoded();
+            chainBytes = null;
+        } else {
+            List<Certificate> chain = CertificateGenerator.generateCertificateChain(
+                    kp, params, securityLevel, requesterUid);
+            if (chain == null || chain.isEmpty()) {
+                throw new ProviderException("Failed to generate software certificate chain");
+            }
+            userCert = chain.get(0).getEncoded();
+            chainBytes = chain.size() > 1
+                    ? encodeCertificateChain(chain.subList(1, chain.size())) : null;
         }
-        byte[] userCert = chain.get(0).getEncoded();
-        byte[] chainBytes = chain.size() > 1
-                ? encodeCertificateChain(chain.subList(1, chain.size())) : null;
         byte[] keyBytes = kp.getPrivate().getEncoded();
         if (keyBytes == null) {
             throw new ProviderException("Generated private key cannot be imported");
         }
+        final boolean isAttestKey =
+                (mSpec.getPurposes() & KeyProperties.PURPOSE_ATTEST_KEY) != 0;
         KeyMetadata metadata;
         try {
             metadata = iSecurityLevel.importKey(descriptor, null,
                     constructKeyImportArguments(), flags, keyBytes);
+            if (isAttestKey) {
+                importAttestSignerKey(descriptor, iSecurityLevel, keyBytes, userCert);
+            } else {
+                AndroidKeyStoreSpi.deleteInternalAttestSignerQuietly(
+                        mKeyStore, descriptor.domain, descriptor.nspace, descriptor.alias);
+            }
         } finally {
             Arrays.fill(keyBytes, (byte) 0);
         }
@@ -1065,6 +1112,74 @@ public abstract class AndroidKeyStoreKeyPairGeneratorSpi extends KeyPairGenerato
                 ? metadata.key : descriptor;
         mKeyStore.updateSubcomponents(importedKeyDescriptor, userCert, chainBytes);
         return requireUpdatedMetadata(importedKeyDescriptor);
+    }
+
+    private static KeyDescriptor makeAttestSignerDescriptor(
+            String alias, @Domain int domain, long namespace) {
+        KeyDescriptor signer = new KeyDescriptor();
+        signer.domain = domain;
+        signer.nspace = domain == Domain.APP ? KeyProperties.NAMESPACE_APPLICATION : namespace;
+        signer.alias = AndroidKeyStoreSpi.attestSignerAlias(alias);
+        signer.blob = null;
+        return signer;
+    }
+
+    private boolean hasSoftwareAttestSigner(KeyDescriptor attestKeyDescriptor) {
+        if (attestKeyDescriptor == null || attestKeyDescriptor.alias == null) {
+            return false;
+        }
+        try {
+            KeyEntryResponse entry = mKeyStore.getKeyEntry(makeAttestSignerDescriptor(
+                    attestKeyDescriptor.alias, attestKeyDescriptor.domain,
+                    attestKeyDescriptor.nspace));
+            return entry != null && entry.iSecurityLevel != null;
+        } catch (KeyStoreException e) {
+            return false;
+        }
+    }
+
+    private void importAttestSignerKey(
+            KeyDescriptor attestKeyDescriptor,
+            KeyStoreSecurityLevel iSecurityLevel,
+            byte[] keyBytes,
+            byte[] userCert) throws Exception {
+        List<KeyParameter> signerArgs = new ArrayList<>();
+        signerArgs.add(KeyStore2ParameterUtils.makeEnum(
+                KeymasterDefs.KM_TAG_ALGORITHM, mKeymasterAlgorithm));
+        signerArgs.add(KeyStore2ParameterUtils.makeEnum(
+                KeymasterDefs.KM_TAG_PURPOSE, KeymasterDefs.KM_PURPOSE_SIGN));
+        signerArgs.add(KeyStore2ParameterUtils.makeEnum(
+                KeymasterDefs.KM_TAG_PURPOSE, KeymasterDefs.KM_PURPOSE_VERIFY));
+        signerArgs.add(KeyStore2ParameterUtils.makeEnum(
+                KeymasterDefs.KM_TAG_DIGEST, KeymasterDefs.KM_DIGEST_SHA_2_256));
+        signerArgs.add(KeyStore2ParameterUtils.makeEnum(
+                KeymasterDefs.KM_TAG_DIGEST, KeymasterDefs.KM_DIGEST_SHA_2_384));
+        signerArgs.add(KeyStore2ParameterUtils.makeEnum(
+                KeymasterDefs.KM_TAG_DIGEST, KeymasterDefs.KM_DIGEST_SHA_2_512));
+        signerArgs.add(KeyStore2ParameterUtils.makeBool(
+                KeymasterDefs.KM_TAG_NO_AUTH_REQUIRED));
+        if (mKeymasterAlgorithm == KeymasterDefs.KM_ALGORITHM_EC) {
+            signerArgs.add(KeyStore2ParameterUtils.makeEnum(
+                    Tag.EC_CURVE, keySizeAndNameToEcCurve(mKeySizeBits, mEcCurveName)));
+        } else if (mKeymasterAlgorithm == KeymasterDefs.KM_ALGORITHM_RSA) {
+            signerArgs.add(KeyStore2ParameterUtils.makeEnum(
+                    KeymasterDefs.KM_TAG_PADDING, KeymasterDefs.KM_PAD_RSA_PKCS1_1_5_SIGN));
+            if (mRSAPublicExponent != null) {
+                KeyParameter exponent = new KeyParameter();
+                exponent.tag = Tag.RSA_PUBLIC_EXPONENT;
+                exponent.value = KeyParameterValue.longInteger(mRSAPublicExponent);
+                signerArgs.add(exponent);
+            }
+        }
+        KeyDescriptor signerDescriptor = makeAttestSignerDescriptor(
+                attestKeyDescriptor.alias, attestKeyDescriptor.domain,
+                attestKeyDescriptor.nspace);
+        KeyMetadata signerMetadata = iSecurityLevel.importKey(
+                signerDescriptor, null, signerArgs, 0, keyBytes);
+        KeyDescriptor importedSignerDescriptor =
+                signerMetadata != null && signerMetadata.key != null
+                        ? signerMetadata.key : signerDescriptor;
+        mKeyStore.updateSubcomponents(importedSignerDescriptor, userCert, null);
     }
 
     private byte[] encodeCertificateChain(List<Certificate> chain)

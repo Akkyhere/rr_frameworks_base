@@ -75,7 +75,12 @@ public final class CertificateHacker {
     }
 
     public static Certificate[] hackCertificateChain(Certificate[] chain, String[] packages) {
-        if (chain == null || chain.length == 0) {
+        if (chain == null || chain.length <= 1) {
+            // An attest-key-signed entry stores only its leaf in Keystore
+            // (certificateChain is null), and the caller appends the attest
+            // key's own chain separately. Re-signing that leaf with the keybox
+            // and appending the keybox chain breaks the attest-key issuer link
+            // and duplicates the CA path.
             return chain;
         }
 
