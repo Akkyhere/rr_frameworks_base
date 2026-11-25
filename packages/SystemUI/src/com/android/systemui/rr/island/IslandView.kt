@@ -441,7 +441,7 @@ class IslandView @JvmOverloads constructor(
      * What the start half keeps when the pill needs its room: the clock and whatever sits before
      * the notification icons, then room for their overflow dot. Without notification icons, a chip
      * only measured as laid out (screen recording, cast) gets one icon's room to grow into before
-     * the pill backs off.
+     * the pill backs off, even while it shows nothing, so one that starts beside the pill appears.
      */
     private fun startKeep(side: View): Float {
         val row = startRow ?: return natural(side)
@@ -451,7 +451,7 @@ class IslandView @JvmOverloads constructor(
             val child = row.getChildAt(i)
             if (child.id == R.id.start_side_notif_and_chip_container) break
             keep += natural(child) + margins(child)
-            if (child.visibility != GONE && child.width > 0 && !child.measurable()) grows = true
+            if (child.visibility != GONE && !child.measurable()) grows = true
         }
         val icons = notificationIcons
             ?: side.findViewById<ViewGroup>(R.id.notificationIcons)?.also { notificationIcons = it }
