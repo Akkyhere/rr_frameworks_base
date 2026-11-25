@@ -53,14 +53,15 @@ class IslandView @JvmOverloads constructor(
     attrs: AttributeSet? = null,
 ) : View(context, attrs), IslandRepository.Listener, StatusBarStateController.StateListener {
 
-    private val scene = IslandScene(context) { postInvalidateOnAnimation() }
-    private val renderer = scene.renderer
-    private val faces = IslandFaces(context)
+    private var scene = IslandScene(context) { postInvalidateOnAnimation() }
+    private val renderer get() = scene.renderer
+    private var faces = IslandFaces(context)
     /** The repository's, once active: it reads them again on changes and user switches. */
     private var settings = IslandSettings(context)
     private val main = Handler(Looper.getMainLooper())
-    private val touchSlop = ViewConfiguration.get(context).scaledTouchSlop
-    private val density = resources.displayMetrics.density
+    private var touchSlop = ViewConfiguration.get(context).scaledTouchSlop
+    private var density = resources.displayMetrics.density
+    private var fontScale = resources.configuration.fontScale
 
     private var repository: IslandRepository? = null
     private var barController: StatusBarStateController? = null
@@ -196,8 +197,24 @@ class IslandView @JvmOverloads constructor(
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
         landscape = newConfig.orientation == Configuration.ORIENTATION_LANDSCAPE
+        val rescaled = resources.displayMetrics.density != density ||
+            resources.configuration.fontScale != fontScale
+        if (rescaled) rescale()
         applyStyle()
+        if (rescaled) updateGeometry()
         update()
+    }
+
+    private fun rescale() {
+        density = resources.displayMetrics.density
+        fontScale = resources.configuration.fontScale
+        touchSlop = ViewConfiguration.get(context).scaledTouchSlop
+        val launching = scene.launching
+        scene = IslandScene(context) { postInvalidateOnAnimation() }
+        scene.launching = launching
+        faces = IslandFaces(context)
+        primaryItem = null
+        secondaryItem = null
     }
 
     override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
