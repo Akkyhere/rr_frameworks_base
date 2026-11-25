@@ -336,7 +336,7 @@ class IslandRenderer(context: Context) {
     }
 
     /** Ghost: no pill, only the ring around the lens and a dot for who or what, scaled by [p]. */
-    fun drawGhost(c: Canvas, lensX: Float, lensY: Float, lensR: Float, f: IslandFace, ringValue: Float, p: Float, alpha: Float) {
+    fun drawGhost(c: Canvas, lensX: Float, lensY: Float, lensR: Float, f: IslandFace, ringValue: Float, p: Float, alpha: Float, toLeft: Boolean) {
         if (p <= 0f || alpha <= 0f) return
         val r = ringRadius(lensR) * p.coerceAtMost(1.1f)
         if (ringValue >= 0f) {
@@ -346,7 +346,7 @@ class IslandRenderer(context: Context) {
             c.drawCircle(lensX, lensY, r, ring)
         }
         val size = ghostDot * p.coerceAtMost(1.1f)
-        val cx = ghostDotX(lensX, lensR)
+        val cx = ghostDotX(lensX, lensR, toLeft)
         val img = f.image
         if (img != null) {
             drawImage(c, img, cx - size / 2f, lensY - size / 2f, size, size / 2f, alpha)
@@ -357,8 +357,10 @@ class IslandRenderer(context: Context) {
         }
     }
 
-    fun ghostDotX(lensX: Float, lensR: Float): Float =
-        maxOf(lensX + lensR + dp(14f), lensX + ringRadius(lensR) + ringStroke + dp(4f) + ghostDot / 2f)
+    fun ghostDotX(lensX: Float, lensR: Float, toLeft: Boolean): Float {
+        val x = maxOf(lensX + lensR + dp(14f), lensX + ringRadius(lensR) + ringStroke + dp(4f) + ghostDot / 2f)
+        return if (toLeft) 2f * lensX - x else x
+    }
 
     /** A stand-in camera for previews, where there is no hole to frame. */
     fun drawLens(c: Canvas, cx: Float, cy: Float, r: Float) {

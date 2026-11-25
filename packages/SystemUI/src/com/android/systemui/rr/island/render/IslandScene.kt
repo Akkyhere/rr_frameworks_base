@@ -184,8 +184,10 @@ class IslandScene(context: Context, private val invalidate: () -> Unit) {
         if (y < top || y > bottom) return HIT_NONE
         if (renderer.look == IslandRenderer.LOOK_GHOST) {
             val r = renderer.ringRadius(lensR) + slop
-            val right = renderer.ghostDotX(lensX, lensR) + renderer.ghostDot / 2f + slop
-            return if (x >= lensX - r && x <= right) HIT_PILL else HIT_NONE
+            val dot = renderer.ghostDotX(lensX, lensR, mode == MODE_RIGHT)
+            val left = if (mode == MODE_RIGHT) dot - renderer.ghostDot / 2f - slop else lensX - r
+            val right = if (mode == MODE_RIGHT) lensX + r else dot + renderer.ghostDot / 2f + slop
+            return if (x >= left && x <= right) HIT_PILL else HIT_NONE
         }
         if (bubblePhase == SHOWN && grow.value > 0.5f && x >= bubble.left - slop / 2f &&
             x <= bubble.right + slop) {
@@ -201,7 +203,12 @@ class IslandScene(context: Context, private val invalidate: () -> Unit) {
     fun bounds(f: IslandFace, out: RectF) {
         if (renderer.look == IslandRenderer.LOOK_GHOST) {
             val r = renderer.ringRadius(lensR) + renderer.ringStroke
-            out.set(lensX - r, centerY() - r, renderer.ghostDotX(lensX, lensR) + renderer.ghostDot / 2f, centerY() + r)
+            val dot = renderer.ghostDotX(lensX, lensR, mode == MODE_RIGHT)
+            if (mode == MODE_RIGHT) {
+                out.set(dot - renderer.ghostDot / 2f, centerY() - r, lensX + r, centerY() + r)
+            } else {
+                out.set(lensX - r, centerY() - r, dot + renderer.ghostDot / 2f, centerY() + r)
+            }
             return
         }
         fullRect(widthFor(f, fitsBubble(f)), out)
@@ -254,7 +261,7 @@ class IslandScene(context: Context, private val invalidate: () -> Unit) {
         if (!launching) {
             if (r.look == IslandRenderer.LOOK_GHOST) {
                 (face ?: old ?: last)?.let {
-                    r.drawGhost(c, lensX, cy, lensR, it, ringValue(now), p, 1f)
+                    r.drawGhost(c, lensX, cy, lensR, it, ringValue(now), p, 1f, mode == MODE_RIGHT)
                 }
             } else {
                 drawBubble(c, now)
