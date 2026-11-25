@@ -2,13 +2,11 @@ package android.security.trickystore;
 
 import android.util.Log;
 
-import com.android.internal.org.bouncycastle.asn1.ASN1EncodableVector;
 import com.android.internal.org.bouncycastle.asn1.ASN1InputStream;
 import com.android.internal.org.bouncycastle.asn1.ASN1Integer;
 import com.android.internal.org.bouncycastle.asn1.ASN1ObjectIdentifier;
 import com.android.internal.org.bouncycastle.asn1.ASN1Primitive;
 import com.android.internal.org.bouncycastle.asn1.ASN1Sequence;
-import com.android.internal.org.bouncycastle.asn1.DERSequence;
 import com.android.internal.org.bouncycastle.asn1.pkcs.PrivateKeyInfo;
 import com.android.internal.org.bouncycastle.asn1.pkcs.RSAPrivateKey;
 import com.android.internal.org.bouncycastle.asn1.sec.ECPrivateKey;
@@ -412,6 +410,17 @@ public class KeyBoxManager {
      * Replaces the signature BIT STRING and leaves the signed TBS bytes untouched.
      * Re-encoding the TBS would make the existing signature invalid.
      */
+    /** DER INTEGER, with a leading zero when the high bit is set. */
+    private static byte[] derInteger(BigInteger value) {
+        byte[] twos = value.toByteArray();
+        return derElement(0x02, twos);
+    }
+
+    /** DER ECDSA-Sig-Value of r and s. Built here so the bytes are strict DER. */
+    private static byte[] ecdsaSignatureDer(BigInteger r, BigInteger s) {
+        return derElement(0x30, concat(derInteger(r), derInteger(s)));
+    }
+
     private static byte[] replaceCertificateSignature(byte[] original, byte[] oldSignature,
             byte[] newSignature) {
         int sigAt = lastIndexOf(original, oldSignature);
@@ -548,11 +557,8 @@ public class KeyBoxManager {
             BigInteger order = curveOrder(r, s);
             if (s.compareTo(order.shiftRight(1)) <= 0) return certificate;
             s = order.subtract(s);
-            ASN1EncodableVector rs = new ASN1EncodableVector();
-            rs.add(new ASN1Integer(r));
-            rs.add(new ASN1Integer(s));
             byte[] encoded = replaceCertificateSignature(cert.getEncoded(),
-                    cert.getSignature(), new DERSequence(rs).getEncoded());
+                    cert.getSignature(), ecdsaSignatureDer(r, s));
             return CertificateFactory.getInstance("X.509").generateCertificate(
                     new ByteArrayInputStream(encoded));
         } catch (Exception e) {
