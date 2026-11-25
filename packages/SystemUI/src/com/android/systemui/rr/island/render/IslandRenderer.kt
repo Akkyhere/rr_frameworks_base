@@ -158,17 +158,20 @@ class IslandRenderer(context: Context) {
         else -> slot
     }
 
-    /** The leading slot plus the title after it, unclipped. */
-    fun leadWidth(f: IslandFace): Float {
+    /**
+     * The leading slot plus the title after it, unclipped. With [essential], only what the pill
+     * can't do without: a title longer than a short word may be cut short, so it doesn't count.
+     */
+    fun leadWidth(f: IslandFace, essential: Boolean = false): Float {
         val s = leadSlotWidth(f)
-        val title = f.title?.takeIf { it.isNotEmpty() } ?: return s
+        val title = f.title?.takeIf { it.isNotEmpty() && !(essential && it.length > SHORT) } ?: return s
         return s + (if (s > 0f) gap else 0f) + text.measureText(title, 0, title.length)
     }
 
-    /** The trailing slot, unclipped. */
-    fun trailWidth(f: IslandFace): Float = when (f.trail) {
+    /** The trailing slot, unclipped; with [essential], text longer than a short word doesn't count. */
+    fun trailWidth(f: IslandFace, essential: Boolean = false): Float = when (f.trail) {
         IslandFace.TRAIL_TEXT -> {
-            val t = f.text ?: ""
+            val t = f.text?.takeIf { !(essential && it.length > SHORT) } ?: ""
             text.measureText(t, 0, t.length) + if (f.trailDrawable != null) gap + crest else 0f
         }
         IslandFace.TRAIL_BARS -> barWidth * 4 + barGap * 3
@@ -258,7 +261,8 @@ class IslandRenderer(context: Context) {
     /**
      * The two slots of [f] in the pill: the leading one from [leadStart], its title clipped at
      * [leadLimit]; the trailing one ending at [trailEnd], its text clipped at [trailLimit].
-     * [age] is how long [f] has shown, for the lock that opens.
+     * [age] is how long [f] has shown, for the lock that opens. Without [lead] or [trail] that
+     * slot is left out.
      */
     fun drawContent(
         c: Canvas,
@@ -271,15 +275,20 @@ class IslandRenderer(context: Context) {
         alpha: Float,
         now: Long,
         age: Long,
+        lead: Boolean = true,
+        trail: Boolean = true,
     ) {
         if (alpha <= 0f) return
         val slotW = leadSlotWidth(f)
-        drawLead(c, f, leadStart + slotW / 2f, cy, slot, alpha, age)
-        val title = f.title
-        if (!title.isNullOrEmpty()) {
-            val x = leadStart + slotW + if (slotW > 0f) gap else 0f
-            drawText(c, title, x, leadLimit - x, cy, TITLE, alpha, end = false)
+        if (lead) {
+            drawLead(c, f, leadStart + slotW / 2f, cy, slot, alpha, age)
+            val title = f.title
+            if (!title.isNullOrEmpty()) {
+                val x = leadStart + slotW + if (slotW > 0f) gap else 0f
+                drawText(c, title, x, leadLimit - x, cy, TITLE, alpha, end = false)
+            }
         }
+        if (!trail) return
         when (f.trail) {
             IslandFace.TRAIL_TEXT -> {
                 var end = trailEnd
@@ -675,6 +684,8 @@ class IslandRenderer(context: Context) {
         private const val GREY_RIM = 0x40959595
         private const val MOON = 0xFF4A4A4A.toInt()
         private const val SHADERS = 16
+        /** A title or text this long or shorter, like a time, a score or a first name, shows whole. */
+        private const val SHORT = 8
 
         /** The lock opens from 300 ms, the check draws from 550 ms. */
         const val LOCK_AT = 300L

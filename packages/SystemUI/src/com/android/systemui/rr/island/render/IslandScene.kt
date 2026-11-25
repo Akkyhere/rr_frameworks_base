@@ -32,6 +32,8 @@ class IslandScene(context: Context, private val invalidate: () -> Unit) {
     private var mode = MODE_CENTER
     private var minX = 0f
     private var maxX = 0f
+    private var hardMinX = 0f
+    private var hardMaxX = 0f
     private var height = 0f
     var hasGeometry = false
         private set
@@ -100,6 +102,8 @@ class IslandScene(context: Context, private val invalidate: () -> Unit) {
 
     private var naturalFace: IslandFace? = null
     private var naturalWidth = 0f
+    private var essentialFace: IslandFace? = null
+    private var essentialWidth = 0f
 
     /** The pill and the bubble as last drawn, before any drag. */
     val pill = RectF()
@@ -122,12 +126,25 @@ class IslandScene(context: Context, private val invalidate: () -> Unit) {
 
     /**
      * Where the lens is and how much room the island has: the hole's centre and radius (0 for no
-     * hole), [mode] for where it sits, and the span between the clock and the system icons.
+     * hole), [mode] for where it sits, and the span between the clock and the system icons as
+     * they are ([minX] to [maxX]). [hardMinX] to [hardMaxX] is the span once the icons nearest
+     * the pill fold into the bar's overflow dots, for what a face can't do without.
      */
-    fun setGeometry(lensX: Float, lensY: Float, lensR: Float, lensDx: Float, mode: Int, minX: Float, maxX: Float, height: Float) {
+    fun setGeometry(
+        lensX: Float,
+        lensY: Float,
+        lensR: Float,
+        lensDx: Float,
+        mode: Int,
+        minX: Float,
+        maxX: Float,
+        height: Float,
+        hardMinX: Float = minX,
+        hardMaxX: Float = maxX,
+    ) {
         if (hasGeometry && this.lensX == lensX && this.lensY == lensY && this.lensR == lensR &&
             this.lensDx == lensDx && this.mode == mode && this.minX == minX && this.maxX == maxX &&
-            this.height == height) {
+            this.hardMinX == hardMinX && this.hardMaxX == hardMaxX && this.height == height) {
             return
         }
         this.lensX = lensX
@@ -137,9 +154,12 @@ class IslandScene(context: Context, private val invalidate: () -> Unit) {
         this.mode = mode
         this.minX = minX
         this.maxX = maxX
+        this.hardMinX = hardMinX
+        this.hardMaxX = hardMaxX
         this.height = height
         hasGeometry = true
         naturalFace = null
+        essentialFace = null
         invalidate()
     }
 
@@ -239,11 +259,14 @@ class IslandScene(context: Context, private val invalidate: () -> Unit) {
     }
 
     /**
-     * Whether a face would be readable: in the pill, or with [bubble] in a bubble beside it.
-     * Ghost shows neither, and a crowded bar can squeeze the pill down to the lens.
+     * Whether a face would be readable: in the pill with the room the bar has now, or with
+     * [bubble] in a bubble beside the pill as it is. Ghost shows neither.
      */
-    fun hasRoom(bubble: Boolean): Boolean = hasGeometry &&
-        renderer.look != IslandRenderer.LOOK_GHOST && cap(bubble, more = bubble) >= minWidth
+    fun hasRoom(bubble: Boolean): Boolean {
+        if (!hasGeometry || renderer.look == IslandRenderer.LOOK_GHOST) return false
+        if (!bubble) return cap(false) >= minWidth
+        return cap(true, more = true, hard = true) >= (target?.let { essential(it) } ?: minWidth)
+    }
 
     /**
      * Draws a frame at [now]. Returns 0 when the next frame should follow at once, a delay in
@@ -357,11 +380,23 @@ class IslandScene(context: Context, private val invalidate: () -> Unit) {
                 trailLimit = lensX + half + dp(4f)
             }
         }
+        // A pill squeezed narrower than its slots leaves out what doesn't fit, rather than drawing
+        // it over the lens or cutting it in half.
+        val trailW = r.trailWidth(f, essential = true)
+        val lead: Boolean
+        val trail: Boolean
+        if (mode == MODE_CENTER) {
+            lead = leadStart + slotW <= lensX - half
+            trail = trailEnd - trailW >= lensX + half
+        } else {
+            lead = leadStart + slotW <= trailEnd
+            trail = trailEnd - trailW >= if (lead) leadStart + slotW else leadStart
+        }
         c.save()
         c.clipRect(pill)
-        r.drawContent(c, f, cy, leadStart, leadLimit, trailEnd, trailLimit, alpha, now, now - faceAt)
+        r.drawContent(c, f, cy, leadStart, leadLimit, trailEnd, trailLimit, alpha, now, now - faceAt, lead, trail)
         c.restore()
-        if (!oldRing) r.callButtons(f, trailEnd, cy, decline, answer)
+        if (!oldRing && trail) r.callButtons(f, trailEnd, cy, decline, answer)
         val ring = if (oldRing) f.ring else ringValue(now)
         if (ring >= 0f) r.drawRing(c, lensX, cy, r.ringRadius(lensR), f.color, ring, alpha, lensDx)
     }
@@ -619,35 +654,55 @@ class IslandScene(context: Context, private val invalidate: () -> Unit) {
         }
     }
 
-    /** The width [f] asks for: what it shows around the lens, 84 to 200 dp (168 in a corner). */
+    /** The width [f] asks for: what it shows around the lens, and its own minimum. */
     private fun natural(f: IslandFace): Float {
         if (f === naturalFace) return naturalWidth
         val r = renderer
-        val lead = r.leadWidth(f)
-        val trail = r.trailWidth(f)
-        val w = if (mode == MODE_CENTER) {
+        naturalFace = f
+        naturalWidth = max(around(r.leadWidth(f), r.trailWidth(f)), f.minWidth + 2f * lensDx)
+        return naturalWidth
+    }
+
+    /**
+     * The narrowest [f] shows in without cutting anything off: its slots, and its title and
+     * trailing text when they are a short word, like a time or a score; 84 dp at least.
+     */
+    private fun essential(f: IslandFace): Float {
+        if (f === essentialFace) return essentialWidth
+        val r = renderer
+        essentialFace = f
+        essentialWidth = max(around(r.leadWidth(f, essential = true), r.trailWidth(f, essential = true)), minWidth)
+        return essentialWidth
+    }
+
+    /** The pill's width for a leading slot of [lead] and a trailing one of [trail] around the lens. */
+    private fun around(lead: Float, trail: Float): Float {
+        val r = renderer
+        return if (mode == MODE_CENTER) {
             2f * (r.lensHalf(lensR) + lensDx + r.lensGap + max(r.leadInset + lead, trail + r.trailInset))
         } else {
             r.cornerInset + lensR + r.lensHalf(lensR) + 2f * lensDx + r.cornerGap + lead +
                 (if (lead > 0f && trail > 0f) r.lensGap else 0f) + trail + r.trailInset
         }
-        naturalFace = f
-        naturalWidth = max(w, f.minWidth + 2f * lensDx)
-        return naturalWidth
     }
 
-    /** The widest the pill may be before it reaches the clock or the system icons. */
-    private fun cap(withBubble: Boolean, more: Boolean = targetMore): Float {
+    /**
+     * The widest the pill may be, 200 dp (168 in a corner) at most: before it reaches the clock
+     * or the system icons as they are, or with [hard] once the icons nearest it fold away.
+     */
+    private fun cap(withBubble: Boolean, more: Boolean = targetMore, hard: Boolean = false): Float {
         val r = renderer
         val extra = if (withBubble) {
             r.bubbleGap + r.bubbleSize + if (more) r.moonGap + r.moonWidth else 0f
         } else {
             0f
         }
+        val from = if (hard) hardMinX else minX
+        val to = if (hard) hardMaxX else maxX
         return when (mode) {
-            MODE_LEFT -> min(r.maxCornerWidth + 2f * lensDx, maxX - extra - (lensX - lensDx - lensR - r.cornerInset))
-            MODE_RIGHT -> min(r.maxCornerWidth + 2f * lensDx, lensX + lensDx + lensR + r.cornerInset - minX - extra)
-            else -> min(r.maxWidth + 2f * lensDx, 2f * min(lensX - minX, maxX - extra - lensX))
+            MODE_LEFT -> min(r.maxCornerWidth + 2f * lensDx, to - extra - (lensX - lensDx - lensR - r.cornerInset))
+            MODE_RIGHT -> min(r.maxCornerWidth + 2f * lensDx, lensX + lensDx + lensR + r.cornerInset - from - extra)
+            else -> min(r.maxWidth + 2f * lensDx, 2f * min(lensX - from, to - extra - lensX))
         }
     }
 
@@ -661,13 +716,15 @@ class IslandScene(context: Context, private val invalidate: () -> Unit) {
         } else {
             2f * (lensR + lensDx + r.cornerInset)
         }
-        return max(natural(f), minWidth).coerceAtMost(cap(withBubble)).coerceAtLeast(floor)
+        // Text grows into the room the bar has now; what the face can't do without also takes the
+        // room of the icons nearest it.
+        val room = max(cap(withBubble), min(essential(f), cap(withBubble, hard = true)))
+        return max(natural(f), minWidth).coerceAtMost(room).coerceAtLeast(floor)
     }
 
-    /** The bubble fits beside [f]'s pill without squeezing the pill under 84 dp. */
-    @Suppress("UNUSED_PARAMETER")
+    /** The bubble fits beside [f]'s pill without cutting anything off it, the icons nearest it folding away. */
     private fun fitsBubble(f: IslandFace): Boolean = targetBubble != null &&
-        renderer.look != IslandRenderer.LOOK_GHOST && cap(true) >= minWidth
+        renderer.look != IslandRenderer.LOOK_GHOST && cap(true, hard = true) >= essential(f)
 
     private fun targetWidth(f: IslandFace) = widthFor(f, fitsBubble(f))
 

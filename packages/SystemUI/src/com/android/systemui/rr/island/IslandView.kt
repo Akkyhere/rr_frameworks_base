@@ -13,6 +13,7 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import android.text.Layout
 import android.util.AttributeSet
 import android.view.Display
 import android.view.HapticFeedbackConstants
@@ -22,6 +23,7 @@ import android.view.ViewConfiguration
 import android.view.ViewGroup
 import android.view.WindowInsets
 import android.view.animation.AnimationUtils
+import android.widget.TextView
 import androidx.core.view.ViewCompat
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat.AccessibilityActionCompat
@@ -83,21 +85,16 @@ class IslandView @JvmOverloads constructor(
     private var bars = false
     private var startSide: View? = null
     private var endSide: View? = null
-    private var clock: View? = null
     private var ownerKey: String? = null
     private var mode = IslandScene.MODE_CENTER
 
-    // A corner island's own half: its side's container, where it spans and what it must still
-    // fit; and the container pushed along, by how much, on which side, from what padding.
-    private var near: View? = null
-    private var nearStart = 0f
-    private var nearEnd = 0f
-    private var nearKeep = 0f
-    private var pushedView: View? = null
-    private var pushed = 0
-    private var pushLeft = true
-    private var pushBase = 0
+    // The bar's two halves, start side first. The pill takes the room it needs from them on its
+    // side, and what no longer fits there folds into the bar's own overflow dots.
+    private val halves = arrayOf(Half(), Half())
     private var pushPending = false
+    private var startRow: ViewGroup? = null
+    private var notificationIcons: ViewGroup? = null
+    private var statusIcons: View? = null
 
     private var target = IslandScene.HIT_NONE
     /** The item under the finger when the press began; transients can reorder the pair mid-press. */
@@ -115,7 +112,11 @@ class IslandView @JvmOverloads constructor(
     private val box = RectF()
     private val span = RectF()
     private val hole = RectF()
-    private val second = Runnable { refresh(force = true) }
+    private val second = Runnable {
+        refresh(force = true)
+        // A clock that gains a digit widens the pill.
+        makeRoom()
+    }
     private val barFrame = Runnable { invalidate() }
     private val pushLater = Runnable {
         pushPending = false
@@ -161,7 +162,8 @@ class IslandView @JvmOverloads constructor(
         (parent as? View)?.let { bar ->
             startSide = bar.findViewById(R.id.status_bar_start_side_content)
             endSide = bar.findViewById(R.id.status_bar_end_side_content)
-            clock = bar.findViewById(R.id.clock)
+            startRow = bar.findViewById(R.id.status_bar_start_side_except_heads_up)
+            statusIcons = bar.findViewById(R.id.statusIcons)
         }
         startSide?.addOnLayoutChangeListener(sideListener)
         endSide?.addOnLayoutChangeListener(sideListener)
@@ -178,12 +180,17 @@ class IslandView @JvmOverloads constructor(
         barController?.removeCallback(this)
         startSide?.removeOnLayoutChangeListener(sideListener)
         endSide?.removeOnLayoutChangeListener(sideListener)
-        near = null
         removeCallbacks(pushLater)
-        unpush()
+        pushPending = false
+        for (half in halves) {
+            half.restore()
+            half.box = null
+        }
         startSide = null
         endSide = null
-        clock = null
+        startRow = null
+        notificationIcons = null
+        statusIcons = null
         setTicking(false)
         setBars(false)
         removeCallbacks(barFrame)
@@ -363,76 +370,114 @@ class IslandView @JvmOverloads constructor(
             lensDx = IslandLens.stretch(hole)
             mode = IslandLens.mode(lensX, width.toFloat())
         }
-        // The clock's side and the icons' side, by which half of the bar their containers are
-        // in. A corner pill grows over its own half and pushes that side along past it, keeping
-        // room there for the clock (or the system icons); it stops short of the far side.
+        // The clock's half and the icons' half, by where their containers are. The pill grows
+        // its text into the room they leave as they are (minX to maxX). What it can't do without
+        // takes more (hardMin to hardMax): the notification and status icons nearest it fold into
+        // their overflow dots, but the clock and the battery stay. A corner pill also pushes its
+        // own half along past it, and there the notification icons always fold.
         var minX = 0f
         var maxX = width.toFloat()
-        var own: View? = null
-        for (side in arrayOf(startSide, endSide)) {
+        var hardMin = 0f
+        var hardMax = width.toFloat()
+        val clear = renderer.clearance
+        for ((i, side) in arrayOf(startSide, endSide).withIndex()) {
+            val half = halves[i]
+            half.box = null
             if (side == null) continue
-            val container = side.parent as? View ?: side
-            container.getLocationInWindow(other)
+            val box = side.parent as? View ?: side
+            box.getLocationInWindow(other)
             val cl = (other[0] - loc[0]).toFloat()
-            val cr = cl + container.width
+            val cr = cl + box.width
             val onLeft = (cl + cr) / 2f < width / 2f
-            if ((mode == IslandScene.MODE_LEFT && onLeft) || (mode == IslandScene.MODE_RIGHT && !onLeft)) {
-                own = container
-                nearStart = cl
-                nearEnd = cr
-                // Read while it isn't pushed: pushing it squeezes what it holds.
-                if (pushedView !== container) nearKeep = keep(side)
-                continue
+            val own = mode != IslandScene.MODE_CENTER && (mode == IslandScene.MODE_LEFT) == onLeft
+            if (!own && (side.visibility != VISIBLE || side.width == 0 || side.alpha == 0f)) continue
+            half.box = box
+            // In the middle the pill sits between the halves; in a corner it comes before both.
+            half.after = if (mode == IslandScene.MODE_CENTER) !onLeft else mode == IslandScene.MODE_LEFT
+            half.left = cl + half.base(box, onLeft = true)
+            half.right = cr - half.base(box, onLeft = false)
+            val hard = if (side === startSide) startKeep(side) else endKeep(side)
+            val soft = if (own && side === startSide) hard else max(side.width.toFloat(), hard)
+            if (half.after) {
+                maxX = min(maxX, half.right - soft - clear)
+                hardMax = min(hardMax, half.right - hard - clear)
+            } else {
+                minX = max(minX, half.left + soft + clear)
+                hardMin = max(hardMin, half.left + hard + clear)
             }
-            if (side.visibility != VISIBLE || side.width == 0 || side.alpha == 0f) continue
-            side.getLocationInWindow(other)
-            val l = (other[0] - loc[0]).toFloat()
-            val r = l + side.width
-            if (onLeft) minX = max(minX, r + renderer.clearance)
-            else maxX = min(maxX, l - renderer.clearance)
-        }
-        near = own
-        if (own != null && mode == IslandScene.MODE_LEFT) {
-            maxX = min(maxX, nearEnd - nearKeep - renderer.clearance)
-        } else if (own != null) {
-            minX = max(minX, nearStart + nearKeep + renderer.clearance)
         }
         lensCy = if (lensR > 0f) lensY else NO_LENS_CY * resources.displayMetrics.density
-        scene.setGeometry(lensX, lensY, lensR, lensDx, mode, minX, maxX, height.toFloat())
+        scene.setGeometry(lensX, lensY, lensR, lensDx, mode, minX, maxX, height.toFloat(), hardMin, hardMax)
         updateOwner()
         publishRoom()
         makeRoom()
     }
 
-    /** What the side in a corner island's half must still fit: the clock, or all its icons. */
-    private fun keep(side: View): Float {
-        if (side !== startSide) return side.width.toFloat()
-        var v: View? = clock?.takeIf { it.isShown } ?: return 0f
-        while (v != null && v !== side) v = v.parent as? View
-        return if (v === side) clock!!.width.toFloat() else 0f
-    }
-
-    /** Pushes the corner island's own half along so the island doesn't cover what is there. */
-    private fun makeRoom() {
-        var pad = 0
-        if (near != null && visible) {
-            scene.span(primaryFace, span)
-            if (!span.isEmpty) {
-                pad = if (mode == IslandScene.MODE_LEFT) {
-                    ceil(span.right + renderer.clearance - nearStart).toInt()
-                } else {
-                    ceil(nearEnd - span.left + renderer.clearance).toInt()
-                }
-            }
+    /**
+     * What the start half keeps when the pill needs its room: the clock and whatever sits before
+     * the notification icons, then room for the icons' overflow dot.
+     */
+    private fun startKeep(side: View): Float {
+        val row = startRow ?: return side.width.toFloat()
+        var keep = (row.paddingLeft + row.paddingRight).toFloat()
+        for (i in 0 until row.childCount) {
+            val child = row.getChildAt(i)
+            if (child.id == R.id.start_side_notif_and_chip_container) break
+            if (child.visibility == GONE) continue
+            val lp = child.layoutParams as? ViewGroup.MarginLayoutParams
+            keep += natural(child) + (lp?.leftMargin ?: 0) + (lp?.rightMargin ?: 0)
         }
-        push(pad.coerceAtLeast(0))
+        val icons = notificationIcons
+            ?: side.findViewById<ViewGroup>(R.id.notificationIcons)?.also { notificationIcons = it }
+        if (icons != null && icons.isShown && icons.childCount > 0) keep += icons.getChildAt(0).width
+        return keep
     }
 
-    /** Pads [near] by [pad] on the island's side, undoing an older push; never mid-layout. */
-    private fun push(pad: Int) {
-        val v = near
-        val want = if (v == null) 0 else pad
-        if (v === pushedView && want == pushed) return
+    /** What the end half keeps when the pill needs its room: all but its status icons, which fold into their dot. */
+    private fun endKeep(side: View): Float {
+        val icons = statusIcons
+        if (icons == null || !icons.isShown || !icons.isInside(side)) return side.width.toFloat()
+        // StatusIconContainer's dot takes one icon's frame.
+        val dot = icons.paddingLeft + icons.paddingRight +
+            resources.getDimensionPixelSize(com.android.internal.R.dimen.status_bar_icon_size_sp)
+        return (side.width - icons.width + min(icons.width, dot)).toFloat()
+    }
+
+    private fun View.isInside(ancestor: View): Boolean {
+        var v: View? = this
+        while (v != null && v !== ancestor) v = v.parent as? View
+        return v === ancestor
+    }
+
+    /** [v]'s width with room to spare: the clock grows at 10:00 even while the pill is beside it. */
+    private fun natural(v: View): Float {
+        if (v !is TextView) return v.width.toFloat()
+        val w = ceil(Layout.getDesiredWidth(v.text, v.paint)) + v.compoundPaddingLeft + v.compoundPaddingRight
+        return max(v.width.toFloat(), w)
+    }
+
+    /** Pads each half on the pill's side by as far as the pill, its bubble and the clearance reach in. */
+    private fun makeRoom() {
+        var spans = false
+        if (visible && scene.hasGeometry) {
+            scene.span(primaryFace, span)
+            spans = !span.isEmpty
+        }
+        // Rounded down: rounding up would take a pixel from icons that just fit, and fold one.
+        for (half in halves) {
+            val pad = when {
+                !spans || half.box == null -> 0
+                half.after -> (span.right + renderer.clearance - half.left).toInt()
+                else -> (half.right - span.left + renderer.clearance).toInt()
+            }
+            half.want = pad.coerceAtLeast(0)
+        }
+        push()
+    }
+
+    /** Gives each half the padding it wants, undoing older ones; never mid-layout. */
+    private fun push() {
+        if (halves.all { it.settled }) return
         if (isInLayout) {
             if (!pushPending) {
                 pushPending = true
@@ -440,24 +485,54 @@ class IslandView @JvmOverloads constructor(
             }
             return
         }
-        if (pushedView !== v || want == 0) unpush()
-        if (v == null || want == 0) return
-        if (pushedView == null) {
-            pushedView = v
-            pushLeft = mode == IslandScene.MODE_LEFT
-            pushBase = if (pushLeft) v.paddingLeft else v.paddingRight
-        }
-        pushed = want
-        if (pushLeft) v.setPadding(pushBase + want, v.paddingTop, v.paddingRight, v.paddingBottom)
-        else v.setPadding(v.paddingLeft, v.paddingTop, pushBase + want, v.paddingBottom)
+        for (half in halves) half.apply()
     }
 
-    private fun unpush() {
-        val old = pushedView ?: return
-        if (pushLeft) old.setPadding(pushBase, old.paddingTop, old.paddingRight, old.paddingBottom)
-        else old.setPadding(old.paddingLeft, old.paddingTop, pushBase, old.paddingBottom)
-        pushedView = null
-        pushed = 0
+    /** One half of the bar: its container, its inside without the island's padding, and that padding. */
+    private class Half {
+        var box: View? = null
+        /** The pill comes before it, so it is padded on the left; else on the right. */
+        var after = false
+        var left = 0f
+        var right = 0f
+        var want = 0
+        private var padded: View? = null
+        private var padLeft = false
+        private var base = 0
+        private var pad = 0
+
+        val settled: Boolean
+            get() = if (want == 0 || box == null) padded == null else padded === box && padLeft == after && pad == want
+
+        /** [v]'s padding on its left, or right, before the island added to it. */
+        fun base(v: View, onLeft: Boolean): Int = when {
+            padded === v && padLeft == onLeft -> base
+            onLeft -> v.paddingLeft
+            else -> v.paddingRight
+        }
+
+        fun apply() {
+            val v = box
+            if (padded != null && (padded !== v || padLeft != after || want == 0)) restore()
+            if (v == null || want == 0) return
+            if (padded == null) {
+                padded = v
+                padLeft = after
+                base = if (after) v.paddingLeft else v.paddingRight
+            }
+            if (pad == want) return
+            pad = want
+            if (padLeft) v.setPadding(base + want, v.paddingTop, v.paddingRight, v.paddingBottom)
+            else v.setPadding(v.paddingLeft, v.paddingTop, base + want, v.paddingBottom)
+        }
+
+        fun restore() {
+            val v = padded ?: return
+            if (padLeft) v.setPadding(base, v.paddingTop, v.paddingRight, v.paddingBottom)
+            else v.setPadding(v.paddingLeft, v.paddingTop, base, v.paddingBottom)
+            padded = null
+            pad = 0
+        }
     }
 
     /** Tells the repository whether a message would be readable, before it holds a heads-up back. */
