@@ -439,27 +439,35 @@ class IslandView @JvmOverloads constructor(
 
     /**
      * What the start half keeps when the pill needs its room: the clock and whatever sits before
-     * the notification icons, then one icon's room after them. That is the notification icons'
-     * overflow dot, or room for a chip only measured as laid out (screen recording, cast) to grow
-     * into before the pill backs off.
+     * the notification icons, then room for their overflow dot. Without notification icons, a chip
+     * only measured as laid out (screen recording, cast) gets one icon's room to grow into before
+     * the pill backs off.
      */
     private fun startKeep(side: View): Float {
         val row = startRow ?: return natural(side)
         var keep = (row.paddingLeft + row.paddingRight).toFloat()
+        var grows = false
         for (i in 0 until row.childCount) {
             val child = row.getChildAt(i)
             if (child.id == R.id.start_side_notif_and_chip_container) break
             keep += natural(child) + margins(child)
+            if (child.visibility != GONE && child.width > 0 && !child.measurable()) grows = true
         }
         val icons = notificationIcons
             ?: side.findViewById<ViewGroup>(R.id.notificationIcons)?.also { notificationIcons = it }
-        keep += if (icons != null && icons.isShown && icons.childCount > 0) {
-            icons.paddingLeft + icons.paddingRight + icons.getChildAt(0).width
-        } else {
-            iconFrame
+        keep += when {
+            icons != null && icons.isShown && icons.childCount > 0 ->
+                icons.paddingLeft + icons.paddingRight + icons.getChildAt(0).width
+            grows -> iconFrame
+            else -> 0
         }
         return keep
     }
+
+    /** Whether [natural] works [this]'s width out rather than taking it as laid out. */
+    private fun View.measurable(): Boolean = (layoutParams?.width ?: 0) > 0 ||
+        this is NotificationIconContainer || this is StatusIconContainer || this is TextView ||
+        this is LinearLayout || this is FrameLayout || this is RelativeLayout
 
     /**
      * What the end half keeps when the pill needs its room: all it holds ([all]) but its status
@@ -544,13 +552,25 @@ class IslandView @JvmOverloads constructor(
 
     private fun textWidth(v: TextView): Float {
         var text: CharSequence = v.text
-        if (text.any { it in '0'..'9' }) {
-            // A fresh copy with only the spans that size text: copying the TextView's own text
-            // would carry its watchers, and changing the copy would tell the TextView it changed.
-            val wide = widestDigit(v.paint)
+        if (text.any { Character.isDigit(it) }) {
+            // Each digit becomes the widest of its own script's ten. A fresh copy with only the
+            // spans that size text: copying the TextView's own text would carry its watchers, and
+            // changing the copy would tell the TextView it changed.
             val source = text
+            var zero = '\u0000'
+            var wide = '0'
             val copy = SpannableString(String(CharArray(source.length) { i ->
-                source[i].let { if (it in '0'..'9') wide else it }
+                val c = source[i]
+                if (!Character.isDigit(c)) {
+                    c
+                } else {
+                    val z = c - Character.digit(c, 10)
+                    if (z != zero) {
+                        zero = z
+                        wide = widestDigit(v.paint, z)
+                    }
+                    wide
+                }
             }))
             if (source is Spanned) {
                 TextUtils.copySpansFrom(source, 0, source.length, MetricAffectingSpan::class.java, copy, 0)
@@ -560,15 +580,16 @@ class IslandView @JvmOverloads constructor(
         return ceil(Layout.getDesiredWidth(text, v.paint)) + v.compoundPaddingLeft + v.compoundPaddingRight
     }
 
-    private fun widestDigit(p: Paint): Char {
-        var widest = '0'
+    /** The widest of the ten digits from [zero] in [p]. */
+    private fun widestDigit(p: Paint, zero: Char): Char {
+        var widest = zero
         var most = 0f
-        for (d in '0'..'9') {
-            digit[0] = d
+        for (d in 0..9) {
+            digit[0] = zero + d
             val w = p.measureText(digit, 0, 1)
             if (w > most) {
                 most = w
-                widest = d
+                widest = digit[0]
             }
         }
         return widest
