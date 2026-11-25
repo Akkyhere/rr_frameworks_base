@@ -364,7 +364,7 @@
     <!-- RR Island: what TalkBack offers on the pill and the bubble -->
     <string name="rr_island_details">Show details</string>
     <string name="rr_island_open">Open app</string>
-    <string name="rr_island_hide">Hide until it changes</string>
+    <string name="rr_island_hide">Hide for 30 seconds</string>
     <string name="rr_island_swap">Swap with the island</string>
     <!-- RR Island's cards: how many messages are new, the reply box's hint when the app gives none -->
     <string name="rr_island_new"><xliff:g id="count" example="2">%1$d</xliff:g> new</string>

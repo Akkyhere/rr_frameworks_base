@@ -135,6 +135,8 @@ constructor(
 
     private class Fake(val build: (now: Long, wake: (Long) -> Unit) -> IslandItem?)
 
+    private class Tuck(val sig: Any, val until: Long)
+
     private val handler = Handler(Looper.getMainLooper())
 
     val settings = IslandSettings(context)
@@ -205,7 +207,7 @@ constructor(
     private val recomputeNow = Runnable { recompute() }
     private var feed: List<NowBarItem> = emptyList()
     private var previous = HashMap<String, IslandItem>()
-    private val tucked = HashMap<String, Any>()
+    private val tucked = HashMap<String, Tuck>()
     private var swapped: Pair<String, String>? = null
     private val drafts = HashMap<String, CharSequence>()
     private val fakes = LinkedHashMap<String, Fake>()
@@ -505,10 +507,10 @@ constructor(
 
     // Gestures and cards
 
-    /** Hides [key] until what it shows changes, or it ends. */
+    /** Hides [key] for [TUCK_MS], or until what it shows changes or it ends. */
     fun tuck(key: String) {
         val item = state.items.firstOrNull { it.key == key } ?: return
-        tucked[key] = tuckSig(item)
+        tucked[key] = Tuck(tuckSig(item), SystemClock.elapsedRealtime() + TUCK_MS)
         recompute()
     }
 
@@ -803,6 +805,8 @@ constructor(
         val items = all.map { item -> previous[item.key]?.takeIf { same(it, item) } ?: item }
         previous = items.associateByTo(HashMap()) { it.key }
         tucked.keys.retainAll(previous.keys)
+        tucked.values.removeAll { it.until <= now }
+        tucked.values.forEach { wake(it.until) }
         arts.keys.retainAll(previous.keys)
         timerLengths.keys.retainAll(previous.keys)
         val ranked = swapIn(items.filter { shows(it) }.sortedWith(ORDER))
@@ -850,8 +854,8 @@ constructor(
             item.packageName == topPackage) {
             return false
         }
-        val sig = tucked[item.key] ?: return true
-        if (sig == tuckSig(item)) return false
+        val tuck = tucked[item.key] ?: return true
+        if (tuck.sig == tuckSig(item)) return false
         tucked.remove(item.key)
         return true
     }
@@ -862,7 +866,7 @@ constructor(
         IslandKind.TIMER -> item.chronometerBase
         IslandKind.SCORE -> listOf(item.score?.score1?.toString(), item.score?.score2?.toString())
         IslandKind.MESSAGE, IslandKind.UNLOCK, IslandKind.SLIDER, IslandKind.CHARGING -> item.at
-        // A call that is answered comes back; the rest stay tucked until they end.
+        // A call that is answered comes back.
         else -> item.kind
     }
 
@@ -1428,6 +1432,7 @@ constructor(
         const val CHARGING_MS = 3000L
         const val UNLOCK_MS = 1200L
         const val SLIDER_MS = 2000L
+        private const val TUCK_MS = 30_000L
         /** Flash alerts blink for 700 ms at most; a torch on longer is the user's. */
         private const val TORCH_SETTLE_MS = 800L
         /** A biometric unlock that waits longer than this on the lock screen isn't shown. */
