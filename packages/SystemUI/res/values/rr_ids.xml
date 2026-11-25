@@ -8,4 +8,6 @@
     <item type="id" name="now_bar" />
     <!-- RR Island's TalkBack action that tucks the pill away -->
     <item type="id" name="rr_island_hide" />
+    <!-- RR Island in the status bar -->
+    <item type="id" name="rr_island" />
 </resources>

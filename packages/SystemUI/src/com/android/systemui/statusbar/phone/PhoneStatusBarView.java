@@ -394,6 +394,22 @@ public class PhoneStatusBarView extends FrameLayout {
                 winRotation == Surface.ROTATION_0 ? -insets.left : 0;
         centeredAreaParams.rightMargin =
                 winRotation == Surface.ROTATION_0 ? -insets.right : 0;
+
+        // RR Island sits on the camera hole, which can be inside these insets (a corner hole):
+        // like the centered area it spans the whole bar, and it draws over the padding.
+        View island = findViewById(R.id.rr_island);
+        if (island != null) {
+            setClipToPadding(false);
+            LayoutParams islandParams = (LayoutParams) island.getLayoutParams();
+            int top = winRotation == Surface.ROTATION_0 ? -insets.top : 0;
+            if (islandParams.leftMargin != centeredAreaParams.leftMargin
+                    || islandParams.topMargin != top
+                    || islandParams.rightMargin != centeredAreaParams.rightMargin) {
+                islandParams.setMargins(centeredAreaParams.leftMargin, top,
+                        centeredAreaParams.rightMargin, islandParams.bottomMargin);
+                island.setLayoutParams(islandParams);
+            }
+        }
     }
 
     interface HasCornerCutoutFetcher {
