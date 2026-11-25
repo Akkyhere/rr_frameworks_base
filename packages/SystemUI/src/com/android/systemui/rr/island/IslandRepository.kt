@@ -507,10 +507,15 @@ constructor(
 
     // Gestures and cards
 
-    /** Hides [key] for [TUCK_MS], or until what it shows changes or it ends. */
+    /**
+     * Hides [key] for [TUCK_MS], or until what it shows changes or it ends. A ringing call stays
+     * hidden until it's answered: its own heads-up is back by then, and both would offer answer.
+     */
     fun tuck(key: String) {
         val item = state.items.firstOrNull { it.key == key } ?: return
-        tucked[key] = Tuck(tuckSig(item), SystemClock.elapsedRealtime() + TUCK_MS)
+        val until = if (item.kind == IslandKind.INCOMING_CALL) Long.MAX_VALUE
+            else SystemClock.elapsedRealtime() + TUCK_MS
+        tucked[key] = Tuck(tuckSig(item), until)
         recompute()
     }
 
