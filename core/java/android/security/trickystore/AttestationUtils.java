@@ -681,11 +681,11 @@ public final class AttestationUtils {
 
     public static int getAttestVersion() {
         final int sdkVersion = getSdkAttestVersion();
-        int best = -1;
         final int firstApiLevel = SystemProperties.getInt("ro.product.first_api_level", -1);
-        if (firstApiLevel > 0) {
-            best = apiLevelToAttestVersion(firstApiLevel);
+        if (isSpoofingForeignDevice() && firstApiLevel > 0) {
+            return apiLevelToAttestVersion(firstApiLevel);
         }
+        int best = firstApiLevel > 0 ? apiLevelToAttestVersion(firstApiLevel) : -1;
         final int featureVersion = findFeatureKeyMintAttestVersion();
         if (featureVersion > best) {
             best = featureVersion;
@@ -698,6 +698,22 @@ public final class AttestationUtils {
             return Math.min(sdkVersion, best);
         }
         return best > 0 ? best : sdkVersion;
+    }
+
+    private static boolean isSpoofingForeignDevice() {
+        try {
+            android.security.pif.PlayIntegritySpoofService pif =
+                    android.security.pif.PlayIntegritySpoofService.getInstance();
+            if (!pif.isSpoofBuildEnabled()) {
+                return false;
+            }
+            if (!com.android.internal.util.rr.PixelPropsUtils.isMainlinePixelDevice()) {
+                return true;
+            }
+            return "true".equalsIgnoreCase(pif.getBuildFields().get("manually_imported"));
+        } catch (Exception e) {
+            return false;
+        }
     }
 
     private static int findFeatureKeyMintAttestVersion() {
