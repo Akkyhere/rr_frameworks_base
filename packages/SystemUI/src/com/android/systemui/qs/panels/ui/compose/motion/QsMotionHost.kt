@@ -57,6 +57,7 @@ class QsMotionHost {
     var open: () -> Float = { 1f }
     var expand: () -> Float = { 0f }
     var tracking: () -> Boolean = { false }
+    var immediate: () -> Boolean = { false }
     var pullX: () -> Float = { .5f }
     var pagePosition: (() -> Float)? = null
 
@@ -139,8 +140,7 @@ class QsMotionHost {
         val moving = tracking()
         if (resting || (moving && !wasTracking)) engine.setFinger(if (moving) pullX() else .5f)
         wasTracking = moving
-        val expanded = expand()
-        engine.step(dt, opened(expanded), expanded, moving, position())
+        engine.step(dt, open(), expand(), moving, position(), 0f, immediate())
         resting = !engine.awake
         frame++
         if (ripple) {
@@ -155,12 +155,7 @@ class QsMotionHost {
     private fun position(): Float =
         if (pages == QsMotionPages.JELLY) pagePosition?.invoke() ?: 0f else 0f
 
-    private fun opened(expanded: Float): Float = if (expanded > 0f) 1f else open()
-
-    private fun signature(): Signature {
-        val expanded = expand()
-        return Signature(opened(expanded), expanded, position(), kicks)
-    }
+    private fun signature() = Signature(open(), expand(), position(), kicks)
 
     private data class Signature(
         val open: Float,

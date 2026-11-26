@@ -241,6 +241,7 @@ constructor(
             tracking = {
                 shadeRepository.legacyShadeTracking.value || shadeRepository.legacyQsTracking.value
             }
+            immediate = { shadeRepository.legacyExpandImmediate.value }
             pullX = { shadeRepository.legacyPullX.value }
         }
 

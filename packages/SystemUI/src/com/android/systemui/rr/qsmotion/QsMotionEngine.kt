@@ -257,10 +257,12 @@ class QsMotionEngine {
         tracking: Boolean,
         pagePosition: Float = 0f,
         over: Float = 0f,
+        immediate: Boolean = false,
     ) {
         val target = open.coerceIn(0f, 1f) + expand.coerceIn(0f, 1f)
-        if (!primed) reset(target)
+        if (!primed || abs(target - lastTarget) > JUMP) reset(target)
         if (expand > 0f) inB = true
+        val through = immediate || (expand > 0f && open < THROUGH)
         val frame = min(dt, MAX_FRAME)
         if (abs(target - lastTarget) > 1e-5f) {
             heading = sign(target - lastTarget)
@@ -276,8 +278,8 @@ class QsMotionEngine {
         val stop =
             when {
                 !settle || still > STILL || target == 0f || target == 1f || target == 2f -> target
-                heading > 0f -> if (target < 1f && expand <= 0f) 1f else 2f
-                else -> if (target > 1f) 1f else 0f
+                heading > 0f -> if (!through && target < 1f && expand <= 0f) 1f else 2f
+                else -> if (!through && target > 1f) 1f else 0f
             }
         val start = x
         var done = 0f
@@ -799,6 +801,8 @@ class QsMotionEngine {
         private const val MAX_FRAME = .05f
         private const val REST_X = .0008f
         private const val REST_V = .012f
+        private const val JUMP = .6f
+        private const val THROUGH = .98f
         private const val STILL = .12f
         private const val CATCH_UP = .04f
         private const val NUDGE_K = 900f
