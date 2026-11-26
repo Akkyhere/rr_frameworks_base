@@ -48,6 +48,8 @@ public class PreferredNetworkTile extends QSTileImpl<State> {
     private static final boolean DEBUG = false;
 
     private static final int TYPE_UNKNOWN = 0;
+    /** 2G or 3G only, picked in Settings. */
+    private static final int TYPE_OLDER = 1;
     private static final int TYPE_4G = 3;
     private static final int TYPE_5G = 4;
 
@@ -138,7 +140,9 @@ public class PreferredNetworkTile extends QSTileImpl<State> {
         TelephonyManager tm = mTelephonyManager.createForSubscriptionId(subId);
         
         int current = getCurrentType(tm);
-        state.state = current == TYPE_UNKNOWN ? Tile.STATE_UNAVAILABLE : Tile.STATE_ACTIVE;
+        // Inactive, not unavailable, for TYPE_OLDER: QS drops taps on unavailable tiles.
+        state.state = current == TYPE_UNKNOWN ? Tile.STATE_UNAVAILABLE
+                : current == TYPE_OLDER ? Tile.STATE_INACTIVE : Tile.STATE_ACTIVE;
         switch (current) {
             case TYPE_4G:
                 if (mTelephonyDisplayInfo != null) {
@@ -154,6 +158,12 @@ public class PreferredNetworkTile extends QSTileImpl<State> {
                 }
                 break;
             case TYPE_5G: state.secondaryLabel = "5G"; break;
+            case TYPE_OLDER:
+                long allowed = tm.getAllowedNetworkTypesForReason(
+                        TelephonyManager.ALLOWED_NETWORK_TYPES_REASON_USER);
+                state.secondaryLabel =
+                        (allowed & TelephonyManager.NETWORK_CLASS_BITMASK_3G) != 0 ? "3G" : "2G";
+                break;
             default:
                 state.secondaryLabel = mContext.getString(
                         R.string.quick_settings_preferred_network_unsupported);
@@ -225,7 +235,7 @@ public class PreferredNetworkTile extends QSTileImpl<State> {
             }
         }
 
-        return TYPE_UNKNOWN;
+        return allowed != 0 ? TYPE_OLDER : TYPE_UNKNOWN;
     }
 
     private int getNextType(TelephonyManager tm, int currentType) {
