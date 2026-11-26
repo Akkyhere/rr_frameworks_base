@@ -444,7 +444,12 @@ internal fun TilePlacementGrid(
                 placeable.placeRelative(
                     (place.column * (cellWidth + gapX)).roundToInt(),
                     tops[place.row],
-                    zIndex = if (raised(index)) 1f else 0f,
+                    zIndex =
+                        when {
+                            raised(index) -> 1f
+                            motion?.stacked == true -> -place.row.toFloat()
+                            else -> 0f
+                        },
                 )
             }
         }

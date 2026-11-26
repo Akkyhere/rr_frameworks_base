@@ -60,6 +60,7 @@ import com.android.systemui.qs.panels.ui.compose.Dimensions.InterPageSpacing
 import com.android.systemui.qs.panels.ui.compose.motion.LocalQsMotion
 import com.android.systemui.qs.panels.ui.compose.motion.LocalQsMotionPage
 import com.android.systemui.qs.panels.ui.compose.motion.qsMotionPage
+import com.android.systemui.rr.qsmotion.QsMotionPages
 import com.android.systemui.qs.panels.ui.compose.toolbar.EditModeButton
 import com.android.systemui.qs.panels.ui.viewmodel.PaginatedGridViewModel
 import com.android.systemui.qs.panels.ui.viewmodel.TileViewModel
@@ -238,16 +239,20 @@ constructor(
                             TileGrid(
                                 tiles = page,
                                 modifier =
-                                    (if (lifted == true) Modifier.zIndex(1f) else Modifier).thenIf(
-                                        motion != null
-                                    ) {
-                                        Modifier.qsMotionPage(
-                                            motion!!,
-                                            pagerState,
-                                            index,
-                                            motionSpacing,
-                                        )
-                                    },
+                                    (when {
+                                            lifted == true -> Modifier.zIndex(1f)
+                                            motion?.pages == QsMotionPages.DEPTH ->
+                                                Modifier.zIndex(-index.toFloat())
+                                            else -> Modifier
+                                        })
+                                        .thenIf(motion != null) {
+                                            Modifier.qsMotionPage(
+                                                motion!!,
+                                                pagerState,
+                                                index,
+                                                motionSpacing,
+                                            )
+                                        },
                                 listening = listening,
                                 enableRevealEffect = false,
                             )

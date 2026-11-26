@@ -26,6 +26,7 @@ import com.android.systemui.qs.panels.shared.model.QsMotionConfig
 import com.android.systemui.qs.panels.shared.model.TilePlacement
 import com.android.systemui.rr.qsmotion.QsMotionEngine
 import com.android.systemui.rr.qsmotion.QsMotionPages
+import com.android.systemui.rr.qsmotion.QsMotionShape
 import com.android.systemui.rr.qsmotion.QsMotionTile
 import com.android.systemui.rr.qsmotion.QsMotionTouch
 import kotlin.math.abs
@@ -54,6 +55,9 @@ class QsMotionHost {
     var pages by mutableStateOf(QsMotionPages.SLIDE)
         private set
 
+    var stacked by mutableStateOf(false)
+        private set
+
     var open: () -> Float = { 1f }
     var expand: () -> Float = { 0f }
     var tracking: () -> Boolean = { false }
@@ -75,6 +79,7 @@ class QsMotionHost {
     fun apply(config: QsMotionConfig) {
         custom = !config.spec.stock
         ripple = config.spec.ripple
+        stacked = custom && config.spec.shape != QsMotionShape.DEAL
         touch = config.touch
         pages = config.pages
         engine.pages = config.pages
@@ -243,6 +248,7 @@ fun Modifier.qsMotionPage(
                 scaleX = 1f - .16f * o
                 scaleY = 1f - .16f * o
                 alpha = 1f - o
+                transformOrigin = PAGE_ORIGIN
                 compositingStrategy = CompositingStrategy.Offscreen
             }
         QsMotionPages.CUBE -> {
@@ -257,6 +263,7 @@ fun Modifier.qsMotionPage(
                 scaleX = 1f + .14f * o
                 scaleY = 1f + .14f * o
                 alpha = (1f + o * 1.1f).coerceIn(0f, 1f)
+                transformOrigin = PAGE_ORIGIN
                 compositingStrategy = CompositingStrategy.Offscreen
             }
         QsMotionPages.TILT -> {
@@ -264,6 +271,7 @@ fun Modifier.qsMotionPage(
             rotationY = 30f * o
             scaleX = 1f - abs(o) * .1f
             scaleY = 1f - abs(o) * .1f
+            transformOrigin = PAGE_ORIGIN
             cameraDistance = PAGE_CAMERA
             compositingStrategy = CompositingStrategy.Offscreen
         }
@@ -271,5 +279,6 @@ fun Modifier.qsMotionPage(
     }
 }
 
+private val PAGE_ORIGIN = TransformOrigin(.5f, .35f)
 private const val TILE_CAMERA = 14f
 private const val PAGE_CAMERA = 20f
