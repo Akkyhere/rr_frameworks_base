@@ -1149,3 +1149,8 @@ filegroup {
     name: "RRIslandViews-srcs",
     srcs: ["src/com/android/systemui/rr/island/render/*.kt"],
 }
+
+filegroup {
+    name: "RRQsMotion-srcs",
+    srcs: ["src/com/android/systemui/rr/qsmotion/*.kt"],
+}
