@@ -146,6 +146,7 @@ class QsMotionEngine {
     private val rippleX = FloatArray(MAX_RIPPLES)
     private val rippleY = FloatArray(MAX_RIPPLES)
     private val rippleAmp = FloatArray(MAX_RIPPLES)
+    private val rippleEnd = FloatArray(MAX_RIPPLES)
     private var ripples = 0
     private var landed = true
     private var lastTarget = -1f
@@ -353,7 +354,7 @@ class QsMotionEngine {
                 ripple(time + .17f, finger * width, y, .55f)
             }
         }
-        while (ripples > 0 && time - rippleT[0] > 1.2f) dropRipple()
+        while (ripples > 0 && time > rippleEnd[0]) dropRipple()
         awake = busy(target, over)
         if (!awake) settleAll(over)
         compute()
@@ -389,7 +390,7 @@ class QsMotionEngine {
             if (abs(nx[i]) + abs(ny[i]) > .05f || abs(nvx[i]) + abs(nvy[i]) > .5f) return true
         }
         for (r in rowPage.indices) {
-            if (abs(rowPage[r] - page) > REST_X || abs(rowPageV[r]) > REST_V) return true
+            if (abs(rowPage[r] - page) > REST_PAGE || abs(rowPageV[r]) > REST_PAGE_V) return true
         }
         return false
     }
@@ -463,8 +464,8 @@ class QsMotionEngine {
                 for (n in 0 until ripples) {
                     val tau =
                         time - rippleT[n] -
-                            hypot(cx[i] - rippleX[n], cy[i] - rippleY[n]) / (1500f * unit)
-                    if (tau > 0f && tau < .6f) {
+                            hypot(cx[i] - rippleX[n], cy[i] - rippleY[n]) / (RIPPLE_SPEED * unit)
+                    if (tau > 0f && tau < RIPPLE_LIFE) {
                         val b =
                             rippleAmp[n] * sin(PI.toFloat() * tau / .26f) * exp(-tau / .15f)
                         scale(i, 1f + .075f * b)
@@ -551,10 +552,13 @@ class QsMotionEngine {
 
     private fun ripple(t: Float, x: Float, y: Float, amp: Float) {
         if (ripples == MAX_RIPPLES) dropRipple()
+        var far = 0f
+        for (i in 0 until count) far = max(far, hypot(cx[i] - x, cy[i] - y))
         rippleT[ripples] = t
         rippleX[ripples] = x
         rippleY[ripples] = y
         rippleAmp[ripples] = amp
+        rippleEnd[ripples] = t + far / (RIPPLE_SPEED * max(unit, .01f)) + RIPPLE_LIFE
         ripples++
     }
 
@@ -564,6 +568,7 @@ class QsMotionEngine {
             rippleX[n - 1] = rippleX[n]
             rippleY[n - 1] = rippleY[n]
             rippleAmp[n - 1] = rippleAmp[n]
+            rippleEnd[n - 1] = rippleEnd[n]
         }
         ripples--
     }
@@ -817,10 +822,14 @@ class QsMotionEngine {
 
         private const val STEP = 1f / 240f
         private const val MAX_FRAME = .05f
-        private const val REST_X = .0008f
-        private const val REST_V = .012f
+        private const val REST_X = .002f
+        private const val REST_V = .04f
+        private const val REST_PAGE = .0005f
+        private const val REST_PAGE_V = .012f
         private const val JUMP = .6f
         private const val THROUGH = .98f
+        private const val RIPPLE_SPEED = 1500f
+        private const val RIPPLE_LIFE = .6f
         private const val MAX_STRETCH = .4f
         private const val STRETCH_LIMIT = 570f
         private const val STILL = .12f
