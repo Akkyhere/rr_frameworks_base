@@ -649,28 +649,31 @@ public class SettingsProvider extends ContentProvider {
             Settings.Global.ADB_WIFI_ENABLED,
             Settings.Global.DEVELOPMENT_SETTINGS_ENABLED);
 
-    private String getSpoofedValue(String name) {
-        if (name == null || !SPOOFED_DEVELOPER_SETTINGS.contains(name)) return null;
-
+    @GuardedBy("mLock")
+    private boolean isCallerHidingDeveloperStatusLocked() {
         String callingPackage = getCallingPackage();
-        if (callingPackage == null) return null;
+        if (callingPackage == null) return false;
 
-        String apps;
-        synchronized (mLock) {
-            SettingsState state = mSettingsRegistry.getSettingsLocked(
-                    SETTINGS_TYPE_SECURE, UserHandle.getCallingUserId(),
-                    Context.DEVICE_ID_DEFAULT);
-            Setting setting = state != null ? state.getSettingLocked(HIDE_DEVELOPER_STATUS) : null;
-            apps = setting != null && !setting.isNull() ? setting.getValue() : null;
-        }
-        if (TextUtils.isEmpty(apps)) return null;
+        SettingsState state = mSettingsRegistry.getSettingsLocked(
+                SETTINGS_TYPE_SECURE, UserHandle.getCallingUserId(),
+                Context.DEVICE_ID_DEFAULT);
+        Setting setting = state != null ? state.getSettingLocked(HIDE_DEVELOPER_STATUS) : null;
+        String apps = setting != null && !setting.isNull() ? setting.getValue() : null;
+        if (TextUtils.isEmpty(apps)) return false;
 
-        for (String app : apps.split("\n")) {
+        for (String app : apps.split("[\\n,]")) {
             if (callingPackage.equals(app.trim())) {
-                return "0";
+                return true;
             }
         }
-        return null;
+        return false;
+    }
+
+    private String getSpoofedValue(String name) {
+        if (name == null || !SPOOFED_DEVELOPER_SETTINGS.contains(name)) return null;
+        synchronized (mLock) {
+            return isCallerHidingDeveloperStatusLocked() ? "0" : null;
+        }
     }
 
     @Override
@@ -1598,6 +1601,8 @@ public class SettingsProvider extends ContentProvider {
         }
 
         synchronized (mLock) {
+            final boolean hideDeveloperStatus = isCallerHidingDeveloperStatusLocked();
+
             // Get the settings.
             // Note that global settings are applicable only for the default device, hence pass
             // Context.DEVICE_ID_DEFAULT as the deviceId.
@@ -1627,7 +1632,9 @@ public class SettingsProvider extends ContentProvider {
                 if (setting == null || setting.isNull()) {
                     continue;
                 }
-                String value = getEffectiveValue(setting, sReadableGlobalSettingsWithRedactedValue);
+                String value = (hideDeveloperStatus && SPOOFED_DEVELOPER_SETTINGS.contains(name))
+                        ? "0"
+                        : getEffectiveValue(setting, sReadableGlobalSettingsWithRedactedValue);
                 appendSettingToCursor(result, String.valueOf(setting.getId()), setting.getName(),
                         value, String.valueOf(setting.isValuePreservedInRestore()));
             }
@@ -1789,6 +1796,8 @@ public class SettingsProvider extends ContentProvider {
         final PackageInfo ssaidCallingPkg = getCallingPackageInfo(ssaidUserId);
 
         synchronized (mLock) {
+            final boolean hideDeveloperStatus = isCallerHidingDeveloperStatusLocked();
+
             List<String> names = getSettingsNamesLocked(SETTINGS_TYPE_SECURE, callingUserId,
                     deviceId);
 
@@ -1830,7 +1839,9 @@ public class SettingsProvider extends ContentProvider {
                     continue;
                 }
 
-                String value = getEffectiveValue(setting, sReadableSecureSettingsWithRedactedValue);
+                String value = (hideDeveloperStatus && SPOOFED_DEVELOPER_SETTINGS.contains(name))
+                        ? "0"
+                        : getEffectiveValue(setting, sReadableSecureSettingsWithRedactedValue);
                 appendSettingToCursor(result, String.valueOf(setting.getId()), setting.getName(),
                         value, String.valueOf(setting.isValuePreservedInRestore()));
             }
@@ -1857,9 +1868,11 @@ public class SettingsProvider extends ContentProvider {
         if (!isSecureSettingAccessible(name)) {
             // This caller is not permitted to access this setting. Pretend the setting doesn't
             // exist.
-            SettingsState settings = mSettingsRegistry.getSettingsLocked(SETTINGS_TYPE_SECURE,
-                    owningUserId, deviceId);
-            return settings != null ? settings.getNullSetting() : null;
+            synchronized (mLock) {
+                SettingsState settings = mSettingsRegistry.getSettingsLocked(SETTINGS_TYPE_SECURE,
+                        owningUserId, deviceId);
+                return settings != null ? settings.getNullSetting() : null;
+            }
         }
 
         // As of Android O, the SSAID is read from an app-specific entry in table
@@ -2400,6 +2413,9 @@ public class SettingsProvider extends ContentProvider {
                 // BluetoothAdapter.getAddress() (see BluetoothManagerService for details).
                     getContext().checkCallingOrSelfPermission(Manifest.permission.LOCAL_MAC_ADDRESS)
                             == PackageManager.PERMISSION_GRANTED;
+            case HIDE_DEVELOPER_STATUS ->
+                    UserHandle.getAppId(Binder.getCallingUid()) < Process.FIRST_APPLICATION_UID
+                            || hasWriteSecureSettingsPermission();
             default -> true;
         };
     }
