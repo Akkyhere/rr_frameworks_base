@@ -180,6 +180,7 @@ import com.android.systemui.res.R
 import com.android.systemui.rr.qsmotion.QsMotionEngine
 import com.android.systemui.shade.ShadeDisplayAware
 import com.android.systemui.shade.data.repository.ShadeRepository
+import com.android.systemui.statusbar.StatusBarState
 import com.android.systemui.statusbar.policy.ConfigurationController
 import com.android.systemui.statusbar.policy.ConfigurationController.ConfigurationListener
 import com.android.systemui.util.LifecycleFragment
@@ -237,7 +238,10 @@ constructor(
     private var customMotion = false
     private val motionHost =
         QsMotionHost().apply {
-            open = { viewModel.motionOpenProgress }
+            open = {
+                val progress = viewModel.motionOpenProgress
+                if (lockedShadeAtRest()) 1f else progress
+            }
             expand = { viewModel.expansionState.progress }
             tracking = {
                 shadeRepository.legacyShadeTracking.value || shadeRepository.legacyQsTracking.value
@@ -1094,6 +1098,11 @@ constructor(
             }
         }
     }
+
+    private fun lockedShadeAtRest(): Boolean =
+        viewModel.statusBarState == StatusBarState.SHADE_LOCKED &&
+            !shadeRepository.legacyShadeTracking.value &&
+            !shadeRepository.legacyIsClosing.value
 
     private fun pullFraction(): Float {
         val x = shadeRepository.legacyPullX.value
