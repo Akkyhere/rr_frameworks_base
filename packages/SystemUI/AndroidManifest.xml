@@ -98,12 +98,15 @@
     <uses-permission android:name="android.permission.OBSERVE_SENSOR_PRIVACY" />
     <uses-permission android:name="android.permission.ACCESS_AMBIENT_CONTEXT_EVENT" />
 
-    <!-- Ambient indication (Now Playing). Privileged apps keep this through
-         the allowlist. A real Pixel grants it to Play-installed ASI in
-         PermissionManagerService, because that copy is not privileged. -->
+    <!-- Ambient indication (Now Playing). Must stay normal. ASI (com.google.android.as)
+         ships via GMS on every RR GApps build, not just Pixels. Once Play updates ASI it
+         runs as a non-privileged copy in the PCC sandbox, so signature|privileged leaves
+         it denied and ASI crash-loops on SCREEN_OFF (seen on tegu; any GApps phone whose
+         ASI Play-updates is exposed). normal grants it to the app that requests it, and
+         only ASI and this SystemUI ever do. -->
     <permission
         android:name="com.google.android.ambientindication.permission.AMBIENT_INDICATION"
-        android:protectionLevel="signature|privileged" />
+        android:protectionLevel="normal" />
     <uses-permission android:name="com.google.android.ambientindication.permission.AMBIENT_INDICATION" />
 
     <!-- ActivityManager -->
