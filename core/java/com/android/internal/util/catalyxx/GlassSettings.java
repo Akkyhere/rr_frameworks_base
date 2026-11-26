@@ -359,6 +359,9 @@ public final class GlassSettings {
     /** Launcher3's closed folders on the home screen and dock. */
     public static final String PLACE_FOLDER_CARDS = "rr_glass_folder_cards";
 
+    /** RR Island in the status bar, while its look is Glass: the pill, its bubble and its cards. */
+    public static final String PLACE_ISLAND = "rr_glass_island";
+
     /** How much {@link #PLACE_FOLDER_CARDS} cover what's behind them, 0 to 100, glass or not. */
     public static final String FOLDER_CARD_OPACITY = "rr_glass_folder_card_opacity";
 
@@ -458,7 +461,7 @@ public final class GlassSettings {
     /** Every place key. */
     public static final String[] PLACES = {
         PLACE_SHADE, PLACE_NOTIFICATIONS, PLACE_LOCKSCREEN, PLACE_VOLUME, PLACE_POWER_MENU,
-        PLACE_DIALOGS, PLACE_FOLDERS, PLACE_FOLDER_CARDS,
+        PLACE_DIALOGS, PLACE_FOLDERS, PLACE_FOLDER_CARDS, PLACE_ISLAND,
     };
 
     /**
@@ -474,7 +477,7 @@ public final class GlassSettings {
         PLACE_NOTIFICATIONS, PLACE_LOCKSCREEN, PLACE_VOLUME, VOLUME_FROSTED, PLACE_POWER_MENU,
         PLACE_DIALOGS, POWER_MENU_BLUR_BEHIND, PLACE_FOLDERS, MORPH, MORPH_STYLE, MORPH_SPEED,
         MORPH_VOLUME, MORPH_POWER_MENU, MORPH_TILES, MORPH_NOTIFICATIONS, MORPH_HEADS_UP, MELT,
-        MELT_REACH, PLACE_FOLDER_CARDS,
+        MELT_REACH, PLACE_FOLDER_CARDS, PLACE_ISLAND,
     };
 
     public static final int MIN_BLUR_STRENGTH = 0;
@@ -765,11 +768,32 @@ public final class GlassSettings {
     @Nullable
     public static GlassLook look(Context context, String place, int androidColor,
             boolean ignorePlaceSwitch) {
+        return look(context, place, androidColor, ignorePlaceSwitch, false);
+    }
+
+    /**
+     * {@link #look(Context, String, int)}, but where glass at {@code place} is plain blur
+     * ({@link #STYLE_FLAT}) a look that draws the same, frosted to the edge with no rim, light or
+     * shadow, so it still smokes up over light content. For small glass with text on it, such as
+     * RR Island's pill, which plain blur over a white page would leave unreadable.
+     */
+    @Nullable
+    public static GlassLook readableLook(Context context, String place, int androidColor) {
+        return look(context, place, androidColor, false, true);
+    }
+
+    @Nullable
+    private static GlassLook look(Context context, String place, int androidColor,
+            boolean ignorePlaceSwitch, boolean flatAsGlass) {
         final ContentResolver resolver = context.getContentResolver();
         if (ignorePlaceSwitch ? !isEnabled(resolver) : !isOn(resolver, place)) {
             return null;
         }
         final int style = style(resolver);
+        final boolean flat = style == STYLE_FLAT;
+        if (flat && !flatAsGlass) {
+            return null;
+        }
         final int smoke = getInt(resolver, SMOKE, DEFAULT_SMOKE);
         // Glass with text on it gets a frosted middle whatever the style, and more smoke over
         // light content, so the text on it reads. The volume dialog's sliders read better that
@@ -777,20 +801,20 @@ public final class GlassSettings {
         final boolean carriesText = PLACE_DIALOGS.equals(place)
                 || PLACE_POWER_MENU.equals(place) || PLACE_SHADE.equals(place)
                 || PLACE_NOTIFICATIONS.equals(place) || PLACE_FOLDERS.equals(place)
-                || PLACE_FOLDER_CARDS.equals(place)
+                || PLACE_FOLDER_CARDS.equals(place) || PLACE_ISLAND.equals(place)
                 || (PLACE_VOLUME.equals(place)
                         && getInt(resolver, VOLUME_FROSTED, 1) == 1);
         final boolean adapts = getInt(resolver, ADAPTIVE, 1) == 1
                 || (!PLACE_LOCKSCREEN.equals(place)
                         && context.getResources().getConfiguration().isNightModeActive());
         return look(context,
-                carriesText && style == STYLE_CLEAR ? STYLE_FROSTED : style,
-                getInt(resolver, EDGE_STYLE, DEFAULT_EDGE_STYLE),
-                getInt(resolver, BEND, DEFAULT_BEND),
-                getInt(resolver, RIM_WIDTH, DEFAULT_RIM_WIDTH),
-                getInt(resolver, RIM_LIGHT, DEFAULT_RIM_LIGHT),
-                getInt(resolver, RAINBOW, DEFAULT_RAINBOW),
-                getInt(resolver, SHADOW, DEFAULT_SHADOW),
+                flat || (carriesText && style == STYLE_CLEAR) ? STYLE_FROSTED : style,
+                flat ? EDGE_CATALYXX : getInt(resolver, EDGE_STYLE, DEFAULT_EDGE_STYLE),
+                flat ? MIN_PERCENT : getInt(resolver, BEND, DEFAULT_BEND),
+                flat ? MIN_RIM_WIDTH : getInt(resolver, RIM_WIDTH, DEFAULT_RIM_WIDTH),
+                flat ? MIN_PERCENT : getInt(resolver, RIM_LIGHT, DEFAULT_RIM_LIGHT),
+                flat ? MIN_PERCENT : getInt(resolver, RAINBOW, DEFAULT_RAINBOW),
+                flat ? MIN_PERCENT : getInt(resolver, SHADOW, DEFAULT_SHADOW),
                 placeTint(context, place, androidColor),
                 carriesText ? Math.min(MAX_PERCENT, Math.round(smoke * TEXT_SMOKE_SCALE)) : smoke,
                 getInt(resolver, SMOKE_COLOR, SMOKE_BLACK),
