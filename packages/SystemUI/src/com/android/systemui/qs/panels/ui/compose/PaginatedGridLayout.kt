@@ -40,12 +40,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.integerResource
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import com.android.compose.animation.scene.ContentScope
 import com.android.compose.modifiers.padding
+import com.android.compose.modifiers.thenIf
 import com.android.systemui.common.ui.compose.PagerDots
 import com.android.systemui.compose.modifiers.sysuiResTag
 import com.android.systemui.development.ui.compose.BuildNumber
@@ -55,6 +57,9 @@ import com.android.systemui.qs.panels.dagger.PaginatedBaseLayoutType
 import com.android.systemui.qs.panels.shared.model.LocalQsTweaks
 import com.android.systemui.qs.panels.ui.compose.Dimensions.FooterHeight
 import com.android.systemui.qs.panels.ui.compose.Dimensions.InterPageSpacing
+import com.android.systemui.qs.panels.ui.compose.motion.LocalQsMotion
+import com.android.systemui.qs.panels.ui.compose.motion.LocalQsMotionPage
+import com.android.systemui.qs.panels.ui.compose.motion.qsMotionPage
 import com.android.systemui.qs.panels.ui.compose.toolbar.EditModeButton
 import com.android.systemui.qs.panels.ui.viewmodel.PaginatedGridViewModel
 import com.android.systemui.qs.panels.ui.viewmodel.TileViewModel
@@ -156,6 +161,17 @@ constructor(
             }
         }
 
+        val motion = LocalQsMotion.current.takeIf { preview == null }
+        if (motion != null) {
+            DisposableEffect(motion, pagerState) {
+                motion.pagePosition = {
+                    pagerState.currentPage + pagerState.currentPageOffsetFraction
+                }
+                onDispose { motion.pagePosition = null }
+            }
+        }
+        val motionSpacing = with(LocalDensity.current) { InterPageSpacing.toPx() }
+
         Column(modifier) {
             val contentPaddingValue =
                 if (pages.size > 1) {
@@ -214,11 +230,24 @@ constructor(
                         if (preview != null) QsPreviewPage(index == pages.lastIndex, rows) else null
                     val lifted = preview?.dragging?.let { spec -> page.any { it.spec == spec } }
 
-                    CompositionLocalProvider(LocalQsPreviewPage provides previewPage) {
+                    CompositionLocalProvider(
+                        LocalQsPreviewPage provides previewPage,
+                        LocalQsMotionPage provides index,
+                    ) {
                         with(delegateGridLayout) {
                             TileGrid(
                                 tiles = page,
-                                modifier = if (lifted == true) Modifier.zIndex(1f) else Modifier,
+                                modifier =
+                                    (if (lifted == true) Modifier.zIndex(1f) else Modifier).thenIf(
+                                        motion != null
+                                    ) {
+                                        Modifier.qsMotionPage(
+                                            motion!!,
+                                            pagerState,
+                                            index,
+                                            motionSpacing,
+                                        )
+                                    },
                                 listening = listening,
                                 enableRevealEffect = false,
                             )
