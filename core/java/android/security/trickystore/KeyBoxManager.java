@@ -93,6 +93,16 @@ public class KeyBoxManager {
             }
             return subject;
         }
+
+        public boolean isStrongBox() {
+            try {
+                X500Name subject = getIssuerSubject();
+                return subject != null && subject.toString()
+                        .toLowerCase(java.util.Locale.ROOT).contains("strongbox");
+            } catch (Exception e) {
+                return false;
+            }
+        }
     }
 
     public void clear() {

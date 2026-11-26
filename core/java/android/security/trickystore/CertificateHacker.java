@@ -170,7 +170,8 @@ public final class CertificateHacker {
                 keybox.keyPair.getPrivate());
 
             Extension hackedExtension = hackAttestExtension(
-                originalRootOfTrust, vector, encodables, attestationIdOverrides, packages);
+                originalRootOfTrust, vector, encodables, attestationIdOverrides, packages,
+                keybox.isStrongBox() ? 2 : 1);
 
             // Keep the leaf's original extension order (KeyUsage, then attestation)
             // instead of moving the attestation extension to the front.
@@ -447,7 +448,8 @@ public final class CertificateHacker {
             ASN1EncodableVector vector,
             ASN1Encodable[] originalEncodables,
             Map<Integer, byte[]> attestationIdOverrides,
-            String[] packages) throws Exception {
+            String[] packages,
+            int keyboxSecurityLevel) throws Exception {
 
         byte[] bootKey = rootOfTrustOctet(originalRootOfTrust, 0);
         if (AttestationUtils.isNullOrZeroBootKey(bootKey)) {
@@ -506,6 +508,8 @@ public final class CertificateHacker {
         }
 
         DERSequence hackedEnforced = new DERSequence(orderedVector);
+        originalEncodables[1] = new ASN1Enumerated(keyboxSecurityLevel);
+        originalEncodables[3] = new ASN1Enumerated(keyboxSecurityLevel);
         originalEncodables[7] = hackedEnforced;
         addMissingSoftwareModuleHash(originalEncodables);
         DERSequence hackedSequence = new DERSequence(originalEncodables);

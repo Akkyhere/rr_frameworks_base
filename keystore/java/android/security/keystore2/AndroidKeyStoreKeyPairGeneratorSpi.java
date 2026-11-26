@@ -829,15 +829,18 @@ public abstract class AndroidKeyStoreKeyPairGeneratorSpi extends KeyPairGenerato
             String[] packages = null;
             final int requesterUid = Process.myUid();
             // Only attested, standard RSA/EC keys are eligible. Ordinary keys,
-            // StrongBox keys, Curve25519 keys (XDH/Ed25519 normalize to EC but a
-            // plain EC software keypair generator cannot express them),
-            // hardware-backed attest-key chains, internal hardware probes and
-            // oversized challenges must follow Keystore, so the app gets the
-            // same answer as without TrickyStore.
+            // Curve25519 keys (XDH/Ed25519 normalize to EC but a plain EC
+            // software keypair generator cannot express them), hardware-backed
+            // attest-key chains, internal hardware probes and oversized
+            // challenges must follow Keystore, so the app gets the same answer
+            // as without TrickyStore. StrongBox attestations from targeted apps
+            // fail fast with StrongBoxUnavailableException when the loaded
+            // keybox is a TEE keybox (O=TEE), so callers fall back to TEE
+            // instead of either exposing unlocked Titan M2 state or signing a
+            // STRONGBOX leaf with an O=TEE certificate.
             final boolean eligible = mSpec.getAttestationChallenge() != null
                     && mSpec.getAttestationChallenge().length
                         <= MAX_ATTESTATION_CHALLENGE_SIZE_BYTES
-                    && !mSpec.isStrongBoxBacked()
                     && (mKeymasterAlgorithm == KeymasterDefs.KM_ALGORITHM_EC
                         || mKeymasterAlgorithm == KeymasterDefs.KM_ALGORITHM_RSA)
                     && (mAttestKeyDescriptor == null
@@ -846,6 +849,7 @@ public abstract class AndroidKeyStoreKeyPairGeneratorSpi extends KeyPairGenerato
                     && !"TrickyStoreTeeCheck".equals(mEntryAlias)
                     && !"trickystore_attestation_key".equals(mEntryAlias)
                     && !AndroidKeyStoreSpi.isInternalAttestSignerAlias(mEntryAlias);
+            boolean strongBoxKeyboxAvailable = false;
             if (eligible) {
                 try {
                     if (ActivityThread.getPackageManager() != null) {
@@ -859,11 +863,23 @@ public abstract class AndroidKeyStoreKeyPairGeneratorSpi extends KeyPairGenerato
                             if (!needGenerate) {
                                 needHack = service.needHack(requesterUid, packages);
                             }
+                            if ((needGenerate || needHack) && mSpec.isStrongBoxBacked()) {
+                                String alg = mKeymasterAlgorithm == KeymasterDefs.KM_ALGORITHM_EC
+                                        ? "EC" : "RSA";
+                                android.security.trickystore.KeyBoxManager.KeyBox kb =
+                                        service.getKeyBoxManager().getKeyboxForLeaf(alg);
+                                strongBoxKeyboxAvailable = kb != null && kb.isStrongBox();
+                            }
                         }
                     }
                 } catch (Exception e) {
                     Log.w(TAG, "Failed to resolve TrickyStore key policy", e);
                 }
+            }
+
+            if ((needGenerate || needHack) && mSpec.isStrongBoxBacked()
+                    && !strongBoxKeyboxAvailable) {
+                throw new StrongBoxUnavailableException("StrongBox attestation unavailable");
             }
 
             if (needGenerate || needHack) {
@@ -886,6 +902,7 @@ public abstract class AndroidKeyStoreKeyPairGeneratorSpi extends KeyPairGenerato
                     int error = e.getErrorCode();
                     if ((error != KeymasterDefs.KM_ERROR_ATTESTATION_KEYS_NOT_PROVISIONED
                             && error != KeymasterDefs.KM_ERROR_CANNOT_ATTEST_IDS)
+                            || mSpec.isStrongBoxBacked()
                             || !eligible || !canSoftwareAttest(packages)) {
                         throw e;
                     }
@@ -914,6 +931,8 @@ public abstract class AndroidKeyStoreKeyPairGeneratorSpi extends KeyPairGenerato
                     }
                     throw p;
             }
+        } catch (StrongBoxUnavailableException e) {
+            throw e;
         } catch (UnrecoverableKeyException | IllegalArgumentException
                 | DeviceIdAttestationException | InvalidAlgorithmParameterException e) {
             throw new ProviderException(
