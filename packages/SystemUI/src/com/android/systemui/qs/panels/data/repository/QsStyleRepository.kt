@@ -18,6 +18,8 @@ import com.android.systemui.qs.panels.shared.model.QsTweaks
 import com.android.systemui.qs.panels.shared.model.QsTweaksCodec
 import com.android.systemui.rr.qsmotion.QsMotionSettings
 import com.android.systemui.shared.settings.data.repository.SystemSettingsRepository
+import com.android.systemui.statusbar.pipeline.battery.data.repository.BatteryRepository
+import com.android.systemui.util.animation.data.repository.AnimationStatusRepository
 import com.android.systemui.window.domain.interactor.WindowRootViewBlurInteractor
 import javax.inject.Inject
 import kotlinx.coroutines.CoroutineScope
@@ -39,6 +41,8 @@ constructor(
     @Background private val scope: CoroutineScope,
     private val systemSettings: SystemSettingsRepository,
     blurInteractor: WindowRootViewBlurInteractor,
+    batteryRepository: BatteryRepository,
+    animationStatus: AnimationStatusRepository,
 ) {
     val style: StateFlow<QsStyle> =
         systemSettings
@@ -108,14 +112,27 @@ constructor(
 
     val motion: StateFlow<QsMotionConfig> =
         combine(
-                systemSettings.stringSetting(QsMotionSettings.MOTION),
-                systemSettings.stringSetting(QsMotionSettings.MIX),
-                systemSettings.stringSetting(QsMotionSettings.PAGES),
-                systemSettings.stringSetting(QsMotionSettings.TOUCH),
-                systemSettings.stringSetting(QsMotionSettings.TUNE),
-                systemSettings.stringSetting(QsMotionSettings.PULL),
-            ) { values ->
-                QsMotionConfig.of(values[0], values[1], values[2], values[3], values[4], values[5])
+                combine(
+                    systemSettings.stringSetting(QsMotionSettings.MOTION),
+                    systemSettings.stringSetting(QsMotionSettings.MIX),
+                    systemSettings.stringSetting(QsMotionSettings.PAGES),
+                    systemSettings.stringSetting(QsMotionSettings.TOUCH),
+                    systemSettings.stringSetting(QsMotionSettings.TUNE),
+                    systemSettings.stringSetting(QsMotionSettings.PULL),
+                ) { values ->
+                    QsMotionConfig.of(
+                        values[0],
+                        values[1],
+                        values[2],
+                        values[3],
+                        values[4],
+                        values[5],
+                    )
+                },
+                batteryRepository.isPowerSaveEnabled,
+                animationStatus.areAnimationsEnabled(),
+            ) { config, saving, animations ->
+                if (saving || !animations) QsMotionConfig() else config
             }
             .stateIn(scope, SharingStarted.Eagerly, QsMotionConfig())
 
