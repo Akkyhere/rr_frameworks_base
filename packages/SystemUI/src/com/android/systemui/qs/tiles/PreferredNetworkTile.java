@@ -202,9 +202,13 @@ public class PreferredNetworkTile extends QSTileImpl<State> {
         }
     }
 
-    /** A type and every older one, like Settings' modes: 5G alone would drop the LTE anchor. */
+    /**
+     * A type and every older one, like Settings' modes: 5G alone would drop the LTE anchor,
+     * 4G alone the 2G and 3G fallback calls need without VoLTE.
+     */
     private long getMaskForType(int type) {
-        long mask = 0;
+        long mask = TelephonyManager.NETWORK_CLASS_BITMASK_2G
+                | TelephonyManager.NETWORK_CLASS_BITMASK_3G;
         for (int t = TYPE_4G; t <= type; t++) {
             mask |= getClassForType(t);
         }
