@@ -17,9 +17,8 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
@@ -41,13 +40,7 @@ class QsMotionHost {
     var frame by mutableIntStateOf(0)
         private set
 
-    var glowFrame by mutableIntStateOf(0)
-        private set
-
     var custom by mutableStateOf(false)
-        private set
-
-    var ripple by mutableStateOf(false)
         private set
 
     var touch by mutableStateOf(QsMotionTouch.STOCK)
@@ -81,12 +74,10 @@ class QsMotionHost {
     private var kicks by mutableIntStateOf(0)
     private var wasTracking = false
     private var resting = true
-    private var glowing = false
     private var metrics = FloatArray(6)
 
     fun apply(config: QsMotionConfig) {
         custom = !config.spec.stock
-        ripple = config.spec.ripple
         stretch = config.spec.stretch
         stacked = custom && config.spec.shape != QsMotionShape.DEAL
         touch = config.touch
@@ -161,13 +152,6 @@ class QsMotionHost {
         engine.step(dt, opened(both), expanded(both), moving, position(), over, both || immediate())
         resting = !engine.awake
         frame++
-        if (ripple) {
-            var any = false
-            val glow = engine.glow
-            for (i in 0 until engine.count) if (glow[i] > 0f) any = true
-            if (any || glowing) glowFrame++
-            glowing = any
-        }
     }
 
     private fun position(): Float =
@@ -214,40 +198,29 @@ val LocalQsMotion = staticCompositionLocalOf<QsMotionHost?> { null }
 
 val LocalQsMotionPage = compositionLocalOf { 0 }
 
-fun Modifier.qsMotionTile(host: QsMotionHost, key: Any): Modifier {
-    val layer =
-        graphicsLayer {
-            host.frame
-            val engine = host.engine
-            val i = engine.indexOf(key)
-            if (i < 0) return@graphicsLayer
-            translationX = engine.tx[i]
-            translationY = engine.ty[i]
-            scaleX = engine.sx[i]
-            scaleY = engine.sy[i]
-            rotationX = engine.rx[i]
-            rotationZ = engine.rz[i]
-            alpha = engine.alpha[i]
-            transformOrigin = TransformOrigin(engine.pivotX(i), engine.pivotY(i))
-            cameraDistance = TILE_CAMERA
-            compositingStrategy =
-                if (engine.layer[i]) CompositingStrategy.Offscreen
-                else CompositingStrategy.ModulateAlpha
-        }
-    if (!host.ripple) return this.then(layer)
-    return this.then(layer).drawWithContent {
-        drawContent()
-        host.glowFrame
-        val i = host.engine.indexOf(key)
-        val glow = if (i < 0 || !host.engine.layer[i]) 0f else host.engine.glow[i]
-        if (glow > 0f) {
-            drawRect(
-                Color.White,
-                alpha = (glow * .3f).coerceAtMost(1f),
-                blendMode = BlendMode.SrcAtop,
-            )
-        }
-    }
+fun Modifier.qsMotionTile(host: QsMotionHost, key: Any): Modifier = graphicsLayer {
+    host.frame
+    val engine = host.engine
+    val i = engine.indexOf(key)
+    if (i < 0) return@graphicsLayer
+    translationX = engine.tx[i]
+    translationY = engine.ty[i]
+    scaleX = engine.sx[i]
+    scaleY = engine.sy[i]
+    rotationX = engine.rx[i]
+    rotationZ = engine.rz[i]
+    alpha = engine.alpha[i]
+    transformOrigin = TransformOrigin(engine.pivotX(i), engine.pivotY(i))
+    cameraDistance = TILE_CAMERA
+    val layered = engine.layer[i]
+    compositingStrategy =
+        if (layered) CompositingStrategy.Offscreen else CompositingStrategy.ModulateAlpha
+    colorFilter = if (layered) glowFilter(engine.glow[i]) else null
+}
+
+private fun glowFilter(glow: Float): ColorFilter? {
+    val step = (glow * GLOW_STEPS).toInt().coerceAtMost(GLOW_STEPS)
+    return if (step <= 0) null else GLOW[step - 1]
 }
 
 fun Modifier.qsMotionSheet(host: QsMotionHost): Modifier = graphicsLayer {
@@ -311,5 +284,11 @@ fun Modifier.qsMotionPage(
 }
 
 private val PAGE_ORIGIN = TransformOrigin(.5f, .35f)
+private const val GLOW_STEPS = 32
+private val GLOW =
+    Array(GLOW_STEPS) {
+        val white = (it + 1) * .3f / GLOW_STEPS
+        ColorFilter.lighting(Color(1f - white, 1f - white, 1f - white), Color(white, white, white))
+    }
 private const val TILE_CAMERA = 14f
 private const val PAGE_CAMERA = 20f
