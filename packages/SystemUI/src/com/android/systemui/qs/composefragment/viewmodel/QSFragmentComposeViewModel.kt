@@ -492,6 +492,18 @@ constructor(
         }
     }
 
+    /** How far the collapsed panel has come in while the shade opens, 0 to 1. */
+    val motionOpenProgress: Float
+        get() =
+            minOf(
+                squishinessFraction,
+                if (isTransitioningToFullShade || isKeyguardState) {
+                    lockscreenToShadeProgress
+                } else {
+                    panelExpansionFraction
+                },
+            )
+
     private val isInBouncerTransit by
         hydrator.hydratedStateOf(
             traceName = "isInBouncerTransit",

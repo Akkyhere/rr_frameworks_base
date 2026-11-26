@@ -1,0 +1,274 @@
+/*
+ * SPDX-FileCopyrightText: The Resurrected Remix Project
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+package com.android.systemui.qs.panels.ui.compose.motion
+
+import androidx.compose.foundation.pager.PagerState
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
+import com.android.systemui.qs.panels.shared.model.QsMotionConfig
+import com.android.systemui.qs.panels.shared.model.TilePlacement
+import com.android.systemui.rr.qsmotion.QsMotionEngine
+import com.android.systemui.rr.qsmotion.QsMotionPages
+import com.android.systemui.rr.qsmotion.QsMotionTile
+import com.android.systemui.rr.qsmotion.QsMotionTouch
+import kotlin.math.abs
+import kotlinx.coroutines.flow.first
+
+/** Runs the QS motion engine for the panel and hands each tile its place in it. */
+@Stable
+class QsMotionHost {
+    val engine = QsMotionEngine()
+
+    var frame by mutableIntStateOf(0)
+        private set
+
+    var glowFrame by mutableIntStateOf(0)
+        private set
+
+    var custom by mutableStateOf(false)
+        private set
+
+    var ripple by mutableStateOf(false)
+        private set
+
+    var touch by mutableStateOf(QsMotionTouch.STOCK)
+        private set
+
+    var pages by mutableStateOf(QsMotionPages.SLIDE)
+        private set
+
+    var open: () -> Float = { 1f }
+    var expand: () -> Float = { 0f }
+    var tracking: () -> Boolean = { false }
+    var pullX: () -> Float = { .5f }
+    var pagePosition: (() -> Float)? = null
+
+    private class Grid(val keys: List<Any>, val placements: List<TilePlacement>, val columns: Int)
+
+    private val grids = HashMap<Int, Grid>()
+    private var qqs: Set<Any> = emptySet()
+    private var kicks by mutableIntStateOf(0)
+    private var wasTracking = false
+    private var resting = true
+    private var glowing = false
+    private var metrics = FloatArray(6)
+
+    fun apply(config: QsMotionConfig) {
+        custom = !config.spec.stock
+        ripple = config.spec.ripple
+        touch = config.touch
+        pages = config.pages
+        engine.pages = config.pages
+        engine.touch = config.touch
+        engine.setSpec(config.spec, config.bounce, config.speed)
+        engine.setPull(config.pull)
+        kicks++
+    }
+
+    fun setGrid(page: Int, keys: List<Any>, placements: List<TilePlacement>, columns: Int) {
+        if (page == QQS_PAGE) {
+            qqs = keys.toSet()
+        } else {
+            grids[page] = Grid(keys, placements, columns)
+        }
+        layout()
+    }
+
+    fun clearGrid(page: Int) {
+        if (page == QQS_PAGE) qqs = emptySet() else grids.remove(page)
+        layout()
+    }
+
+    fun setMetrics(
+        width: Float,
+        pitchX: Float,
+        pitchY: Float,
+        gapX: Float,
+        gapY: Float,
+        density: Float,
+    ) {
+        val m = metrics
+        if (
+            m[0] == width && m[1] == pitchX && m[2] == pitchY && m[3] == gapX && m[4] == gapY &&
+                m[5] == density
+        ) {
+            return
+        }
+        metrics = floatArrayOf(width, pitchX, pitchY, gapX, gapY, density)
+        engine.setMetrics(width, pitchX, pitchY, gapX, gapY, density, -60f * density, 44f * density)
+    }
+
+    fun press(key: Any, down: Boolean) {
+        engine.press(key, down)
+        kicks++
+    }
+
+    suspend fun run() {
+        var last = 0L
+        while (true) {
+            val now = withFrameNanos { it }
+            val dt = if (last == 0L) 1f / 120f else (now - last) / 1e9f
+            last = now
+            val before = signature()
+            tick(dt)
+            if (!engine.awake) {
+                last = 0L
+                snapshotFlow { signature() }.first { it != before }
+            }
+        }
+    }
+
+    private fun tick(dt: Float) {
+        val moving = tracking()
+        if (resting || (moving && !wasTracking)) engine.setFinger(if (moving) pullX() else .5f)
+        wasTracking = moving
+        val expanded = expand()
+        engine.step(dt, opened(expanded), expanded, moving, position())
+        resting = !engine.awake
+        frame++
+        if (ripple) {
+            var any = false
+            val glow = engine.glow
+            for (i in 0 until engine.count) if (glow[i] > 0f) any = true
+            if (any || glowing) glowFrame++
+            glowing = any
+        }
+    }
+
+    private fun position(): Float =
+        if (pages == QsMotionPages.JELLY) pagePosition?.invoke() ?: 0f else 0f
+
+    private fun opened(expanded: Float): Float = if (expanded > 0f) 1f else open()
+
+    private fun signature(): Signature {
+        val expanded = expand()
+        return Signature(opened(expanded), expanded, position(), kicks)
+    }
+
+    private data class Signature(
+        val open: Float,
+        val expand: Float,
+        val page: Float,
+        val kicks: Int,
+    )
+
+    private fun layout() {
+        val tiles = ArrayList<QsMotionTile>()
+        for ((page, grid) in grids.entries.sortedBy { it.key }) {
+            grid.placements.forEachIndexed { i, place ->
+                val key = grid.keys.getOrNull(i) ?: return@forEachIndexed
+                tiles.add(
+                    QsMotionTile(key, page, place.column, place.row, place.columns, place.rows)
+                )
+            }
+        }
+        engine.setLayout(tiles, grids[0]?.columns ?: 4, qqs, slider = true)
+        kicks++
+    }
+
+    companion object {
+        const val QQS_PAGE = -1
+    }
+}
+
+val LocalQsMotion = staticCompositionLocalOf<QsMotionHost?> { null }
+
+val LocalQsMotionPage = compositionLocalOf { 0 }
+
+fun Modifier.qsMotionTile(host: QsMotionHost, key: Any): Modifier {
+    val layer =
+        graphicsLayer {
+            host.frame
+            val engine = host.engine
+            val i = engine.indexOf(key)
+            if (i < 0) return@graphicsLayer
+            translationX = engine.tx[i]
+            translationY = engine.ty[i]
+            scaleX = engine.sx[i]
+            scaleY = engine.sy[i]
+            rotationX = engine.rx[i]
+            rotationZ = engine.rz[i]
+            alpha = engine.alpha[i]
+            transformOrigin = TransformOrigin(engine.pivotX(i), engine.pivotY(i))
+            cameraDistance = TILE_CAMERA
+            compositingStrategy =
+                if (engine.glow[i] > 0f) CompositingStrategy.Offscreen
+                else CompositingStrategy.ModulateAlpha
+        }
+    if (!host.ripple) return this.then(layer)
+    return this.then(layer).drawWithContent {
+        drawContent()
+        host.glowFrame
+        val i = host.engine.indexOf(key)
+        val glow = if (i < 0) 0f else host.engine.glow[i]
+        if (glow > 0f) {
+            drawRect(
+                Color.White,
+                alpha = (glow * .3f).coerceAtMost(1f),
+                blendMode = BlendMode.SrcAtop,
+            )
+        }
+    }
+}
+
+fun Modifier.qsMotionPage(
+    host: QsMotionHost,
+    state: PagerState,
+    index: Int,
+    spacing: Float,
+): Modifier = graphicsLayer {
+    val pages = host.pages
+    if (pages == QsMotionPages.SLIDE || pages == QsMotionPages.JELLY) return@graphicsLayer
+    val o = (index - (state.currentPage + state.currentPageOffsetFraction)).coerceIn(-1f, 1f)
+    if (o == 0f) return@graphicsLayer
+    val pitch = size.width + spacing
+    when (pages) {
+        QsMotionPages.DEPTH ->
+            if (o > 0f) {
+                translationX = -o * pitch
+                scaleX = 1f - .16f * o
+                scaleY = 1f - .16f * o
+                alpha = 1f - o
+            }
+        QsMotionPages.CUBE -> {
+            rotationY = 78f * o
+            transformOrigin = TransformOrigin(if (o < 0f) 1f else 0f, .5f)
+            cameraDistance = PAGE_CAMERA
+        }
+        QsMotionPages.STACK ->
+            if (o < 0f) {
+                translationX = -o * pitch
+                scaleX = 1f + .14f * o
+                scaleY = 1f + .14f * o
+                alpha = (1f + o * 1.1f).coerceIn(0f, 1f)
+            }
+        QsMotionPages.TILT -> {
+            translationX = -o * pitch * .1f
+            rotationY = 30f * o
+            scaleX = 1f - abs(o) * .1f
+            scaleY = 1f - abs(o) * .1f
+            cameraDistance = PAGE_CAMERA
+        }
+        else -> {}
+    }
+}
+
+private const val TILE_CAMERA = 14f
+private const val PAGE_CAMERA = 20f

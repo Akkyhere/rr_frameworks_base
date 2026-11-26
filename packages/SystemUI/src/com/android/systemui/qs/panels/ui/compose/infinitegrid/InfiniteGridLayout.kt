@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.LaunchedEffect
@@ -73,6 +74,9 @@ import com.android.systemui.qs.panels.ui.compose.animatePlacement
 import com.android.systemui.qs.panels.ui.compose.PaginatableGridLayout
 import com.android.systemui.qs.panels.ui.compose.TileListener
 import com.android.systemui.qs.panels.ui.compose.bounceableInfo
+import com.android.systemui.qs.panels.ui.compose.motion.LocalQsMotion
+import com.android.systemui.qs.panels.ui.compose.motion.LocalQsMotionPage
+import com.android.systemui.qs.panels.ui.compose.motion.qsMotionTile
 import com.android.systemui.qs.panels.ui.viewmodel.BounceableTileViewModel
 import com.android.systemui.qs.panels.ui.viewmodel.DetailsViewModel
 import com.android.systemui.qs.panels.ui.viewmodel.EditTileViewModel
@@ -145,6 +149,7 @@ constructor(
         val placements = if (plusPlace != null) packed else packed.take(cells.size)
         var gridWidth by remember { mutableIntStateOf(0) }
         val squishiness by viewModel.squishinessViewModel.squishiness.collectAsStateWithLifecycle()
+        val customMotion = preview == null && LocalQsMotion.current?.custom == true
         val scope = rememberCoroutineScope()
 
         val bounceables =
@@ -194,14 +199,14 @@ constructor(
                         size = mediaTileSize,
                         modifier = Modifier.fillMaxWidth().height(height),
                         squishGaps = { rowGap * (place.rows - 1) },
-                        squishiness = { squishiness },
+                        squishiness = { if (customMotion) 1f else squishiness },
                     )
                 } else {
                     PerTileLook(tile.spec) {
                         Tile(
                             tile = tile,
                             iconOnly = place.columns == 1,
-                            squishiness = { squishiness },
+                            squishiness = { if (customMotion) 1f else squishiness },
                             tileHapticsViewModelFactory = tileHapticsViewModelFactory,
                             coroutineScope = scope,
                             bounceableInfo =
@@ -362,14 +367,24 @@ internal fun TilePlacementGrid(
     modifier: Modifier = Modifier,
     raised: (index: Int) -> Boolean = { false },
     animate: Boolean = false,
+    motionPage: Int = LocalQsMotionPage.current,
     content: @Composable (index: Int) -> Unit,
 ) {
+    val motion = LocalQsMotion.current.takeIf { LocalQsPreviewTiles.current == null }
+    if (motion != null) {
+        val motionKeys = List(placements.size) { keys(it) }
+        DisposableEffect(motion, motionPage, motionKeys, placements, columns) {
+            motion.setGrid(motionPage, motionKeys, placements, columns)
+            onDispose { motion.clearGrid(motionPage) }
+        }
+    }
     Layout(
         content = {
             placements.indices.forEach { index ->
                 key(keys(index)) {
                     Box(
                         Modifier.thenIf(animate && !raised(index)) { Modifier.animatePlacement() }
+                            .thenIf(motion != null) { Modifier.qsMotionTile(motion!!, keys(index)) }
                             .semantics { collectionItemInfo = CollectionItemInfo(index, 1, 0, 1) }
                     ) {
                         content(index)
@@ -412,6 +427,16 @@ internal fun TilePlacementGrid(
         }
         val tops = IntArray(rows)
         for (row in 1 until rows) tops[row] = tops[row - 1] + heights[row - 1] + gapY
+        if (motion != null && motionPage == 0 && rows > 0) {
+            motion.setMetrics(
+                width.toFloat(),
+                cellWidth + gapX,
+                (heights[0] + gapY).toFloat(),
+                gapX.toFloat(),
+                gapY.toFloat(),
+                density,
+            )
+        }
         val height = if (rows == 0) 0 else tops[rows - 1] + heights[rows - 1]
         layout(width, height) {
             placeables.forEachIndexed { index, placeable ->

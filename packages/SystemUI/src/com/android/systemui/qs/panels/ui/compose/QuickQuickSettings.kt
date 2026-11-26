@@ -47,6 +47,8 @@ import com.android.systemui.qs.panels.ui.compose.infinitegrid.Tile
 import com.android.systemui.qs.panels.ui.compose.infinitegrid.TilePlacementGrid
 import com.android.systemui.qs.panels.ui.compose.infinitegrid.tileLook
 import com.android.systemui.qs.panels.ui.compose.infinitegrid.tileShapeStyle
+import com.android.systemui.qs.panels.ui.compose.motion.LocalQsMotion
+import com.android.systemui.qs.panels.ui.compose.motion.QsMotionHost
 import com.android.systemui.qs.panels.ui.viewmodel.BounceableTileViewModel
 import com.android.systemui.qs.panels.ui.viewmodel.QuickQuickSettingsViewModel
 import com.android.systemui.qs.shared.ui.QuickSettings.Elements.toElementKey
@@ -71,6 +73,7 @@ fun ContentScope.QuickQuickSettings(
     val tiles = placedTiles.fastMap { it.tile }
     val placements = remember(placedTiles) { placedTiles.fastMap { it.place } }
     val squishiness by viewModel.squishinessViewModel.squishiness.collectAsStateWithLifecycle()
+    val customMotion = LocalQsMotion.current?.custom == true
     val scope = rememberCoroutineScope()
     val tileHeight = tileLook(tileShapeStyle()).height
     val columnSpacing = tweaks.spacing?.dp ?: dimensionResource(R.dimen.qs_tile_margin_horizontal)
@@ -90,6 +93,7 @@ fun ContentScope.QuickQuickSettings(
             rowSpacing = rowSpacing,
             keys = { placedTiles[it].tile.spec },
             modifier = Modifier.sysuiResTag("qqs_tile_layout"),
+            motionPage = QsMotionHost.QQS_PAGE,
         ) { index ->
             val placed = placedTiles[index]
             val place = placed.place
@@ -108,7 +112,7 @@ fun ContentScope.QuickQuickSettings(
                             },
                         modifier = Modifier.fillMaxWidth().height(height),
                         squishGaps = { rowGap * (place.rows - 1) },
-                        squishiness = { squishiness },
+                        squishiness = { if (customMotion) 1f else squishiness },
                     )
                 } else {
                     CompositionLocalProvider(LocalQsCollapsed provides true) {
@@ -116,7 +120,7 @@ fun ContentScope.QuickQuickSettings(
                             Tile(
                                 tile = placed.tile,
                                 iconOnly = place.columns == 1,
-                                squishiness = { squishiness },
+                                squishiness = { if (customMotion) 1f else squishiness },
                                 coroutineScope = scope,
                                 bounceableInfo =
                                     bounceables.bounceableInfo(

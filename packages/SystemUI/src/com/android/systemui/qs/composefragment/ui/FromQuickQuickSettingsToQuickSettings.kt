@@ -21,10 +21,15 @@ import com.android.systemui.qs.composefragment.SceneKeys
 import com.android.systemui.qs.shared.ui.QuickSettings.Elements
 
 fun TransitionBuilder.quickQuickSettingsToQuickSettings(
-    animateTilesExpansion: () -> Boolean = { true }
+    animateTilesExpansion: () -> Boolean = { true },
+    customMotion: () -> Boolean = { false },
 ) {
 
-    fractionRange(start = 0.43f) { fade(Elements.QuickSettingsContent) }
+    if (customMotion()) {
+        fractionRange(end = 0.2f) { fade(Elements.QuickSettingsContent) }
+    } else {
+        fractionRange(start = 0.43f) { fade(Elements.QuickSettingsContent) }
+    }
 
     fractionRange(start = 0.9f) { fade(Elements.FooterActions) }
 

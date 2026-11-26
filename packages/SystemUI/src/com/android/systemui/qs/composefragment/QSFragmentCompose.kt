@@ -56,6 +56,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -159,6 +160,9 @@ import com.android.systemui.qs.panels.shared.model.QSFragmentComposeClippingTabl
 import com.android.systemui.qs.panels.ui.compose.QsCirclesMediaRow
 import com.android.systemui.qs.panels.ui.compose.infinitegrid.LocalQsBrightness
 import com.android.systemui.qs.panels.ui.compose.QsStyleSliderFrame
+import com.android.systemui.qs.panels.ui.compose.motion.LocalQsMotion
+import com.android.systemui.qs.panels.ui.compose.motion.QsMotionHost
+import com.android.systemui.qs.panels.ui.compose.motion.qsMotionTile
 import com.android.systemui.qs.panels.ui.compose.qsSliderStyle
 import com.android.systemui.qs.panels.ui.compose.EditMode
 import com.android.systemui.qs.panels.ui.compose.LocalQsEditPreview
@@ -172,7 +176,9 @@ import com.android.systemui.qs.ui.composable.QuickSettingsShade
 import com.android.systemui.qs.ui.composable.QuickSettingsShade.systemGestureExclusionInShade
 import com.android.systemui.qs.ui.composable.QuickSettingsTheme
 import com.android.systemui.res.R
+import com.android.systemui.rr.qsmotion.QsMotionEngine
 import com.android.systemui.shade.ShadeDisplayAware
+import com.android.systemui.shade.data.repository.ShadeRepository
 import com.android.systemui.statusbar.policy.ConfigurationController
 import com.android.systemui.statusbar.policy.ConfigurationController.ConfigurationListener
 import com.android.systemui.util.LifecycleFragment
@@ -206,6 +212,7 @@ constructor(
     @ShadeDisplayAware private val configurationController: ConfigurationController,
     private val qsStyleRepository: QsStyleRepository,
     private val audioVolumeInteractor: AudioVolumeInteractor,
+    private val shadeRepository: ShadeRepository,
 ) : LifecycleFragment(), QS, Dumpable {
 
     private val scrollListener = MutableStateFlow<QS.ScrollListener?>(null)
@@ -226,6 +233,16 @@ constructor(
     private var bottomContentPadding by mutableIntStateOf(0)
     private val containerView: FrameLayoutTouchPassthrough?
         get() = view as? FrameLayoutTouchPassthrough
+    private var customMotion = false
+    private val motionHost =
+        QsMotionHost().apply {
+            open = { viewModel.motionOpenProgress }
+            expand = { viewModel.expansionState.progress }
+            tracking = {
+                shadeRepository.legacyShadeTracking.value || shadeRepository.legacyQsTracking.value
+            }
+            pullX = { shadeRepository.legacyPullX.value }
+        }
 
     override fun onStart() {
         super.onStart()
@@ -303,6 +320,13 @@ constructor(
         val qsMediaStyle by qsStyleRepository.qsMediaStyle.collectAsStateWithLifecycle()
         val qsMediaTileSize by qsStyleRepository.mediaTileSize.collectAsStateWithLifecycle()
         val qsTweaks by qsStyleRepository.tweaks.collectAsStateWithLifecycle()
+        val qsMotion by qsStyleRepository.motion.collectAsStateWithLifecycle()
+        val motion = motionHost.takeIf { qsMotion.active && !viewModel.isInSplitShade }
+        LaunchedEffect(qsMotion) { motionHost.apply(qsMotion) }
+        if (motion != null) {
+            LaunchedEffect(motion) { motion.run() }
+        }
+        SideEffect { customMotion = motion?.custom == true }
         PlatformTheme(isDarkTheme = if (notificationShadeBlur()) isSystemInDarkTheme() else true) {
             CompositionLocalProvider(
                 LocalQsStyle provides qsStyle,
@@ -312,6 +336,7 @@ constructor(
                 LocalQsMediaTileSize provides qsMediaTileSize,
                 LocalQsTweaks provides qsTweaks,
                 LocalQsBrightness provides viewModel.containerViewModel.brightnessSliderViewModel,
+                LocalQsMotion provides motion,
             ) {
                 ProvideShortcutHelperIndication(interactionsConfig = interactionsConfig()) {
                     Box(
@@ -367,7 +392,11 @@ constructor(
                 transitions =
                     transitions {
                         from(QuickQuickSettings, QuickSettings) {
-                            quickQuickSettingsToQuickSettings(viewModel::animateTilesExpansion::get)
+                            quickQuickSettingsToQuickSettings(
+                                viewModel::animateTilesExpansion::get
+                            ) {
+                                customMotion
+                            }
                         }
                         to(SceneKeys.EditMode) {
                             spec = tween(durationMillis = EDIT_MODE_TIME_MILLIS)
@@ -804,7 +833,7 @@ constructor(
 
                 val BrightnessSlider: @Composable () -> Unit = {
                     Element(Elements.BrightnessSlider, modifier = modifier) {
-                        BrightnessSlider(viewModel, layoutState)
+                        BrightnessSlider(viewModel, layoutState, sliderMotion())
                     }
                 }
                 if (viewModel.isQsEnabled) {
@@ -891,7 +920,7 @@ constructor(
                         )
                         val BrightnessSlider: @Composable () -> Unit = {
                             Element(Elements.BrightnessSlider, modifier = modifier) {
-                                BrightnessSlider(viewModel, layoutState)
+                                BrightnessSlider(viewModel, layoutState, sliderMotion())
                             }
                         }
                         // When always compose is false, this will always be true, and
@@ -1039,12 +1068,23 @@ constructor(
     }
 
     @Composable
+    private fun sliderMotion(): Modifier {
+        val motion = LocalQsMotion.current
+        return if (motion != null && motion.custom && LocalQsPreviewTiles.current == null) {
+            Modifier.qsMotionTile(motion, QsMotionEngine.SLIDER)
+        } else {
+            Modifier
+        }
+    }
+
+    @Composable
     private fun BrightnessSlider(
         viewModel: QSFragmentComposeViewModel,
         layoutState: SceneTransitionLayoutState,
+        modifier: Modifier = Modifier,
     ) {
         Box(
-            Modifier.systemGestureExclusionInShade(
+            modifier.systemGestureExclusionInShade(
                 enabled = {
                     /*
                      * While we are transitioning into QS (either from QQS

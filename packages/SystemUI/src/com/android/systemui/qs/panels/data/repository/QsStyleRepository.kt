@@ -11,10 +11,12 @@ import com.android.internal.util.catalyxx.GlassSettings
 import com.android.systemui.qs.panels.shared.model.QsGlass
 import com.android.systemui.qs.panels.shared.model.QsGlassTune
 import com.android.systemui.qs.panels.shared.model.QsMediaTileSize
+import com.android.systemui.qs.panels.shared.model.QsMotionConfig
 import com.android.systemui.qs.panels.shared.model.QsMyTheme
 import com.android.systemui.qs.panels.shared.model.QsStyle
 import com.android.systemui.qs.panels.shared.model.QsTweaks
 import com.android.systemui.qs.panels.shared.model.QsTweaksCodec
+import com.android.systemui.rr.qsmotion.QsMotionSettings
 import com.android.systemui.shared.settings.data.repository.SystemSettingsRepository
 import com.android.systemui.window.domain.interactor.WindowRootViewBlurInteractor
 import javax.inject.Inject
@@ -103,6 +105,19 @@ constructor(
                 QsGlassTune(tint.coerceIn(0, 100) / 100f, edge != GlassSettings.EDGE_CATALYXX)
             }
             .stateIn(scope, SharingStarted.Eagerly, QsGlassTune())
+
+    val motion: StateFlow<QsMotionConfig> =
+        combine(
+                systemSettings.stringSetting(QsMotionSettings.MOTION),
+                systemSettings.stringSetting(QsMotionSettings.MIX),
+                systemSettings.stringSetting(QsMotionSettings.PAGES),
+                systemSettings.stringSetting(QsMotionSettings.TOUCH),
+                systemSettings.stringSetting(QsMotionSettings.TUNE),
+                systemSettings.stringSetting(QsMotionSettings.PULL),
+            ) { values ->
+                QsMotionConfig.of(values[0], values[1], values[2], values[3], values[4], values[5])
+            }
+            .stateIn(scope, SharingStarted.Eagerly, QsMotionConfig())
 
     init {
         scope.launch {
