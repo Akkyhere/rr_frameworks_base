@@ -198,7 +198,7 @@ public class PreferredNetworkTile extends QSTileImpl<State> {
         }
     };
 
-    private long getMaskForType(int type) {
+    private long getClassForType(int type) {
         switch (type) {
             case TYPE_2G: return TelephonyManager.NETWORK_CLASS_BITMASK_2G;
             case TYPE_3G: return TelephonyManager.NETWORK_CLASS_BITMASK_3G;
@@ -208,12 +208,21 @@ public class PreferredNetworkTile extends QSTileImpl<State> {
         }
     }
 
+    /** A type and every older one, like Settings' modes: 5G alone would drop the LTE anchor. */
+    private long getMaskForType(int type) {
+        long mask = 0;
+        for (int t = TYPE_2G; t <= type; t++) {
+            mask |= getClassForType(t);
+        }
+        return mask;
+    }
+
     private int getCurrentType(TelephonyManager tm) {
         long allowed = tm.getAllowedNetworkTypesForReason(
                 TelephonyManager.ALLOWED_NETWORK_TYPES_REASON_USER);
 
         for (int type : new int[]{TYPE_5G, TYPE_4G, TYPE_3G, TYPE_2G}) {
-            if ((allowed & getMaskForType(type)) != 0) {
+            if ((allowed & getClassForType(type)) != 0) {
                 return type;
             }
         }
@@ -222,8 +231,9 @@ public class PreferredNetworkTile extends QSTileImpl<State> {
     }
 
     private int getNextType(TelephonyManager tm, int currentType) {
-        int[] order = {TYPE_2G, TYPE_3G, TYPE_4G, TYPE_5G};
-        int idx = 0;
+        // Newest first, so a tap from the default steps down instead of jumping to 2G only.
+        int[] order = {TYPE_5G, TYPE_4G, TYPE_3G};
+        int idx = -1;
         long supported = tm.getAllowedNetworkTypesForReason(
                 TelephonyManager.ALLOWED_NETWORK_TYPES_REASON_CARRIER);
 
@@ -236,8 +246,7 @@ public class PreferredNetworkTile extends QSTileImpl<State> {
 
         for (int i = 1; i <= order.length; i++) {
             int nextType = order[(idx + i) % order.length];
-            long mask = getMaskForType(nextType);
-            if ((supported & mask) != 0) {
+            if ((supported & getClassForType(nextType)) != 0) {
                 return nextType;
             }
         }
