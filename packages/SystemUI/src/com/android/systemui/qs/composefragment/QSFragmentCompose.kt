@@ -243,8 +243,10 @@ constructor(
                 shadeRepository.legacyShadeTracking.value || shadeRepository.legacyQsTracking.value
             }
             immediate = { shadeRepository.legacyExpandImmediate.value }
-            pullX = { shadeRepository.legacyPullX.value }
+            split = { viewModel.isInSplitShade }
+            pullX = { pullFraction() }
         }
+    private val pullLocation = IntArray(2)
 
     override fun onStart() {
         super.onStart()
@@ -323,7 +325,7 @@ constructor(
         val qsMediaTileSize by qsStyleRepository.mediaTileSize.collectAsStateWithLifecycle()
         val qsTweaks by qsStyleRepository.tweaks.collectAsStateWithLifecycle()
         val qsMotion by qsStyleRepository.motion.collectAsStateWithLifecycle()
-        val motion = motionHost.takeIf { qsMotion.active && !viewModel.isInSplitShade }
+        val motion = motionHost.takeIf { qsMotion.active }
         LaunchedEffect(qsMotion) { motionHost.apply(qsMotion) }
         if (motion != null) {
             LaunchedEffect(motion) { motion.run() }
@@ -1091,6 +1093,15 @@ constructor(
                 QsPreviewCover { FooterActions(viewModel = viewModel.footerActionsViewModel) }
             }
         }
+    }
+
+    private fun pullFraction(): Float {
+        val x = shadeRepository.legacyPullX.value
+        val frame = view ?: return x
+        val width = frame.rootView.width
+        if (frame.width <= 0 || width <= 0) return x
+        frame.getLocationInWindow(pullLocation)
+        return ((x * width - pullLocation[0]) / frame.width).coerceIn(0f, 1f)
     }
 
     @Composable

@@ -70,6 +70,7 @@ class QsMotionHost {
     var tracking: () -> Boolean = { false }
     var immediate: () -> Boolean = { false }
     var flight: () -> Int = { QsMotionEngine.FLIGHT_NONE }
+    var split: () -> Boolean = { false }
     var pullX: () -> Float = { .5f }
     var pagePosition: (() -> Float)? = null
 
@@ -154,9 +155,10 @@ class QsMotionHost {
         val moving = tracking()
         if (resting || (moving && !wasTracking)) engine.setFinger(if (moving) pullX() else .5f)
         wasTracking = moving
+        val both = split()
         engine.flight = flight()
         val over = if (stretch) QsMotionEngine.stretch(overPull, sheetHeight, metrics[5]) else 0f
-        engine.step(dt, open(), expand(), moving, position(), over, immediate())
+        engine.step(dt, opened(both), expanded(both), moving, position(), over, both || immediate())
         resting = !engine.awake
         frame++
         if (ripple) {
@@ -171,7 +173,15 @@ class QsMotionHost {
     private fun position(): Float =
         if (pages == QsMotionPages.JELLY) pagePosition?.invoke() ?: 0f else 0f
 
-    private fun signature() = Signature(open(), expand(), position(), kicks, overPull)
+    private fun opened(both: Boolean): Float = if (both) (open() * 2f).coerceAtMost(1f) else open()
+
+    private fun expanded(both: Boolean): Float =
+        if (both) (open() * 2f - 1f).coerceAtLeast(0f) else expand()
+
+    private fun signature(): Signature {
+        val both = split()
+        return Signature(opened(both), expanded(both), position(), kicks, overPull)
+    }
 
     private data class Signature(
         val open: Float,
