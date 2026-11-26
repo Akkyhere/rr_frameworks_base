@@ -2139,6 +2139,9 @@ public final class NotificationPanelViewController implements
 
     private void onTrackingStarted() {
         endClosing();
+        if (mView.getWidth() > 0) {
+            mShadeRepository.setLegacyPullX(mInitialExpandX / mView.getWidth());
+        }
         mShadeRepository.setLegacyShadeTracking(true);
         if (mTrackingStartedListener != null) {
             mTrackingStartedListener.onTrackingStarted();

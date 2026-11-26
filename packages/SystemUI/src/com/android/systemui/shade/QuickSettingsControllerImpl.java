@@ -686,6 +686,9 @@ public class QuickSettingsControllerImpl implements QuickSettingsController, Dum
     private void setTracking(boolean tracking) {
         if (tracking) {
             mHeightOnTrackingStart = mExpansionHeight;
+            if (mPanelView.getWidth() > 0) {
+                mShadeRepository.setLegacyPullX(mInitialTouchX / mPanelView.getWidth());
+            }
         }
         mShadeRepository.setLegacyQsTracking(tracking);
     }

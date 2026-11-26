@@ -102,6 +102,13 @@ class FakeShadeRepository @Inject constructor() : ShadeRepository {
     }
 
     @Deprecated("Should only be called by NPVC and tests")
+    private val _legacyPullX = MutableStateFlow(0.5f)
+    override val legacyPullX = _legacyPullX.asStateFlow()
+
+    override fun setLegacyPullX(x: Float) {
+        _legacyPullX.value = x
+    }
+
     override fun setLegacyQsTracking(legacyQsTracking: Boolean) {
         _legacyQsTracking.value = legacyQsTracking
     }
