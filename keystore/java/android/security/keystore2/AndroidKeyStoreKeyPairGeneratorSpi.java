@@ -878,14 +878,21 @@ public abstract class AndroidKeyStoreKeyPairGeneratorSpi extends KeyPairGenerato
             }
 
             if ((needGenerate || needHack) && mSpec.isStrongBoxBacked()
-                    && !strongBoxKeyboxAvailable) {
+                    && !strongBoxKeyboxAvailable && isGoogleAttestationCaller(packages)) {
                 throw new StrongBoxUnavailableException("StrongBox attestation unavailable");
             }
 
+            final @SecurityLevel int attestSecurityLevel =
+                    (mSpec.isStrongBoxBacked() && !strongBoxKeyboxAvailable)
+                            ? SecurityLevel.TRUSTED_ENVIRONMENT
+                            : securityLevel;
+
             if (needGenerate || needHack) {
-                metadata = buildSoftwareAttestedKey(
-                        descriptor, iSecurityLevel, securityLevel, flags,
+                SoftwareAttestedKeyResult swResult = buildSoftwareAttestedKey(
+                        descriptor, iSecurityLevel, securityLevel, attestSecurityLevel, flags,
                         requesterUid, packages);
+                metadata = swResult.metadata;
+                iSecurityLevel = swResult.securityLevel;
             } else {
                 try {
                     metadata = iSecurityLevel.generateKey(descriptor,
@@ -902,16 +909,19 @@ public abstract class AndroidKeyStoreKeyPairGeneratorSpi extends KeyPairGenerato
                     int error = e.getErrorCode();
                     if ((error != KeymasterDefs.KM_ERROR_ATTESTATION_KEYS_NOT_PROVISIONED
                             && error != KeymasterDefs.KM_ERROR_CANNOT_ATTEST_IDS)
-                            || mSpec.isStrongBoxBacked()
+                            || (mSpec.isStrongBoxBacked() && !strongBoxKeyboxAvailable
+                                && isGoogleAttestationCaller(packages))
                             || !eligible || !canSoftwareAttest(packages)) {
                         throw e;
                     }
                     Log.w(TAG, "KeyMint cannot attest (" + error
                             + "); generating a certificate for " + mEntryAlias);
                     TrickyStoreService.getInstance().noteAttestationKeysMissing();
-                    metadata = buildSoftwareAttestedKey(
-                            descriptor, iSecurityLevel, securityLevel, flags,
+                    SoftwareAttestedKeyResult swResult = buildSoftwareAttestedKey(
+                            descriptor, iSecurityLevel, securityLevel, attestSecurityLevel, flags,
                             requesterUid, packages);
+                    metadata = swResult.metadata;
+                    iSecurityLevel = swResult.securityLevel;
                 }
             }
 
@@ -978,10 +988,31 @@ public abstract class AndroidKeyStoreKeyPairGeneratorSpi extends KeyPairGenerato
         }
     }
 
-    private KeyMetadata buildSoftwareAttestedKey(
+    private static boolean isGoogleAttestationCaller(String[] packages) {
+        if (packages == null) return false;
+        for (String pkg : packages) {
+            if ("com.android.vending".equals(pkg) || "com.google.android.gms".equals(pkg)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static final class SoftwareAttestedKeyResult {
+        final KeyMetadata metadata;
+        final KeyStoreSecurityLevel securityLevel;
+
+        SoftwareAttestedKeyResult(KeyMetadata metadata, KeyStoreSecurityLevel securityLevel) {
+            this.metadata = metadata;
+            this.securityLevel = securityLevel;
+        }
+    }
+
+    private SoftwareAttestedKeyResult buildSoftwareAttestedKey(
             KeyDescriptor descriptor,
             KeyStoreSecurityLevel iSecurityLevel,
             int securityLevel,
+            int attestSecurityLevel,
             int flags,
             int requesterUid,
             String[] packages) throws Exception {
@@ -1092,7 +1123,7 @@ public abstract class AndroidKeyStoreKeyPairGeneratorSpi extends KeyPairGenerato
             }
             java.security.cert.X509Certificate leaf = CertificateGenerator.generateAttestedLeaf(
                     kp, attestIssuerCert, (java.security.PrivateKey) loadedSigner,
-                    params, securityLevel, requesterUid);
+                    params, attestSecurityLevel, requesterUid);
             if (leaf == null) {
                 throw new ProviderException("Failed to generate attest-key leaf certificate");
             }
@@ -1100,7 +1131,7 @@ public abstract class AndroidKeyStoreKeyPairGeneratorSpi extends KeyPairGenerato
             chainBytes = null;
         } else {
             List<Certificate> chain = CertificateGenerator.generateCertificateChain(
-                    kp, params, securityLevel, requesterUid);
+                    kp, params, attestSecurityLevel, requesterUid);
             if (chain == null || chain.isEmpty()) {
                 throw new ProviderException("Failed to generate software certificate chain");
             }
@@ -1115,11 +1146,24 @@ public abstract class AndroidKeyStoreKeyPairGeneratorSpi extends KeyPairGenerato
         final boolean isAttestKey =
                 (mSpec.getPurposes() & KeyProperties.PURPOSE_ATTEST_KEY) != 0;
         KeyMetadata metadata;
+        KeyStoreSecurityLevel targetSecurityLevel = iSecurityLevel;
         try {
-            metadata = iSecurityLevel.importKey(descriptor, null,
-                    constructKeyImportArguments(), flags, keyBytes);
+            try {
+                metadata = targetSecurityLevel.importKey(descriptor, null,
+                        constructKeyImportArguments(), flags, keyBytes);
+            } catch (KeyStoreException importErr) {
+                if (securityLevel != SecurityLevel.STRONGBOX) {
+                    throw importErr;
+                }
+                Log.w(TAG, "StrongBox importKey failed (" + importErr.getErrorCode()
+                        + "); falling back to TEE import for " + mEntryAlias);
+                targetSecurityLevel = mKeyStore.getSecurityLevel(
+                        SecurityLevel.TRUSTED_ENVIRONMENT);
+                metadata = targetSecurityLevel.importKey(descriptor, null,
+                        constructKeyImportArguments(), flags, keyBytes);
+            }
             if (isAttestKey) {
-                importAttestSignerKey(descriptor, iSecurityLevel, keyBytes, userCert);
+                importAttestSignerKey(descriptor, targetSecurityLevel, keyBytes, userCert);
             } else {
                 AndroidKeyStoreSpi.deleteInternalAttestSignerQuietly(
                         mKeyStore, descriptor.domain, descriptor.nspace, descriptor.alias);
@@ -1130,7 +1174,8 @@ public abstract class AndroidKeyStoreKeyPairGeneratorSpi extends KeyPairGenerato
         KeyDescriptor importedKeyDescriptor = metadata != null && metadata.key != null
                 ? metadata.key : descriptor;
         mKeyStore.updateSubcomponents(importedKeyDescriptor, userCert, chainBytes);
-        return requireUpdatedMetadata(importedKeyDescriptor);
+        return new SoftwareAttestedKeyResult(
+                requireUpdatedMetadata(importedKeyDescriptor), targetSecurityLevel);
     }
 
     private static KeyDescriptor makeAttestSignerDescriptor(
