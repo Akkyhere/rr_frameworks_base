@@ -162,6 +162,7 @@ import com.android.systemui.qs.panels.ui.compose.infinitegrid.LocalQsBrightness
 import com.android.systemui.qs.panels.ui.compose.QsStyleSliderFrame
 import com.android.systemui.qs.panels.ui.compose.motion.LocalQsMotion
 import com.android.systemui.qs.panels.ui.compose.motion.QsMotionHost
+import com.android.systemui.qs.panels.ui.compose.motion.qsMotionSheet
 import com.android.systemui.qs.panels.ui.compose.motion.qsMotionTile
 import com.android.systemui.qs.panels.ui.compose.qsSliderStyle
 import com.android.systemui.qs.panels.ui.compose.EditMode
@@ -326,6 +327,14 @@ constructor(
         LaunchedEffect(qsMotion) { motionHost.apply(qsMotion) }
         if (motion != null) {
             LaunchedEffect(motion) { motion.run() }
+            LaunchedEffect(motion) {
+                shadeRepository.legacyQsOverPull.collect { motion.overPull = it }
+            }
+        }
+        val stretch = motion?.stretch == true
+        DisposableEffect(stretch) {
+            shadeRepository.setLegacyQsStretch(stretch)
+            onDispose { shadeRepository.setLegacyQsStretch(false) }
         }
         SideEffect { customMotion = motion?.custom == true }
         PlatformTheme(isDarkTheme = if (notificationShadeBlur()) isSystemInDarkTheme() else true) {
@@ -874,6 +883,7 @@ constructor(
 
     @Composable
     private fun ContentScope.QuickSettingsElement(modifier: Modifier = Modifier) {
+        val stretchMotion = LocalQsMotion.current?.takeIf { it.stretch }
         val qqsPadding = viewModel.qqsHeaderHeight
         val qsExtraPadding = dimensionResource(R.dimen.qs_panel_padding_top)
         Column(
@@ -924,6 +934,9 @@ constructor(
                                             scrollState.canScrollBackward ||
                                             viewModel.isEditing,
                                 )
+                                .thenIf(stretchMotion != null) {
+                                    Modifier.qsMotionSheet(stretchMotion!!)
+                                }
                                 .padding(bottom = 8.dp)
                                 .sysuiResTag(ResIdTags.qsScroll)
                     ) {

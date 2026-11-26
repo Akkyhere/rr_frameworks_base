@@ -689,8 +689,17 @@ public class QuickSettingsControllerImpl implements QuickSettingsController, Dum
             if (mPanelView.getWidth() > 0) {
                 mShadeRepository.setLegacyPullX(mInitialTouchX / mPanelView.getWidth());
             }
+        } else {
+            mShadeRepository.setLegacyQsOverPull(0f);
         }
         mShadeRepository.setLegacyQsTracking(tracking);
+    }
+
+    private void dragExpansionHeight(float height) {
+        setExpansionHeight(height);
+        int max = getMaxExpansionHeight();
+        mShadeRepository.setLegacyQsOverPull(
+                max > 0 && !mSplitShadeEnabled ? Math.max(0f, height - max) : 0f);
     }
 
     private boolean isQsFragmentCreated() {
@@ -768,7 +777,9 @@ public class QuickSettingsControllerImpl implements QuickSettingsController, Dum
         final boolean onHeader = mInterceptRegion.contains((int) x, (int) y);
 
         if (getExpanded()) {
-            return onHeader || (yDiff < 0 && isTouchInQsArea(x, y));
+            return onHeader || (yDiff < 0 && isTouchInQsArea(x, y))
+                    || (yDiff > 0 && mFullyExpanded && isTouchInQsArea(x, y)
+                            && mShadeRepository.getLegacyQsStretch().getValue());
         } else {
             return onHeader;
         }
@@ -1835,7 +1846,7 @@ public class QuickSettingsControllerImpl implements QuickSettingsController, Dum
                 break;
 
             case MotionEvent.ACTION_MOVE:
-                setExpansionHeight(h + mInitialHeightOnTouch);
+                dragExpansionHeight(h + mInitialHeightOnTouch);
                 // TODO (b/265193930): remove dependency on NPVC
                 if (h >= mPanelViewControllerLazy.get().getFalsingThreshold()) {
                     mTouchAboveFalsingThreshold = true;
@@ -1918,7 +1929,7 @@ public class QuickSettingsControllerImpl implements QuickSettingsController, Dum
                     // Already tracking because onOverscrolled was called. We need to update here
                     // so we don't stop for a frame until the next touch event gets handled in
                     // onTouchEvent.
-                    setExpansionHeight(h + mInitialHeightOnTouch);
+                    dragExpansionHeight(h + mInitialHeightOnTouch);
                     trackMovement(event);
                     return true;
                 }

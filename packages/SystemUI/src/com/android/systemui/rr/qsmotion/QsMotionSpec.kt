@@ -223,7 +223,7 @@ class QsMotionSpec(
     }
 }
 
-/** Plays open, expand and close the way the shade does on a tap, for previews. */
+/** Plays open, expand, a pull past the end and close the way the shade does, for previews. */
 class QsMotionDemo(private val period: Float = 4.9f) {
     var open = 0f
         private set
@@ -232,6 +232,12 @@ class QsMotionDemo(private val period: Float = 4.9f) {
         private set
 
     var clock = 0f
+        private set
+
+    var over = 0f
+        private set
+
+    var pulling = false
         private set
 
     private var from = 0f
@@ -245,6 +251,8 @@ class QsMotionDemo(private val period: Float = 4.9f) {
         since = 0f
         open = 0f
         expand = 0f
+        over = 0f
+        pulling = false
     }
 
     fun rest() {
@@ -267,6 +275,9 @@ class QsMotionDemo(private val period: Float = 4.9f) {
         val x = from + (to - from) * ease(t)
         open = x.coerceIn(0f, 1f)
         expand = (x - 1f).coerceIn(0f, 1f)
+        val pull = (clock - PULL_AT) / PULL_SECONDS
+        pulling = pull > 0f && pull < 1f
+        over = if (pulling) PULL * kotlin.math.sin(pull * 1.5708f) else 0f
     }
 
     private fun go(target: Float) {
@@ -289,6 +300,9 @@ class QsMotionDemo(private val period: Float = 4.9f) {
 
     private companion object {
         const val EASE_SECONDS = .35f
+        const val PULL_AT = 2.2f
+        const val PULL_SECONDS = .4f
+        const val PULL = .3f
         val AT = floatArrayOf(.25f, 1.5f, 3.5f)
         val TARGET = floatArrayOf(1f, 2f, 0f)
     }

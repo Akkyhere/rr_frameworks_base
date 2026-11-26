@@ -101,7 +101,6 @@ class FakeShadeRepository @Inject constructor() : ShadeRepository {
         _legacyExpandedOrAwaitingInputTransfer.value = legacyExpandedOrAwaitingInputTransfer
     }
 
-    @Deprecated("Should only be called by NPVC and tests")
     private val _legacyPullX = MutableStateFlow(0.5f)
     override val legacyPullX = _legacyPullX.asStateFlow()
 
@@ -109,6 +108,21 @@ class FakeShadeRepository @Inject constructor() : ShadeRepository {
         _legacyPullX.value = x
     }
 
+    private val _legacyQsOverPull = MutableStateFlow(0f)
+    override val legacyQsOverPull = _legacyQsOverPull.asStateFlow()
+
+    override fun setLegacyQsOverPull(pull: Float) {
+        _legacyQsOverPull.value = pull
+    }
+
+    private val _legacyQsStretch = MutableStateFlow(false)
+    override val legacyQsStretch = _legacyQsStretch.asStateFlow()
+
+    override fun setLegacyQsStretch(stretch: Boolean) {
+        _legacyQsStretch.value = stretch
+    }
+
+    @Deprecated("Should only be called by NPVC and tests")
     override fun setLegacyQsTracking(legacyQsTracking: Boolean) {
         _legacyQsTracking.value = legacyQsTracking
     }

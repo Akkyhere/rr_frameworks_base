@@ -355,12 +355,13 @@ class QsMotionEngine {
         }
         while (ripples > 0 && time - rippleT[0] > 1.2f) dropRipple()
         awake = busy(target, over)
-        if (!awake) settleAll()
+        if (!awake) settleAll(over)
         compute()
     }
 
-    private fun settleAll() {
+    private fun settleAll(over: Float) {
         v = 0f
+        stretch = if (spec.stretch) over else 0f
         stretchV = 0f
         for (i in 0 until count) {
             fx[i] = x
@@ -803,6 +804,10 @@ class QsMotionEngine {
             return sign(x) * limit * (t - t * t + t * t * t / 3f)
         }
 
+        fun stretch(pull: Float, height: Float, unit: Float): Float =
+            if (height <= 0f) 0f
+            else min(MAX_STRETCH, 1.2f * friction(pull, STRETCH_LIMIT * unit) / height)
+
         private fun lerp(a: Float, b: Float, t: Float) = a + (b - a) * t
 
         private fun smooth(t: Float): Float {
@@ -816,6 +821,8 @@ class QsMotionEngine {
         private const val REST_V = .012f
         private const val JUMP = .6f
         private const val THROUGH = .98f
+        private const val MAX_STRETCH = .4f
+        private const val STRETCH_LIMIT = 570f
         private const val STILL = .12f
         private const val CATCH_UP = .04f
         private const val NUDGE_K = 900f

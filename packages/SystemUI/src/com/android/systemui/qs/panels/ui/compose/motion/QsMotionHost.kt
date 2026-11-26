@@ -9,6 +9,7 @@ import androidx.compose.foundation.pager.PagerState
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -55,8 +56,14 @@ class QsMotionHost {
     var pages by mutableStateOf(QsMotionPages.SLIDE)
         private set
 
+    var stretch by mutableStateOf(false)
+        private set
+
     var stacked by mutableStateOf(false)
         private set
+
+    var overPull by mutableFloatStateOf(0f)
+    var sheetHeight = 0f
 
     var open: () -> Float = { 1f }
     var expand: () -> Float = { 0f }
@@ -79,6 +86,7 @@ class QsMotionHost {
     fun apply(config: QsMotionConfig) {
         custom = !config.spec.stock
         ripple = config.spec.ripple
+        stretch = config.spec.stretch
         stacked = custom && config.spec.shape != QsMotionShape.DEAL
         touch = config.touch
         pages = config.pages
@@ -147,7 +155,8 @@ class QsMotionHost {
         if (resting || (moving && !wasTracking)) engine.setFinger(if (moving) pullX() else .5f)
         wasTracking = moving
         engine.flight = flight()
-        engine.step(dt, open(), expand(), moving, position(), 0f, immediate())
+        val over = if (stretch) QsMotionEngine.stretch(overPull, sheetHeight, metrics[5]) else 0f
+        engine.step(dt, open(), expand(), moving, position(), over, immediate())
         resting = !engine.awake
         frame++
         if (ripple) {
@@ -162,13 +171,14 @@ class QsMotionHost {
     private fun position(): Float =
         if (pages == QsMotionPages.JELLY) pagePosition?.invoke() ?: 0f else 0f
 
-    private fun signature() = Signature(open(), expand(), position(), kicks)
+    private fun signature() = Signature(open(), expand(), position(), kicks, overPull)
 
     private data class Signature(
         val open: Float,
         val expand: Float,
         val page: Float,
         val kicks: Int,
+        val over: Float,
     )
 
     private fun layout() {
@@ -227,6 +237,17 @@ fun Modifier.qsMotionTile(host: QsMotionHost, key: Any): Modifier {
                 blendMode = BlendMode.SrcAtop,
             )
         }
+    }
+}
+
+fun Modifier.qsMotionSheet(host: QsMotionHost): Modifier = graphicsLayer {
+    host.frame
+    host.sheetHeight = size.height
+    val scale = host.engine.sheetScaleY
+    if (scale != 1f) {
+        scaleY = scale
+        transformOrigin = TransformOrigin(.5f, 0f)
+        compositingStrategy = CompositingStrategy.Offscreen
     }
 }
 
