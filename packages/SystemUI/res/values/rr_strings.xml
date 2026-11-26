@@ -366,6 +366,8 @@
     <string name="rr_island_open">Open app</string>
     <string name="rr_island_hide">Hide for 30 seconds</string>
     <string name="rr_island_swap">Swap with the island</string>
+    <string name="rr_island_minimize">Minimize</string>
+    <string name="rr_island_expand">Expand</string>
     <!-- RR Island's cards: how many messages are new, the reply box's hint when the app gives none -->
     <string name="rr_island_new"><xliff:g id="count" example="2">%1$d</xliff:g> new</string>
     <string name="rr_island_reply">Reply</string>

@@ -6,9 +6,11 @@
 <resources>
     <!-- Now Bar capsule above the device entry icon -->
     <item type="id" name="now_bar" />
-    <!-- RR Island's TalkBack actions that tuck the pill away and swap the bubble in -->
+    <!-- RR Island's TalkBack actions that tuck the pill away, swap the bubble in and fold the
+         island into the camera -->
     <item type="id" name="rr_island_hide" />
     <item type="id" name="rr_island_swap" />
+    <item type="id" name="rr_island_minimize" />
     <!-- RR Island in the status bar -->
     <item type="id" name="rr_island" />
 </resources>

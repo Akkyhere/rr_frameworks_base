@@ -73,6 +73,11 @@ class IslandScene(context: Context, private val invalidate: () -> Unit) {
     private var target: IslandFace? = null
     private var targetBubble: IslandFace? = null
     private var targetMore = false
+    private var targetMini = false
+    /** The pill shows minimized, folded into the ring around the lens as Ghost draws it. */
+    private var mini = false
+    /** A swipe up on the pill, 0 to 1 of the way to minimizing it. */
+    private val pinch = IslandSpring(threshold = 0.002f)
     private var landUntil = 0L
     private var landLift = false
     /** How the pill is landing: one of the LAND_ constants, since [landAt]. */
@@ -134,6 +139,14 @@ class IslandScene(context: Context, private val invalidate: () -> Unit) {
     val idle: Boolean
         get() = phase == HIDDEN && bubblePhase == HIDDEN
 
+    /** Drawn as Ghost, a ring and a dot: the look, or the pill minimized. */
+    val ghost: Boolean
+        get() = renderer.look == IslandRenderer.LOOK_GHOST || mini
+
+    /** Ghost once what it's turning into shows: where it will sit and how much room it takes. */
+    private val ghostSoon: Boolean
+        get() = renderer.look == IslandRenderer.LOOK_GHOST || targetMini
+
     private fun dp(v: Float) = renderer.dp(v)
 
     /**
@@ -181,12 +194,40 @@ class IslandScene(context: Context, private val invalidate: () -> Unit) {
         invalidate()
     }
 
-    /** The pill's face, the bubble's, and whether more wait beyond the bubble. */
-    fun setState(primary: IslandFace?, secondary: IslandFace?, more: Boolean) {
-        if (primary === target && secondary === targetBubble && more == targetMore) return
+    /**
+     * The pill's face, the bubble's, whether more wait beyond the bubble, and whether the pill is
+     * [minimized] into the ring around the lens. A change of form goes through the lens: the pill
+     * shrinks into it and comes back out as the ring, or the other way.
+     */
+    fun setState(primary: IslandFace?, secondary: IslandFace?, more: Boolean, minimized: Boolean = false) {
+        if (primary === target && secondary === targetBubble && more == targetMore &&
+            minimized == targetMini) {
+            return
+        }
         target = primary
         targetBubble = secondary
         targetMore = more
+        targetMini = minimized
+        invalidate()
+    }
+
+    /** Follows a swipe up on the pill, [k] of the way (0 to 1) to minimizing it: it shrinks toward the lens. */
+    fun setPinch(k: Float) {
+        pinch.snap(k.coerceIn(0f, 1f))
+        invalidate()
+    }
+
+    /**
+     * The swipe up ended. The pill grows back, or with [minimizing] stays as small as the swipe
+     * left it, to carry on into the lens from there.
+     */
+    fun releasePinch(now: Long, minimizing: Boolean) {
+        if (minimizing && phase == SHOWN) {
+            appear.snap(appear.value * (1f - PINCH_SHRINK * pinch.value))
+            pinch.snap(0f)
+        } else {
+            pinch.animateTo(0f, now)
+        }
         invalidate()
     }
 
@@ -219,7 +260,7 @@ class IslandScene(context: Context, private val invalidate: () -> Unit) {
         val top = min(pill.top, bubble.top) - slop * 2f
         val bottom = max(pill.bottom, bubble.bottom) + slop * 2f
         if (y < top || y > bottom) return HIT_NONE
-        if (renderer.look == IslandRenderer.LOOK_GHOST) {
+        if (ghost) {
             val r = renderer.ringRadius(lensR) + slop
             val dot = renderer.ghostDotX(lensX, lensR, lensDx, mode == MODE_RIGHT)
             val left = if (mode == MODE_RIGHT) dot - renderer.ghostDot / 2f - slop else lensX - lensDx - r
@@ -244,7 +285,7 @@ class IslandScene(context: Context, private val invalidate: () -> Unit) {
 
     /** Where the pill will sit, full size, when it shows [f]: for Launcher3 to fly an app into. */
     fun bounds(f: IslandFace, out: RectF) {
-        if (renderer.look == IslandRenderer.LOOK_GHOST) {
+        if (ghostSoon) {
             val r = renderer.ringRadius(lensR) + renderer.ringStroke
             val dot = renderer.ghostDotX(lensX, lensR, lensDx, mode == MODE_RIGHT)
             if (mode == MODE_RIGHT) {
@@ -305,7 +346,8 @@ class IslandScene(context: Context, private val invalidate: () -> Unit) {
         }
         val r = renderer
         val cy = centerY()
-        val p = appear.value.coerceAtLeast(0f)
+        // A swipe up shrinks the pill toward the lens until it lets go.
+        val p = appear.value.coerceAtLeast(0f) * (1f - PINCH_SHRINK * pinch.value)
         fullRect(width.value, full)
         val d = r.dotSize / 2f
         pill.set(lerp(lensX - d - lensDx, full.left, p), lerp(cy - d, full.top, p),
@@ -316,7 +358,7 @@ class IslandScene(context: Context, private val invalidate: () -> Unit) {
         c.save()
         c.translate(drag.value, 0f)
         if (!launching) {
-            if (r.look == IslandRenderer.LOOK_GHOST) {
+            if (ghost) {
                 (face ?: old ?: last)?.let {
                     r.drawGhost(c, lensX, cy, lensR, lensDx, it, ringValue(now), p, 1f, mode == MODE_RIGHT)
                 }
@@ -483,11 +525,18 @@ class IslandScene(context: Context, private val invalidate: () -> Unit) {
 
     private fun step(now: Long) {
         val want = if (visible && hasGeometry) target else null
+        // The pill and its ring trade places through the lens: one goes in, then the other comes out.
+        val swapping = want != null && targetMini != mini
         when (phase) {
-            HIDDEN -> if (want != null) enter(want, now)
-            SHOWN -> if (want == null) exit(now) else if (want !== face) change(want, now)
-            EXIT -> if (want != null) reenter(want, now)
+            HIDDEN -> if (want != null) {
+                mini = targetMini
+                enter(want, now)
+            }
+            SHOWN -> if (want == null || swapping) exit(now) else if (want !== face) change(want, now)
+            EXIT -> if (want != null && !swapping) reenter(want, now)
         }
+        // A pill a swipe up left small, that didn't minimize after all, grows back.
+        if (phase == SHOWN && appear.target < 1f) appear.animateTo(1f, now)
         val f = face
         if (f != null && now >= resizeAt) {
             val w = targetWidth(f)
@@ -498,6 +547,7 @@ class IslandScene(context: Context, private val invalidate: () -> Unit) {
         width.update(now)
         drag.update(now)
         bubbleDrag.update(now)
+        pinch.update(now)
         if (f != null && inAt == NEVER && now >= resizeAt &&
             (!width.running || abs(width.value - width.target) <= max(dp(4f), resizeSpan * 0.25f))) {
             inAt = now
@@ -507,6 +557,11 @@ class IslandScene(context: Context, private val invalidate: () -> Unit) {
             phase = HIDDEN
             old = null
             appear.snap(0f)
+            // Straight back out of the lens in its other form.
+            if (want != null && targetMini != mini) {
+                mini = targetMini
+                enter(want, now)
+            }
         }
         stepBubble(now, want)
     }
@@ -757,7 +812,7 @@ class IslandScene(context: Context, private val invalidate: () -> Unit) {
 
     /** The bubble fits beside [f]'s pill without cutting anything off it, the icons nearest it folding away. */
     private fun fitsBubble(f: IslandFace): Boolean = targetBubble != null &&
-        renderer.look != IslandRenderer.LOOK_GHOST && cap(true, hard = true) >= essential(f)
+        !ghostSoon && cap(true, hard = true) >= essential(f)
 
     private fun targetWidth(f: IslandFace) = widthFor(f, fitsBubble(f))
 
@@ -810,6 +865,7 @@ class IslandScene(context: Context, private val invalidate: () -> Unit) {
     private fun nextFrame(now: Long): Long {
         val f = face
         val moving = appear.running || width.running || drag.running || bubbleDrag.running || grow.running ||
+            pinch.running ||
             phase == EXIT || bubblePhase == EXIT || old != null || bubbleOld != null ||
             (f != null && contentAlpha(now) < 1f) || now < bubbleIn + FADE_IN ||
             (ringTo >= 0f && ringAt != 0L && now - ringAt < RING_MS) ||
@@ -819,8 +875,7 @@ class IslandScene(context: Context, private val invalidate: () -> Unit) {
             landing != LAND_NONE
         if (moving) return 0L
         val bars = f != null && f.trail == IslandFace.TRAIL_BARS && f.playing &&
-            !renderer.calmBars && barsAllowed && !launching &&
-            renderer.look != IslandRenderer.LOOK_GHOST
+            !renderer.calmBars && barsAllowed && !launching && !ghost
         return if (bars) BAR_FRAME_MS else -1L
     }
 
@@ -855,6 +910,8 @@ class IslandScene(context: Context, private val invalidate: () -> Unit) {
         private const val SQUISH_MS = 320L
         private const val FLASH_MS = 1200L
         private const val LAND_WINDOW_MS = 300L
+        /** How much smaller a swipe up makes the pill before it lets go. */
+        private const val PINCH_SHRINK = 0.3f
 
         private const val LAND_NONE = 0
         private const val LAND_FLY = 1

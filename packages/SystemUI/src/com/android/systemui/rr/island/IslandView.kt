@@ -145,6 +145,8 @@ class IslandView @JvmOverloads constructor(
     private var downY = 0f
     private var moved = false
     private var swiping = false
+    /** Swiping up on the pill, to fold the island into the camera. */
+    private var pinching = false
     private var held = false
 
     private val loc = IntArray(2)
@@ -421,7 +423,7 @@ class IslandView @JvmOverloads constructor(
             secondaryItem = s
             secondaryFace = s?.let { faces.face(it, now) }
         }
-        scene.setState(primaryFace, secondaryFace, state.more > 0)
+        scene.setState(primaryFace, secondaryFace, state.more > 0, state.minimized)
         setTicking(visible && (ticks(p) || ticks(s)))
     }
 
@@ -824,6 +826,7 @@ class IslandView @JvmOverloads constructor(
                 downY = e.y
                 moved = false
                 swiping = false
+                pinching = false
                 held = false
                 postDelayed(longPress, ViewConfiguration.getLongPressTimeout().toLong())
                 return true
@@ -835,14 +838,20 @@ class IslandView @JvmOverloads constructor(
                 if (!moved && (abs(dx) > touchSlop || abs(dy) > touchSlop)) {
                     moved = true
                     removeCallbacks(longPress)
-                    // Sideways tucks the pill or swaps the bubble in; down still pulls the shade,
-                    // which intercepts.
+                    // Sideways tucks the pill or swaps the bubble in, and up folds the island into
+                    // the camera; down still pulls the shade, which intercepts.
                     if (!held && abs(dx) > abs(dy)) {
                         swiping = true
+                        parent?.requestDisallowInterceptTouchEvent(true)
+                    } else if (!held && dy < 0f && target == IslandScene.HIT_PILL && !scene.ghost &&
+                        state.primary?.kind != IslandKind.INCOMING_CALL) {
+                        pinching = true
                         parent?.requestDisallowInterceptTouchEvent(true)
                     }
                 }
                 if (swiping) scene.setDrag(dx, bubble = target == IslandScene.HIT_BUBBLE)
+                // The pill sits at the top edge, so there's little room to swipe: it folds a few dp up.
+                if (pinching) scene.setPinch(-dy / (PINCH_DP * density))
                 return true
             }
             MotionEvent.ACTION_UP -> {
@@ -858,6 +867,13 @@ class IslandView @JvmOverloads constructor(
                         else -> pressed(bubble = false)?.let { repository?.tuck(it.key) }
                     }
                     scene.releaseDrag(SystemClock.uptimeMillis())
+                } else if (pinching) {
+                    pinching = false
+                    // Any swipe that is still up when it ends: there's little room above the pill.
+                    val folds = downY - e.y >= touchSlop &&
+                        pressed(bubble = false)?.let { repository?.minimize(it.key) } == true
+                    if (folds) performHapticFeedback(HapticFeedbackConstants.GESTURE_END)
+                    scene.releasePinch(SystemClock.uptimeMillis(), minimizing = folds)
                 } else if (!moved && !held) {
                     tap(hit)
                 }
@@ -867,7 +883,9 @@ class IslandView @JvmOverloads constructor(
                 removeCallbacks(longPress)
                 target = IslandScene.HIT_NONE
                 if (swiping) scene.releaseDrag(SystemClock.uptimeMillis())
+                if (pinching) scene.releasePinch(SystemClock.uptimeMillis(), minimizing = false)
                 swiping = false
+                pinching = false
                 return true
             }
         }
@@ -882,7 +900,8 @@ class IslandView @JvmOverloads constructor(
         val repo = repository ?: return
         val item = pressed(bubble = hit == IslandScene.HIT_BUBBLE) ?: return
         when (hit) {
-            IslandScene.HIT_PILL -> openCard(item, bubble = false)
+            // A folded island opens back up first.
+            IslandScene.HIT_PILL -> if (state.minimized) repo.expand() else openCard(item, bubble = false)
             IslandScene.HIT_DECLINE -> repo.decline(item)
             IslandScene.HIT_ANSWER -> repo.answer(item)
             IslandScene.HIT_BUBBLE -> openCard(item, bubble = true)
@@ -940,7 +959,7 @@ class IslandView @JvmOverloads constructor(
      */
     private fun launchController(from: RectF): ActivityTransitionAnimator.Controller? {
         val container = rootView as? ViewGroup ?: return null
-        if (from.isEmpty || renderer.look == IslandRenderer.LOOK_GHOST) return null
+        if (from.isEmpty || scene.ghost) return null
         getLocationOnScreen(other)
         val bounds = Rect(
             (from.left + other[0]).roundToInt(), (from.top + other[1]).roundToInt(),
@@ -1006,8 +1025,9 @@ class IslandView @JvmOverloads constructor(
             node.contentDescription = face?.description ?: ""
             node.setBoundsInParent(if (r.isEmpty) Rect(0, 0, 1, 1) else
                 Rect(r.left.toInt(), r.top.toInt(), r.right.toInt(), r.bottom.toInt()))
+            val folded = pill && state.minimized
             node.addAction(AccessibilityActionCompat(AccessibilityNodeInfoCompat.ACTION_CLICK,
-                context.getString(R.string.rr_island_details)))
+                context.getString(if (folded) R.string.rr_island_expand else R.string.rr_island_details)))
             val hold = holdLabel(if (pill) state.primary else state.secondary)
             if (hold != 0) {
                 node.addAction(AccessibilityActionCompat(AccessibilityNodeInfoCompat.ACTION_LONG_CLICK,
@@ -1016,6 +1036,10 @@ class IslandView @JvmOverloads constructor(
             if (pill) {
                 node.addAction(AccessibilityActionCompat(R.id.rr_island_hide,
                     context.getString(R.string.rr_island_hide)))
+                if (!folded && state.primary?.kind != IslandKind.INCOMING_CALL) {
+                    node.addAction(AccessibilityActionCompat(R.id.rr_island_minimize,
+                        context.getString(R.string.rr_island_minimize)))
+                }
             } else {
                 node.addAction(AccessibilityActionCompat(R.id.rr_island_swap,
                     context.getString(R.string.rr_island_swap)))
@@ -1032,6 +1056,8 @@ class IslandView @JvmOverloads constructor(
                     openApp(item, bubble = !pill)
                 }
                 R.id.rr_island_hide -> state.primary?.let { repository?.tuck(it.key) } ?: return false
+                R.id.rr_island_minimize ->
+                    if (state.primary?.let { repository?.minimize(it.key) } != true) return false
                 R.id.rr_island_swap -> swap()
                 else -> return false
             }
@@ -1052,6 +1078,8 @@ class IslandView @JvmOverloads constructor(
         private const val ID_BUBBLE = 2
         /** A swipe this long tucks the pill away, or swaps the bubble in. */
         private const val TUCK_DP = 40f
+        /** A swipe up this long takes the pill to its smallest before it folds into the camera. */
+        private const val PINCH_DP = 12f
         /** A pill showing up this soon after a swipe home is where the app landed. */
         private const val LAND_MS = 700L
         /** How long the pill stays hidden after an app grew out of it. */

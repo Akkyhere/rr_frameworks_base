@@ -213,6 +213,11 @@ constructor(
     private var previous = HashMap<String, IslandItem>()
     private val tucked = HashMap<String, Tuck>()
     private var swapped: Pair<String, String>? = null
+    // The pill's item the island folded around, what has to change for it to open again, and
+    // every item showing then: one that wasn't there opens it too.
+    private var folded: String? = null
+    private var foldedSig: Any? = null
+    private var foldedAmong: Set<String> = emptySet()
     private val drafts = HashMap<String, CharSequence>()
     private val fakes = LinkedHashMap<String, Fake>()
     private val timerLengths = HashMap<String, Long>()
@@ -442,6 +447,7 @@ constructor(
             tucked.clear()
             fakes.clear()
             swapped = null
+            unfold()
             setOwner(null, null)
         }
         recompute()
@@ -458,6 +464,7 @@ constructor(
         tucked.clear()
         fakes.clear()
         swapped = null
+        unfold()
         // The new user's own owner may be stale from a System UI that died.
         owner = ""
         bounds = ""
@@ -523,6 +530,39 @@ constructor(
         tucked[key] = Tuck(tuckSig(item), until)
         recompute()
     }
+
+    /**
+     * Folds the island into the ring around the camera while [key] holds the pill, until a tap
+     * opens it, it ends, or something new comes: another item, a new message, an answered call,
+     * a goal. Music stays folded from track to track. A ringing call never folds, as it needs
+     * its buttons. Returns whether it folded.
+     */
+    fun minimize(key: String): Boolean {
+        val item = state.primary?.takeIf { it.key == key } ?: return false
+        if (item.kind == IslandKind.INCOMING_CALL) return false
+        folded = key
+        foldedSig = foldSig(item)
+        foldedAmong = state.items.mapTo(HashSet()) { it.key }
+        recompute()
+        return true
+    }
+
+    /** Opens a folded island. */
+    fun expand() {
+        if (folded == null) return
+        unfold()
+        recompute()
+    }
+
+    private fun unfold() {
+        folded = null
+        foldedSig = null
+        foldedAmong = emptySet()
+    }
+
+    /** What has to change for a folded island to open: as a tuck, but music keeps it folded. */
+    private fun foldSig(item: IslandItem): Any =
+        if (item.kind == IslandKind.MUSIC) item.kind else tuckSig(item)
 
     /** The bubble's item takes the pill and the pill's the bubble, until the pair changes. */
     fun swap() {
@@ -821,15 +861,18 @@ constructor(
         timerLengths.keys.retainAll(previous.keys)
         val ranked = swapIn(items.filter { shows(it) }.sortedWith(ORDER))
         val primary = ranked.firstOrNull()
-        val secondary = if (settings.duo) ranked.getOrNull(1) else null
+        settleFold(ranked)
+        // Folded, the island is the ring around the camera: no bubble.
+        val minimized = primary != null && primary.key == folded
+        val secondary = if (settings.duo && !minimized) ranked.getOrNull(1) else null
         val more = if (secondary != null) ranked.size - 2 else 0
         val lead = if (topPackage == null) primary else leadOf(items)
         if (primary !== state.primary || secondary !== state.secondary || more != state.more ||
-            lead !== state.lead || !sameList(ranked, state.items)) {
-            state = IslandState(primary, secondary, more, ranked, lead)
+            lead !== state.lead || minimized != state.minimized || !sameList(ranked, state.items)) {
+            state = IslandState(primary, secondary, more, ranked, lead, minimized)
             listeners.toList().forEach { it.onIslandChanged(state) }
         }
-        claimChips(primary, secondary)
+        claimChips(primary, secondary, minimized)
         // A message's photo leads from when it first shows in the pill.
         if (canShowNow && primary?.kind == IslandKind.MESSAGE && notifications.tookPill(primary.key, now)) {
             handler.post(recomputeNow)
@@ -845,9 +888,22 @@ constructor(
         }
     }
 
+    /**
+     * A folded island opens once its item ends or shows something new, or an item that wasn't
+     * there comes. Brief ones (unlock, the alert slider, charging) show over it and leave it so.
+     */
+    private fun settleFold(ranked: List<IslandItem>) {
+        val key = folded ?: return
+        val item = previous[key]
+        if (item == null || foldSig(item) != foldedSig ||
+            ranked.any { it.key !in foldedAmong && !it.kind.transient }) {
+            unfold()
+        }
+    }
+
     /** AOSP's call chip steps aside while the pill or a bubble shows that call with its timer. */
-    private fun claimChips(primary: IslandItem?, secondary: IslandItem?) {
-        val claimed = if (!canShowNow || settings.look == IslandSettings.LOOK_GHOST) {
+    private fun claimChips(primary: IslandItem?, secondary: IslandItem?, minimized: Boolean) {
+        val claimed = if (!canShowNow || settings.look == IslandSettings.LOOK_GHOST || minimized) {
             emptySet()
         } else {
             listOfNotNull(primary, secondary?.takeIf { bubbleRoom })
@@ -1416,8 +1472,8 @@ constructor(
         notifications.dump(pw)
         pw.println("  torch=$torchId level=$torchLevel/$torchMax onAt=$torchOnAt ignored=$torchIgnored " +
             "plugAt=$plugAt unlockAt=$unlockAt slider=${slider?.label}")
-        pw.println("  tucked=${tucked.keys} swapped=$swapped cards=$openCards drafts=${drafts.keys} " +
-            "fakes=${fakes.keys} ticks=${tick.size} photos=${photos.size}")
+        pw.println("  tucked=${tucked.keys} folded=$folded swapped=$swapped cards=$openCards " +
+            "drafts=${drafts.keys} fakes=${fakes.keys} ticks=${tick.size} photos=${photos.size}")
         pw.println("  owner=$owner bounds=$bounds listeners=${listeners.size} revealed=$revealed " +
             "pillRoom=$pillRoom bubbleRoom=$bubbleRoom chips=${chips.value}")
     }

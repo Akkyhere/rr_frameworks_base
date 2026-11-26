@@ -208,10 +208,13 @@ class IslandState(
      * app in front: Launcher3 flies that app into the pill when it goes home.
      */
     val lead: IslandItem? = primary,
+    /** Swiped up: the island folds into the ring around the camera, with [primary]'s dot. */
+    val minimized: Boolean = false,
 ) {
     val isEmpty: Boolean get() = primary == null
 
-    override fun toString() = "IslandState(primary=$primary secondary=$secondary more=$more)"
+    override fun toString() =
+        "IslandState(primary=$primary secondary=$secondary more=$more minimized=$minimized)"
 
     companion object {
         @JvmField
