@@ -32,6 +32,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Arrangement.spacedBy
 import androidx.compose.foundation.layout.Box
@@ -44,6 +45,7 @@ import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
@@ -115,6 +117,7 @@ import com.android.systemui.qs.panels.ui.compose.infinitegrid.CommonTileDefaults
 import com.android.systemui.qs.panels.ui.compose.infinitegrid.CommonTileDefaults.TileHeight
 import com.android.systemui.qs.panels.ui.compose.infinitegrid.CommonTileDefaults.longPressLabelMoreDetails
 import com.android.systemui.qs.panels.ui.compose.infinitegrid.CommonTileDefaults.longPressLabelSettings
+import com.android.systemui.qs.panels.ui.compose.motion.LocalQsMotion
 import com.android.systemui.qs.panels.ui.viewmodel.AccessibilityUiState
 import com.android.systemui.qs.panels.ui.viewmodel.DetailsViewModel
 import com.android.systemui.qs.panels.ui.viewmodel.IconProvider
@@ -130,6 +133,7 @@ import com.android.systemui.qs.tiles.RrVolumeTile
 import com.android.systemui.qs.ui.composable.QuickSettingsShade
 import com.android.systemui.qs.ui.compose.borderOnFocus
 import com.android.systemui.res.R
+import com.android.systemui.rr.qsmotion.QsMotionTouch
 import kotlinx.coroutines.CoroutineScope
 import platform.test.motion.compose.values.MotionTestValueKey
 import platform.test.motion.compose.values.motionTestValues
@@ -310,6 +314,20 @@ fun ContentScope.Tile(
         val glassPress = remember { MutableInteractionSource() }
         val pressSource =
             if (bounceContainer && volume == null) interactionSource else glassPress
+        val motion = LocalQsMotion.current
+        val motionTouch = motion != null && motion.touch != QsMotionTouch.STOCK
+        val idleSource = remember { MutableInteractionSource() }
+        if (motion != null && motionTouch) {
+            LaunchedEffect(motion, pressSource, tile.spec) {
+                pressSource.interactions.collect { interaction ->
+                    when (interaction) {
+                        is PressInteraction.Press -> motion.press(tile.spec, true)
+                        is PressInteraction.Release,
+                        is PressInteraction.Cancel -> motion.press(tile.spec, false)
+                    }
+                }
+            }
+        }
         val view = LocalView.current
 
         val surfaceRevealModifier: Modifier
@@ -381,9 +399,12 @@ fun ContentScope.Tile(
                             currentBounceableInfo.nextTile,
                             orientation = Orientation.Horizontal,
                             bounceEnd = currentBounceableInfo.bounceEnd,
-                            interactionSource = interactionSource,
+                            interactionSource = if (motionTouch) idleSource else interactionSource,
                         )
-                        .ownGlassSquish(GlassSettings.PLACE_SHADE, pressSource),
+                        .ownGlassSquish(
+                            GlassSettings.PLACE_SHADE,
+                            if (motionTouch) idleSource else pressSource,
+                        ),
             ) { expandable ->
                 // Use main click on long press for small, available dual target tiles.
                 // Open settings otherwise.
