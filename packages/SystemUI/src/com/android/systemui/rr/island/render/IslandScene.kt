@@ -69,6 +69,18 @@ class IslandScene(context: Context, private val invalidate: () -> Unit) {
             invalidate()
         }
 
+    // A glass card over the pill or the bubble it grew out of shows what's under it: that body
+    // is left out, laid out as ever, until the card has nearly folded back into it.
+    private var coverPill = false
+    private var coverBubble = false
+
+    fun setCovered(pill: Boolean, bubble: Boolean) {
+        if (pill == coverPill && bubble == coverBubble) return
+        coverPill = pill
+        coverBubble = bubble
+        invalidate()
+    }
+
     private var visible = false
     private var target: IslandFace? = null
     private var targetBubble: IslandFace? = null
@@ -366,10 +378,12 @@ class IslandScene(context: Context, private val invalidate: () -> Unit) {
                     r.drawGhost(c, lensX, cy, lensR, lensDx, it, ringValue(now), p, 1f, mode == MODE_RIGHT)
                 }
             } else {
-                c.translate(bubbleDrag.value, 0f)
-                drawBubble(c, now)
-                c.translate(-bubbleDrag.value, 0f)
-                drawPill(c, now, cy, p)
+                if (!coverBubble) {
+                    c.translate(bubbleDrag.value, 0f)
+                    drawBubble(c, now)
+                    c.translate(-bubbleDrag.value, 0f)
+                }
+                if (!coverPill) drawPill(c, now, cy, p)
             }
             if (drawLens && lensR > 0f) r.drawLens(c, lensX, cy, lensR, lensDx)
         }
@@ -417,7 +431,11 @@ class IslandScene(context: Context, private val invalidate: () -> Unit) {
         }
         if (r.onGlass) backdrop?.draw(c, pill, false, 1f)
         r.drawBody(c, pill, rim, flash, (p * 2.5f).coerceAtMost(1f))
-        r.drawWell(c, lensX, cy, lensR, lensDx, pill.height() / 2f)
+        // The hole stays put while a swipe slides the pill, so its ring does too, never past
+        // the pill's ends: a corner pill's end is only 4 dp past a small hole.
+        val wx = lensX - drag.value
+        r.drawWell(c, wx, cy, lensR, lensDx,
+            min(min(wx - lensDx - pill.left, pill.right - wx - lensDx), pill.height() / 2f))
         // A swipe up fades the content as it shrinks the pill, rather than squeezing it.
         val keep = 1f - pinch.value
         if (o != null && outAlpha * keep > 0f) drawFace(c, o, now, cy, outAlpha * keep, oldRing = true)
@@ -506,7 +524,13 @@ class IslandScene(context: Context, private val invalidate: () -> Unit) {
         val b = grow.value
         val body = (b * 3f).coerceIn(0f, 1f)
         val show = ((b - 0.3f) / 0.5f).coerceIn(0f, 1f)
-        if (r.onGlass && body > 0f) backdrop?.draw(c, bubble, true, body)
+        if (r.onGlass && body > 0f) {
+            // Its glass comes in as it leaves the pill's end: two pieces on top of each other
+            // would each draw a rim.
+            val overlap = if (mode == MODE_RIGHT) bubble.right - pill.left else pill.right - bubble.left
+            val clear = (1f - overlap / bubble.width().coerceAtLeast(1f)).coerceIn(0f, 1f)
+            if (clear > 0f) backdrop?.draw(c, bubble, true, body * clear)
+        }
         val o = bubbleOld
         if (o != null) {
             val out = 1f - ((now - bubbleOldAt) / FADE_OUT.toFloat()).coerceIn(0f, 1f)

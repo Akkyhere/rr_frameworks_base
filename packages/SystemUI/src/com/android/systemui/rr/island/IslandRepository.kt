@@ -202,6 +202,13 @@ constructor(
     /** Keys whose card is open: they stay while it shows. */
     internal val openCards = HashSet<String>()
 
+    /**
+     * A glass card still over the pill or bubble it grew out of: glass shows what's under it, so
+     * the island leaves that body out until the card has nearly folded back into it.
+     */
+    var covering: String? = null
+        private set
+
     internal val onImage: (Bitmap?) -> Unit = { recompute() }
 
     private val photos = IslandPhotos(context, launcherApps, bgExecutor, handler)
@@ -582,6 +589,14 @@ constructor(
 
     fun shownCard(key: String) {
         if (canShowNow && key in openCards) notifications.holdHeadsUp(key)
+    }
+
+    /** [key]'s glass card covers its pill or bubble now, or with [covers] false no longer. */
+    fun coverCard(key: String, covers: Boolean) {
+        val now = if (covers) key else covering?.takeIf { it != key }
+        if (now == covering) return
+        covering = now
+        listeners.toList().forEach { it.onConditionsChanged() }
     }
 
     fun closedCard(key: String, acted: Boolean) {

@@ -85,11 +85,45 @@ class IslandGlass(private val context: Context) {
         d.setGlassFixedLight(true)
     }
 
-    /** Puts the card's glass on [d]. */
-    fun dressCard(d: BackgroundBlurDrawable) {
-        d.setBlurRadius(cardBlur)
-        d.setGlass(cardLook)
+    /**
+     * Puts the card's glass on [d], [p] of the way from the pill's (0) to its own (1): the card
+     * grows out of the pill and folds back into it, so its rim, shadow, tint and blur go along.
+     * Call it before the frame, as from the grow's frame callback.
+     */
+    fun dressCard(d: BackgroundBlurDrawable, p: Float) {
+        val k = p.coerceIn(0f, 1f)
+        d.setBlurRadius((pillBlur + (cardBlur - pillBlur) * k).roundToInt())
+        d.setGlass(mix(pillLook, cardLook, k))
         d.setColor(Color.TRANSPARENT)
+        // As the pill's: the light doesn't jump as it grows, and tilting doesn't redraw it.
+        d.setGlassFixedLight(true)
+    }
+
+    private fun mix(a: GlassLook?, b: GlassLook?, k: Float): GlassLook? {
+        if (a == null || b == null || k >= 1f) return b
+        if (k <= 0f) return a
+        fun f(x: Float, y: Float) = x + (y - x) * k
+        return GlassLook(
+            f(a.rimWidth, b.rimWidth),
+            f(a.bend, b.bend),
+            f(a.frost, b.frost),
+            f(a.rimLight, b.rimLight),
+            f(a.dispersion, b.dispersion),
+            f(a.shadow, b.shadow),
+            blend(a.tintOverDark, b.tintOverDark, k),
+            blend(a.tintOverLight, b.tintOverLight, k),
+            f(a.adaptPoint, b.adaptPoint),
+            if (k < 0.5f) a.lensEdge else b.lensEdge,
+        )
+    }
+
+    private fun blend(x: Int, y: Int, k: Float): Int {
+        fun ch(shift: Int): Int {
+            val a = (x ushr shift) and 0xFF
+            val b = (y ushr shift) and 0xFF
+            return (a + (b - a) * k).roundToInt() shl shift
+        }
+        return ch(24) or ch(16) or ch(8) or ch(0)
     }
 
     /**

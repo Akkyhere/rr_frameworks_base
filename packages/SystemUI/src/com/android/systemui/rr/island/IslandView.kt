@@ -121,8 +121,11 @@ class IslandView @JvmOverloads constructor(
     private var bubbleGlass: BackgroundBlurDrawable? = null
     /** A glass alpha was set mid-draw: it reaches SurfaceFlinger only with the next frame. */
     private var glassPending = false
+    /** The bubble's glass was drawn this frame. */
+    private var bubbleGlassDrawn = false
     private val backdrop = IslandScene.Backdrop { c, r, bubble, alpha ->
         val d = (if (bubble) bubbleGlass else pillGlass) ?: return@Backdrop
+        if (bubble) bubbleGlassDrawn = true
         val a = (alpha * 255f).roundToInt().coerceIn(0, 255)
         if (d.alpha != a) {
             d.alpha = a
@@ -339,6 +342,8 @@ class IslandView @JvmOverloads constructor(
             else -> IslandRenderer.GLASS_FROSTED
         }
         setGlass(glass)
+        // An open card's glass goes too: nothing turns its blur off but its window.
+        if (glass?.live != true) IslandCardWindow.current?.dropGlass()
         if (!glassChanged && renderer.look == settings.look && renderer.rimMode == settings.rim &&
             renderer.calmBars == settings.calmBars && renderer.accent == accent && renderer.glass == mode) {
             return
@@ -398,6 +403,10 @@ class IslandView @JvmOverloads constructor(
                 visible = allowed &&
                     (!repo.fullscreen || (!settings.hideFullscreen && repo.revealed))
                 scene.setVisible(visible)
+                // A glass card shows the pill or bubble it grew out of: leave that one out.
+                val covering = repo.covering
+                scene.setCovered(pill = covering != null && covering == state.primary?.key,
+                    bubble = covering != null && covering == state.secondary?.key)
                 // Nothing moves under an open card.
                 scene.barsAllowed = repo.interactive && repo.openCards.isEmpty()
                 if (!allowed) IslandCardWindow.dismiss()
@@ -797,7 +806,11 @@ class IslandView @JvmOverloads constructor(
 
     override fun onDraw(canvas: Canvas) {
         if (!active) return
+        bubbleGlassDrawn = false
         val delay = scene.draw(canvas, AnimationUtils.currentAnimationTimeMillis())
+        // A bubble that isn't drawn starts its next showing clear, not at the alpha it left with:
+        // that would reach SurfaceFlinger before the first frame sets its own.
+        bubbleGlass?.takeIf { !bubbleGlassDrawn && it.alpha != 0 }?.alpha = 0
         setBars(delay == IslandScene.BAR_FRAME_MS)
         // One pending bar frame at most: every extra draw would start another chain.
         removeCallbacks(barFrame)

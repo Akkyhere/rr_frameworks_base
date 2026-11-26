@@ -347,11 +347,11 @@ class IslandRenderer(context: Context) {
         if (bodyAlpha < 1f) c.restore()
     }
 
-    /** The sliver after the bubble that says more are waiting; light on glass, as grey would vanish. */
+    /** The sliver after the bubble that says more are waiting: grey, as it sits on the bar, not on glass. */
     fun drawMoon(c: Canvas, left: Float, cy: Float, alpha: Float) {
         if (alpha <= 0f) return
         fill.shader = null
-        fill.color = if (onGlass) scaleAlpha(GLASS_MOON, alpha) else withAlpha(MOON, alpha)
+        fill.color = withAlpha(MOON, alpha)
         box.set(left, cy - moonHeight / 2f, left + moonWidth, cy + moonHeight / 2f)
         c.drawRoundRect(box, moonWidth / 2f, moonWidth / 2f, fill)
     }
@@ -724,7 +724,6 @@ class IslandRenderer(context: Context) {
         private const val GLASS_FILL = 0x99180E12.toInt()
         private const val GREY_RIM = 0x40959595
         private const val MOON = 0xFF4A4A4A.toInt()
-        private const val GLASS_MOON = 0x59FFFFFF
         private const val SHADERS = 16
 
         /** The lock opens from 300 ms, the check draws from 550 ms. */

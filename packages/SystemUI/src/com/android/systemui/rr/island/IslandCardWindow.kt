@@ -4,6 +4,7 @@
  */
 package com.android.systemui.rr.island
 
+import android.animation.ObjectAnimator
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color
@@ -141,6 +142,8 @@ class IslandCardWindow private constructor(
         card.post {
             card.alpha = 1f
             card.showGlass()
+            // Glass shows the pill under it: the pill steps out while its card is up.
+            if (card.onGlass) repository.coverCard(key, true)
             reveal.snap(0f)
             reveal.animateTo(1f, SystemClock.uptimeMillis())
             step()
@@ -197,8 +200,18 @@ class IslandCardWindow private constructor(
         closing = true
         hideIme()
         reveal.animateTo(0f, SystemClock.uptimeMillis())
-        if (card.translationY != 0f) card.animate().translationY(0f).setDuration(FOLD_MS).start()
+        if (card.translationY != 0f) settle()
         step()
+    }
+
+    /** Leaves glass for the black card: blur went off (Battery Saver, heat) while it's open. */
+    fun dropGlass() {
+        card.dropGlass()
+    }
+
+    /** The card slides back from a drag, through setTranslationY, which keeps the camera ring still. */
+    private fun settle() {
+        ObjectAnimator.ofFloat(card, View.TRANSLATION_Y, 0f).setDuration(FOLD_MS).start()
     }
 
     /** Goes at once, without folding. */
@@ -213,6 +226,7 @@ class IslandCardWindow private constructor(
         if (removed) return
         removed = true
         card.removeCallbacks(frame)
+        repository.coverCard(key, false)
         setTicking(false)
         repository.removeListener(this)
         root.findOnBackInvokedDispatcher()?.unregisterOnBackInvokedCallback(back)
@@ -244,6 +258,9 @@ class IslandCardWindow private constructor(
             remove()
             return
         }
+        // Back to nearly the pill: it shows again a moment before the card goes, so there is no
+        // frame with neither.
+        if (closing && p <= UNCOVER_AT) repository.coverCard(key, false)
         card.reveal = p
         val body = card.getChildAt(0)
         if (body != null) {
@@ -316,11 +333,15 @@ class IslandCardWindow private constructor(
             }
         }
 
+        /** Glass is behind the card. */
+        val onGlass: Boolean
+            get() = blur != null
+
         override fun onAttachedToWindow() {
             super.onAttachedToWindow()
             if (!glass || blur != null) return
             blur = viewRootImpl?.createBackgroundBlurDrawable()?.also {
-                repository.glass.dressCard(it)
+                repository.glass.dressCard(it, reveal)
                 it.setCornerRadius(radius)
                 // Not while the card waits at alpha 0 to learn its size: from the grow on.
                 it.setVisible(false, false)
@@ -338,6 +359,19 @@ class IslandCardWindow private constructor(
             blur?.setVisible(true, false)
         }
 
+        fun dropGlass() {
+            val b = blur ?: return
+            b.setVisible(false, false)
+            blur = null
+            invalidate()
+        }
+
+        override fun setTranslationY(translationY: Float) {
+            super.setTranslationY(translationY)
+            // The ring around the camera is drawn against the drag, so it stays on the camera.
+            if (blur != null && !well.isEmpty) invalidate()
+        }
+
         // Runs from the grow's frame callback and layout, before the frame is drawn: the glass's
         // corners reach SurfaceFlinger with the same frame.
         private fun layoutShape() {
@@ -348,7 +382,10 @@ class IslandCardWindow private constructor(
                 from.right - left + (width - (from.right - left)) * p,
                 from.bottom - top + (height - (from.bottom - top)) * p)
             radius = from.height() / 2f + (CORNER * density - from.height() / 2f) * p.coerceAtMost(1f)
-            blur?.setCornerRadius(radius)
+            blur?.let {
+                it.setCornerRadius(radius)
+                repository.glass.dressCard(it, p)
+            }
         }
 
         override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
@@ -363,16 +400,18 @@ class IslandCardWindow private constructor(
                 b.setBounds(shape.left.roundToInt(), shape.top.roundToInt(), shape.right.roundToInt(),
                     shape.bottom.roundToInt())
                 b.draw(canvas)
-                // The camera sits in a black ring, as on the pill.
+                // The camera sits in a black ring, as on the pill, where the camera is however
+                // far the card is dragged.
                 if (!well.isEmpty) {
                     val r = well.height() / 2f
-                    canvas.drawRoundRect(well.left - left, well.top - top, well.right - left,
-                        well.bottom - top, r, r, fill)
+                    val dy = translationY
+                    canvas.drawRoundRect(well.left - left, well.top - top - dy, well.right - left,
+                        well.bottom - top - dy, r, r, fill)
                 }
             } else {
                 canvas.drawRoundRect(shape, radius, radius, fill)
             }
-            if (Color.alpha(rim) > 0 && !rimmed) {
+            if (Color.alpha(rim) > 0 && !(rimmed && b != null)) {
                 stroke.color = rim
                 val inset = stroke.strokeWidth / 2f
                 canvas.drawRoundRect(shape.left + inset, shape.top + inset, shape.right - inset,
@@ -409,7 +448,7 @@ class IslandCardWindow private constructor(
                         (fling || -translationY > SWIPE_DP * density)) {
                         close()
                     } else if (dragging) {
-                        animate().translationY(0f).setDuration(FOLD_MS).start()
+                        settle()
                     } else if (e.actionMasked == MotionEvent.ACTION_UP) {
                         performClick()
                     }
@@ -475,6 +514,8 @@ class IslandCardWindow private constructor(
         private const val SWIPE_DP = 48f
         private const val FLING_DP = 1000f
         private const val FOLD_MS = 200L
+        /** How far into its fold the card gives the pill back. */
+        private const val UNCOVER_AT = 0.08f
         /** About a 280 ms grow, barely overshooting. */
         private const val REVEAL_STIFFNESS = 300f
         private const val REVEAL_DAMPING = 0.86f
