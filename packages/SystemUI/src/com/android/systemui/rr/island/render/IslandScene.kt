@@ -283,9 +283,12 @@ class IslandScene(context: Context, private val invalidate: () -> Unit) {
         return HIT_PILL
     }
 
-    /** Where the pill will sit, full size, when it shows [f]: for Launcher3 to fly an app into. */
-    fun bounds(f: IslandFace, out: RectF) {
-        if (ghostSoon) {
+    /**
+     * Where the pill will sit, full size, when it shows [f]: for Launcher3 to fly an app into.
+     * With [ring], where its ring will, as Ghost and a folded island draw it.
+     */
+    fun bounds(f: IslandFace, out: RectF, ring: Boolean = ghostSoon) {
+        if (ring) {
             val r = renderer.ringRadius(lensR) + renderer.ringStroke
             val dot = renderer.ghostDotX(lensX, lensR, lensDx, mode == MODE_RIGHT)
             if (mode == MODE_RIGHT) {
@@ -415,8 +418,10 @@ class IslandScene(context: Context, private val invalidate: () -> Unit) {
         if (r.onGlass) backdrop?.draw(c, pill, false, 1f)
         r.drawBody(c, pill, rim, flash, (p * 2.5f).coerceAtMost(1f))
         r.drawWell(c, lensX, cy, lensR, lensDx, pill.height() / 2f)
-        if (o != null && outAlpha > 0f) drawFace(c, o, now, cy, outAlpha, oldRing = true)
-        if (f != null && inAlpha > 0f) drawFace(c, f, now, cy, inAlpha, oldRing = false)
+        // A swipe up fades the content as it shrinks the pill, rather than squeezing it.
+        val keep = 1f - pinch.value
+        if (o != null && outAlpha * keep > 0f) drawFace(c, o, now, cy, outAlpha * keep, oldRing = true)
+        if (f != null && inAlpha * keep > 0f) drawFace(c, f, now, cy, inAlpha * keep, oldRing = false)
     }
 
     private fun drawFace(c: Canvas, f: IslandFace, now: Long, cy: Float, alpha: Float, oldRing: Boolean) {
@@ -610,7 +615,8 @@ class IslandScene(context: Context, private val invalidate: () -> Unit) {
         }
         face = null
         inAt = NEVER
-        exitAt = if (old != null) oldAt + FADE_OUT else now
+        // A ring has no content to fade first: it goes into the lens at once.
+        exitAt = if (old != null && !ghost) oldAt + FADE_OUT else now
     }
 
     private fun change(want: IslandFace, now: Long) {
