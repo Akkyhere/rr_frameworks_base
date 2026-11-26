@@ -275,6 +275,9 @@ fun Modifier.qsMotionPage(
             rotationY = 30f * o
             scaleX = 1f - abs(o) * .1f
             scaleY = 1f - abs(o) * .1f
+            // Tilted in, a page beside the open one reaches past the pager's edge, so it fades
+            // over the last of its turn: never seen, nor drawn, at rest.
+            alpha = ((1f - abs(o)) / TILT_FADE).coerceAtMost(1f)
             transformOrigin = PAGE_ORIGIN
             cameraDistance = PAGE_CAMERA
             compositingStrategy = CompositingStrategy.Offscreen
@@ -292,3 +295,5 @@ private val GLOW =
     }
 private const val TILE_CAMERA = 14f
 private const val PAGE_CAMERA = 20f
+/** How much of a Tilt turn the page beside the open one takes to fade in or out. */
+private const val TILT_FADE = .15f
