@@ -36,6 +36,7 @@ import android.view.Display
 import android.view.WindowInsets
 import com.android.internal.statusbar.IStatusBarService
 import com.android.internal.statusbar.LetterboxDetails
+import com.android.internal.util.catalyxx.GlassSettings
 import com.android.internal.view.AppearanceRegion
 import com.android.keyguard.KeyguardUpdateMonitor
 import com.android.keyguard.KeyguardUpdateMonitorCallback
@@ -140,6 +141,9 @@ constructor(
     private val handler = Handler(Looper.getMainLooper())
 
     val settings = IslandSettings(context)
+
+    /** Liquid Glass for the Glass look; the island's view keeps it read and tells it when blur works. */
+    val glass = IslandGlass(context)
 
     /** What the island shows now. */
     var state = IslandState.EMPTY
@@ -405,7 +409,8 @@ constructor(
         val observer = object : ContentObserver(handler) {
             override fun onChange(selfChange: Boolean) = applySettings()
         }
-        for (key in IslandSettings.KEYS) {
+        // Liquid Glass's keys too: the Glass look follows its material, blur, tint and smoke.
+        for (key in IslandSettings.KEYS + GlassSettings.KEYS) {
             context.contentResolver.registerContentObserver(
                 Settings.System.getUriFor(key), false, observer, UserHandle.USER_ALL)
         }

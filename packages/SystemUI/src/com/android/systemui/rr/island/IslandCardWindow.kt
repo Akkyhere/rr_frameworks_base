@@ -25,14 +25,16 @@ import android.view.inputmethod.InputMethodManager
 import android.widget.FrameLayout
 import android.window.OnBackInvokedCallback
 import android.window.OnBackInvokedDispatcher
+import com.android.internal.graphics.drawable.BackgroundBlurDrawable
 import com.android.systemui.rr.island.render.IslandSpring
 import kotlin.math.min
+import kotlin.math.roundToInt
 
 /**
  * The card a tapped pill grows into: a status bar panel window added when it opens and removed
- * when it closes, black with the pill's rim and the camera inside its top edge. It folds back
- * into the pill on a tap outside, a swipe up or Back. What it holds comes from [Content], one
- * per kind ([IslandCards]).
+ * when it closes, black with the pill's rim and the camera inside its top edge, or glass when
+ * the pill is. It folds back into the pill on a tap outside, a swipe up or Back. What it holds
+ * comes from [Content], one per kind ([IslandCards]).
  */
 class IslandCardWindow private constructor(
     private val context: Context,
@@ -44,6 +46,8 @@ class IslandCardWindow private constructor(
     private val rim: Int,
     /** Takes focus, so Back reaches it; a card that opens by itself leaves focus with the app. */
     private val focusable: Boolean,
+    /** The black ring glass keeps around the camera, in screen pixels; empty without a hole. */
+    private val well: RectF,
 ) : IslandRepository.Listener {
 
     /**
@@ -73,6 +77,10 @@ class IslandCardWindow private constructor(
 
     private val density = context.resources.displayMetrics.density
     private val windowManager = context.getSystemService(WindowManager::class.java)
+    /** On glass like the pill, kept while the card is open. */
+    private val glass = repository.glass.live
+    /** The glass has its own lit rim, so the card draws none. */
+    private val rimmed = glass && repository.glass.rimmed
     private val root = Root()
     private val card = Card()
     private val content = contentFactory(item).also { it.window = this }
@@ -111,6 +119,7 @@ class IslandCardWindow private constructor(
     }
 
     private fun show(): Boolean {
+        IslandCard.onGlass = glass
         val body = content.create(card, item)
         card.addView(body, FrameLayout.LayoutParams(-1, -2))
         root.addView(card, FrameLayout.LayoutParams(-1, -2, Gravity.TOP).apply {
@@ -131,6 +140,7 @@ class IslandCardWindow private constructor(
         // Grow once the card knows its size.
         card.post {
             card.alpha = 1f
+            card.showGlass()
             reveal.snap(0f)
             reveal.animateTo(1f, SystemClock.uptimeMillis())
             step()
@@ -270,13 +280,15 @@ class IslandCardWindow private constructor(
         }
     }
 
-    /** The card: black, rimmed, clipped to the shape that grows out of the pill. */
+    /** The card: black or glass, rimmed, clipped to the shape that grows out of the pill. */
     private inner class Card : FrameLayout(context) {
         private val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.BLACK }
         private val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.STROKE
             strokeWidth = 1.2f * density
         }
+        /** The glass behind the card, made once it is in its window. */
+        private var blur: BackgroundBlurDrawable? = null
         private val shape = RectF()
         private var radius = 0f
         private val slop = ViewConfiguration.get(context).scaledTouchSlop
@@ -304,6 +316,30 @@ class IslandCardWindow private constructor(
             }
         }
 
+        override fun onAttachedToWindow() {
+            super.onAttachedToWindow()
+            if (!glass || blur != null) return
+            blur = viewRootImpl?.createBackgroundBlurDrawable()?.also {
+                repository.glass.dressCard(it)
+                it.setCornerRadius(radius)
+                // Not while the card waits at alpha 0 to learn its size: from the grow on.
+                it.setVisible(false, false)
+            }
+        }
+
+        override fun onDetachedFromWindow() {
+            super.onDetachedFromWindow()
+            blur?.setVisible(false, false)
+            blur = null
+        }
+
+        /** The glass shows from the grow's first frame. */
+        fun showGlass() {
+            blur?.setVisible(true, false)
+        }
+
+        // Runs from the grow's frame callback and layout, before the frame is drawn: the glass's
+        // corners reach SurfaceFlinger with the same frame.
         private fun layoutShape() {
             val p = reveal.coerceAtLeast(0f)
             val sx = from.left - left
@@ -312,6 +348,7 @@ class IslandCardWindow private constructor(
                 from.right - left + (width - (from.right - left)) * p,
                 from.bottom - top + (height - (from.bottom - top)) * p)
             radius = from.height() / 2f + (CORNER * density - from.height() / 2f) * p.coerceAtMost(1f)
+            blur?.setCornerRadius(radius)
         }
 
         override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
@@ -321,8 +358,21 @@ class IslandCardWindow private constructor(
         }
 
         override fun onDraw(canvas: Canvas) {
-            canvas.drawRoundRect(shape, radius, radius, fill)
-            if (Color.alpha(rim) > 0) {
+            val b = blur
+            if (b != null) {
+                b.setBounds(shape.left.roundToInt(), shape.top.roundToInt(), shape.right.roundToInt(),
+                    shape.bottom.roundToInt())
+                b.draw(canvas)
+                // The camera sits in a black ring, as on the pill.
+                if (!well.isEmpty) {
+                    val r = well.height() / 2f
+                    canvas.drawRoundRect(well.left - left, well.top - top, well.right - left,
+                        well.bottom - top, r, r, fill)
+                }
+            } else {
+                canvas.drawRoundRect(shape, radius, radius, fill)
+            }
+            if (Color.alpha(rim) > 0 && !rimmed) {
                 stroke.color = rim
                 val inset = stroke.strokeWidth / 2f
                 canvas.drawRoundRect(shape.left + inset, shape.top + inset, shape.right - inset,
@@ -390,7 +440,8 @@ class IslandCardWindow private constructor(
 
         /**
          * Opens [item]'s card growing out of [from], the pill or bubble in screen pixels, with
-         * the pill's [rim]; any other card goes first. Null if the window could not be added.
+         * the pill's [rim] and, on glass, the black ring around the camera at [well]; any other
+         * card goes first. Null if the window could not be added.
          */
         fun open(
             context: Context,
@@ -399,9 +450,10 @@ class IslandCardWindow private constructor(
             from: RectF,
             rim: Int,
             focusable: Boolean = true,
+            well: RectF = RectF(),
         ): IslandCardWindow? {
             current?.dismissNow()
-            val card = IslandCardWindow(context, repository, item, RectF(from), rim, focusable)
+            val card = IslandCardWindow(context, repository, item, RectF(from), rim, focusable, RectF(well))
             if (!card.show()) return null
             current = card
             return card

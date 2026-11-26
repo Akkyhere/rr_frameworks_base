@@ -40,6 +40,17 @@ class IslandScene(context: Context, private val invalidate: () -> Unit) {
 
     /** Draws a stand-in camera; for previews. */
     var drawLens = false
+
+    /**
+     * Draws real glass in [r], the pill's or with [bubble] the bubble's, at [alpha], just before
+     * that body; every frame it shows, as glass left undrawn for a frame goes.
+     */
+    fun interface Backdrop {
+        fun draw(c: Canvas, r: RectF, bubble: Boolean, alpha: Float)
+    }
+
+    /** The host's glass, drawn while the renderer stands on it ([IslandRenderer.onGlass]). */
+    var backdrop: Backdrop? = null
     /** Music bars may move: the screen is on. */
     var barsAllowed = true
         set(value) {
@@ -246,6 +257,17 @@ class IslandScene(context: Context, private val invalidate: () -> Unit) {
         fullRect(widthFor(f, fitsBubble(f)), out)
     }
 
+    /** The black ring glass keeps around the camera ([IslandRenderer.drawWell]); empty without a hole. */
+    fun well(out: RectF) {
+        if (!hasGeometry || lensR <= 0f) {
+            out.setEmpty()
+            return
+        }
+        val r = renderer.lensHalf(lensR)
+        val cy = centerY()
+        out.set(lensX - lensDx - r, cy - r, lensX + lensDx + r, cy + r)
+    }
+
     /** Like [bounds], with the bubble and the sliver beside it when they would show; empty for null. */
     fun span(f: IslandFace?, out: RectF) {
         if (f == null || !hasGeometry) {
@@ -348,7 +370,9 @@ class IslandScene(context: Context, private val invalidate: () -> Unit) {
             val k = (flashFace.flashEnd - now) / FLASH_MS.toFloat()
             flash = IslandRenderer.withAlpha(flashFace.flash, if (k > 0.3f) 1f else k / 0.3f)
         }
+        if (r.onGlass) backdrop?.draw(c, pill, false, 1f)
         r.drawBody(c, pill, rim, flash, (p * 2.5f).coerceAtMost(1f))
+        r.drawWell(c, lensX, cy, lensR, lensDx, pill.height() / 2f)
         if (o != null && outAlpha > 0f) drawFace(c, o, now, cy, outAlpha, oldRing = true)
         if (f != null && inAlpha > 0f) drawFace(c, f, now, cy, inAlpha, oldRing = false)
     }
@@ -435,6 +459,7 @@ class IslandScene(context: Context, private val invalidate: () -> Unit) {
         val b = grow.value
         val body = (b * 3f).coerceIn(0f, 1f)
         val show = ((b - 0.3f) / 0.5f).coerceIn(0f, 1f)
+        if (r.onGlass && body > 0f) backdrop?.draw(c, bubble, true, body)
         val o = bubbleOld
         if (o != null) {
             val out = 1f - ((now - bubbleOldAt) / FADE_OUT.toFloat()).coerceIn(0f, 1f)

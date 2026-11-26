@@ -190,8 +190,19 @@ abstract class IslandCard : IslandCardWindow.Content() {
         const val TEXT = 0xFFF0DEE0.toInt()
         const val MUTED = 0xFFA8969A.toInt()
         const val SOFT = 0xFFBFAAAE.toInt()
-        const val BUTTON = 0xFF1F1A1B.toInt()
-        const val TRACK = 0xFF2A2224.toInt()
+
+        /** The open card stands on glass: set before its content is made. */
+        @JvmStatic
+        var onGlass = false
+
+        /** Buttons, bubbles and icon tiles: dark on the black card, see-through on glass. */
+        val BUTTON: Int
+            get() = if (onGlass) 0x1FFFFFFF else 0xFF1F1A1B.toInt()
+
+        /** A bar's empty track. */
+        val TRACK: Int
+            get() = if (onGlass) 0x33FFFFFF else 0xFF2A2224.toInt()
+
         const val RED = 0xFFE5484D.toInt()
         const val GREEN = 0xFF22A06B.toInt()
         const val BLUE = 0xFF1A73E8.toInt()

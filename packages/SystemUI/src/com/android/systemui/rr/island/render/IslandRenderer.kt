@@ -42,6 +42,12 @@ class IslandRenderer(context: Context) {
 
     /** One of the LOOK_ constants. */
     var look = LOOK_HALO
+    /**
+     * What [LOOK_GLASS] stands on: [GLASS_TINT], a see-through tint with nothing blurred behind
+     * it, for previews; [GLASS_FROSTED] or [GLASS_LIQUID], real glass the host draws behind each
+     * body, Liquid's with a lit rim of its own; or [GLASS_OFF], black while nothing can blur.
+     */
+    var glass = GLASS_TINT
     /** One of the RIM_ constants. */
     var rimMode = RIM_ACTIVITY
     /** The accent rim and Neon's outline. */
@@ -222,16 +228,24 @@ class IslandRenderer(context: Context) {
 
     // The pill and the bubble
 
+    /** Real glass is behind the bodies: the host draws it, and they leave their fill out. */
+    val onGlass: Boolean
+        get() = look == LOOK_GLASS && (glass == GLASS_FROSTED || glass == GLASS_LIQUID)
+
     /**
-     * The body: black, or Glass's tint; then a goal's [flash] and the rim ([rim], or Neon's
-     * outline), the rim faded by [rimAlpha]. Nothing in Ghost.
+     * The body: black, Glass's tint, or nothing over real glass; then a goal's [flash] and the
+     * rim ([rim], or Neon's outline; Liquid glass has its own), the rim faded by [rimAlpha].
+     * Nothing in Ghost.
      */
     fun drawBody(c: Canvas, r: RectF, rim: Int, flash: Int, rimAlpha: Float) {
         if (look == LOOK_GHOST) return
         val radius = min(r.width(), r.height()) / 2f
+        val tinted = look == LOOK_GLASS && glass == GLASS_TINT
         fill.shader = null
-        fill.color = if (look == LOOK_GLASS) GLASS_FILL else Color.BLACK
-        c.drawRoundRect(r, radius, radius, fill)
+        if (!onGlass) {
+            fill.color = if (tinted) GLASS_FILL else Color.BLACK
+            c.drawRoundRect(r, radius, radius, fill)
+        }
         if (Color.alpha(flash) > 0) {
             fill.color = flash
             c.drawRoundRect(r, radius, radius, fill)
@@ -245,14 +259,14 @@ class IslandRenderer(context: Context) {
             c.drawRoundRect(box, radius - neonWidth / 2f, radius - neonWidth / 2f, neon)
             return
         }
-        if (Color.alpha(rim) > 0 && rimAlpha > 0f) {
+        if (Color.alpha(rim) > 0 && rimAlpha > 0f && !(look == LOOK_GLASS && glass == GLASS_LIQUID)) {
             stroke.strokeWidth = rimWidth
             stroke.color = scaleAlpha(rim, rimAlpha)
             box.set(r)
             box.inset(rimWidth / 2f, rimWidth / 2f)
             c.drawRoundRect(box, radius - rimWidth / 2f, radius - rimWidth / 2f, stroke)
         }
-        if (look == LOOK_GLASS) {
+        if (tinted) {
             // Light catching the top edge: white at 35% fading out by the middle.
             val shader = highlightShader ?: LinearGradient(0f, 0f, 0f, pillHeight / 2f,
                 0x59FFFFFF, 0, Shader.TileMode.CLAMP).also { highlightShader = it }
@@ -333,13 +347,27 @@ class IslandRenderer(context: Context) {
         if (bodyAlpha < 1f) c.restore()
     }
 
-    /** The sliver after the bubble that says more are waiting. */
+    /** The sliver after the bubble that says more are waiting; light on glass, as grey would vanish. */
     fun drawMoon(c: Canvas, left: Float, cy: Float, alpha: Float) {
         if (alpha <= 0f) return
         fill.shader = null
-        fill.color = withAlpha(MOON, alpha)
+        fill.color = if (onGlass) scaleAlpha(GLASS_MOON, alpha) else withAlpha(MOON, alpha)
         box.set(left, cy - moonHeight / 2f, left + moonWidth, cy + moonHeight / 2f)
         c.drawRoundRect(box, moonWidth / 2f, moonWidth / 2f, fill)
+    }
+
+    /**
+     * Glass shows the camera hole that black hides: a black ring as wide as the camera ring
+     * frames it, so it reads as a lens set into the glass and the rings draw on black. No wider
+     * than [maxR], so it never sticks out of a pill that is still growing. Glass only, and only
+     * around a hole of [lensR].
+     */
+    fun drawWell(c: Canvas, cx: Float, cy: Float, lensR: Float, dx: Float, maxR: Float) {
+        if (look != LOOK_GLASS || glass == GLASS_OFF || lensR <= 0f || maxR <= 0f) return
+        val r = min(lensHalf(lensR), maxR)
+        fill.shader = null
+        fill.color = Color.BLACK
+        c.drawRoundRect(cx - dx - r, cy - r, cx + dx + r, cy + r, r, r, fill)
     }
 
     /** The camera ring: a track at 25% and an arc from 12 o'clock, clockwise, to [value]. */
@@ -681,6 +709,11 @@ class IslandRenderer(context: Context) {
         const val RIM_GREY = 2
         const val RIM_OFF = 3
 
+        const val GLASS_TINT = 0
+        const val GLASS_FROSTED = 1
+        const val GLASS_LIQUID = 2
+        const val GLASS_OFF = 3
+
         /** RR's red, for previews that have no theme to read. */
         const val DEFAULT_ACCENT = 0xFFFF0A4E.toInt()
         const val TITLE = 0xFFF4E9EB.toInt()
@@ -691,6 +724,7 @@ class IslandRenderer(context: Context) {
         private const val GLASS_FILL = 0x99180E12.toInt()
         private const val GREY_RIM = 0x40959595
         private const val MOON = 0xFF4A4A4A.toInt()
+        private const val GLASS_MOON = 0x59FFFFFF
         private const val SHADERS = 16
 
         /** The lock opens from 300 ms, the check draws from 550 ms. */

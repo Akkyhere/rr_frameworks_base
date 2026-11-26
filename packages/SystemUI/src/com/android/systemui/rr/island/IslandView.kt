@@ -27,6 +27,7 @@ import android.view.View
 import android.view.ViewConfiguration
 import android.view.ViewGroup
 import android.view.WindowInsets
+import android.view.WindowManager
 import android.view.animation.AnimationUtils
 import android.widget.FrameLayout
 import android.widget.LinearLayout
@@ -36,6 +37,7 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat.AccessibilityActionCompat
 import androidx.customview.widget.ExploreByTouchHelper
+import com.android.internal.graphics.drawable.BackgroundBlurDrawable
 import com.android.systemui.Dependency
 import com.android.systemui.animation.ActivityTransitionAnimator
 import com.android.systemui.animation.TransitionAnimator
@@ -49,6 +51,7 @@ import com.android.systemui.statusbar.StatusBarState
 import com.android.systemui.statusbar.StatusIconDisplayable
 import com.android.systemui.statusbar.phone.NotificationIconContainer
 import com.android.systemui.statusbar.phone.StatusIconContainer
+import java.util.function.Consumer
 import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.max
@@ -113,6 +116,28 @@ class IslandView @JvmOverloads constructor(
     private var notificationLimit = 0
     private val digit = CharArray(1)
 
+    // Liquid Glass behind the pill and the bubble, while the look is Glass and blur works.
+    private var pillGlass: BackgroundBlurDrawable? = null
+    private var bubbleGlass: BackgroundBlurDrawable? = null
+    /** A glass alpha was set mid-draw: it reaches SurfaceFlinger only with the next frame. */
+    private var glassPending = false
+    private val backdrop = IslandScene.Backdrop { c, r, bubble, alpha ->
+        val d = (if (bubble) bubbleGlass else pillGlass) ?: return@Backdrop
+        val a = (alpha * 255f).roundToInt().coerceIn(0, 255)
+        if (d.alpha != a) {
+            d.alpha = a
+            glassPending = true
+        }
+        d.setBounds(r.left.roundToInt(), r.top.roundToInt(), r.right.roundToInt(), r.bottom.roundToInt())
+        d.draw(c)
+    }
+    private val blurListener = Consumer<Boolean> { enabled ->
+        val glass = repository?.glass ?: return@Consumer
+        if (glass.blurEnabled == enabled) return@Consumer
+        glass.blurEnabled = enabled
+        applyStyle()
+    }
+
     private var target = IslandScene.HIT_NONE
     /** The item under the finger when the press began; transients can reorder the pair mid-press. */
     private var pressedKey: String? = null
@@ -171,6 +196,9 @@ class IslandView @JvmOverloads constructor(
         current = this
         settings = repo.settings
         applyStyle()
+        // Called back at once with whether blur works now, then on Battery Saver, heat and the like.
+        context.getSystemService(WindowManager::class.java)
+            ?.addCrossWindowBlurEnabledListener(context.mainExecutor, blurListener)
         barController = Dependency.get(StatusBarStateController::class.java).also {
             barState = it.state
             expanded = it.isExpanded
@@ -196,6 +224,9 @@ class IslandView @JvmOverloads constructor(
         val repo = repository
         repo?.removeListener(this)
         barController?.removeCallback(this)
+        context.getSystemService(WindowManager::class.java)
+            ?.removeCrossWindowBlurEnabledListener(blurListener)
+        setGlass(null)
         startSide?.removeOnLayoutChangeListener(sideListener)
         endSide?.removeOnLayoutChangeListener(sideListener)
         removeCallbacks(pushLater)
@@ -297,15 +328,53 @@ class IslandView @JvmOverloads constructor(
 
     private fun applyStyle() {
         val accent = context.getColor(android.R.color.system_accent1_400)
-        if (renderer.look == settings.look && renderer.rimMode == settings.rim &&
-            renderer.calmBars == settings.calmBars && renderer.accent == accent) {
+        val glass = repository?.glass
+        val glassChanged = glass?.read(settings.look) == true
+        val mode = when {
+            glass?.live != true -> IslandRenderer.GLASS_OFF
+            glass.rimmed -> IslandRenderer.GLASS_LIQUID
+            else -> IslandRenderer.GLASS_FROSTED
+        }
+        setGlass(glass)
+        if (!glassChanged && renderer.look == settings.look && renderer.rimMode == settings.rim &&
+            renderer.calmBars == settings.calmBars && renderer.accent == accent && renderer.glass == mode) {
             return
         }
         renderer.look = settings.look
         renderer.rimMode = settings.rim
         renderer.calmBars = settings.calmBars
         renderer.accent = accent
+        renderer.glass = mode
         invalidate()
+    }
+
+    /**
+     * Makes, dresses or drops the glass behind the pill and the bubble. Never from onDraw: all
+     * but the bounds reach SurfaceFlinger only with the frame after the one they're set in.
+     */
+    private fun setGlass(glass: IslandGlass?) {
+        val root = viewRootImpl
+        if (glass == null || !glass.live || root == null) {
+            pillGlass?.setVisible(false, false)
+            bubbleGlass?.setVisible(false, false)
+            pillGlass = null
+            bubbleGlass = null
+            scene.backdrop = null
+            return
+        }
+        val pill = pillGlass ?: root.createBackgroundBlurDrawable().also {
+            it.setCornerRadius(STADIUM)
+            pillGlass = it
+        }
+        val bubble = bubbleGlass ?: root.createBackgroundBlurDrawable().also {
+            it.setCornerRadius(STADIUM)
+            bubbleGlass = it
+        }
+        glass.dressPill(pill)
+        glass.dressPill(bubble)
+        pill.setVisible(true, false)
+        bubble.setVisible(true, false)
+        scene.backdrop = backdrop
     }
 
     private fun update() {
@@ -728,7 +797,10 @@ class IslandView @JvmOverloads constructor(
         setBars(delay == IslandScene.BAR_FRAME_MS)
         // One pending bar frame at most: every extra draw would start another chain.
         removeCallbacks(barFrame)
-        if (delay == 0L) postInvalidateOnAnimation() else if (delay > 0L) postDelayed(barFrame, delay)
+        // A glass alpha set in this frame ships with the next one, so draw it.
+        val next = if (glassPending) 0L else delay
+        glassPending = false
+        if (next == 0L) postInvalidateOnAnimation() else if (next > 0L) postDelayed(barFrame, next)
     }
 
     /** The bars run at 30 fps; let the display drop its rate while they are all that moves. */
@@ -856,7 +928,10 @@ class IslandView @JvmOverloads constructor(
         }
         getLocationOnScreen(other)
         from.offset(other[0].toFloat(), other[1].toFloat())
-        IslandCardWindow.open(context, repo, item, from, renderer.rimColor(faces.face(item)), focusable)
+        val well = RectF()
+        scene.well(well)
+        if (!well.isEmpty) well.offset(other[0].toFloat(), other[1].toFloat())
+        IslandCardWindow.open(context, repo, item, from, renderer.rimColor(faces.face(item)), focusable, well)
     }
 
     /**
@@ -986,6 +1061,8 @@ class IslandView @JvmOverloads constructor(
         private const val NO_LENS_CY = 19f
         /** StatusIconContainer.MAX_ICONS. */
         private const val MAX_STATUS_ICONS = 7
+        /** A corner radius past half of any height: SurfaceFlinger trims it to a pill or a circle. */
+        private const val STADIUM = 10000f
 
         /** The island drawing on the built-in display, the one that sets what it can show. */
         private var current: IslandView? = null
