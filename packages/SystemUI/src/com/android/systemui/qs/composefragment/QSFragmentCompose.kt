@@ -420,6 +420,18 @@ constructor(
                 },
             )
 
+        DisposableEffect(sceneState) {
+            motionHost.flight = {
+                when {
+                    !sceneState.isTransitioning() -> QsMotionEngine.FLIGHT_NONE
+                    sceneState.isTransitioningBetween(QuickQuickSettings, QuickSettings) ->
+                        QsMotionEngine.FLIGHT_SHARED
+                    else -> QsMotionEngine.FLIGHT_ALL
+                }
+            }
+            onDispose { motionHost.flight = { QsMotionEngine.FLIGHT_NONE } }
+        }
+
         LaunchedEffect(Unit) {
             launch {
                 synchronizeQsState(

@@ -58,6 +58,7 @@ class QsMotionHost {
     var expand: () -> Float = { 0f }
     var tracking: () -> Boolean = { false }
     var immediate: () -> Boolean = { false }
+    var flight: () -> Int = { QsMotionEngine.FLIGHT_NONE }
     var pullX: () -> Float = { .5f }
     var pagePosition: (() -> Float)? = null
 
@@ -140,6 +141,7 @@ class QsMotionHost {
         val moving = tracking()
         if (resting || (moving && !wasTracking)) engine.setFinger(if (moving) pullX() else .5f)
         wasTracking = moving
+        engine.flight = flight()
         engine.step(dt, open(), expand(), moving, position(), 0f, immediate())
         resting = !engine.awake
         frame++
@@ -204,7 +206,7 @@ fun Modifier.qsMotionTile(host: QsMotionHost, key: Any): Modifier {
             transformOrigin = TransformOrigin(engine.pivotX(i), engine.pivotY(i))
             cameraDistance = TILE_CAMERA
             compositingStrategy =
-                if (engine.glow[i] > 0f) CompositingStrategy.Offscreen
+                if (engine.layer[i]) CompositingStrategy.Offscreen
                 else CompositingStrategy.ModulateAlpha
         }
     if (!host.ripple) return this.then(layer)
@@ -212,7 +214,7 @@ fun Modifier.qsMotionTile(host: QsMotionHost, key: Any): Modifier {
         drawContent()
         host.glowFrame
         val i = host.engine.indexOf(key)
-        val glow = if (i < 0) 0f else host.engine.glow[i]
+        val glow = if (i < 0 || !host.engine.layer[i]) 0f else host.engine.glow[i]
         if (glow > 0f) {
             drawRect(
                 Color.White,
@@ -241,11 +243,13 @@ fun Modifier.qsMotionPage(
                 scaleX = 1f - .16f * o
                 scaleY = 1f - .16f * o
                 alpha = 1f - o
+                compositingStrategy = CompositingStrategy.Offscreen
             }
         QsMotionPages.CUBE -> {
             rotationY = 78f * o
             transformOrigin = TransformOrigin(if (o < 0f) 1f else 0f, .5f)
             cameraDistance = PAGE_CAMERA
+            compositingStrategy = CompositingStrategy.Offscreen
         }
         QsMotionPages.STACK ->
             if (o < 0f) {
@@ -253,6 +257,7 @@ fun Modifier.qsMotionPage(
                 scaleX = 1f + .14f * o
                 scaleY = 1f + .14f * o
                 alpha = (1f + o * 1.1f).coerceIn(0f, 1f)
+                compositingStrategy = CompositingStrategy.Offscreen
             }
         QsMotionPages.TILT -> {
             translationX = -o * pitch * .1f
@@ -260,6 +265,7 @@ fun Modifier.qsMotionPage(
             scaleX = 1f - abs(o) * .1f
             scaleY = 1f - abs(o) * .1f
             cameraDistance = PAGE_CAMERA
+            compositingStrategy = CompositingStrategy.Offscreen
         }
         else -> {}
     }

@@ -34,6 +34,7 @@ class QsMotionEngine {
 
     var pages = QsMotionPages.SLIDE
     var touch = QsMotionTouch.STOCK
+    var flight = FLIGHT_NONE
     var pull = false
         private set
 
@@ -70,12 +71,15 @@ class QsMotionEngine {
         private set
     var lag = FloatArray(0)
         private set
+    var layer = BooleanArray(0)
+        private set
 
     private var bounce = .5f
     private var speed = 1f
     private var finger = .5f
     private var primed = false
     private var inB = false
+    private var flying = false
     private var time = 0f
     private var page = 0f
     private var stretch = 0f
@@ -262,6 +266,7 @@ class QsMotionEngine {
         val target = open.coerceIn(0f, 1f) + expand.coerceIn(0f, 1f)
         if (!primed || abs(target - lastTarget) > JUMP) reset(target)
         if (expand > 0f) inB = true
+        flying = flight != FLIGHT_NONE || (expand > 0f && expand < 1f)
         val through = immediate || (expand > 0f && open < THROUGH)
         val frame = min(dt, MAX_FRAME)
         if (abs(target - lastTarget) > 1e-5f) {
@@ -466,6 +471,10 @@ class QsMotionEngine {
                     }
                 }
             }
+            layer[i] =
+                flight != FLIGHT_ALL && !slider[i] && alpha[i] > 0f && !(a && flying) &&
+                    (glow[i] > 0f || alpha[i] < 1f || tx[i] != 0f || ty[i] != 0f ||
+                        sx[i] != 1f || sy[i] != 1f || rx[i] != 0f || rz[i] != 0f)
         }
         sheetScaleY = 1f + stretch * .5f
     }
@@ -612,6 +621,7 @@ class QsMotionEngine {
         alpha = FloatArray(n) { 1f }
         glow = FloatArray(n)
         lag = FloatArray(n)
+        layer = BooleanArray(n)
 
         gridRows = 1
         for (t in tiles) gridRows = max(gridRows, t.row + t.rows)
@@ -783,6 +793,9 @@ class QsMotionEngine {
 
     companion object {
         val SLIDER = Any()
+        const val FLIGHT_NONE = 0
+        const val FLIGHT_SHARED = 1
+        const val FLIGHT_ALL = 2
 
         fun friction(x: Float, limit: Float): Float {
             if (limit == 0f) return 0f
