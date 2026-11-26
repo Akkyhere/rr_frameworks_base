@@ -41,6 +41,7 @@ bool Properties::showDirtyRegions = false;
 bool Properties::skipEmptyFrames = true;
 bool Properties::useBufferAge = true;
 bool Properties::enablePartialUpdates = true;
+bool Properties::clipLayerDamage = false;
 // Default true unless otherwise specified in RenderThread Configuration
 bool Properties::enableRenderEffectCache = true;
 
@@ -134,6 +135,7 @@ bool Properties::load() {
     skipEmptyFrames = base::GetBoolProperty(PROPERTY_SKIP_EMPTY_DAMAGE, true);
     useBufferAge = base::GetBoolProperty(PROPERTY_USE_BUFFER_AGE, true);
     enablePartialUpdates = base::GetBoolProperty(PROPERTY_ENABLE_PARTIAL_UPDATES, true);
+    clipLayerDamage = base::GetBoolProperty(PROPERTY_CLIP_LAYER_DAMAGE, false);
 
     filterOutTestOverhead = base::GetBoolProperty(PROPERTY_FILTER_TEST_OVERHEAD, false);
 

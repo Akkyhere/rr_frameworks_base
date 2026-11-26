@@ -299,6 +299,7 @@ private:
 
     bool mHasHolePunches;
     bool mHasBackdropFilters;
+    bool mHadLayer = false;
     std::vector<BackdropFilterRegion> mActiveBackdropRegions;
     StretchMask mStretchMask;
 
@@ -320,6 +321,8 @@ public:
     bool hasHolePunches() { return mHasHolePunches; }
 
     bool hasBackdropFilters() const { return mHasBackdropFilters; }
+
+    bool clipsDamageToBounds() const;
 
     const std::vector<BackdropFilterRegion>& getActiveBackdropRegions() const {
         return mActiveBackdropRegions;

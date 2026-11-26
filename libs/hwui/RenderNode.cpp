@@ -152,10 +152,25 @@ void RenderNode::removeAnimator(const sp<BaseRenderNodeAnimator>& animator) {
     mAnimatorManager.removeAnimator(animator);
 }
 
+bool RenderNode::clipsDamageToBounds() const {
+    const RenderProperties& props = properties();
+    if (props.getClipDamageToBounds()) {
+        return true;
+    }
+    if (!Properties::clipLayerDamage || !mHadLayer || !hasLayer() ||
+        props.effectiveLayerType() != LayerType::RenderLayer || !props.fitsOnLayer()) {
+        return false;
+    }
+    const LayerProperties& layer = props.layerProperties();
+    return layer.getImageFilter() == nullptr && layer.getBackdropImageFilter() == nullptr &&
+           layer.getStretchEffect().isEmpty() && !mHasHolePunches && !mHasBackdropFilters &&
+           (props.getZ() <= 0 || props.getOutline().isEmpty());
+}
+
 void RenderNode::damageSelf(TreeInfo& info) {
     if (isRenderable()) {
         mDamageGenerationId = info.damageGenerationId;
-        if (properties().getClipDamageToBounds()) {
+        if (clipsDamageToBounds()) {
             info.damageAccumulator->dirty(0, 0, properties().getWidth(), properties().getHeight());
         } else {
             // Hope this is big enough?
@@ -336,6 +351,7 @@ void RenderNode::prepareTreeImpl(TreeObserver& observer, TreeInfo& info, bool fu
         info.stretchEffectCount--;
     }
     info.damageAccumulator->popTransform();
+    mHadLayer = hasLayer();
 }
 
 void RenderNode::syncProperties() {

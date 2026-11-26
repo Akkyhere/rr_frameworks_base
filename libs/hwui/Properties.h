@@ -123,6 +123,8 @@ enum DebugLevel {
  */
 #define PROPERTY_ENABLE_PARTIAL_UPDATES "debug.hwui.use_partial_updates"
 
+#define PROPERTY_CLIP_LAYER_DAMAGE "debug.hwui.clip_layer_damage"
+
 #define PROPERTY_FILTER_TEST_OVERHEAD "debug.hwui.filter_test_overhead"
 
 /**
@@ -291,6 +293,7 @@ public:
     static bool skipEmptyFrames;
     static bool useBufferAge;
     static bool enablePartialUpdates;
+    static bool clipLayerDamage;
     static bool enableRenderEffectCache;
 
     // TODO: Move somewhere else?
