@@ -829,6 +829,10 @@ public class ApplicationPackageManager extends PackageManager {
                     }
                 }
             }
+            if (shouldHideStrongBoxFeature(callingPkg)) {
+                list.removeIf(fi -> fi != null
+                        && PackageManager.FEATURE_STRONGBOX_KEYSTORE.equals(fi.name));
+            }
             return list.toArray(new FeatureInfo[0]);
         } catch (RemoteException e) {
             throw e.rethrowFromSystemServer();
@@ -959,6 +963,11 @@ public class ApplicationPackageManager extends PackageManager {
     public boolean hasSystemFeature(String name, int version) {
         final String pkg = ActivityThread.currentPackageName();
 
+        if (PackageManager.FEATURE_STRONGBOX_KEYSTORE.equals(name)
+                && shouldHideStrongBoxFeature(pkg)) {
+            return false;
+        }
+
         if (name != null && pkg != null && PRIV_PKGS.contains(pkg)) {
             final boolean photosSpoof = !Process.isIsolated()
                 && "com.google.android.apps.photos".equals(pkg)
@@ -1023,6 +1032,19 @@ public class ApplicationPackageManager extends PackageManager {
     /** @hide */
     public static void invalidateHasSystemFeatureCache() {
         mHasSystemFeatureCache.invalidateCache();
+    }
+
+    private static boolean shouldHideStrongBoxFeature(String pkg) {
+        if (pkg == null || Process.isIsolated()
+                || Process.myUid() < Process.FIRST_APPLICATION_UID) {
+            return false;
+        }
+        try {
+            return android.security.trickystore.TrickyStoreService.getInstance()
+                    .shouldHideStrongBoxFeature(pkg);
+        } catch (Throwable ignored) {
+            return false;
+        }
     }
 
     @Override

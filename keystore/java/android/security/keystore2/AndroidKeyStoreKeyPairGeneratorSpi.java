@@ -1146,13 +1146,16 @@ public abstract class AndroidKeyStoreKeyPairGeneratorSpi extends KeyPairGenerato
         final boolean isAttestKey =
                 (mSpec.getPurposes() & KeyProperties.PURPOSE_ATTEST_KEY) != 0;
         KeyMetadata metadata;
-        KeyStoreSecurityLevel targetSecurityLevel = iSecurityLevel;
+        KeyStoreSecurityLevel targetSecurityLevel =
+                (attestSecurityLevel != securityLevel)
+                        ? mKeyStore.getSecurityLevel(attestSecurityLevel)
+                        : iSecurityLevel;
         try {
             try {
                 metadata = targetSecurityLevel.importKey(descriptor, null,
                         constructKeyImportArguments(), flags, keyBytes);
             } catch (KeyStoreException importErr) {
-                if (securityLevel != SecurityLevel.STRONGBOX) {
+                if (attestSecurityLevel != SecurityLevel.STRONGBOX) {
                     throw importErr;
                 }
                 Log.w(TAG, "StrongBox importKey failed (" + importErr.getErrorCode()
@@ -1174,6 +1177,7 @@ public abstract class AndroidKeyStoreKeyPairGeneratorSpi extends KeyPairGenerato
         KeyDescriptor importedKeyDescriptor = metadata != null && metadata.key != null
                 ? metadata.key : descriptor;
         mKeyStore.updateSubcomponents(importedKeyDescriptor, userCert, chainBytes);
+        AndroidKeyStoreSecretKeyFactorySpi.noteSoftwareGeneratedKey(descriptor);
         return new SoftwareAttestedKeyResult(
                 requireUpdatedMetadata(importedKeyDescriptor), targetSecurityLevel);
     }

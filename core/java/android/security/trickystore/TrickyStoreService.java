@@ -885,6 +885,31 @@ public class TrickyStoreService {
         return false;
     }
 
+    /**
+     * True when the caller is a non-Google TrickyStore target (AUTO or GENERATE)
+     * and the loaded keybox is a TEE keybox rather than a StrongBox keybox.
+     */
+    public boolean shouldHideStrongBoxFeature(String pkg) {
+        if (pkg == null || "com.android.vending".equals(pkg)
+                || "com.google.android.gms".equals(pkg)
+                || XPOSED_PACKAGES.contains(pkg)) {
+            return false;
+        }
+        maybeRefreshTargets();
+        Mode mode = mPackageModes.get(pkg);
+        if (mode != Mode.AUTO && mode != Mode.GENERATE) {
+            return false;
+        }
+        if (!hasKeyboxes()) {
+            return false;
+        }
+        KeyBoxManager.KeyBox ec = mKeyBoxManager.getKeybox("EC");
+        KeyBoxManager.KeyBox rsa = mKeyBoxManager.getKeybox("RSA");
+        boolean hasStrongBoxKb = (ec != null && ec.isStrongBox())
+                || (rsa != null && rsa.isStrongBox());
+        return !hasStrongBoxKb;
+    }
+
     private void maybeRefreshTargets() {
         long now = System.currentTimeMillis();
         if (now - mLastTargetsRefreshMs >= TARGETS_REFRESH_COOLDOWN_MS) {

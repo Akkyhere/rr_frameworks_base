@@ -465,6 +465,7 @@ public class AndroidKeyStoreSpi extends KeyStoreSpi {
 
     private void setPrivateKeyEntry(String alias, PrivateKey key, Certificate[] chain,
             java.security.KeyStore.ProtectionParameter param) throws KeyStoreException {
+        AndroidKeyStoreSecretKeyFactorySpi.forgetSoftwareGeneratedKey(makeKeyDescriptor(alias));
         @SecurityLevel int securitylevel = SecurityLevel.TRUSTED_ENVIRONMENT;
         int flags = 0;
         KeyProtection spec;
@@ -1223,6 +1224,7 @@ public class AndroidKeyStoreSpi extends KeyStoreSpi {
             return;
         }
         KeyDescriptor descriptor = makeKeyDescriptor(alias);
+        AndroidKeyStoreSecretKeyFactorySpi.forgetSoftwareGeneratedKey(descriptor);
         try {
             StrictMode.noteDiskWrite();
             mKeyStore.deleteKey(descriptor);

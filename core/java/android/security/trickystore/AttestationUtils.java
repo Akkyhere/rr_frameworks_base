@@ -496,6 +496,9 @@ public final class AttestationUtils {
     }
 
     private static void setBootDigestProp(String prop, String digest) {
+        if (Process.myUid() != Process.SYSTEM_UID && Process.myUid() != Process.ROOT_UID) {
+            return;
+        }
         if (!isValidDigestHex(digest)) {
             Log.e(TAG, "Rejecting invalid verified-boot digest format for " + prop);
             return;
@@ -817,6 +820,9 @@ public final class AttestationUtils {
     }
 
     private static int findRunningKeyMintVersion() {
+        if (Process.myUid() >= Process.FIRST_APPLICATION_UID) {
+            return -1;
+        }
         try {
             IBinder binder = ServiceManager.checkService(
                     "android.hardware.security.keymint.IKeyMintDevice/default");
@@ -1133,6 +1139,9 @@ public final class AttestationUtils {
     }
 
     private static void writePersisted(String name, byte[] data) {
+        if (Process.myUid() != Process.SYSTEM_UID && Process.myUid() != Process.ROOT_UID) {
+            return;
+        }
         if (isNullOrZeroBootKey(data)) {
             return;
         }

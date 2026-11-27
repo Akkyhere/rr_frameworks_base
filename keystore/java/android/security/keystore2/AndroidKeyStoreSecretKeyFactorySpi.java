@@ -18,12 +18,17 @@ package android.security.keystore2;
 
 import android.annotation.NonNull;
 import android.security.GateKeeper;
+import android.security.KeyStore2;
+import android.security.KeyStoreException;
 import android.security.keymaster.KeymasterArguments;
 import android.security.keymaster.KeymasterDefs;
 import android.security.keystore.KeyGenParameterSpec;
 import android.security.keystore.KeyInfo;
 import android.security.keystore.KeyProperties;
 import android.system.keystore2.Authorization;
+import android.system.keystore2.Domain;
+import android.system.keystore2.KeyDescriptor;
+import android.system.keystore2.KeyEntryResponse;
 
 import java.math.BigInteger;
 import java.security.InvalidKeyException;
@@ -33,6 +38,8 @@ import java.security.spec.KeySpec;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 
 import javax.crypto.SecretKey;
 import javax.crypto.SecretKeyFactorySpi;
@@ -44,6 +51,75 @@ import javax.crypto.spec.SecretKeySpec;
  * @hide
  */
 public class AndroidKeyStoreSecretKeyFactorySpi extends SecretKeyFactorySpi {
+
+    // DER-encoded OID 1.3.6.1.4.1.11129.2.1.17 (Android Key Attestation extension).
+    private static final byte[] ATTESTATION_OID_DER = new byte[] {
+            0x06, 0x0a, 0x2b, 0x06, 0x01, 0x04, 0x01, (byte) 0xd6, 0x79, 0x02, 0x01, 0x11
+    };
+
+    private static final Set<String> sSoftwareGeneratedKeys = ConcurrentHashMap.newKeySet();
+
+    static void noteSoftwareGeneratedKey(KeyDescriptor descriptor) {
+        String key = descriptorCacheKey(descriptor);
+        if (key != null) {
+            sSoftwareGeneratedKeys.add(key);
+        }
+    }
+
+    static void forgetSoftwareGeneratedKey(KeyDescriptor descriptor) {
+        String key = descriptorCacheKey(descriptor);
+        if (key != null) {
+            sSoftwareGeneratedKeys.remove(key);
+        }
+    }
+
+    private static String descriptorCacheKey(KeyDescriptor descriptor) {
+        if (descriptor == null || descriptor.alias == null) {
+            return null;
+        }
+        long ns = descriptor.domain == Domain.APP
+                ? KeyProperties.NAMESPACE_APPLICATION : descriptor.nspace;
+        return descriptor.domain + ":" + ns + ":" + descriptor.alias;
+    }
+
+    private static boolean isSoftwareAttestedKey(@NonNull AndroidKeyStoreKey key) {
+        KeyDescriptor descriptor = key.getUserKeyDescriptor();
+        String cacheKey = descriptorCacheKey(descriptor);
+        if (cacheKey != null && sSoftwareGeneratedKeys.contains(cacheKey)) {
+            return true;
+        }
+        if (descriptor == null || descriptor.alias == null) {
+            return false;
+        }
+        try {
+            KeyEntryResponse entry = KeyStore2.getInstance().getKeyEntry(descriptor);
+            if (entry != null && entry.metadata != null
+                    && containsSubArray(entry.metadata.certificate, ATTESTATION_OID_DER)) {
+                if (cacheKey != null) {
+                    sSoftwareGeneratedKeys.add(cacheKey);
+                }
+                return true;
+            }
+        } catch (KeyStoreException ignored) {
+        }
+        return false;
+    }
+
+    private static boolean containsSubArray(byte[] haystack, byte[] needle) {
+        if (haystack == null || needle == null || haystack.length < needle.length) {
+            return false;
+        }
+        outer:
+        for (int i = 0, max = haystack.length - needle.length; i <= max; i++) {
+            for (int j = 0; j < needle.length; j++) {
+                if (haystack[i + j] != needle[j]) {
+                    continue outer;
+                }
+            }
+            return true;
+        }
+        return false;
+    }
 
     @Override
     protected KeySpec engineGetKeySpec(SecretKey key,
@@ -103,6 +179,10 @@ public class AndroidKeyStoreSecretKeyFactorySpi extends SecretKeyFactorySpi {
                         securityLevel = a.securityLevel;
                         origin = KeyProperties.Origin.fromKeymaster(
                                 a.keyParameter.value.getOrigin());
+                        if (origin == KeyProperties.ORIGIN_IMPORTED
+                                && isSoftwareAttestedKey(key)) {
+                            origin = KeyProperties.ORIGIN_GENERATED;
+                        }
                         break;
                     case KeymasterDefs.KM_TAG_KEY_SIZE:
                         if (key.getAlgorithm()
