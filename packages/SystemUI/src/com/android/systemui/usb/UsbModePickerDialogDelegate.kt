@@ -108,7 +108,13 @@ class UsbModePickerDialogDelegate @Inject constructor(
                     val connected = intent.getBooleanExtra(UsbManager.USB_CONNECTED, false)
                     if (connected) {
                         val functions = resolveFunctions(intent)
-                        if (!shownForCurrentSession && isPickerEnabled()) {
+                        if (isAccessory(functions)) {
+                            // A car (Android Auto) took the port about half a second after
+                            // it connected. Any mode picked now would cut it off.
+                            shownForCurrentSession = true
+                            pendingShow = false
+                            dismissDialog()
+                        } else if (!shownForCurrentSession && isPickerEnabled()) {
                             shownForCurrentSession = true
                             if (keyguardStateController.isUnlocked) {
                                 showDialog(functions)
@@ -132,7 +138,8 @@ class UsbModePickerDialogDelegate @Inject constructor(
     }
 
     private fun showDialog(functions: Long) {
-        currentDialog?.dismiss()
+        dismissDialog()
+        if (isAccessory(functions)) return
 
         val modes = buildModeList(functions)
         if (modes.isEmpty()) return
@@ -193,6 +200,8 @@ class UsbModePickerDialogDelegate @Inject constructor(
     }
 
     private fun onModeSelected(function: Long, previousFunction: Long) {
+        // The port may have gone to accessory mode after the island showed.
+        if (isAccessory(usbManager.currentFunctions)) return
         if (function == resolveDisplayFunction(previousFunction)) return
 
         if (isAuthRequired(function)) {
@@ -278,6 +287,9 @@ class UsbModePickerDialogDelegate @Inject constructor(
             && (function and UsbManager.FUNCTION_UVC) != 0L) return true
         return false
     }
+
+    private fun isAccessory(functions: Long): Boolean =
+        (functions and UsbManager.FUNCTION_ACCESSORY) != 0L
 
     private fun isAuthRequired(function: Long): Boolean =
         function != UsbManager.FUNCTION_UVC && function != UsbManager.FUNCTION_MIDI
