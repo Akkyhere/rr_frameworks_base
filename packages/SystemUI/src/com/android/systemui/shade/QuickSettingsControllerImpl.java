@@ -42,6 +42,7 @@ import android.graphics.Rect;
 import android.graphics.Region;
 import android.os.Handler;
 import android.os.UserHandle;
+import android.provider.Settings;
 import android.util.IndentingPrintWriter;
 import android.util.Log;
 import android.util.MathUtils;
@@ -299,7 +300,9 @@ public class QuickSettingsControllerImpl implements QuickSettingsController, Dum
     /** The duration of the notification bounds animation. */
     private long mNotificationBoundsAnimationDuration;
 
+    private static final String HALF_PULLDOWN = "rr_qs_half_pulldown";
     private int mOneFingerQuickSettingsIntercept;
+    private boolean mHalfPulldown;
     private final ContentObserver mOneFingerQuickSettingsInterceptObserver;
 
     private final Region mInterceptRegion = new Region();
@@ -432,6 +435,9 @@ public class QuickSettingsControllerImpl implements QuickSettingsController, Dum
                         mPanelView.getContext().getContentResolver(),
                         LineageSettings.System.STATUS_BAR_QUICK_QS_PULLDOWN, 0,
                         selectedUserInteractor.getSelectedUserId());
+                mHalfPulldown = Settings.System.getIntForUser(
+                        mPanelView.getContext().getContentResolver(), HALF_PULLDOWN, 0,
+                        selectedUserInteractor.getSelectedUserId()) != 0;
             }
         };
 
@@ -646,6 +652,10 @@ public class QuickSettingsControllerImpl implements QuickSettingsController, Dum
             case 2: // Left side pulldown
                 showQsOverride = mQs.getView().isLayoutRtl() ? w - region < x : x < region;
                 break;
+        }
+        if (mHalfPulldown && !mSplitShadeEnabled) {
+            showQsOverride = action == MotionEvent.ACTION_DOWN
+                    && (mQs.getView().isLayoutRtl() ? x < w / 2 : w / 2 < x);
         }
         showQsOverride &= mBarState == StatusBarState.SHADE;
 
@@ -1760,6 +1770,10 @@ public class QuickSettingsControllerImpl implements QuickSettingsController, Dum
         if (action == MotionEvent.ACTION_CANCEL || action == MotionEvent.ACTION_UP) {
             mConflictingExpansionGesture = false;
             resetEarlyExpansion();
+            if (mHalfPulldown && !mSplitShadeEnabled && isFullyCollapsed && isExpandImmediate()) {
+                setExpandImmediate(false);
+                mNotificationStackScrollLayoutController.setShouldShowShelfOnly(false);
+            }
         }
         if (action == MotionEvent.ACTION_DOWN && isFullyCollapsed && isExpansionEnabled()) {
             mTwoFingerExpandPossible = true;
@@ -2349,6 +2363,10 @@ public class QuickSettingsControllerImpl implements QuickSettingsController, Dum
             mPanelView.getContext().getContentResolver().registerContentObserver(
                     LineageSettings.System.getUriFor(
                             LineageSettings.System.STATUS_BAR_QUICK_QS_PULLDOWN),
+                    false, mOneFingerQuickSettingsInterceptObserver,
+                    UserHandle.USER_ALL);
+            mPanelView.getContext().getContentResolver().registerContentObserver(
+                    Settings.System.getUriFor(HALF_PULLDOWN),
                     false, mOneFingerQuickSettingsInterceptObserver,
                     UserHandle.USER_ALL);
             mOneFingerQuickSettingsInterceptObserver.onChange(true);
