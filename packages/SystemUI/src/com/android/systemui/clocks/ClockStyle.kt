@@ -46,6 +46,7 @@ import android.widget.LinearLayout
 import android.widget.RelativeLayout
 import android.widget.TextClock
 import android.widget.TextView
+import androidx.core.graphics.ColorUtils
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import com.android.internal.util.catalyxx.GlassClockView
@@ -84,6 +85,8 @@ class ClockStyle @JvmOverloads constructor(
     private var clockStyle = DEFAULT_STYLE
     private var colorMode = COLOR_MODE_DEFAULT
     private var customColor = DEFAULT_CUSTOM_COLOR
+    private var clockHue = DEFAULT_HUE
+    private var hueBrightness = DEFAULT_HUE_BRIGHTNESS
     private var clockOpacity = DEFAULT_OPACITY
     private var clockFrameMarginTop = DEFAULT_MARGIN_TOP
     private var clockSizeScale = DEFAULT_CLOCK_SIZE
@@ -244,6 +247,15 @@ class ClockStyle @JvmOverloads constructor(
             CLOCK_CUSTOM_COLOR_KEY -> {
                 customColor = TunerService.parseInteger(newValue, DEFAULT_CUSTOM_COLOR)
                 if (colorMode == COLOR_MODE_CUSTOM) applyClockColors()
+            }
+            CLOCK_HUE_KEY -> {
+                clockHue = TunerService.parseInteger(newValue, DEFAULT_HUE).coerceIn(0, 360)
+                if (colorMode == COLOR_MODE_HUE) applyClockColors()
+            }
+            CLOCK_HUE_BRIGHTNESS_KEY -> {
+                hueBrightness = TunerService.parseInteger(newValue, DEFAULT_HUE_BRIGHTNESS)
+                    .coerceIn(0, 100)
+                if (colorMode == COLOR_MODE_HUE) applyClockColors()
             }
             CLOCK_TEXT_OPACITY_KEY -> {
                 clockOpacity = TunerService.parseInteger(newValue, DEFAULT_OPACITY)
@@ -617,8 +629,16 @@ class ClockStyle @JvmOverloads constructor(
                 resources.getIdentifier("system_accent1_100", "color", "android")
             )
             COLOR_MODE_CUSTOM -> customColor
+            COLOR_MODE_HUE -> hueColor()
             else -> context.getColor(android.R.color.white)
         }
+    }
+
+    private fun hueColor(): Int {
+        val brightness = hueBrightness / 100f
+        return ColorUtils.HSLToColor(
+            floatArrayOf(clockHue.toFloat(), 0.7f + 0.3f * brightness, brightness)
+        )
     }
 
     private fun boostSaturation(color: Int, amount: Float = 0.20f): Int {
@@ -1104,6 +1124,8 @@ class ClockStyle @JvmOverloads constructor(
         @JvmField val CLOCK_STYLE_KEY: String = Settings.Secure.LOCK_SCREEN_CUSTOM_CLOCK_STYLE
         @JvmField val CLOCK_COLOR_MODE_KEY: String = Settings.Secure.LOCK_SCREEN_CUSTOM_CLOCK_COLOR_MODE
         @JvmField val CLOCK_CUSTOM_COLOR_KEY: String = Settings.Secure.LOCK_SCREEN_CUSTOM_CLOCK_CUSTOM_COLOR
+        @JvmField val CLOCK_HUE_KEY: String = Settings.Secure.LOCK_SCREEN_CUSTOM_CLOCK_HUE
+        @JvmField val CLOCK_HUE_BRIGHTNESS_KEY: String = Settings.Secure.LOCK_SCREEN_CUSTOM_CLOCK_HUE_BRIGHTNESS
         @JvmField val CLOCK_TEXT_OPACITY_KEY: String = Settings.Secure.LOCK_SCREEN_CUSTOM_CLOCK_OPACITY
         @JvmField val CLOCK_FRAME_MARGIN_TOP_KEY: String = Settings.Secure.LOCK_SCREEN_CUSTOM_CLOCK_MARGIN_TOP
         @JvmField val CLOCK_SIZE_KEY: String = Settings.Secure.LOCK_SCREEN_CUSTOM_CLOCK_SIZE
@@ -1122,6 +1144,8 @@ class ClockStyle @JvmOverloads constructor(
         @JvmField val TUNABLE_KEYS = arrayOf(
             CLOCK_COLOR_MODE_KEY,
             CLOCK_CUSTOM_COLOR_KEY,
+            CLOCK_HUE_KEY,
+            CLOCK_HUE_BRIGHTNESS_KEY,
             CLOCK_TEXT_OPACITY_KEY,
             CLOCK_FRAME_MARGIN_TOP_KEY,
             CLOCK_SIZE_KEY,
@@ -1141,6 +1165,7 @@ class ClockStyle @JvmOverloads constructor(
         const val COLOR_MODE_DEFAULT = "default"
         const val COLOR_MODE_ACCENT = "accent"
         const val COLOR_MODE_CUSTOM = "custom"
+        const val COLOR_MODE_HUE = "hue"
 
         private const val DOZE_PULSE_ACTION = "com.android.systemui.doze.pulse"
 
@@ -1148,6 +1173,8 @@ class ClockStyle @JvmOverloads constructor(
         private const val DEFAULT_OPACITY = 100
         private const val DEFAULT_MARGIN_TOP = 15
         private const val DEFAULT_CUSTOM_COLOR = Color.WHITE
+        private const val DEFAULT_HUE = 210
+        private const val DEFAULT_HUE_BRIGHTNESS = 50
         private const val AOD_OPACITY_CAP = 70
         // A white shape this thin, in dp, is a rule rather than a box.
         private const val RULE_MAX_DP = 4

@@ -14138,6 +14138,16 @@ public final class Settings {
         public static final String LOCK_SCREEN_CUSTOM_CLOCK_CUSTOM_COLOR = "lock_screen_custom_clock_custom_color";
 
         /**
+         * @hide
+         */
+        public static final String LOCK_SCREEN_CUSTOM_CLOCK_HUE = "lock_screen_custom_clock_hue";
+
+        /**
+         * @hide
+         */
+        public static final String LOCK_SCREEN_CUSTOM_CLOCK_HUE_BRIGHTNESS = "lock_screen_custom_clock_hue_brightness";
+
+        /**
          * Lock screen clock text opacity (0-100)
          * @hide
          */
