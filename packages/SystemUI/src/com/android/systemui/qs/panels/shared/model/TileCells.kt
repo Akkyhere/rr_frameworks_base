@@ -8,6 +8,8 @@ package com.android.systemui.qs.panels.shared.model
 /** The grid cells a tile takes. */
 data class TileCells(val columns: Int, val rows: Int)
 
+data class TileSlot(val column: Int, val row: Int)
+
 /** Where a tile sits in the grid. */
 data class TilePlacement(val column: Int, val row: Int, val columns: Int, val rows: Int)
 

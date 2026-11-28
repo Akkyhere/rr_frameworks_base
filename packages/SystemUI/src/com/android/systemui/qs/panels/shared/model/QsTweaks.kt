@@ -154,6 +154,7 @@ enum class QsVolumeTap {
 data class QsTileTweak(
     val columns: Int? = null,
     val rows: Int? = null,
+    val slot: TileSlot? = null,
     val color: Int? = null,
     val icon: String? = null,
     val hideLabel: Boolean = false,
@@ -169,6 +170,7 @@ data class QsTweaks(
     val columns: Int? = null,
     val rowsPerPage: Int? = null,
     val scroll: Boolean = false,
+    val freePlacement: Boolean = false,
     val tileHeight: Int? = null,
     val spacing: Int? = null,
     val sizing: QsTileSizing? = null,
@@ -302,6 +304,7 @@ object QsTweaksCodec {
             putOpt("columns", columns)
             putOpt("rowsPerPage", rowsPerPage)
             if (scroll) put("scroll", true)
+            if (freePlacement) put("freePlacement", true)
             putOpt("tileHeight", tileHeight)
             putOpt("spacing", spacing)
             putOpt("sizing", sizing?.name)
@@ -351,6 +354,7 @@ object QsTweaksCodec {
             columns = intOrNull("columns"),
             rowsPerPage = intOrNull("rowsPerPage"),
             scroll = optBoolean("scroll"),
+            freePlacement = optBoolean("freePlacement"),
             tileHeight = intOrNull("tileHeight"),
             spacing = intOrNull("spacing"),
             sizing = enumOrNull<QsTileSizing>("sizing"),
@@ -395,6 +399,8 @@ object QsTweaksCodec {
         JSONObject().apply {
             putOpt("columns", columns)
             putOpt("rows", rows)
+            putOpt("column", slot?.column)
+            putOpt("row", slot?.row)
             putOpt("color", color)
             putOpt("icon", icon)
             if (hideLabel) put("hideLabel", true)
@@ -409,6 +415,7 @@ object QsTweaksCodec {
                 QsTileTweak(
                     columns = tile.intOrNull("columns"),
                     rows = tile.intOrNull("rows"),
+                    slot = tile.slotOrNull(),
                     color = tile.intOrNull("color"),
                     icon = tile.optString("icon").takeIf { it.isNotEmpty() },
                     hideLabel = tile.optBoolean("hideLabel"),
@@ -419,6 +426,12 @@ object QsTweaksCodec {
     }
 
     private fun JSONObject.intOrNull(key: String): Int? = if (has(key)) optInt(key) else null
+
+    private fun JSONObject.slotOrNull(): TileSlot? {
+        val column = intOrNull("column") ?: return null
+        val row = intOrNull("row") ?: return null
+        return TileSlot(column, row)
+    }
 
     private fun JSONObject.styleOrNull(key: String): QsStyle? =
         intOrNull(key)?.let { value -> QsStyle.entries.firstOrNull { it.value == value } }
