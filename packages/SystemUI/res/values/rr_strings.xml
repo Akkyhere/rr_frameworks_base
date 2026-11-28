@@ -60,6 +60,11 @@
     <string name="quick_launch_qr">Scan QR</string>
     <string name="quick_launch_timer">Timer</string>
 
+    <string name="rr_shortcut_calculator">Calculator</string>
+    <string name="rr_shortcut_timer">Timer</string>
+    <string name="rr_shortcut_recorder">Sound recorder</string>
+    <string name="rr_shortcut_note">New note</string>
+
     <!-- Now Bar -->
     <string name="now_bar_charging">Charging \u00b7 <xliff:g id="level" example="74">%1$d</xliff:g>%%</string>
     <string name="now_bar_full_in">Full in <xliff:g id="duration" example="22 min">%1$s</xliff:g></string>

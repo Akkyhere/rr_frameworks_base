@@ -33,25 +33,33 @@ interface KeyguardDataQuickAffordanceModule {
         @Provides
         @ElementsIntoSet
         fun quickAffordanceConfigs(
+            calculator: CalculatorQuickAffordanceConfig,
             camera: CameraQuickAffordanceConfig,
             doNotDisturb: DoNotDisturbQuickAffordanceConfig,
             flashlight: FlashlightQuickAffordanceConfig,
             home: HomeControlsKeyguardQuickAffordanceConfig,
             mute: MuteQuickAffordanceConfig,
+            newNote: NewNoteQuickAffordanceConfig,
             nowPlaying: NowPlayingQuickAffordanceConfig,
             quickAccessWallet: QuickAccessWalletKeyguardQuickAffordanceConfig,
             qrCodeScanner: QrCodeScannerKeyguardQuickAffordanceConfig,
+            soundRecorder: SoundRecorderQuickAffordanceConfig,
+            timer: TimerQuickAffordanceConfig,
             videoCamera: VideoCameraQuickAffordanceConfig,
         ): Set<KeyguardQuickAffordanceConfig> {
             return setOf(
+                calculator,
                 camera,
                 doNotDisturb,
                 flashlight,
                 home,
                 mute,
+                newNote,
                 nowPlaying,
                 quickAccessWallet,
                 qrCodeScanner,
+                soundRecorder,
+                timer,
                 videoCamera,
             )
         }
