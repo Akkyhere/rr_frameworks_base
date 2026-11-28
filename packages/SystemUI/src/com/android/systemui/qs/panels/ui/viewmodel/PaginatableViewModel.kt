@@ -17,7 +17,9 @@
 package com.android.systemui.qs.panels.ui.viewmodel
 
 import com.android.systemui.qs.panels.shared.model.SizedTile
+import com.android.systemui.qs.panels.shared.model.TilePlacement
 import com.android.systemui.qs.panels.shared.model.TileRow
+import com.android.systemui.qs.pipeline.shared.TileSpec
 
 /** The viewmodel for a paginated grid layout. */
 interface PaginatableViewModel {
@@ -25,6 +27,8 @@ interface PaginatableViewModel {
     val pageKeys: Array<Any>
 
     fun splitIntoPages(tiles: List<TileViewModel>, rows: Int): List<List<TileViewModel>>
+
+    fun placeTiles(tiles: List<TileViewModel>): Map<TileSpec, TilePlacement>
 
     companion object {
         /**

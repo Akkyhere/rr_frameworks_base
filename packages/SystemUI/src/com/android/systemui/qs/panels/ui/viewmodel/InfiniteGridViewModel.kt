@@ -23,8 +23,11 @@ import com.android.systemui.media.controls.ui.controller.MediaHierarchyManager.C
 import com.android.systemui.qs.panels.data.repository.QsStyleRepository
 import com.android.systemui.qs.panels.shared.model.QsModules
 import com.android.systemui.qs.panels.shared.model.TileCells
+import com.android.systemui.qs.panels.shared.model.TilePlacement
 import com.android.systemui.qs.panels.shared.model.cellsOf
+import com.android.systemui.qs.panels.shared.model.pageTiles
 import com.android.systemui.qs.panels.shared.model.paginateTiles
+import com.android.systemui.qs.panels.shared.model.placeTiles
 import com.android.systemui.qs.panels.ui.dialog.QSResetDialogDelegate
 import com.android.systemui.qs.pipeline.shared.TileSpec
 import com.android.systemui.qs.ui.viewmodel.QuickSettingsContainerViewModel
@@ -71,6 +74,9 @@ constructor(
 
     override fun splitIntoPages(tiles: List<TileViewModel>, rows: Int): List<List<TileViewModel>> {
         val shown = tiles.filter { isInGrid(it.spec) }
+        if (tweaks.freePlacement) {
+            return pageTiles(place(shown), rows).map { page -> page.map { shown[it] } }
+        }
         return paginateTiles(
                 shown.map { cellsOf(it.spec) },
                 columnsWithMediaViewModel.columns,
@@ -78,6 +84,18 @@ constructor(
             )
             .map { page -> page.map { shown[it] } }
     }
+
+    override fun placeTiles(tiles: List<TileViewModel>): Map<TileSpec, TilePlacement> {
+        val shown = tiles.filter { isInGrid(it.spec) }
+        return shown.map { it.spec }.zip(place(shown)).toMap()
+    }
+
+    private fun place(tiles: List<TileViewModel>): List<TilePlacement> =
+        placeTiles(
+            tiles.map { cellsOf(it.spec) },
+            tiles.map { tweaks.tiles[it.spec.spec]?.slot },
+            columnsWithMediaViewModel.columns,
+        )
 
     /** The player leaves the grid when it was moved above or below the tiles. */
     fun isInGrid(spec: TileSpec): Boolean = QsModules[spec.spec]?.isInGrid(tweaks, style) != false

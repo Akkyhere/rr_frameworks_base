@@ -64,9 +64,11 @@ import com.android.systemui.qs.panels.shared.model.TilePlacement
 import com.android.systemui.qs.panels.shared.model.cellsOf
 import com.android.systemui.qs.panels.shared.model.isBeside
 import com.android.systemui.qs.panels.shared.model.packTiles
+import com.android.systemui.qs.panels.shared.model.placeTiles
 import com.android.systemui.qs.panels.ui.compose.EditTileListState
 import com.android.systemui.qs.panels.ui.compose.LocalQsPreviewTiles
 import com.android.systemui.qs.panels.ui.compose.LocalQsPreviewPage
+import com.android.systemui.qs.panels.ui.compose.LocalQsTilePlaces
 import com.android.systemui.qs.panels.ui.compose.QsPlusTile
 import com.android.systemui.qs.panels.ui.compose.QsPreviewTile
 import com.android.systemui.qs.panels.ui.compose.animatePlacement
@@ -136,9 +138,18 @@ constructor(
             }
         // In edit mode the last page ends with the plus tile, when a cell is left for it.
         val plus = preview != null && previewPage?.last != false
+        val places = LocalQsTilePlaces.current
         val packed =
-            remember(cells, columns, plus) {
-                packTiles(if (plus) cells + TileCells(1, 1) else cells, columns)
+            remember(shownTiles, cells, columns, plus, places) {
+                val all = if (plus) cells + TileCells(1, 1) else cells
+                if (places == null) {
+                    packTiles(all, columns)
+                } else {
+                    val shown = shownTiles.map { places[it.spec]?.slot }
+                    val top = shown.mapNotNull { it?.row }.minOrNull() ?: 0
+                    val slots = shown.map { it?.copy(row = it.row - top) }
+                    placeTiles(all, if (plus) slots + listOf(null) else slots, columns)
+                }
             }
         val plusPlace =
             packed.getOrNull(cells.size)?.takeIf {

@@ -34,6 +34,7 @@ import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -55,6 +56,7 @@ import com.android.systemui.development.ui.viewmodel.BuildNumberViewModel
 import com.android.systemui.lifecycle.rememberViewModel
 import com.android.systemui.qs.panels.dagger.PaginatedBaseLayoutType
 import com.android.systemui.qs.panels.shared.model.LocalQsTweaks
+import com.android.systemui.qs.panels.shared.model.TilePlacement
 import com.android.systemui.qs.panels.ui.compose.Dimensions.FooterHeight
 import com.android.systemui.qs.panels.ui.compose.Dimensions.InterPageSpacing
 import com.android.systemui.qs.panels.ui.compose.motion.LocalQsMotion
@@ -65,6 +67,7 @@ import com.android.systemui.qs.panels.ui.compose.toolbar.EditModeButton
 import com.android.systemui.qs.panels.ui.viewmodel.PaginatedGridViewModel
 import com.android.systemui.qs.panels.ui.viewmodel.TileViewModel
 import com.android.systemui.qs.panels.ui.viewmodel.toolbar.EditModeButtonViewModel
+import com.android.systemui.qs.pipeline.shared.TileSpec
 import com.android.systemui.res.R
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
@@ -155,6 +158,14 @@ constructor(
                 }
             }
         }
+        val places =
+            if (tweaks.freePlacement) {
+                remember(tiles, *delegateGridViewModel.pageKeys) {
+                    delegateGridViewModel.placeTiles(tiles)
+                }
+            } else {
+                null
+            }
         if (preview != null) {
             DisposableEffect(preview, pagerState) {
                 preview.canFlip = { (pagerState.currentPage + it) in 0 until pagerState.pageCount }
@@ -196,13 +207,15 @@ constructor(
              * way, the clipping bounds of the HorizontalPager extend beyond the tiles in each page.
              */
             if (pages.size == 1 && preview == null) {
-                with(delegateGridLayout) {
-                    TileGrid(
-                        tiles = pages[0],
-                        modifier = Modifier.fillMaxWidth(),
-                        listening = listening,
-                        enableRevealEffect = false,
-                    )
+                CompositionLocalProvider(LocalQsTilePlaces provides places) {
+                    with(delegateGridLayout) {
+                        TileGrid(
+                            tiles = pages[0],
+                            modifier = Modifier.fillMaxWidth(),
+                            listening = listening,
+                            enableRevealEffect = false,
+                        )
+                    }
                 }
             } else {
                 HorizontalPager(
@@ -234,6 +247,7 @@ constructor(
                     CompositionLocalProvider(
                         LocalQsPreviewPage provides previewPage,
                         LocalQsMotionPage provides index,
+                        LocalQsTilePlaces provides places,
                     ) {
                         with(delegateGridLayout) {
                             TileGrid(
@@ -270,6 +284,8 @@ constructor(
         }
     }
 }
+
+val LocalQsTilePlaces = compositionLocalOf<Map<TileSpec, TilePlacement>?> { null }
 
 private const val ONE_PAGE_ROWS = 1000
 

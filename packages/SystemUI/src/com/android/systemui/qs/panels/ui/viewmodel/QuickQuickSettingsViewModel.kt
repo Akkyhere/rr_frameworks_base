@@ -33,7 +33,9 @@ import com.android.systemui.qs.panels.shared.model.SizedTileImpl
 import com.android.systemui.qs.panels.shared.model.TileCells
 import com.android.systemui.qs.panels.shared.model.TilePlacement
 import com.android.systemui.qs.panels.shared.model.packTiles
+import com.android.systemui.qs.panels.shared.model.pageTiles
 import com.android.systemui.qs.panels.shared.model.paginateTiles
+import com.android.systemui.qs.panels.shared.model.placeTiles
 import com.android.systemui.qs.pipeline.domain.interactor.CurrentTilesInteractor
 import com.android.systemui.qs.pipeline.shared.TileSpec
 import dagger.assisted.AssistedFactory
@@ -96,13 +98,31 @@ constructor(
         val shown =
             currentTiles.filter { QsModules[it.spec.spec]?.isInGrid(tweaks, style) != false }
         val cells = shown.map { it.spec.cells() }
-        val page = paginateTiles(cells, columns, pageRows).firstOrNull() ?: return emptyList()
+        val places =
+            if (tweaks.freePlacement) {
+                placeTiles(cells, shown.map { tweaks.tiles[it.spec.spec]?.slot }, columns)
+            } else {
+                null
+            }
+        val pages =
+            if (places != null) {
+                pageTiles(places, pageRows)
+            } else {
+                paginateTiles(cells, columns, pageRows)
+            }
+        val page = pages.firstOrNull() ?: return emptyList()
         var pageCells = page.map { cells[it] }
         val first = pageCells.firstOrNull() ?: return emptyList()
         if (rows > 1 && page.size > 1 && first.columns >= columns && first.rows >= rows) {
             pageCells = listOf(first.copy(rows = 1)) + pageCells.drop(1)
         }
-        return packTiles(pageCells, columns).mapIndexedNotNull { index, place ->
+        val placed =
+            if (places != null) {
+                placeTiles(pageCells, page.map { places[it].slot }, columns)
+            } else {
+                packTiles(pageCells, columns)
+            }
+        return placed.mapIndexedNotNull { index, place ->
             if (place.row >= rows) return@mapIndexedNotNull null
             val tile = shown[page[index]]
             val kept = place.rows.coerceAtMost(rows - place.row)

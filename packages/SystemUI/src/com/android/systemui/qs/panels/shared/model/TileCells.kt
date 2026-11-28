@@ -11,7 +11,10 @@ data class TileCells(val columns: Int, val rows: Int)
 data class TileSlot(val column: Int, val row: Int)
 
 /** Where a tile sits in the grid. */
-data class TilePlacement(val column: Int, val row: Int, val columns: Int, val rows: Int)
+data class TilePlacement(val column: Int, val row: Int, val columns: Int, val rows: Int) {
+    val slot: TileSlot
+        get() = TileSlot(column, row)
+}
 
 /** Tracks the taken cells of a grid and finds the first free spot for a tile. */
 private class CellGrid(private val columns: Int) {
@@ -41,7 +44,7 @@ private class CellGrid(private val columns: Int) {
         return true
     }
 
-    private fun take(column: Int, row: Int, tile: TileCells) {
+    fun take(column: Int, row: Int, tile: TileCells) {
         while (taken.size < row + tile.rows) taken.add(BooleanArray(columns))
         for (y in row until row + tile.rows) {
             for (x in column until column + tile.columns) taken[y][x] = true
@@ -53,6 +56,48 @@ private class CellGrid(private val columns: Int) {
 fun packTiles(tiles: List<TileCells>, columns: Int): List<TilePlacement> {
     val grid = CellGrid(columns)
     return tiles.map { checkNotNull(grid.place(it, Int.MAX_VALUE)) }
+}
+
+fun placeTiles(tiles: List<TileCells>, slots: List<TileSlot?>, columns: Int): List<TilePlacement> {
+    val fixed = HashMap<Int, TilePlacement>()
+    tiles.forEachIndexed { index, tile ->
+        val slot = slots[index] ?: return@forEachIndexed
+        val place =
+            TilePlacement(
+                slot.column.coerceIn(0, columns - tile.columns),
+                slot.row.coerceAtLeast(0),
+                tile.columns,
+                tile.rows,
+            )
+        if (fixed.values.none { it.overlaps(place) }) fixed[index] = place
+    }
+    val room = tiles.indices.sumOf { if (it in fixed) 0L else tiles[it].rows.toLong() }
+    val placed = HashMap(fixed.closeRows(room))
+    val grid = CellGrid(columns)
+    placed.values.forEach { grid.take(it.column, it.row, TileCells(it.columns, it.rows)) }
+    tiles.forEachIndexed { index, tile ->
+        if (index !in placed) placed[index] = checkNotNull(grid.place(tile, Int.MAX_VALUE))
+    }
+    val closed = placed.closeRows()
+    return tiles.indices.map { closed.getValue(it) }
+}
+
+private fun TilePlacement.overlaps(other: TilePlacement): Boolean =
+    column < other.column + other.columns &&
+        other.column < column + columns &&
+        row - other.row < other.rows &&
+        other.row - row < rows
+
+private fun <K> Map<K, TilePlacement>.closeRows(keep: Long = 0): Map<K, TilePlacement> {
+    var end = 0L
+    var closed = 0L
+    return entries
+        .sortedBy { it.value.row }
+        .associate { (key, place) ->
+            if (place.row - end > keep) closed += place.row - end - keep
+            end = maxOf(end, place.row.toLong() + place.rows)
+            key to place.copy(row = (place.row - closed).toInt())
+        }
 }
 
 fun List<TilePlacement>.isBeside(index: Int, other: Int): Boolean {
@@ -77,6 +122,29 @@ fun paginateTiles(tiles: List<TileCells>, columns: Int, rows: Int): List<List<In
     }
     return pages
 }
+
+fun pageTiles(placements: List<TilePlacement>, rows: Int): List<List<Int>> {
+    val total = placements.maxOfOrNull { it.row + it.rows } ?: 0
+    val order =
+        placements.indices.sortedWith(compareBy({ placements[it].row }, { placements[it].column }))
+    val pages = mutableListOf<List<Int>>()
+    var start = 0
+    while (start < total) {
+        val full = if (total - start > rows) start + rows.coerceAtLeast(1) else total
+        var end = full
+        while (end > start && placements.crossed(end)) end--
+        if (end == start) {
+            end = full
+            while (placements.crossed(end)) end++
+        }
+        pages.add(order.filter { placements[it].row in start until end })
+        start = end
+    }
+    return pages
+}
+
+private fun List<TilePlacement>.crossed(row: Int): Boolean =
+    any { it.row < row && row < it.row + it.rows }
 
 /** The cells of the tile [spec], on a grid of [columns] columns. */
 fun QsTweaks.cellsOf(
