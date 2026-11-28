@@ -51,12 +51,11 @@ import com.android.systemui.dagger.SysUISingleton
 import com.android.systemui.haptics.msdl.qs.TileHapticsViewModel
 import com.android.systemui.lifecycle.rememberViewModel
 import com.android.compose.modifiers.thenIf
-import com.android.systemui.media.remedia.ui.compose.QsMediaTile
 import com.android.systemui.media.remedia.ui.viewmodel.MediaViewModel
-import com.android.systemui.qs.panels.shared.model.LocalQsMediaTileSize
 import com.android.systemui.qs.panels.shared.model.LocalQsStyle
 import com.android.systemui.qs.panels.shared.model.LocalQsTweaks
-import com.android.systemui.qs.panels.shared.model.QsMediaTileSize
+import com.android.systemui.qs.panels.shared.model.QsModuleSlot
+import com.android.systemui.qs.panels.shared.model.QsModules
 import com.android.systemui.qs.panels.shared.model.QsStyle
 import com.android.systemui.qs.panels.shared.model.QsTweaks
 import com.android.systemui.qs.panels.shared.model.SizedTileImpl
@@ -124,7 +123,6 @@ constructor(
         val columns = viewModel.columnsWithMediaViewModel.columns
         val largeTiles by viewModel.iconTilesViewModel.largeTilesState
         val tweaks = LocalQsTweaks.current
-        val mediaTileSize = LocalQsMediaTileSize.current
         val look = tileLook(tileShapeStyle())
         val tileHeight = look.height
         val preview = LocalQsPreviewTiles.current
@@ -196,14 +194,20 @@ constructor(
             val tile = shownTiles[index]
             val place = placements[index]
             val height = tileHeight * place.rows + rowSpacing * (place.rows - 1)
+            val draw = QsModules[tile.spec.spec]?.draw
             val content: @Composable () -> Unit = {
-                if (tile.spec.isMediaTile()) {
-                    QsMediaTile(
-                        viewModelFactory = mediaViewModelFactory,
-                        size = mediaTileSize,
-                        modifier = Modifier.fillMaxWidth().height(height),
-                        squishGaps = { rowGap * (place.rows - 1) },
-                        squishiness = { if (customMotion) 1f else squishiness },
+                if (draw != null) {
+                    draw(
+                        QsModuleSlot(
+                            columns = place.columns,
+                            rows = place.rows,
+                            cut = false,
+                            gridColumns = columns,
+                            modifier = Modifier.fillMaxWidth().height(height),
+                            squishGaps = { rowGap * (place.rows - 1) },
+                            squishiness = { if (customMotion) 1f else squishiness },
+                            mediaViewModelFactory = mediaViewModelFactory,
+                        )
                     )
                 } else {
                     PerTileLook(tile.spec) {
@@ -354,8 +358,6 @@ constructor(
         }
     }
 }
-
-private fun TileSpec.isMediaTile() = spec == QsMediaTileSize.TILE_SPEC
 
 /**
  * A grid whose tiles can span rows as well as columns. One row tiles set the height of their row,

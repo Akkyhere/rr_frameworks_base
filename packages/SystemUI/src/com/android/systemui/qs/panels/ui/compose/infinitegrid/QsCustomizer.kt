@@ -77,6 +77,8 @@ import com.android.systemui.qs.panels.shared.model.QsMediaBar
 import com.android.systemui.qs.panels.shared.model.QsMediaButtons
 import com.android.systemui.qs.panels.shared.model.QsMediaPlace
 import com.android.systemui.qs.panels.shared.model.QsMediaTileSize
+import com.android.systemui.qs.panels.shared.model.QsModuleSheet
+import com.android.systemui.qs.panels.shared.model.QsModules
 import com.android.systemui.qs.panels.shared.model.QsOffFill
 import com.android.systemui.qs.panels.shared.model.QsOnFill
 import com.android.systemui.qs.panels.shared.model.QsSliderLayout
@@ -236,12 +238,11 @@ internal fun QsCustomizerDock(
                             .verticalScroll(rememberScrollState())
                             .padding(bottom = 6.dp),
                 ) {
+                    val sheet = tile?.let { QsModules[it.tileSpec.spec]?.sheet }
                     when {
-                        tile?.tileSpec?.spec == QsMediaTileSize.TILE_SPEC -> MediaSheet(edit)
-                        tile?.tileSpec?.spec == QsVolumeSize.TILE_SPEC -> VolumeSheet(edit)
-                        tile?.tileSpec?.spec == QsVolumeSize.BRIGHTNESS_SPEC ||
-                            tile?.tileSpec?.spec == QsVolumeSize.SOUND_SPEC ->
-                            SlidersTab(edit, currentTiles, onSetTiles)
+                        sheet == QsModuleSheet.MEDIA -> MediaSheet(edit)
+                        sheet == QsModuleSheet.VOLUME -> VolumeSheet(edit)
+                        sheet == QsModuleSheet.SLIDERS -> SlidersTab(edit, currentTiles, onSetTiles)
                         tile != null -> TileSheet(tile.tileSpec.spec, columns, edit)
                         tab == CustomizerTab.Theme -> ThemeTab(repository)
                         tab == CustomizerTab.Layout -> LayoutTab(columns, edit)

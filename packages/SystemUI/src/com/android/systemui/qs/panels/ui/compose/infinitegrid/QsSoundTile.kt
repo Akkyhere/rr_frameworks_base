@@ -49,6 +49,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import com.android.systemui.qs.panels.shared.model.QsStyle
 import com.android.systemui.qs.panels.shared.model.QsVolumeLook
 import com.android.systemui.res.R
 import kotlin.math.roundToInt
@@ -77,7 +78,7 @@ internal class SoundModeState(
     private val audio: AudioManager,
     vibrates: Boolean,
     private val view: View,
-) {
+) : QsModuleBody {
     val modes = if (vibrates) listOf(Ring, Vibrate, Silent) else listOf(Ring, Silent)
 
     var mode by mutableIntStateOf(audio.getRingerModeInternal())
@@ -92,6 +93,18 @@ internal class SoundModeState(
         audio.setRingerModeInternal(next)
         mode = next
         view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+    }
+
+    @Composable
+    override fun BoxScope.Content(
+        colors: TileColors,
+        look: TileLook,
+        paint: QsStyle,
+        iconOnly: Boolean,
+        rows: Int,
+        onLongClick: (() -> Unit)?,
+    ) {
+        SoundModeContent(this@SoundModeState, colors, look)
     }
 }
 

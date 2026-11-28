@@ -34,11 +34,10 @@ import androidx.compose.ui.util.fastMap
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.android.compose.animation.scene.ContentScope
 import com.android.systemui.compose.modifiers.sysuiResTag
-import com.android.systemui.media.remedia.ui.compose.QsMediaTile
 import com.android.systemui.qs.composefragment.ui.GridAnchor
-import com.android.systemui.qs.panels.shared.model.LocalQsMediaTileSize
 import com.android.systemui.qs.panels.shared.model.LocalQsTweaks
-import com.android.systemui.qs.panels.shared.model.QsMediaTileSize
+import com.android.systemui.qs.panels.shared.model.QsModuleSlot
+import com.android.systemui.qs.panels.shared.model.QsModules
 import com.android.systemui.qs.panels.shared.model.SizedTileImpl
 import com.android.systemui.qs.panels.shared.model.isBeside
 import com.android.systemui.qs.panels.ui.compose.infinitegrid.LocalQsCollapsed
@@ -78,7 +77,6 @@ fun ContentScope.QuickQuickSettings(
     val tileHeight = tileLook(tileShapeStyle()).height
     val columnSpacing = tweaks.spacing?.dp ?: dimensionResource(R.dimen.qs_tile_margin_horizontal)
     val rowSpacing = tweaks.spacing?.dp ?: dimensionResource(R.dimen.qs_tile_margin_vertical)
-    val mediaTileSize = LocalQsMediaTileSize.current
     val rowGap = with(LocalDensity.current) { rowSpacing.roundToPx() }
 
     Box(modifier = modifier) {
@@ -98,21 +96,20 @@ fun ContentScope.QuickQuickSettings(
             val placed = placedTiles[index]
             val place = placed.place
             val height = tileHeight * place.rows + rowSpacing * (place.rows - 1)
+            val draw = QsModules[placed.tile.spec.spec]?.draw
             Element(placed.tile.spec.toElementKey(), Modifier) {
-                if (placed.tile.spec.spec == QsMediaTileSize.TILE_SPEC) {
-                    QsMediaTile(
-                        viewModelFactory = viewModel.mediaViewModelFactory,
-                        size =
-                            when {
-                                !placed.cut -> mediaTileSize
-                                place.rows > 1 && place.columns >= columns -> QsMediaTileSize.FULL
-                                place.rows > 1 -> QsMediaTileSize.SQUARE
-                                place.columns > 1 -> QsMediaTileSize.WIDE
-                                else -> QsMediaTileSize.SMALL
-                            },
-                        modifier = Modifier.fillMaxWidth().height(height),
-                        squishGaps = { rowGap * (place.rows - 1) },
-                        squishiness = { if (customMotion) 1f else squishiness },
+                if (draw != null) {
+                    draw(
+                        QsModuleSlot(
+                            columns = place.columns,
+                            rows = place.rows,
+                            cut = placed.cut,
+                            gridColumns = columns,
+                            modifier = Modifier.fillMaxWidth().height(height),
+                            squishGaps = { rowGap * (place.rows - 1) },
+                            squishiness = { if (customMotion) 1f else squishiness },
+                            mediaViewModelFactory = viewModel.mediaViewModelFactory,
+                        )
                     )
                 } else {
                     CompositionLocalProvider(LocalQsCollapsed provides true) {

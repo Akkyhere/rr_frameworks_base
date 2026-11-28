@@ -104,6 +104,7 @@ import com.android.systemui.qs.panels.shared.model.LocalQsGlass
 import com.android.systemui.qs.panels.shared.model.LocalQsGlassTune
 import com.android.systemui.qs.panels.shared.model.LocalQsTweaks
 import com.android.systemui.qs.panels.shared.model.QsGlass
+import com.android.systemui.qs.panels.shared.model.QsModules
 import com.android.systemui.qs.panels.shared.model.QsOffFill
 import com.android.systemui.qs.panels.shared.model.QsOnFill
 import com.android.systemui.qs.panels.shared.model.QsStyle
@@ -128,9 +129,6 @@ import com.android.systemui.qs.panels.ui.viewmodel.toIconProvider
 import com.android.systemui.qs.panels.ui.viewmodel.toUiState
 import com.android.systemui.qs.pipeline.shared.TileSpec
 import com.android.systemui.qs.tileimpl.QSTileImpl
-import com.android.systemui.qs.tiles.RrBrightnessTile
-import com.android.systemui.qs.tiles.RrSoundTile
-import com.android.systemui.qs.tiles.RrVolumeTile
 import com.android.systemui.qs.ui.composable.QuickSettingsShade
 import com.android.systemui.qs.ui.compose.borderOnFocus
 import com.android.systemui.res.R
@@ -203,16 +201,10 @@ fun ContentScope.Tile(
 
         val tweaks = LocalQsTweaks.current
         val tileTweak = tweaks.tiles[tile.spec.spec]
-        val volume =
-            when (tile.spec.spec) {
-                RrVolumeTile.TILE_SPEC -> rememberVolumeTile(tweaks)
-                RrBrightnessTile.TILE_SPEC -> rememberBrightnessTile(tweaks)
-                else -> null
-            }
-        val sound =
-            if (tile.spec.spec == RrSoundTile.TILE_SPEC && !iconOnly) rememberSoundMode() else null
+        val body = QsModules[tile.spec.spec]?.body?.invoke(tweaks, iconOnly)
+        val volume = body as? VolumeTileState
         val paintState =
-            if (volume != null || sound != null) uiState.copy(visualState = STATE_INACTIVE)
+            if (body != null) uiState.copy(visualState = STATE_INACTIVE)
             else uiState
         val shape = tileShapeStyle()
         val paint = tilePaintStyle()
@@ -235,7 +227,7 @@ fun ContentScope.Tile(
                 }
         val colors =
             TileDefaults.getColorForState(paintState, iconOnly, paint, tone)
-                .let { if (volume != null || sound != null) it.withLevelTrack(paint) else it }
+                .let { if (body != null) it.withLevelTrack(paint) else it }
                 .withFills(tweaks, paintState.visualState, tone, ownColor != null, chipFills)
                 .withBacking(tweaks.iconBacking, active, tone)
                 .glassy(glass, active, tune)
@@ -512,10 +504,8 @@ fun ContentScope.Tile(
                                 tile.toggleClick()
                             }
                             .takeIf { isDualTarget && !tapToggles }
-                    if (volume != null) {
-                        VolumeTileContent(volume, colors, look, paint, iconOnly, rows, longClick)
-                    } else if (sound != null) {
-                        SoundModeContent(sound, colors, look)
+                    if (body != null) {
+                        with(body) { Content(colors, look, paint, iconOnly, rows, longClick) }
                     } else when (layout) {
                         TileLayout.Under ->
                             when {
@@ -801,6 +791,18 @@ data class TileColors(
     val secondaryLabel: Color,
     val icon: Color,
 )
+
+internal interface QsModuleBody {
+    @Composable
+    fun BoxScope.Content(
+        colors: TileColors,
+        look: TileLook,
+        paint: QsStyle,
+        iconOnly: Boolean,
+        rows: Int,
+        onLongClick: (() -> Unit)?,
+    )
+}
 
 @VisibleForTesting
 object TileMotionTestKeys {

@@ -27,8 +27,7 @@ import com.android.systemui.media.remedia.ui.viewmodel.MediaCarouselVisibility
 import com.android.systemui.media.remedia.ui.viewmodel.MediaViewModel
 import com.android.systemui.qs.panels.data.repository.QsStyleRepository
 import com.android.systemui.qs.panels.domain.interactor.QuickQuickSettingsRowInteractor
-import com.android.systemui.qs.panels.shared.model.QsMediaPlace
-import com.android.systemui.qs.panels.shared.model.QsMediaTileSize
+import com.android.systemui.qs.panels.shared.model.QsModules
 import com.android.systemui.qs.panels.shared.model.cellsOf
 import com.android.systemui.qs.panels.shared.model.SizedTileImpl
 import com.android.systemui.qs.panels.shared.model.TileCells
@@ -94,9 +93,8 @@ constructor(
     data class PlacedTile(val tile: TileViewModel, val place: TilePlacement, val cut: Boolean)
 
     fun placedTiles(pageRows: Int): List<PlacedTile> {
-        val mediaInGrid = tweaks.mediaPlaceIn(style) == QsMediaPlace.GRID
         val shown =
-            currentTiles.filter { mediaInGrid || it.spec.spec != QsMediaTileSize.TILE_SPEC }
+            currentTiles.filter { QsModules[it.spec.spec]?.isInGrid(tweaks, style) != false }
         val cells = shown.map { it.spec.cells() }
         val page = paginateTiles(cells, columns, pageRows).firstOrNull() ?: return emptyList()
         var pageCells = page.map { cells[it] }

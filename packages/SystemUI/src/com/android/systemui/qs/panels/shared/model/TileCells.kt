@@ -85,20 +85,8 @@ fun QsTweaks.cellsOf(
     columns: Int,
 ): TileCells {
     val shape = shapeFrom ?: theme
-    if (spec == QsMediaTileSize.TILE_SPEC) return mediaCells(shape, columns)
-    if (spec == QsVolumeSize.TILE_SPEC) {
-        return levelCells(shape, columns, volumeSize ?: QsVolumeSize.TALL, volumeLook)
-    }
-    if (spec == QsVolumeSize.BRIGHTNESS_SPEC) {
-        return levelCells(shape, columns, brightnessSize ?: QsVolumeSize.TALL, null)
-    }
-    if (spec == QsVolumeSize.SOUND_SPEC) {
-        return when (soundSize) {
-            QsVolumeSize.SMALL -> TileCells(1, 1)
-            QsVolumeSize.WIDE -> TileCells(columns, 1)
-            else -> TileCells(2.coerceAtMost(columns), 1)
-        }
-    }
+    val module = QsModules[spec]
+    if (module != null) return module.cellsIn(this, shape, columns)
     val long = TileCells(largeSpan.coerceAtMost(columns), 1)
     val own = tiles[spec]
     val auto =
@@ -114,40 +102,6 @@ fun QsTweaks.cellsOf(
     )
 }
 
-private fun QsTweaks.levelCells(
-    shape: QsStyle,
-    columns: Int,
-    size: QsVolumeSize,
-    look: QsVolumeLook?,
-): TileCells {
-    val short = (tileHeight ?: if (shape == QsStyle.COMPACT) 48 else 64) < 56
-    val rows = if (short) 3 else 2
-    val half = 2.coerceAtMost(columns)
-    if (look == QsVolumeLook.STACK) {
-        return TileCells(if (size == QsVolumeSize.WIDE) columns else half, rows)
-    }
-    return when (size) {
-        QsVolumeSize.SMALL -> TileCells(1, 1)
-        QsVolumeSize.HALF -> TileCells(half, 1)
-        QsVolumeSize.WIDE -> TileCells(columns, 1)
-        QsVolumeSize.TALL -> TileCells(1, rows)
-        QsVolumeSize.SQUARE -> TileCells(half, rows)
-    }
-}
-
-private fun QsTweaks.mediaCells(shape: QsStyle, columns: Int): TileCells {
-    val short = (tileHeight ?: if (shape == QsStyle.COMPACT) 48 else 64) < 56
-    val block = if (columns >= 5) 3 else 2.coerceAtMost(columns)
-    val rows = if (short) 3 else 2
-    return when (mediaSize ?: QsMediaTileSize.SQUARE) {
-        QsMediaTileSize.SMALL -> TileCells(1, 1)
-        QsMediaTileSize.WIDE -> TileCells(columns, 1)
-        QsMediaTileSize.SQUARE -> TileCells(block, rows)
-        QsMediaTileSize.TALL -> TileCells(block, rows + 1)
-        QsMediaTileSize.FULL -> TileCells(columns, rows)
-    }
-}
-
 /**
  * The tweaks after [spec]'s corner was dragged to [columns] by [rows] cells on a grid of
  * [gridColumns]. The player and the slider tiles keep their named sizes, so the nearest one is picked.
@@ -159,40 +113,7 @@ fun QsTweaks.resized(
     rows: Int,
     gridColumns: Int,
 ): QsTweaks {
-    val shape = shapeFrom ?: theme
-    val short = (tileHeight ?: if (shape == QsStyle.COMPACT) 48 else 64) < 56
-    val tall = if (short) 3 else 2
-    if (spec == QsMediaTileSize.TILE_SPEC) {
-        val size =
-            when {
-                rows == 1 && columns == 1 -> QsMediaTileSize.SMALL
-                rows == 1 -> QsMediaTileSize.WIDE
-                columns >= gridColumns -> QsMediaTileSize.FULL
-                rows > tall -> QsMediaTileSize.TALL
-                else -> QsMediaTileSize.SQUARE
-            }
-        return copy(mediaSize = size.takeIf { it != QsMediaTileSize.SQUARE })
-    }
-    if (spec == QsVolumeSize.TILE_SPEC || spec == QsVolumeSize.BRIGHTNESS_SPEC) {
-        val size =
-            when {
-                rows == 1 && columns == 1 -> QsVolumeSize.SMALL
-                rows == 1 && columns >= gridColumns -> QsVolumeSize.WIDE
-                rows == 1 -> QsVolumeSize.HALF
-                columns == 1 -> QsVolumeSize.TALL
-                else -> QsVolumeSize.SQUARE
-            }.takeIf { it != QsVolumeSize.TALL }
-        return if (spec == QsVolumeSize.TILE_SPEC) copy(volumeSize = size)
-        else copy(brightnessSize = size)
-    }
-    if (spec == QsVolumeSize.SOUND_SPEC) {
-        val size =
-            when {
-                columns == 1 -> QsVolumeSize.SMALL
-                columns >= gridColumns -> QsVolumeSize.WIDE
-                else -> null
-            }
-        return copy(soundSize = size)
-    }
+    val module = QsModules[spec]
+    if (module != null) return module.resized(this, shapeFrom ?: theme, columns, rows, gridColumns)
     return withTile(spec) { it.copy(columns = columns, rows = rows.takeIf { r -> r > 1 }) }
 }

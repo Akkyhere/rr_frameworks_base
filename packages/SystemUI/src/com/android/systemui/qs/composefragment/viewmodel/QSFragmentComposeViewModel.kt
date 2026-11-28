@@ -311,14 +311,14 @@ constructor(
         hydrator.hydratedStateOf(
             traceName = "brightnessInGrid",
             initialValue = false,
-            source = mediaCardInteractor.brightnessTileShown,
+            source = mediaCardInteractor.brightnessInGrid,
         )
 
     val volumeInGrid by
         hydrator.hydratedStateOf(
             traceName = "volumeInGrid",
             initialValue = false,
-            source = mediaCardInteractor.volumeTileShown,
+            source = mediaCardInteractor.volumeInGrid,
         )
 
     // The initial values in these two are not meaningful. The flow will emit on start the correct

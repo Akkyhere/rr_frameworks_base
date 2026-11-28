@@ -394,7 +394,7 @@ internal class VolumeTileState(
     val show: QsVolumeShow,
     val percent: QsSliderPercent,
     private val picked: Boolean,
-) {
+) : QsModuleBody {
     val main = channels.first()
     var tapSpot = TAP_ICON
 
@@ -420,6 +420,18 @@ internal class VolumeTileState(
             spot == TAP_ICON -> onIcon()
             spot >= 0f -> main.setFraction(spot)
         }
+    }
+
+    @Composable
+    override fun BoxScope.Content(
+        colors: TileColors,
+        look: TileLook,
+        paint: QsStyle,
+        iconOnly: Boolean,
+        rows: Int,
+        onLongClick: (() -> Unit)?,
+    ) {
+        VolumeTileContent(this@VolumeTileState, colors, look, paint, iconOnly, rows, onLongClick)
     }
 }
 

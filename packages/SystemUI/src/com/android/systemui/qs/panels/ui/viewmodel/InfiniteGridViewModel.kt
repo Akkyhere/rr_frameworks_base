@@ -21,8 +21,7 @@ import com.android.systemui.lifecycle.ExclusiveActivatable
 import com.android.systemui.lifecycle.Hydrator
 import com.android.systemui.media.controls.ui.controller.MediaHierarchyManager.Companion.LOCATION_QS
 import com.android.systemui.qs.panels.data.repository.QsStyleRepository
-import com.android.systemui.qs.panels.shared.model.QsMediaPlace
-import com.android.systemui.qs.panels.shared.model.QsMediaTileSize
+import com.android.systemui.qs.panels.shared.model.QsModules
 import com.android.systemui.qs.panels.shared.model.TileCells
 import com.android.systemui.qs.panels.shared.model.cellsOf
 import com.android.systemui.qs.panels.shared.model.paginateTiles
@@ -81,8 +80,7 @@ constructor(
     }
 
     /** The player leaves the grid when it was moved above or below the tiles. */
-    fun isInGrid(spec: TileSpec): Boolean =
-        spec.spec != QsMediaTileSize.TILE_SPEC || tweaks.mediaPlaceIn(style) == QsMediaPlace.GRID
+    fun isInGrid(spec: TileSpec): Boolean = QsModules[spec.spec]?.isInGrid(tweaks, style) != false
 
     fun cellsOf(spec: TileSpec): TileCells =
         tweaks.cellsOf(

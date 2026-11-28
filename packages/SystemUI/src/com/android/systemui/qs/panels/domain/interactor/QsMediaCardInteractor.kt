@@ -8,9 +8,8 @@ package com.android.systemui.qs.panels.domain.interactor
 import com.android.systemui.dagger.SysUISingleton
 import com.android.systemui.dagger.qualifiers.Background
 import com.android.systemui.qs.panels.data.repository.QsStyleRepository
-import com.android.systemui.qs.panels.shared.model.QsMediaPlace
-import com.android.systemui.qs.panels.shared.model.QsMediaTileSize
-import com.android.systemui.qs.panels.shared.model.QsVolumeSize
+import com.android.systemui.qs.panels.shared.model.QsModules
+import com.android.systemui.qs.panels.shared.model.QsPanelPiece
 import com.android.systemui.qs.pipeline.domain.interactor.CurrentTilesInteractor
 import javax.inject.Inject
 import kotlinx.coroutines.CoroutineScope
@@ -29,31 +28,29 @@ import kotlinx.coroutines.flow.stateIn
 class QsMediaCardInteractor
 @Inject
 constructor(
-    @Background scope: CoroutineScope,
+    @Background private val scope: CoroutineScope,
     currentTilesInteractor: CurrentTilesInteractor,
-    qsStyleRepository: QsStyleRepository,
+    private val qsStyleRepository: QsStyleRepository,
 ) {
-    val cardShown: StateFlow<Boolean> =
+    private val modules =
+        currentTilesInteractor.currentTiles
+            .map { tiles -> tiles.mapNotNull { QsModules[it.spec.spec] } }
+            .distinctUntilChanged()
+
+    val cardShown: StateFlow<Boolean> = hasModule(QsPanelPiece.MEDIA_CARD, inGrid = false)
+
+    val brightnessInGrid: StateFlow<Boolean> =
+        hasModule(QsPanelPiece.BRIGHTNESS_SLIDER, inGrid = true)
+
+    val volumeInGrid: StateFlow<Boolean> = hasModule(QsPanelPiece.VOLUME_SLIDER, inGrid = true)
+
+    private fun hasModule(piece: QsPanelPiece, inGrid: Boolean): StateFlow<Boolean> =
         combine(
-                currentTilesInteractor.currentTiles
-                    .map { tiles -> tiles.any { it.spec.spec == QsMediaTileSize.TILE_SPEC } }
-                    .distinctUntilChanged(),
+                modules,
                 qsStyleRepository.style,
                 qsStyleRepository.tweaks,
-            ) { hasTile, style, tweaks ->
-                hasTile && tweaks.mediaPlaceIn(style) != QsMediaPlace.GRID
+            ) { shown, style, tweaks ->
+                shown.any { piece in it.hides && it.isInGrid(tweaks, style) == inGrid }
             }
-            .stateIn(scope, SharingStarted.Eagerly, false)
-
-    val brightnessTileShown: StateFlow<Boolean> =
-        currentTilesInteractor.currentTiles
-            .map { tiles -> tiles.any { it.spec.spec == QsVolumeSize.BRIGHTNESS_SPEC } }
-            .distinctUntilChanged()
-            .stateIn(scope, SharingStarted.Eagerly, false)
-
-    val volumeTileShown: StateFlow<Boolean> =
-        currentTilesInteractor.currentTiles
-            .map { tiles -> tiles.any { it.spec.spec == QsVolumeSize.TILE_SPEC } }
-            .distinctUntilChanged()
             .stateIn(scope, SharingStarted.Eagerly, false)
 }
