@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.LaunchedEffect
@@ -31,10 +32,13 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.toMutableStateList
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.semantics.CollectionInfo
@@ -44,6 +48,7 @@ import androidx.compose.ui.semantics.collectionItemInfo
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.android.compose.animation.scene.ContentScope
@@ -70,6 +75,7 @@ import com.android.systemui.qs.panels.ui.compose.LocalQsPreviewTiles
 import com.android.systemui.qs.panels.ui.compose.LocalQsPreviewPage
 import com.android.systemui.qs.panels.ui.compose.LocalQsTilePlaces
 import com.android.systemui.qs.panels.ui.compose.QsPlusTile
+import com.android.systemui.qs.panels.ui.compose.QsPreviewGrid
 import com.android.systemui.qs.panels.ui.compose.QsPreviewTile
 import com.android.systemui.qs.panels.ui.compose.animatePlacement
 import com.android.systemui.qs.panels.ui.compose.PaginatableGridLayout
@@ -174,6 +180,21 @@ constructor(
                 val cell = if (gridWidth > 0) (gridWidth - gapX * (columns - 1)) / columns else 0f
                 (if (cell > 0f) cell + gapX else 0f) to tileHeight.toPx() + rowSpacing.toPx()
             }
+        val grid = remember { QsPreviewGrid() }
+        if (preview != null) {
+            val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+            SideEffect {
+                grid.tiles = shownTiles.map { it.spec }
+                grid.columns = columns
+                grid.rows = previewPage?.rows ?: Int.MAX_VALUE
+                grid.cell = Offset(cellWidth, rowHeight)
+                grid.rtl = rtl
+            }
+            DisposableEffect(preview) {
+                preview.grids.add(grid)
+                onDispose { preview.grids.remove(grid) }
+            }
+        }
 
         TilePlacementGrid(
             placements = placements,
@@ -190,7 +211,10 @@ constructor(
             },
             animate = preview?.settling == true,
             modifier =
-                modifier.thenIf(preview != null) { Modifier.onSizeChanged { gridWidth = it.width } },
+                modifier.thenIf(preview != null) {
+                    Modifier.onSizeChanged { gridWidth = it.width }
+                        .onGloballyPositioned { grid.coordinates = it }
+                },
         ) { index ->
             if (index >= shownTiles.size) {
                 if (preview != null) {

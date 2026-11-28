@@ -169,6 +169,7 @@ internal fun QsCustomizerDock(
     onAddTile: (TileSpec) -> Unit,
     currentTiles: List<TileSpec>,
     onSetTiles: (List<TileSpec>) -> Unit,
+    onFreePlacement: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val edit: ((QsTweaks) -> QsTweaks) -> Unit = repository::editTweaks
@@ -245,7 +246,7 @@ internal fun QsCustomizerDock(
                         sheet == QsModuleSheet.SLIDERS -> SlidersTab(edit, currentTiles, onSetTiles)
                         tile != null -> TileSheet(tile.tileSpec.spec, columns, edit)
                         tab == CustomizerTab.Theme -> ThemeTab(repository)
-                        tab == CustomizerTab.Layout -> LayoutTab(columns, edit)
+                        tab == CustomizerTab.Layout -> LayoutTab(columns, edit, onFreePlacement)
                         tab == CustomizerTab.Tiles -> TilesTab(edit)
                         tab == CustomizerTab.Color -> ColorTab(edit)
                         tab == CustomizerTab.Mix -> MixTab(edit)
@@ -592,7 +593,11 @@ private fun ThemeTab(repository: QsStyleRepository) {
 }
 
 @Composable
-private fun LayoutTab(columns: Int, edit: ((QsTweaks) -> QsTweaks) -> Unit) {
+private fun LayoutTab(
+    columns: Int,
+    edit: ((QsTweaks) -> QsTweaks) -> Unit,
+    onFreePlacement: (Boolean) -> Unit,
+) {
     val tweaks = LocalQsTweaks.current
     val shape = tileShapeStyle()
     val themeRows = integerResource(R.integer.quick_settings_paginated_grid_num_rows)
@@ -612,6 +617,11 @@ private fun LayoutTab(columns: Int, edit: ((QsTweaks) -> QsTweaks) -> Unit) {
     SwitchRow(stringResource(R.string.qs_custom_scroll), tweaks.scroll) { scroll ->
         edit { it.copy(scroll = scroll) }
     }
+    SwitchRow(
+        stringResource(R.string.qs_custom_free_placement),
+        tweaks.freePlacement,
+        onFreePlacement,
+    )
     SliderRow(
         title = stringResource(R.string.qs_custom_tile_height_dp),
         value = tweaks.tileHeight ?: themeHeight,

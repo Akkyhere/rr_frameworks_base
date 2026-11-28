@@ -215,6 +215,14 @@ data class QsTweaks(
         return copy(tiles = if (tile.isEmpty) tiles - spec else tiles + (spec to tile))
     }
 
+    fun withSlots(slots: Map<String, TileSlot>): QsTweaks =
+        slots.entries.fold(this) { tweaks, (spec, slot) ->
+            tweaks.withTile(spec) { it.copy(slot = slot) }
+        }
+
+    fun withoutSlots(): QsTweaks =
+        tiles.keys.fold(this) { tweaks, spec -> tweaks.withTile(spec) { it.copy(slot = null) } }
+
     /** Circles keeps its player under the tiles, with tall sliders beside it. */
     fun mediaPlaceIn(theme: QsStyle): QsMediaPlace =
         mediaPlace

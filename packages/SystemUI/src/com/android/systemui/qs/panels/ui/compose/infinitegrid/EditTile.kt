@@ -69,6 +69,12 @@ import com.android.systemui.common.ui.icons.Undo
 import com.android.systemui.compose.modifiers.sysuiResTag
 import com.android.systemui.qs.panels.data.repository.QsStyleRepository
 import com.android.systemui.qs.panels.shared.model.LocalQsStyle
+import com.android.systemui.qs.panels.shared.model.LocalQsTweaks
+import com.android.systemui.qs.panels.shared.model.QsStyle
+import com.android.systemui.qs.panels.shared.model.QsTweaks
+import com.android.systemui.qs.panels.shared.model.TilePlacement
+import com.android.systemui.qs.panels.shared.model.cellsOf
+import com.android.systemui.qs.panels.shared.model.moveTile
 import com.android.systemui.qs.panels.shared.model.resized
 import com.android.systemui.qs.panels.ui.compose.EditTileListState
 import com.android.systemui.qs.panels.ui.compose.LocalQsEditPreview
@@ -83,9 +89,12 @@ import com.android.systemui.qs.panels.ui.viewmodel.EditTopBarActionViewModel
 import com.android.systemui.qs.panels.ui.viewmodel.InfiniteGridSnapshotViewModel
 import com.android.systemui.qs.pipeline.shared.TileSpec
 import com.android.systemui.res.R
+import kotlin.math.abs
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 sealed interface EditAction {
     data class AddTile(val tileSpec: TileSpec) : EditAction
@@ -121,6 +130,7 @@ fun DefaultEditTileGrid(
     val scope = rememberCoroutineScope()
     val haptics by rememberUpdatedState(LocalHapticFeedback.current)
     val origin by rememberUpdatedState(LocalQsMotion.current?.origin == true)
+    val free by rememberUpdatedState(LocalQsTweaks.current.freePlacement)
     val edge = with(LocalDensity.current) { EdgeFlipWidth.toPx() }
     var topBarBottom by remember { mutableFloatStateOf(0f) }
     var tapped by remember { mutableStateOf<TileSpec?>(null) }
@@ -131,6 +141,7 @@ fun DefaultEditTileGrid(
             var edgeJob: Job? = null
             var edgeDirection = 0
             var lastPointer = Offset.Unspecified
+            var liftPlaces = emptyMap<TileSpec, TilePlacement>()
             var settleJob: Job? = null
             fun settle() {
                 settleJob?.cancel()
@@ -150,6 +161,25 @@ fun DefaultEditTileGrid(
                 order.add(at.coerceIn(0, order.size), moving)
                 if (order != p.order) p.order = order
             }
+            fun drop(moving: TileSpec, remove: Boolean, keepOrder: Boolean) {
+                val order = p.order
+                p.dragging = null
+                p.dragCorner = Offset.Unspecified
+                p.removeArmed = false
+                if (origin && !remove) p.landing = moving
+                settle()
+                when {
+                    remove -> currentAction(EditAction.RemoveTile(moving))
+                    keepOrder -> p.order = currentListState.tileSpecs()
+                    order != currentListState.tileSpecs() ->
+                        currentAction(EditAction.SetTiles(order))
+                }
+                if (remove) {
+                    if (tapped == moving) tapped = null
+                } else if (tapped != null) {
+                    tapped = moving
+                }
+            }
             p.host =
                 object : QsPreviewHost {
                     override fun onTap(spec: TileSpec) {
@@ -163,6 +193,7 @@ fun DefaultEditTileGrid(
 
                     override fun onDragStart(spec: TileSpec) {
                         p.order = currentListState.tileSpecs()
+                        liftPlaces = p.places
                         p.landing = null
                         p.dragging = spec
                         p.removeArmed = false
@@ -211,29 +242,36 @@ fun DefaultEditTileGrid(
                         edgeJob = null
                         edgeDirection = 0
                         val remove = p.removeArmed && !cancelled
-                        val order = p.order
-                        p.dragging = null
-                        p.dragCorner = Offset.Unspecified
-                        p.removeArmed = false
-                        if (origin && !remove) p.landing = moving
-                        settle()
-                        when {
-                            remove -> currentAction(EditAction.RemoveTile(moving))
-                            cancelled -> p.order = currentListState.tileSpecs()
-                            order != currentListState.tileSpecs() ->
-                                currentAction(EditAction.SetTiles(order))
+                        val places =
+                            if (free && !remove && !cancelled) {
+                                p.placedAt(moving, lastPointer)
+                            } else {
+                                null
+                            }
+                        if (places == null) {
+                            val still = free && p.places == liftPlaces
+                            drop(moving, remove, keepOrder = cancelled || still)
+                            return
                         }
-                        if (remove) {
-                            if (tapped == moving) tapped = null
-                        } else if (tapped != null) {
-                            tapped = moving
+                        qsStyleRepository.editTweaks { it.placed(places) }
+                        scope.launch {
+                            withTimeoutOrNull(PlaceWaitMillis) {
+                                snapshotFlow { p.places[moving] }.first { it == places[moving] }
+                            }
+                            drop(moving, remove = false, keepOrder = true)
                         }
                     }
 
                     override fun onResize(spec: TileSpec, columns: Int, rows: Int) {
                         settle()
+                        val list = currentListState
                         qsStyleRepository.editTweaks {
-                            it.resized(spec.spec, theme, columns, rows, currentListState.columns)
+                            val resized = it.resized(spec.spec, theme, columns, rows, list.columns)
+                            if (it.freePlacement) {
+                                p.resizedInPlace(spec, resized, theme, list) ?: it
+                            } else {
+                                resized
+                            }
                         }
                     }
                 }
@@ -330,11 +368,22 @@ fun DefaultEditTileGrid(
                 },
                 onCloseTile = { tapped = null },
                 onAddTile = { spec ->
+                    if (free) {
+                        qsStyleRepository.editTweaks {
+                            it.withTile(spec.spec) { tile -> tile.copy(slot = null) }
+                        }
+                    }
                     onEditAction(EditAction.AddTile(spec))
                     preview.reveal = spec
                 },
                 currentTiles = specs,
                 onSetTiles = { onEditAction(EditAction.SetTiles(it)) },
+                onFreePlacement = { on ->
+                    qsStyleRepository.editTweaks {
+                        val tweaks = it.copy(freePlacement = on)
+                        if (on) tweaks.placed(preview.places) else tweaks.withoutSlots()
+                    }
+                },
             )
         },
     ) { innerPadding ->
@@ -387,10 +436,52 @@ private fun QsPreviewTiles.targetFor(moving: TileSpec, pointer: Offset): Pair<Ti
     return onPage.minByOrNull { order.indexOf(it.key) }?.let { it.key to false }
 }
 
+private fun QsPreviewTiles.placedAt(
+    moving: TileSpec,
+    pointer: Offset,
+): Map<TileSpec, TilePlacement>? {
+    val place = places[moving] ?: return null
+    val grid =
+        grids.filter { !it.bounds.isEmpty }.minByOrNull { abs(pointer.x - it.bounds.center.x) }
+            ?: return null
+    val cell = grid.cellAt(dragCorner, place.columns) ?: return null
+    val to =
+        place.copy(
+            column = cell.x.coerceIn(0, (grid.columns - place.columns).coerceAtLeast(0)),
+            row = cell.y.coerceIn(0, (grid.rows - place.rows).coerceAtLeast(0)),
+        )
+    return moveTile(places, moving, grid.tiles, to, grid.columns, grid.rows)
+}
+
+private fun QsPreviewTiles.resizedInPlace(
+    spec: TileSpec,
+    resized: QsTweaks,
+    theme: QsStyle,
+    list: EditTileListState,
+): QsTweaks? {
+    val place = places[spec] ?: return null
+    val grid = grids.firstOrNull { spec in it.tiles } ?: return null
+    val top = grid.tiles.mapNotNull { places[it]?.row }.minOrNull() ?: return null
+    val cells =
+        resized.cellsOf(
+            spec.spec,
+            theme,
+            spec in list.largeTilesSpecs,
+            list.largeTilesSpan,
+            grid.columns,
+        )
+    val to = TilePlacement(place.column, place.row - top, cells.columns, cells.rows)
+    return moveTile(places, spec, grid.tiles, to, grid.columns, grid.rows)?.let(resized::placed)
+}
+
+private fun QsTweaks.placed(places: Map<TileSpec, TilePlacement>): QsTweaks =
+    withSlots(places.entries.associate { (spec, place) -> spec.spec to place.slot })
+
 private val EdgeFlipWidth = 24.dp
 private const val EdgeFlipDelayMillis = 450L
 private const val EdgeFlipPauseMillis = 500L
 /** How long the tiles keep gliding after a drop or a resize. */
 private const val SettleMillis = 500L
+private const val PlaceWaitMillis = 250L
 private const val ThemeFadeMillis = 240
 private const val EDIT_MODE_ROOT_TEST_TAG = "EditModeRoot"

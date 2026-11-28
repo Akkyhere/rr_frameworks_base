@@ -34,6 +34,7 @@ import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshotFlow
@@ -158,15 +159,17 @@ constructor(
                 }
             }
         }
-        val places =
-            if (tweaks.freePlacement) {
-                remember(tiles, *delegateGridViewModel.pageKeys) {
-                    delegateGridViewModel.placeTiles(tiles)
+        val grid =
+            if (preview != null || tweaks.freePlacement) {
+                remember(tiles, rows, *delegateGridViewModel.pageKeys) {
+                    delegateGridViewModel.placeTiles(tiles, rows)
                 }
             } else {
                 null
             }
+        val places = grid.takeIf { tweaks.freePlacement }
         if (preview != null) {
+            SideEffect { preview.places = grid.orEmpty() }
             DisposableEffect(preview, pagerState) {
                 preview.canFlip = { (pagerState.currentPage + it) in 0 until pagerState.pageCount }
                 onDispose { preview.canFlip = { true } }
@@ -235,7 +238,7 @@ constructor(
                             ),
                     contentPadding = contentPadding,
                     pageSpacing = if (pages.size > 1) InterPageSpacing else 0.dp,
-                    beyondViewportPageCount = 1,
+                    beyondViewportPageCount = if (dragging && places != null) pages.size else 1,
                     verticalAlignment = Alignment.Top,
                     userScrollEnabled = !dragging,
                 ) { index ->

@@ -28,7 +28,7 @@ interface PaginatableViewModel {
 
     fun splitIntoPages(tiles: List<TileViewModel>, rows: Int): List<List<TileViewModel>>
 
-    fun placeTiles(tiles: List<TileViewModel>): Map<TileSpec, TilePlacement>
+    fun placeTiles(tiles: List<TileViewModel>, rows: Int): Map<TileSpec, TilePlacement>
 
     companion object {
         /**

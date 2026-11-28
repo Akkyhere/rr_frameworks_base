@@ -50,6 +50,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.isFinite
 import androidx.compose.ui.geometry.isSpecified
 import androidx.compose.ui.graphics.GraphicsLayerScope
 import androidx.compose.ui.graphics.PathEffect
@@ -77,6 +78,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.round
 import com.android.compose.modifiers.thenIf
+import com.android.systemui.qs.panels.shared.model.TilePlacement
 import com.android.systemui.qs.panels.ui.compose.motion.LocalQsMotion
 import com.android.systemui.qs.pipeline.shared.TileSpec
 import com.android.systemui.res.R
@@ -151,6 +153,10 @@ class QsPreviewTiles {
 
     var handle = Rect.Zero
 
+    var places by mutableStateOf<Map<TileSpec, TilePlacement>>(emptyMap())
+
+    val grids = ArrayList<QsPreviewGrid>()
+
     var canFlip: (Int) -> Boolean = { true }
 
     fun onTap(spec: TileSpec) = host.onTap(spec)
@@ -164,6 +170,31 @@ class QsPreviewTiles {
 }
 
 val LocalQsPreviewTiles = compositionLocalOf<QsPreviewTiles?> { null }
+
+class QsPreviewGrid {
+    var coordinates: LayoutCoordinates? = null
+    var tiles: List<TileSpec> = emptyList()
+    var columns = 0
+    var rows = 0
+    var cell = Offset.Zero
+    var rtl = false
+
+    val bounds: Rect
+        get() =
+            coordinates
+                ?.takeIf { it.isAttached }
+                ?.let { it.findRootCoordinates().localBoundingBoxOf(it, clipBounds = false) }
+                ?: Rect.Zero
+
+    fun cellAt(corner: Offset, width: Int): IntOffset? {
+        val here = coordinates?.takeIf { it.isAttached } ?: return null
+        val at = here.localPositionOf(here.findRootCoordinates(), corner)
+        if (cell.x <= 0f || cell.y <= 0f || !at.isFinite) return null
+        val column = (at.x / cell.x).roundToInt()
+        val row = (at.y / cell.y).roundToInt()
+        return IntOffset(if (rtl) columns - width - column else column, row)
+    }
+}
 
 /** The page a grid is drawn on, so only the last one ends with the plus tile. */
 class QsPreviewPage(val last: Boolean, val rows: Int)

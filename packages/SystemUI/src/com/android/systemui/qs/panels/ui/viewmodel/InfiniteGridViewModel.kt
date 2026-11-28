@@ -25,6 +25,7 @@ import com.android.systemui.qs.panels.shared.model.QsModules
 import com.android.systemui.qs.panels.shared.model.TileCells
 import com.android.systemui.qs.panels.shared.model.TilePlacement
 import com.android.systemui.qs.panels.shared.model.cellsOf
+import com.android.systemui.qs.panels.shared.model.packPages
 import com.android.systemui.qs.panels.shared.model.pageTiles
 import com.android.systemui.qs.panels.shared.model.paginateTiles
 import com.android.systemui.qs.panels.shared.model.placeTiles
@@ -85,9 +86,15 @@ constructor(
             .map { page -> page.map { shown[it] } }
     }
 
-    override fun placeTiles(tiles: List<TileViewModel>): Map<TileSpec, TilePlacement> {
+    override fun placeTiles(tiles: List<TileViewModel>, rows: Int): Map<TileSpec, TilePlacement> {
         val shown = tiles.filter { isInGrid(it.spec) }
-        return shown.map { it.spec }.zip(place(shown)).toMap()
+        val places =
+            if (tweaks.freePlacement) {
+                place(shown)
+            } else {
+                packPages(shown.map { cellsOf(it.spec) }, columnsWithMediaViewModel.columns, rows)
+            }
+        return shown.map { it.spec }.zip(places).toMap()
     }
 
     private fun place(tiles: List<TileViewModel>): List<TilePlacement> =
