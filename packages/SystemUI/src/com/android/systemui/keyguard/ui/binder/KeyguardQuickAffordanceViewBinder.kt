@@ -44,6 +44,7 @@ import com.android.systemui.common.shared.model.Icon
 import com.android.systemui.common.ui.binder.IconViewBinder
 import com.android.systemui.common.ui.view.updateLongClickListener
 import com.android.systemui.dagger.SysUISingleton
+import com.android.systemui.dagger.qualifiers.Application
 import com.android.systemui.glass.data.repository.GlassRepository
 import com.android.systemui.glass.data.repository.GlassRim
 import com.android.systemui.keyguard.ui.viewmodel.KeyguardQuickAffordanceHapticViewModel
@@ -51,15 +52,21 @@ import com.android.systemui.keyguard.ui.viewmodel.KeyguardQuickAffordanceViewMod
 import com.android.systemui.lifecycle.repeatWhenAttached
 import com.android.systemui.plugins.FalsingManager
 import com.android.systemui.res.R
+import com.android.systemui.shared.settings.data.repository.SystemSettingsRepository
 import com.android.systemui.statusbar.VibratorHelper
 import com.android.systemui.util.doOnEnd
 import com.android.systemui.window.domain.interactor.WindowRootViewBlurInteractor
 import com.google.android.msdl.domain.MSDLPlayer
 import javax.inject.Inject
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 
 /** This is only for a SINGLE Quick affordance */
 @SysUISingleton
@@ -73,12 +80,18 @@ constructor(
     private val hapticsViewModelFactory: KeyguardQuickAffordanceHapticViewModel.Factory,
     private val windowRootViewBlurInteractor: WindowRootViewBlurInteractor,
     private val glassRepository: GlassRepository,
+    systemSettingsRepository: SystemSettingsRepository,
+    @Application applicationScope: CoroutineScope,
 ) {
 
     private val EXIT_DOZE_BUTTON_REVEAL_ANIMATION_DURATION_MS = 250L
     private val SCALE_SELECTED_BUTTON = 1.23f
     private val DIM_ALPHA = 0.3f
     private val TAG = "KeyguardQuickAffordanceViewBinder"
+    private val isSwipeEnabled: StateFlow<Boolean> =
+        systemSettingsRepository
+            .boolSetting(KeyguardQuickAffordanceSwipeListener.SETTING)
+            .stateIn(applicationScope, SharingStarted.Eagerly, false)
 
     /**
      * Defines interface for an object that acts as the binding between the view and its view-model.
@@ -108,13 +121,16 @@ constructor(
                 }
                 repeatOnLifecycle(Lifecycle.State.STARTED) {
                     launch {
-                        viewModel.collect { buttonModel ->
-                            updateButton(
-                                view = button,
-                                viewModel = buttonModel,
-                                hapticsViewModel,
-                                messageDisplayer = messageDisplayer,
-                            )
+                        isSwipeEnabled.collectLatest { isSwipeEnabled ->
+                            viewModel.collect { buttonModel ->
+                                updateButton(
+                                    view = button,
+                                    viewModel = buttonModel,
+                                    hapticsViewModel,
+                                    isSwipeEnabled = isSwipeEnabled,
+                                    messageDisplayer = messageDisplayer,
+                                )
+                            }
                         }
                     }
 
@@ -256,6 +272,7 @@ constructor(
         view: ImageView,
         viewModel: KeyguardQuickAffordanceViewModel,
         hapticsViewModel: KeyguardQuickAffordanceHapticViewModel,
+        isSwipeEnabled: Boolean,
         messageDisplayer: (Int) -> Unit,
     ) {
         hapticsViewModel.updateActivatedHistory(viewModel.isActivated)
@@ -345,13 +362,27 @@ constructor(
                     hapticsViewModel.onQuickAffordanceClick()
                     logger.logQuickAffordanceTapped(viewModel.configKey)
                 }
-                view.onLongClickListener =
+                val onLongClickListener =
                     OnLongClickListener(
                         falsingManager,
                         viewModel,
                         hapticsViewModel,
                         onTouchListener,
                     )
+                view.onLongClickListener = onLongClickListener
+                if (isSwipeEnabled) {
+                    val swipeListener =
+                        KeyguardQuickAffordanceSwipeListener(
+                            view,
+                            viewModel,
+                            hapticsViewModel,
+                            onTouchListener,
+                            onLongClickListener,
+                            falsingManager,
+                        )
+                    view.setOnTouchListener(swipeListener)
+                    view.onLongClickListener = swipeListener
+                }
             } else {
                 view.setOnClickListener(OnClickListener(viewModel, checkNotNull(falsingManager)))
                 view.updateLongClickListener(null)
@@ -360,6 +391,7 @@ constructor(
             view.onLongClickListener = null
             view.setOnClickListener(null)
             view.setOnTouchListener(null)
+            view.translationY = 0f
         }
 
         view.isSelected = viewModel.isSelected
