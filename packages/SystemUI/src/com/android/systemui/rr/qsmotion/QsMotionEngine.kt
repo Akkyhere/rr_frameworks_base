@@ -119,6 +119,7 @@ class QsMotionEngine {
     private var rank = FloatArray(0)
     private var wait = FloatArray(0)
     private var lateX = FloatArray(0)
+    private var grow = FloatArray(0)
     private var near = arrayOf<IntArray>()
 
     private var fx = FloatArray(0)
@@ -244,7 +245,11 @@ class QsMotionEngine {
 
     fun press(key: Any, down: Boolean) {
         val i = indexOf(key)
-        if (i < 0 || touch == QsMotionTouch.STOCK) return
+        if (i < 0 || (touch == QsMotionTouch.STOCK && !spec.origin)) return
+        if (touch == QsMotionTouch.STOCK) {
+            liquid(i, down)
+            return
+        }
         val z = if (down) touch.downZ else touch.upZ
         val r = if (down) touch.downR else touch.upR
         val w = omega(r)
@@ -471,7 +476,7 @@ class QsMotionEngine {
                         sy[i] *= 1f - .10f * p
                     }
                     QsMotionTouch.POP -> scale(i, 1f - .06f * p)
-                    else -> {}
+                    else -> if (spec.origin) scale(i, 1f + grow[i] * p)
                 }
                 val r = rowOf[i]
                 if (r < rowPage.size) tx[i] += (page - rowPage[r]) * pagePitch
@@ -561,6 +566,16 @@ class QsMotionEngine {
     private fun scale(i: Int, s: Float) {
         sx[i] *= s
         sy[i] *= s
+    }
+
+    private fun liquid(i: Int, down: Boolean) {
+        val spring = if (down) ORIGIN_PRESS else ORIGIN_RELEASE
+        val w = spring.frequency * speed
+        pk[i] = w * w
+        pc[i] = 2f * followerDamping(spring.dampingRatio) * w
+        pt[i] = if (down) 1f else 0f
+        if (down) pv[i] += ORIGIN_PRESS_SPEED
+        awake = true
     }
 
     private fun phase(a: Boolean, at: Float): Float =
@@ -678,6 +693,7 @@ class QsMotionEngine {
         rank = FloatArray(n)
         wait = FloatArray(n)
         lateX = FloatArray(n) { x }
+        grow = FloatArray(n)
         fx = FloatArray(n) { x }
         fv = FloatArray(n)
         k = FloatArray(n)
@@ -715,6 +731,13 @@ class QsMotionEngine {
             index[t.key] = i
             pageOf[i] = t.page
             rowOf[i] = t.row
+            grow[i] =
+                when {
+                    t.columns * t.rows == 1 -> ORIGIN_GROW[0]
+                    t.columns * t.rows == 2 -> ORIGIN_GROW[1]
+                    t.columns == 2 && t.rows == 2 -> ORIGIN_GROW[2]
+                    else -> ORIGIN_GROW[3]
+                }
             phaseA[i] = t.page == 0 && t.key in qqs
             val group = t.page * 2 + if (phaseA[i]) 0 else 1
             firstRow[group] = min(firstRow[group] ?: t.row, t.row)
@@ -939,5 +962,9 @@ class QsMotionEngine {
         private const val ORIGIN_SCALE = .75f
         private val ORIGIN_OPEN = QsMotionSpring.of(.6f, .3f)
         private val ORIGIN_CLOSE = QsMotionSpring.of(.5f, 0f)
+        private val ORIGIN_PRESS = QsMotionSpring.of(.3f, 0f)
+        private val ORIGIN_RELEASE = QsMotionSpring.of(.8f, 1f)
+        private const val ORIGIN_PRESS_SPEED = 20f
+        private val ORIGIN_GROW = floatArrayOf(.10f, .08f, .05f, .02f)
     }
 }

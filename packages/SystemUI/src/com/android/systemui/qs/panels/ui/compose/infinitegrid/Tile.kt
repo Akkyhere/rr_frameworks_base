@@ -109,6 +109,7 @@ import com.android.systemui.qs.panels.shared.model.QsOnFill
 import com.android.systemui.qs.panels.shared.model.QsStyle
 import com.android.systemui.qs.panels.shared.model.QsTileDepth
 import com.android.systemui.qs.panels.ui.compose.BounceableInfo
+import com.android.systemui.qs.panels.ui.compose.LocalQsPreviewTiles
 import com.android.systemui.qs.panels.ui.compose.Tooltip
 import com.android.systemui.qs.panels.ui.compose.infinitegrid.CommonTileDefaults.ActiveIconCornerRadius
 import com.android.systemui.qs.panels.ui.compose.infinitegrid.CommonTileDefaults.ActiveTileCornerRadius
@@ -315,7 +316,10 @@ fun ContentScope.Tile(
         val pressSource =
             if (bounceContainer && volume == null) interactionSource else glassPress
         val motion = LocalQsMotion.current
-        val motionTouch = motion != null && motion.touch != QsMotionTouch.STOCK
+        val motionTouch =
+            motion != null &&
+                (motion.touch != QsMotionTouch.STOCK ||
+                    (motion.origin && LocalQsPreviewTiles.current == null))
         val idleSource = remember { MutableInteractionSource() }
         if (motion != null && motionTouch) {
             LaunchedEffect(motion, pressSource, tile.spec) {

@@ -55,6 +55,9 @@ class QsMotionHost {
     var stacked by mutableStateOf(false)
         private set
 
+    var origin by mutableStateOf(false)
+        private set
+
     var overPull by mutableFloatStateOf(0f)
     var sheetHeight = 0f
 
@@ -80,6 +83,7 @@ class QsMotionHost {
         custom = !config.spec.stock
         stretch = config.spec.stretch
         stacked = custom && config.spec.shape != QsMotionShape.DEAL
+        origin = config.spec.origin
         touch = config.touch
         pages = config.pages
         engine.pages = config.pages
