@@ -8,6 +8,7 @@ package com.android.systemui.qs.panels.ui.compose
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationVector2D
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.SpringSpec
 import androidx.compose.animation.core.VectorConverter
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
@@ -29,6 +30,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
@@ -49,7 +51,9 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.isSpecified
+import androidx.compose.ui.graphics.GraphicsLayerScope
 import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -69,13 +73,17 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.round
 import com.android.compose.modifiers.thenIf
+import com.android.systemui.qs.panels.ui.compose.motion.LocalQsMotion
 import com.android.systemui.qs.pipeline.shared.TileSpec
 import com.android.systemui.res.R
+import com.android.systemui.rr.qsmotion.QsMotionSpring
 import kotlin.math.roundToInt
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 
 /** The open panel, for the customizer in edit mode to show its changes on. */
@@ -117,6 +125,8 @@ class QsPreviewTiles {
     var order by mutableStateOf<List<TileSpec>>(emptyList())
 
     var dragging by mutableStateOf<TileSpec?>(null)
+
+    var landing by mutableStateOf<TileSpec?>(null)
 
     /** A drag or a handle resize is on or just ended: the other tiles glide to their places. */
     var settling by mutableStateOf(false)
@@ -196,8 +206,30 @@ fun QsPreviewTile(
 ) {
     val selected = preview.selected == spec
     val dragging = preview.dragging == spec
+    val landing = preview.landing == spec
+    val origin = LocalQsMotion.current?.origin == true
     var tile by remember { mutableStateOf<LayoutCoordinates?>(null) }
-    DisposableEffect(preview, spec) { onDispose { preview.bounds.remove(spec) } }
+    val feel = remember { OriginFeel(dragging) }
+    val scope = rememberCoroutineScope()
+    DisposableEffect(preview, spec) {
+        onDispose {
+            preview.bounds.remove(spec)
+            if (preview.landing == spec) preview.landing = null
+        }
+    }
+    LaunchedEffect(dragging, origin) {
+        if (dragging && origin) feel.lift.animateTo(1f, OriginPickup)
+    }
+    LaunchedEffect(landing) {
+        if (!landing) return@LaunchedEffect
+        feel.flight.snapTo(feel.from)
+        feel.flying = true
+        coroutineScope {
+            launch { feel.lift.animateTo(0f, OriginSettle) }
+            feel.flight.animateTo(Offset.Zero, OriginDrop)
+        }
+        if (preview.landing == spec) preview.landing = null
+    }
     val ring = MaterialTheme.colorScheme.onSurface
     val shape = RoundedCornerShape(radius)
     Box(
@@ -209,18 +241,46 @@ fun QsPreviewTile(
             }
             .layout { measurable, constraints ->
                 val placeable = measurable.measure(constraints)
+                val start = if (layoutDirection == LayoutDirection.Rtl) 1f else 0f
                 layout(placeable.width, placeable.height) {
                     val corner = preview.dragCorner
                     val here = coordinates
                     if (dragging && corner.isSpecified && here != null && here.isAttached) {
                         val at = here.localPositionOf(here.findRootCoordinates(), corner)
+                        feel.from = at
+                        feel.flying = false
                         placeable.placeWithLayer(0, 0) {
                             translationX = at.x
                             translationY = at.y
-                            scaleX = LiftScale
-                            scaleY = LiftScale
-                            shadowElevation = LiftElevation.toPx()
-                            this.shape = shape
+                            lifted(origin, feel.lift.value, shape)
+                        }
+                    } else if (landing) {
+                        placeable.placeWithLayer(0, 0) {
+                            val at = if (feel.flying) feel.flight.value else feel.from
+                            translationX = at.x
+                            translationY = at.y
+                            lifted(true, feel.lift.value, shape)
+                        }
+                    } else if (origin) {
+                        val now = Size(placeable.width.toFloat(), placeable.height.toFloat())
+                        val size =
+                            feel.size
+                                ?: Animatable(now, Size.VectorConverter).also { feel.size = it }
+                        if (size.targetValue != now) {
+                            scope.launch {
+                                if (preview.settling) size.animateTo(now, OriginResize)
+                                else size.snapTo(now)
+                            }
+                        }
+                        val shown = size.value
+                        if (shown == now || now.width <= 0f || now.height <= 0f) {
+                            placeable.place(0, 0)
+                        } else {
+                            placeable.placeWithLayer(0, 0) {
+                                scaleX = shown.width / now.width
+                                scaleY = shown.height / now.height
+                                transformOrigin = TransformOrigin(start, 0f)
+                            }
                         }
                     } else {
                         placeable.place(0, 0)
@@ -454,7 +514,30 @@ fun QsFitToHeight(modifier: Modifier = Modifier, content: @Composable () -> Unit
     }
 }
 
+private class OriginFeel(lifted: Boolean) {
+    val lift = Animatable(if (lifted) 1f else 0f)
+    val flight = Animatable(Offset.Zero, Offset.VectorConverter)
+    var from = Offset.Zero
+    var flying = false
+    var size: Animatable<Size, AnimationVector2D>? = null
+}
+
+private fun GraphicsLayerScope.lifted(origin: Boolean, lift: Float, shape: Shape) {
+    val scale = if (origin) 1f + (OriginLiftScale - 1f) * lift else LiftScale
+    scaleX = scale
+    scaleY = scale
+    shadowElevation = LiftElevation.toPx() * if (origin) lift else 1f
+    this.shape = shape
+}
+
+private fun <T> QsMotionSpring.spec(): SpringSpec<T> = spring(dampingRatio, stiffness)
+
 private const val LiftScale = 1.04f
 private const val MaxRows = 4
 private val LiftElevation = 12.dp
 private val HandleSize = 28.dp
+private const val OriginLiftScale = 1.1f
+private val OriginPickup = QsMotionSpring.of(.4f, 0f).spec<Float>()
+private val OriginSettle = QsMotionSpring.of(.5f, 0f).spec<Float>()
+private val OriginDrop = QsMotionSpring.of(.5f, .3f).spec<Offset>()
+private val OriginResize = spring<Size>(Spring.DampingRatioNoBouncy, Spring.StiffnessMedium)

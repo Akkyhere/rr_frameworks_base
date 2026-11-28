@@ -173,7 +173,11 @@ constructor(
             rowSpacing = rowSpacing,
             keys = { if (it < shownTiles.size) shownTiles[it].spec else PlusTileKey },
             raised = {
-                preview != null && it < shownTiles.size && shownTiles[it].spec == preview.dragging
+                preview != null &&
+                    it < shownTiles.size &&
+                    shownTiles[it].spec.let { spec ->
+                        spec == preview.dragging || spec == preview.landing
+                    }
             },
             animate = preview?.settling == true,
             modifier =
