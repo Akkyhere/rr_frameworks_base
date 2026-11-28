@@ -105,6 +105,11 @@ class ClockFacePreviewProvider : ContentProvider() {
             }
             // Twice: the clock applies its size once it has been laid out.
             repeat(2) {
+                for (view in live) {
+                    if (view is ClockInfoLine && view.visibility == View.VISIBLE) {
+                        view.requestLayout()
+                    }
+                }
                 root.measure(
                     MeasureSpec.makeMeasureSpec(width, MeasureSpec.EXACTLY),
                     MeasureSpec.makeMeasureSpec(height, MeasureSpec.EXACTLY),
@@ -177,7 +182,8 @@ class ClockFacePreviewProvider : ContentProvider() {
 
     private fun collectLiveViews(view: View, out: MutableList<View>) {
         if (view is WeatherTextView || view is WeatherImageView ||
-                view is AnalogClockView || view is WordClockView || view is GlassClockView) {
+                view is AnalogClockView || view is WordClockView || view is GlassClockView ||
+                view is ClockInfoLine) {
             out.add(view)
         }
         if (view is ViewGroup) {

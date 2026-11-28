@@ -14225,6 +14225,26 @@ public final class Settings {
         public static final String LOCK_SCREEN_CUSTOM_CLOCK_WEIGHT = "lock_screen_custom_clock_weight";
 
         /**
+         * @hide
+         */
+        public static final String LOCK_SCREEN_CUSTOM_CLOCK_INFO_MODE = "lock_screen_custom_clock_info_mode";
+
+        /**
+         * @hide
+         */
+        public static final String LOCK_SCREEN_CUSTOM_CLOCK_INFO_TEXT = "lock_screen_custom_clock_info_text";
+
+        /**
+         * @hide
+         */
+        public static final String LOCK_SCREEN_CUSTOM_CLOCK_INFO_LABEL = "lock_screen_custom_clock_info_label";
+
+        /**
+         * @hide
+         */
+        public static final String LOCK_SCREEN_CUSTOM_CLOCK_INFO_DATE = "lock_screen_custom_clock_info_date";
+
+        /**
          * Whether to show ambient instead of waking for the tap gesture
          * @hide
          */

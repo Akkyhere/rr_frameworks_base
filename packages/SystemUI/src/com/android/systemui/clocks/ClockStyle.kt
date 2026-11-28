@@ -94,6 +94,13 @@ class ClockStyle @JvmOverloads constructor(
     private var clockWeight = 0
     private val weightedTypefaces = HashMap<Typeface?, Typeface>()
 
+    private var infoLine: ClockInfoLine? = null
+    private var infoMode = ClockInfoLine.MODE_OFF
+    private var infoText: String? = null
+    private var infoLabel: String? = null
+    private var infoDate: String? = null
+    private val hasInfoLine get() = infoMode != ClockInfoLine.MODE_OFF
+
     private var gradientEnabled = false
     private var gradientColorStart = DEFAULT_GRADIENT_COLOR_START
     private var gradientColorEnd = DEFAULT_GRADIENT_COLOR_END
@@ -324,7 +331,40 @@ class ClockStyle @JvmOverloads constructor(
                     .takeIf { it > 0 }?.coerceIn(MIN_CLOCK_WEIGHT, MAX_CLOCK_WEIGHT) ?: 0
                 applyClockWeight()
             }
+            CLOCK_INFO_MODE_KEY -> {
+                val mode = TunerService.parseInteger(newValue, ClockInfoLine.MODE_OFF)
+                    .takeIf { it in ClockInfoLine.MODE_TEXT..ClockInfoLine.MODE_COUNTDOWN }
+                    ?: ClockInfoLine.MODE_OFF
+                val rebuild = (mode != ClockInfoLine.MODE_OFF) != hasInfoLine
+                infoMode = mode
+                if (!rebuild) {
+                    showInfo()
+                } else {
+                    updateClockView()
+                    if (!hasInfoLine) {
+                        currentClockView?.layoutParams = RelativeLayout.LayoutParams(
+                            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+                        )
+                    }
+                }
+            }
+            CLOCK_INFO_TEXT_KEY -> {
+                infoText = newValue
+                showInfo()
+            }
+            CLOCK_INFO_LABEL_KEY -> {
+                infoLabel = newValue
+                showInfo()
+            }
+            CLOCK_INFO_DATE_KEY -> {
+                infoDate = newValue
+                showInfo()
+            }
         }
+    }
+
+    private fun showInfo() {
+        infoLine?.show(infoMode, infoText, infoLabel, infoDate)
     }
 
     private fun applyDozing(dozing: Boolean) {
@@ -442,6 +482,7 @@ class ClockStyle @JvmOverloads constructor(
         for (i in glassClocks.indices) {
             glassClocks[i].refreshTime()
         }
+        infoLine?.refresh()
         lastUpdateTimeMillis = System.currentTimeMillis()
     }
 
@@ -512,21 +553,28 @@ class ClockStyle @JvmOverloads constructor(
         clockContainer?.translationY = 0f
         setFrameBottomMargin(0)
         glassClocks.clear()
+        infoLine = null
 
         if (clockStyle in 1 until CLOCK_LAYOUTS.size) {
             val stub = clockStub
-            if (stub != null) {
+            if (stub != null && !hasInfoLine) {
                 stub.layoutResource = CLOCK_LAYOUTS[clockStyle]
                 val inflated = stub.inflate()
                 currentClockView = inflated
                 clockContainer = inflated.parent as? ViewGroup
                 clockStub = null
             } else {
+                if (stub != null) {
+                    clockContainer = stub.parent as? ViewGroup
+                    clockContainer?.removeView(stub)
+                    clockStub = null
+                }
                 clockContainer?.let { container ->
                     val inflated = LayoutInflater.from(context)
                         .inflate(CLOCK_LAYOUTS[clockStyle], container, false)
-                    currentClockView = inflated
-                    container.addView(inflated)
+                    val view = if (hasInfoLine) withInfoLine(inflated) else inflated
+                    currentClockView = view
+                    container.addView(view)
                 }
             }
 
@@ -552,6 +600,29 @@ class ClockStyle @JvmOverloads constructor(
         forceTimeUpdate()
         visibility = if (clockStyle != 0) View.VISIBLE else View.GONE
         if (isDozing && clockStyle != 0) startAodTick()
+    }
+
+    private fun withInfoLine(face: View): View {
+        if (face.id == View.NO_ID) face.id = View.generateViewId()
+        (face as? ViewGroup)?.apply {
+            clipChildren = false
+            clipToPadding = false
+        }
+        val line = ClockInfoLine(context)
+        line.show(infoMode, infoText, infoLabel, infoDate)
+        line.follow(face)
+        infoLine = line
+        return RelativeLayout(context).apply {
+            layoutParams = RelativeLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+            )
+            addView(face, RelativeLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+            ))
+            addView(line, RelativeLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { addRule(RelativeLayout.BELOW, face.id) })
+        }
     }
 
     private fun cacheClockViews(root: View) {
@@ -1139,6 +1210,10 @@ class ClockStyle @JvmOverloads constructor(
         @JvmField val CLOCK_GRADIENT_ANCHOR_Y_KEY: String = Settings.Secure.LOCK_SCREEN_CUSTOM_CLOCK_GRADIENT_ANCHOR_Y
         @JvmField val CLOCK_GRADIENT_RADIUS_KEY: String = Settings.Secure.LOCK_SCREEN_CUSTOM_CLOCK_GRADIENT_RADIUS
         @JvmField val CLOCK_WEIGHT_KEY: String = Settings.Secure.LOCK_SCREEN_CUSTOM_CLOCK_WEIGHT
+        @JvmField val CLOCK_INFO_MODE_KEY: String = Settings.Secure.LOCK_SCREEN_CUSTOM_CLOCK_INFO_MODE
+        @JvmField val CLOCK_INFO_TEXT_KEY: String = Settings.Secure.LOCK_SCREEN_CUSTOM_CLOCK_INFO_TEXT
+        @JvmField val CLOCK_INFO_LABEL_KEY: String = Settings.Secure.LOCK_SCREEN_CUSTOM_CLOCK_INFO_LABEL
+        @JvmField val CLOCK_INFO_DATE_KEY: String = Settings.Secure.LOCK_SCREEN_CUSTOM_CLOCK_INFO_DATE
 
         /** Every setting the clock follows, the face last so a preview applies it with its look. */
         @JvmField val TUNABLE_KEYS = arrayOf(
@@ -1159,6 +1234,10 @@ class ClockStyle @JvmOverloads constructor(
             CLOCK_GRADIENT_ANCHOR_Y_KEY,
             CLOCK_GRADIENT_RADIUS_KEY,
             CLOCK_WEIGHT_KEY,
+            CLOCK_INFO_MODE_KEY,
+            CLOCK_INFO_TEXT_KEY,
+            CLOCK_INFO_LABEL_KEY,
+            CLOCK_INFO_DATE_KEY,
             CLOCK_STYLE_KEY,
         )
 
