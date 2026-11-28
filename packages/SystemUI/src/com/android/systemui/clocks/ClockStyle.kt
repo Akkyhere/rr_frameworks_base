@@ -19,10 +19,15 @@ import android.graphics.Color
 import android.graphics.Color.colorToHSV
 import android.graphics.Color.HSVToColor
 import android.graphics.LinearGradient
+import android.graphics.Paint
 import android.graphics.Shader
 import android.graphics.Typeface
 import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.GradientDrawable
+import android.graphics.fonts.FontFileUtil
+import android.graphics.fonts.FontStyle
+import android.graphics.fonts.FontVariationAxis
+import android.graphics.text.TextRunShaper
 import android.media.session.PlaybackState
 import android.os.Handler
 import android.os.Looper
@@ -83,6 +88,8 @@ class ClockStyle @JvmOverloads constructor(
     private var clockFrameMarginTop = DEFAULT_MARGIN_TOP
     private var clockSizeScale = DEFAULT_CLOCK_SIZE
     private var clockFrameMarginStart = DEFAULT_MARGIN_START
+    private var clockWeight = 0
+    private val weightedTypefaces = HashMap<Typeface?, Typeface>()
 
     private var gradientEnabled = false
     private var gradientColorStart = DEFAULT_GRADIENT_COLOR_START
@@ -300,6 +307,11 @@ class ClockStyle @JvmOverloads constructor(
                     .coerceIn(MIN_GRADIENT_RADIUS, MAX_GRADIENT_RADIUS)
                 if (gradientEnabled) applyClockColors()
             }
+            CLOCK_WEIGHT_KEY -> {
+                clockWeight = TunerService.parseInteger(newValue, 0)
+                    .takeIf { it > 0 }?.coerceIn(MIN_CLOCK_WEIGHT, MAX_CLOCK_WEIGHT) ?: 0
+                applyClockWeight()
+            }
         }
     }
 
@@ -410,7 +422,7 @@ class ClockStyle @JvmOverloads constructor(
         if (currentClockView == null) return
         for (i in styledTextViews.indices) {
             val tv = styledTextViews[i]
-            (tv.getTag(R.id.original_typeface) as? Typeface)?.let { tv.typeface = it }
+            faceTypeface(tv)?.let { tv.typeface = it }
         }
         for (i in textClocks.indices) {
             textClocks[i].refreshTime()
@@ -419,6 +431,42 @@ class ClockStyle @JvmOverloads constructor(
             glassClocks[i].refreshTime()
         }
         lastUpdateTimeMillis = System.currentTimeMillis()
+    }
+
+    private fun applyClockWeight() {
+        weightedTypefaces.clear()
+        for (i in styledTextViews.indices) {
+            val tv = styledTextViews[i]
+            tv.typeface = faceTypeface(tv)
+        }
+    }
+
+    private fun faceTypeface(tv: TextView): Typeface? {
+        val original = tv.getTag(R.id.original_typeface) as? Typeface
+        if (clockWeight == 0) return original
+        return weightedTypefaces.getOrPut(original) {
+            val base = original ?: Typeface.DEFAULT
+            val weight = FontVariationAxis("wght", clockWeight.toFloat())
+            if (weight.openTypeTagValue in faceFontAxes(base)) {
+                Typeface.createFromTypefaceWithVariation(
+                    Typeface.create(base, FontStyle.FONT_WEIGHT_NORMAL, base.isItalic),
+                    listOf(weight),
+                )
+            } else {
+                Typeface.create(base, clockWeight, base.isItalic)
+            }
+        }
+    }
+
+    private fun faceFontAxes(typeface: Typeface): Set<Int> {
+        val paint = Paint()
+        paint.typeface = typeface
+        val glyphs = TextRunShaper.shapeTextRun(
+            WEIGHT_PROBE, 0, WEIGHT_PROBE.length, 0, WEIGHT_PROBE.length, 0f, 0f, false, paint
+        )
+        if (glyphs.glyphCount() == 0) return emptySet()
+        val font = glyphs.getFont(0)
+        return FontFileUtil.getSupportedAxes(font.buffer, font.ttcIndex)
     }
 
     override fun onConfigurationChanged(newConfig: Configuration?) {
@@ -655,7 +703,7 @@ class ClockStyle @JvmOverloads constructor(
         val useGradient = gradientEnabled && !isDozing
         for (i in textClocks.indices) {
             val tc = textClocks[i]
-            (tc.getTag(R.id.original_typeface) as? Typeface)?.let { tc.typeface = it }
+            faceTypeface(tc)?.let { tc.typeface = it }
             val originalColor = tc.getTag(R.id.original_text_color) as? Int ?: tc.currentTextColor
             val isWhiteOriginal = (originalColor and 0x00FFFFFF) == (whiteColor and 0x00FFFFFF)
             when {
@@ -1068,6 +1116,7 @@ class ClockStyle @JvmOverloads constructor(
         @JvmField val CLOCK_GRADIENT_COLOR_END_KEY: String = Settings.Secure.LOCK_SCREEN_CUSTOM_CLOCK_GRADIENT_COLOR_END
         @JvmField val CLOCK_GRADIENT_ANCHOR_Y_KEY: String = Settings.Secure.LOCK_SCREEN_CUSTOM_CLOCK_GRADIENT_ANCHOR_Y
         @JvmField val CLOCK_GRADIENT_RADIUS_KEY: String = Settings.Secure.LOCK_SCREEN_CUSTOM_CLOCK_GRADIENT_RADIUS
+        @JvmField val CLOCK_WEIGHT_KEY: String = Settings.Secure.LOCK_SCREEN_CUSTOM_CLOCK_WEIGHT
 
         /** Every setting the clock follows, the face last so a preview applies it with its look. */
         @JvmField val TUNABLE_KEYS = arrayOf(
@@ -1085,6 +1134,7 @@ class ClockStyle @JvmOverloads constructor(
             CLOCK_GRADIENT_COLOR_END_KEY,
             CLOCK_GRADIENT_ANCHOR_Y_KEY,
             CLOCK_GRADIENT_RADIUS_KEY,
+            CLOCK_WEIGHT_KEY,
             CLOCK_STYLE_KEY,
         )
 
@@ -1105,6 +1155,9 @@ class ClockStyle @JvmOverloads constructor(
         private const val MIN_CLOCK_SIZE = 50
         private const val MAX_CLOCK_SIZE = 150
         private const val DEFAULT_MARGIN_START = 0
+        private const val MIN_CLOCK_WEIGHT = 100
+        private const val MAX_CLOCK_WEIGHT = 900
+        private const val WEIGHT_PROBE = "0"
 
         private val DEFAULT_GRADIENT_COLOR_START = 0xFF00E5FF.toInt()
         private val DEFAULT_GRADIENT_COLOR_END = 0xFFFF2DAA.toInt()

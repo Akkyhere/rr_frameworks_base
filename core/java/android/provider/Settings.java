@@ -14210,6 +14210,11 @@ public final class Settings {
         public static final String LOCK_SCREEN_CUSTOM_CLOCK_GRADIENT_RADIUS = "lock_screen_custom_clock_gradient_radius";
 
         /**
+         * @hide
+         */
+        public static final String LOCK_SCREEN_CUSTOM_CLOCK_WEIGHT = "lock_screen_custom_clock_weight";
+
+        /**
          * Whether to show ambient instead of waking for the tap gesture
          * @hide
          */
