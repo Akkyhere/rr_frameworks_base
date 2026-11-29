@@ -78,6 +78,7 @@ import com.android.systemui.qs.panels.shared.model.TilePlacement
 import com.android.systemui.qs.panels.shared.model.cellsOf
 import com.android.systemui.qs.panels.shared.model.dragTile
 import com.android.systemui.qs.panels.shared.model.pageLayout
+import com.android.systemui.qs.panels.shared.model.pageTiles
 import com.android.systemui.qs.panels.shared.model.placePage
 import com.android.systemui.qs.panels.shared.model.resizeTile
 import com.android.systemui.qs.panels.shared.model.resized
@@ -441,6 +442,16 @@ fun DefaultEditTileGrid(
                         if (on) tweaks.placed(preview.places) else tweaks.withoutSlots()
                     }
                 },
+                onResizeTile = { spec, change ->
+                    qsStyleRepository.editTweaks {
+                        val sized = change(it)
+                        if (it.freePlacement) {
+                            preview.resizedInPlace(spec, sized, theme, currentListState) ?: it
+                        } else {
+                            sized
+                        }
+                    }
+                },
             )
         },
     ) { innerPadding ->
@@ -496,6 +507,13 @@ private fun QsPreviewTiles.targetFor(moving: TileSpec, pointer: Offset): Pair<Ti
 private fun QsPreviewTiles.gridAt(pointer: Offset): QsPreviewGrid? =
     grids.filter { !it.bounds.isEmpty }.minByOrNull { abs(pointer.x - it.bounds.center.x) }
 
+private fun QsPreviewTiles.pageOf(spec: TileSpec, rows: Int): List<TileSpec>? {
+    val shown = places.keys.toList()
+    return pageTiles(shown.map { places.getValue(it) }, rows)
+        .map { page -> page.map { shown[it] } }
+        .firstOrNull { spec in it }
+}
+
 private fun QsPreviewTiles.resizedInPlace(
     spec: TileSpec,
     resized: QsTweaks,
@@ -503,8 +521,9 @@ private fun QsPreviewTiles.resizedInPlace(
     list: EditTileListState,
     from: Map<TileSpec, TilePlacement>? = null,
 ): QsTweaks? {
-    val grid = grids.firstOrNull { spec in it.tiles } ?: return null
-    val page = from ?: pageLayout(places, grid.tiles)
+    val grid = grids.firstOrNull() ?: return resized
+    val tiles = pageOf(spec, grid.rows) ?: return resized
+    val page = from ?: pageLayout(places, tiles)
     val cells =
         resized.cellsOf(
             spec.spec,
@@ -513,6 +532,8 @@ private fun QsPreviewTiles.resizedInPlace(
             list.largeTilesSpan,
             grid.columns,
         )
+    val place = places[spec] ?: return resized
+    if (place.columns == cells.columns && place.rows == cells.rows) return resized
     val rows = maxOf(grid.rows, page.values.maxOfOrNull { it.row + it.rows } ?: 0)
     val sized = resizeTile(page, spec, cells, grid.columns, rows) ?: return null
     return resized.placed(placePage(places, page.keys, sized))

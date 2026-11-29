@@ -170,6 +170,7 @@ internal fun QsCustomizerDock(
     currentTiles: List<TileSpec>,
     onSetTiles: (List<TileSpec>) -> Unit,
     onFreePlacement: (Boolean) -> Unit,
+    onResizeTile: (TileSpec, (QsTweaks) -> QsTweaks) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val edit: ((QsTweaks) -> QsTweaks) -> Unit = repository::editTweaks
@@ -240,11 +241,14 @@ internal fun QsCustomizerDock(
                             .padding(bottom = 6.dp),
                 ) {
                     val sheet = tile?.let { QsModules[it.tileSpec.spec]?.sheet }
+                    val resize: ((QsTweaks) -> QsTweaks) -> Unit = { change ->
+                        tile?.let { onResizeTile(it.tileSpec, change) }
+                    }
                     when {
-                        sheet == QsModuleSheet.MEDIA -> MediaSheet(edit)
-                        sheet == QsModuleSheet.VOLUME -> VolumeSheet(edit)
+                        sheet == QsModuleSheet.MEDIA -> MediaSheet(edit, resize)
+                        sheet == QsModuleSheet.VOLUME -> VolumeSheet(edit, resize)
                         sheet == QsModuleSheet.SLIDERS -> SlidersTab(edit, currentTiles, onSetTiles)
-                        tile != null -> TileSheet(tile.tileSpec.spec, columns, edit)
+                        tile != null -> TileSheet(tile.tileSpec.spec, columns, edit, resize)
                         tab == CustomizerTab.Theme -> ThemeTab(repository)
                         tab == CustomizerTab.Layout -> LayoutTab(columns, edit, onFreePlacement)
                         tab == CustomizerTab.Tiles -> TilesTab(edit)
@@ -319,10 +323,18 @@ private fun TrayChip(tile: EditTileViewModel, onClick: () -> Unit) {
 }
 
 @Composable
-private fun TileSheet(spec: String, columns: Int, edit: ((QsTweaks) -> QsTweaks) -> Unit) {
+private fun TileSheet(
+    spec: String,
+    columns: Int,
+    edit: ((QsTweaks) -> QsTweaks) -> Unit,
+    resize: ((QsTweaks) -> QsTweaks) -> Unit,
+) {
     val tile = LocalQsTweaks.current.tiles[spec]
     fun change(change: (QsTileTweak) -> QsTileTweak) {
         edit { it.withTile(spec, change) }
+    }
+    fun size(change: (QsTileTweak) -> QsTileTweak) {
+        resize { it.withTile(spec, change) }
     }
     ThemeChips(
         stringResource(R.string.qs_custom_look),
@@ -338,14 +350,14 @@ private fun TileSheet(spec: String, columns: Int, edit: ((QsTweaks) -> QsTweaks)
                 (1..columns).map { it to it.toString() },
         selected = tile?.columns,
     ) { width ->
-        change { it.copy(columns = width) }
+        size { it.copy(columns = width) }
     }
     ChipRow(
         title = stringResource(R.string.qs_custom_tile_height),
         options = (1..4).map { it to it.toString() },
         selected = tile?.rows ?: 1,
     ) { height ->
-        change { it.copy(rows = height.takeIf { rows -> rows > 1 }) }
+        size { it.copy(rows = height.takeIf { rows -> rows > 1 }) }
     }
     SwatchRow(stringResource(R.string.qs_custom_tile_color), tile?.color) { color ->
         change { it.copy(color = color) }
@@ -365,7 +377,10 @@ private fun TileSheet(spec: String, columns: Int, edit: ((QsTweaks) -> QsTweaks)
 }
 
 @Composable
-private fun MediaSheet(edit: ((QsTweaks) -> QsTweaks) -> Unit) {
+private fun MediaSheet(
+    edit: ((QsTweaks) -> QsTweaks) -> Unit,
+    resize: ((QsTweaks) -> QsTweaks) -> Unit,
+) {
     val tweaks = LocalQsTweaks.current
     val theme = LocalQsStyle.current
     ChipRow(
@@ -380,7 +395,7 @@ private fun MediaSheet(edit: ((QsTweaks) -> QsTweaks) -> Unit) {
             ),
         selected = tweaks.mediaSize ?: QsMediaTileSize.SQUARE,
     ) { size ->
-        edit { it.copy(mediaSize = size.takeIf { s -> s != QsMediaTileSize.SQUARE }) }
+        resize { it.copy(mediaSize = size.takeIf { s -> s != QsMediaTileSize.SQUARE }) }
     }
     ChipRow(
         title = stringResource(R.string.qs_custom_media_place),
@@ -441,7 +456,10 @@ private fun MediaSheet(edit: ((QsTweaks) -> QsTweaks) -> Unit) {
 }
 
 @Composable
-private fun VolumeSheet(edit: ((QsTweaks) -> QsTweaks) -> Unit) {
+private fun VolumeSheet(
+    edit: ((QsTweaks) -> QsTweaks) -> Unit,
+    resize: ((QsTweaks) -> QsTweaks) -> Unit,
+) {
     val tweaks = LocalQsTweaks.current
     val look = tweaks.volumeLook
     ThemeChips(
@@ -463,7 +481,7 @@ private fun VolumeSheet(edit: ((QsTweaks) -> QsTweaks) -> Unit) {
             ),
         selected = tweaks.volumeSize ?: QsVolumeSize.TALL,
     ) { size ->
-        edit { it.copy(volumeSize = size, sliderLayout = null) }
+        resize { it.copy(volumeSize = size, sliderLayout = null) }
     }
     ChipRow(
         title = stringResource(R.string.qs_custom_media_look),
