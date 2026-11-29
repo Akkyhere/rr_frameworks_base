@@ -271,6 +271,9 @@ class QsMotionEngine {
         awake = true
     }
 
+    fun tuned(spring: QsMotionSpring): QsMotionSpring =
+        QsMotionSpring(followerDamping(spring.dampingRatio), spring.frequency * speed)
+
     fun step(
         dt: Float,
         open: Float,
@@ -923,6 +926,8 @@ class QsMotionEngine {
             if (height <= 0f) 0f
             else min(MAX_STRETCH, 1.2f * friction(pull, STRETCH_LIMIT * unit) / height)
 
+        fun damped(distance: Float): Float = 1f - exp(-abs(distance) / LIQUID_REACH)
+
         private fun lerp(a: Float, b: Float, t: Float) = a + (b - a) * t
 
         private fun smooth(t: Float): Float {
@@ -966,5 +971,6 @@ class QsMotionEngine {
         private val ORIGIN_RELEASE = QsMotionSpring.of(.8f, 1f)
         private const val ORIGIN_PRESS_SPEED = 20f
         private val ORIGIN_GROW = floatArrayOf(.10f, .08f, .05f, .02f)
+        private const val LIQUID_REACH = 600f
     }
 }
