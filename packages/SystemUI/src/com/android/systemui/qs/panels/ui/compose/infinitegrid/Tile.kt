@@ -120,6 +120,7 @@ import com.android.systemui.qs.panels.ui.compose.infinitegrid.CommonTileDefaults
 import com.android.systemui.qs.panels.ui.compose.infinitegrid.CommonTileDefaults.longPressLabelMoreDetails
 import com.android.systemui.qs.panels.ui.compose.infinitegrid.CommonTileDefaults.longPressLabelSettings
 import com.android.systemui.qs.panels.ui.compose.motion.LocalQsMotion
+import com.android.systemui.qs.panels.ui.compose.motion.qsMotionLean
 import com.android.systemui.qs.panels.ui.compose.motion.qsSliderPull
 import com.android.systemui.qs.panels.ui.compose.motion.rememberQsSliderPull
 import com.android.systemui.qs.panels.ui.viewmodel.AccessibilityUiState
@@ -336,6 +337,12 @@ fun ContentScope.Tile(
                 (motion.touch != QsMotionTouch.STOCK ||
                     (motion.origin && LocalQsPreviewTiles.current == null))
         val idleSource = remember { MutableInteractionSource() }
+        val leans =
+            motion != null &&
+                motion.origin &&
+                motion.touch == QsMotionTouch.STOCK &&
+                volume == null &&
+                LocalQsPreviewTiles.current == null
         if (motion != null && motionTouch) {
             LaunchedEffect(motion, pressSource, tile.spec) {
                 pressSource.interactions.collect { interaction ->
@@ -407,6 +414,7 @@ fun ContentScope.Tile(
                     },
                 modifier =
                     modifier
+                        .thenIf(leans) { Modifier.qsMotionLean(motion!!, tile.spec) }
                         .then(if (mirrored) Modifier.drawInOverlay() else Modifier)
                         .qsSliderPull(pull)
                         .then(surfaceRevealModifier)

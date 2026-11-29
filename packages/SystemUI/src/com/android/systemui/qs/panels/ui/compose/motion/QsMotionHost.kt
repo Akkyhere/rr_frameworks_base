@@ -5,6 +5,8 @@
 
 package com.android.systemui.qs.panels.ui.compose.motion
 
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.compositionLocalOf
@@ -17,11 +19,16 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.isOutOfBounds
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.unit.IntSize
 import com.android.systemui.qs.panels.shared.model.QsMotionConfig
 import com.android.systemui.qs.panels.shared.model.TilePlacement
 import com.android.systemui.rr.qsmotion.QsMotionEngine
@@ -131,6 +138,27 @@ class QsMotionHost {
         kicks++
     }
 
+    fun lean(key: Any, dx: Float, dy: Float) {
+        engine.lean(key, dx, dy)
+        kicks++
+    }
+
+    fun letGo(key: Any) {
+        engine.letGo(key)
+        kicks++
+    }
+
+    fun unmoved(key: Any, at: Offset, size: IntSize): Offset {
+        val i = engine.indexOf(key)
+        if (i < 0) return at
+        val px = engine.pivotX(i) * size.width
+        val py = engine.pivotY(i) * size.height
+        return Offset(
+            px + (at.x - px) * engine.sx[i] + engine.tx[i],
+            py + (at.y - py) * engine.sy[i] + engine.ty[i],
+        )
+    }
+
     suspend fun run() {
         var last = 0L
         while (true) {
@@ -221,6 +249,33 @@ fun Modifier.qsMotionTile(host: QsMotionHost, key: Any): Modifier = graphicsLaye
         if (layered) CompositingStrategy.Offscreen else CompositingStrategy.ModulateAlpha
     colorFilter = if (layered) glowFilter(engine.glow[i]) else null
 }
+
+fun Modifier.qsMotionLean(host: QsMotionHost, key: Any): Modifier =
+    pointerInput(host, key) {
+        awaitEachGesture {
+            val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Final)
+            val from = host.unmoved(key, down.position, size)
+            try {
+                while (true) {
+                    val change =
+                        awaitPointerEvent(PointerEventPass.Final).changes.firstOrNull {
+                            it.id == down.id
+                        } ?: break
+                    if (
+                        !change.pressed ||
+                            change.isConsumed ||
+                            change.isOutOfBounds(size, extendedTouchPadding)
+                    ) {
+                        break
+                    }
+                    val at = host.unmoved(key, change.position, size)
+                    host.lean(key, at.x - from.x, at.y - from.y)
+                }
+            } finally {
+                host.letGo(key)
+            }
+        }
+    }
 
 private fun glowFilter(glow: Float): ColorFilter? {
     val step = (glow * GLOW_STEPS).toInt().coerceAtMost(GLOW_STEPS)

@@ -136,6 +136,15 @@ class QsMotionEngine {
     private var ny = FloatArray(0)
     private var nvx = FloatArray(0)
     private var nvy = FloatArray(0)
+    private var leaning = BooleanArray(0)
+    private var lx = FloatArray(0)
+    private var ly = FloatArray(0)
+    private var lvx = FloatArray(0)
+    private var lvy = FloatArray(0)
+    private var wx = FloatArray(0)
+    private var wy = FloatArray(0)
+    private var wvx = FloatArray(0)
+    private var wvy = FloatArray(0)
     private var rowPage = FloatArray(0)
     private var rowPageV = FloatArray(0)
     private var spread = 0f
@@ -144,6 +153,10 @@ class QsMotionEngine {
     private var settleC = 0f
     private var leaveK = 0f
     private var leaveC = 0f
+    private var leanK = 0f
+    private var leanC = 0f
+    private var warpK = 0f
+    private var warpC = 0f
     private var offset = 0f
     private var heading = 0f
     private var still = 0f
@@ -271,6 +284,30 @@ class QsMotionEngine {
         awake = true
     }
 
+    fun lean(key: Any, dx: Float, dy: Float) {
+        val i = indexOf(key)
+        if (i < 0 || slider[i] || !spec.origin || touch != QsMotionTouch.STOCK) return
+        val px = damped(dx)
+        val py = damped(dy)
+        leaning[i] = true
+        lx[i] = sign(dx) * px * LEAN_X * unit
+        ly[i] = sign(dy) * py * LEAN_Y * unit
+        lvx[i] = 0f
+        lvy[i] = 0f
+        wx[i] = 1f + LEAN_STRETCH * px
+        wy[i] = 1f + LEAN_STRETCH * py
+        wvx[i] = 0f
+        wvy[i] = 0f
+        awake = true
+    }
+
+    fun letGo(key: Any) {
+        val i = indexOf(key)
+        if (i < 0 || !leaning[i]) return
+        leaning[i] = false
+        awake = true
+    }
+
     fun tuned(spring: QsMotionSpring): QsMotionSpring =
         QsMotionSpring(followerDamping(spring.dampingRatio), spring.frequency * speed)
 
@@ -349,6 +386,16 @@ class QsMotionEngine {
                 nx[i] += nvx[i] * h
                 nvy[i] += (-NUDGE_K * ny[i] - NUDGE_C * nvy[i]) * h
                 ny[i] += nvy[i] * h
+                if (spec.origin && !leaning[i]) {
+                    lvx[i] += (-leanK * lx[i] - leanC * lvx[i]) * h
+                    lx[i] += lvx[i] * h
+                    lvy[i] += (-leanK * ly[i] - leanC * lvy[i]) * h
+                    ly[i] += lvy[i] * h
+                    wvx[i] += (warpK * (1f - wx[i]) - warpC * wvx[i]) * h
+                    wx[i] += wvx[i] * h
+                    wvy[i] += (warpK * (1f - wy[i]) - warpC * wvy[i]) * h
+                    wy[i] += wvy[i] * h
+                }
             }
             for (i in 0 until count) if (k[i] != 0f) fx[i] += fv[i] * h
             val jelly = pages == QsMotionPages.JELLY
@@ -395,6 +442,16 @@ class QsMotionEngine {
             ny[i] = 0f
             nvx[i] = 0f
             nvy[i] = 0f
+            if (!leaning[i]) {
+                lx[i] = 0f
+                ly[i] = 0f
+                lvx[i] = 0f
+                lvy[i] = 0f
+                wx[i] = 1f
+                wy[i] = 1f
+                wvx[i] = 0f
+                wvy[i] = 0f
+            }
         }
         for (r in rowPage.indices) {
             rowPage[r] = page
@@ -412,12 +469,20 @@ class QsMotionEngine {
             if (k[i] != 0f && (abs(fx[i] - x) > REST_X || abs(fv[i]) > REST_V)) return true
             if (abs(ps[i] - pt[i]) > .002f || abs(pv[i]) > .02f) return true
             if (abs(nx[i]) + abs(ny[i]) > .05f || abs(nvx[i]) + abs(nvy[i]) > .5f) return true
+            if (spec.origin && swaying(i)) return true
         }
         for (r in rowPage.indices) {
             if (abs(rowPage[r] - page) > REST_PAGE || abs(rowPageV[r]) > REST_PAGE_V) return true
         }
         return false
     }
+
+    private fun swaying(i: Int): Boolean =
+        !leaning[i] &&
+            (abs(lx[i]) + abs(ly[i]) > .05f ||
+                abs(lvx[i]) + abs(lvy[i]) > .5f ||
+                abs(wx[i] - 1f) + abs(wy[i] - 1f) > .0005f ||
+                abs(wvx[i]) + abs(wvy[i]) > .005f)
 
     private fun compute() {
         val feel = spec.feel
@@ -480,6 +545,13 @@ class QsMotionEngine {
                     }
                     QsMotionTouch.POP -> scale(i, 1f - .06f * p)
                     else -> if (spec.origin) scale(i, 1f + grow[i] * p)
+                }
+                if (spec.origin) {
+                    tx[i] += lx[i]
+                    ty[i] += ly[i]
+                    val q = wx[i] / wy[i]
+                    sx[i] *= q
+                    sy[i] /= q
                 }
                 val r = rowOf[i]
                 if (r < rowPage.size) tx[i] += (page - rowPage[r]) * pagePitch
@@ -711,6 +783,15 @@ class QsMotionEngine {
         ny = FloatArray(n)
         nvx = FloatArray(n)
         nvy = FloatArray(n)
+        leaning = BooleanArray(n)
+        lx = FloatArray(n)
+        ly = FloatArray(n)
+        lvx = FloatArray(n)
+        lvy = FloatArray(n)
+        wx = FloatArray(n) { 1f }
+        wy = FloatArray(n) { 1f }
+        wvx = FloatArray(n)
+        wvy = FloatArray(n)
         tx = FloatArray(n)
         ty = FloatArray(n)
         sx = FloatArray(n) { 1f }
@@ -857,6 +938,12 @@ class QsMotionEngine {
             settleC = settleDamping(ORIGIN_OPEN.dampingRatio, w)
             leaveK = l * l
             leaveC = settleDamping(ORIGIN_CLOSE.dampingRatio, l)
+            val move = tuned(ORIGIN_LEAN_MOVE)
+            val warp = tuned(ORIGIN_LEAN_WARP)
+            leanK = move.stiffness
+            leanC = move.damping
+            warpK = warp.stiffness
+            warpC = warp.damping
         } else if (feel.settleR > 0f && !spec.stock) {
             val w = omega(feel.settleR)
             settleK = w * w
@@ -972,5 +1059,10 @@ class QsMotionEngine {
         private const val ORIGIN_PRESS_SPEED = 20f
         private val ORIGIN_GROW = floatArrayOf(.10f, .08f, .05f, .02f)
         private const val LIQUID_REACH = 600f
+        private const val LEAN_X = 20f
+        private const val LEAN_Y = 18f
+        private const val LEAN_STRETCH = .15f
+        private val ORIGIN_LEAN_MOVE = QsMotionSpring.of(.5f, .8f)
+        private val ORIGIN_LEAN_WARP = QsMotionSpring.of(1f, 1.2f)
     }
 }
