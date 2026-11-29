@@ -43,6 +43,8 @@ class GridClockView @JvmOverloads constructor(
 ) : View(context, attrs) {
 
     private var clock = GridClock.MARQUEE
+    private var chosen = clock.footprint
+    private var givingWay = false
     private var footprint = clock.footprint
     private var column = clock.column
     private var face = clock.typeface
@@ -84,7 +86,8 @@ class GridClockView @JvmOverloads constructor(
         mover?.cancel()
         this.clock = clock
         val look = lookOf(looks)
-        footprint = clock.footprintOr(look?.optString(LOOK_SIZE))
+        chosen = clock.footprintOr(look?.optString(LOOK_SIZE))
+        footprint = shownFootprint()
         column = clock.columnFor(footprint, (look?.opt(LOOK_COLUMN) as? Number)?.toInt())
         face = clock.typefaceOr(look?.optString(LOOK_FACE))
         clock.rect(footprint, column, rect)
@@ -94,7 +97,8 @@ class GridClockView @JvmOverloads constructor(
 
     fun setLooks(looks: String?, animate: Boolean) {
         val look = lookOf(looks)
-        val footprint = clock.footprintOr(look?.optString(LOOK_SIZE))
+        chosen = clock.footprintOr(look?.optString(LOOK_SIZE))
+        val footprint = shownFootprint()
         val column = clock.columnFor(footprint, (look?.opt(LOOK_COLUMN) as? Number)?.toInt())
         face = clock.typefaceOr(look?.optString(LOOK_FACE))
         if (animate) {
@@ -128,6 +132,21 @@ class GridClockView @JvmOverloads constructor(
                 if (faceHeight() != measuredHeight) requestLayout()
             }
             start()
+        }
+    }
+
+    fun setGivingWay(givingWay: Boolean, animate: Boolean) {
+        if (givingWay == this.givingWay) return
+        this.givingWay = givingWay
+        val footprint = shownFootprint()
+        if (animate) {
+            moveTo(footprint, column)
+        } else if (footprint != this.footprint) {
+            mover?.cancel()
+            this.footprint = footprint
+            clock.rect(footprint, column, rect)
+            relayout()
+            requestLayout()
         }
     }
 
@@ -329,6 +348,9 @@ class GridClockView @JvmOverloads constructor(
         return (typeface.ordinal.toLong() shl 40) or (weight.toLong() shl 20) or
             ((if (tabular) 1L else 0L) shl 16) or opticalSize.toLong()
     }
+
+    private fun shownFootprint(): Footprint =
+        if (givingWay) clock.shorterThan(chosen) ?: chosen else chosen
 
     private fun lookOf(looks: String?): JSONObject? =
         looks?.let { runCatching { JSONObject(it) }.getOrNull() }?.optJSONObject(clock.id)

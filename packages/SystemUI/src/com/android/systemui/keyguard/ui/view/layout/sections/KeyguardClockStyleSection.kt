@@ -24,11 +24,29 @@ import androidx.constraintlayout.widget.Barrier
 import androidx.constraintlayout.widget.ConstraintLayout
 import androidx.constraintlayout.widget.ConstraintSet
 import com.android.systemui.clocks.ClockStyle
+import com.android.systemui.dagger.qualifiers.Background
+import com.android.systemui.deviceentry.domain.interactor.DeviceEntryBypassInteractor
 import com.android.systemui.keyguard.domain.interactor.KeyguardInteractor
 import com.android.systemui.keyguard.shared.model.KeyguardSection
+import com.android.systemui.keyguard.shared.model.StatusBarState
+import com.android.systemui.media.controls.domain.pipeline.interactor.MediaCarouselInteractor
 import com.android.systemui.res.R
+import com.android.systemui.rr.nowbar.NowBarSettings
+import com.android.systemui.statusbar.notification.domain.interactor.ActiveNotificationsInteractor
+import com.android.systemui.statusbar.notification.domain.interactor.SeenNotificationsInteractor
+import com.android.systemui.statusbar.notification.stack.BUCKET_HEADS_UP
+import com.android.systemui.statusbar.notification.stack.BUCKET_TOP_ONGOING
+import com.android.systemui.statusbar.notification.stack.BUCKET_TOP_UNSEEN
 import com.android.systemui.util.settings.SecureSettings
 import javax.inject.Inject
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onStart
 
 class KeyguardClockStyleSection
 @Inject
@@ -36,6 +54,11 @@ constructor(
     private val context: Context,
     private val secureSettings: SecureSettings,
     private val keyguardInteractor: KeyguardInteractor,
+    private val activeNotificationsInteractor: ActiveNotificationsInteractor,
+    private val seenNotificationsInteractor: SeenNotificationsInteractor,
+    private val deviceEntryBypassInteractor: DeviceEntryBypassInteractor,
+    private val mediaCarouselInteractor: MediaCarouselInteractor,
+    @Background private val backgroundDispatcher: CoroutineDispatcher,
 ) : KeyguardSection() {
     
     private var clockStyleView: ClockStyle? = null
@@ -43,6 +66,33 @@ constructor(
 
     private val TAG = "KeyguardClockStyleSection"
     
+    private val lockscreenMedia: Flow<Boolean> =
+        combine(
+            mediaCarouselInteractor.allowMediaOnLockscreen,
+            mediaCarouselInteractor.hasActiveMedia,
+            NowBarSettings.lockscreenMediaChanges(context)
+                .onStart { emit(Unit) }
+                .map { NowBarSettings.hidesLockscreenMedia(context) }
+                .flowOn(backgroundDispatcher),
+        ) { allowed, active, nowBar -> allowed && active && !nowBar }
+
+    private val crowding: Flow<Boolean> =
+        combine(
+            activeNotificationsInteractor.areAnyNotificationsPresent,
+            activeNotificationsInteractor.topLevelRepresentativeNotifications,
+            seenNotificationsInteractor.isLockScreenNotificationMinimalismEnabled(),
+            deviceEntryBypassInteractor.isBypassEnabled,
+            lockscreenMedia,
+        ) { present, notifications, minimalism, bypass, media ->
+            val rows = if (minimalism) notifications.any { it.bucket in ROW_BUCKETS } else present
+            media || rows && !bypass
+        }
+            .combine(keyguardInteractor.statusBarState) { crowded, state ->
+                crowded.takeIf { state == StatusBarState.KEYGUARD }
+            }
+            .filterNotNull()
+            .distinctUntilChanged()
+
     override fun addViews(constraintLayout: ConstraintLayout) {
         isCustomClockEnabled = try {
             val clockStyle = secureSettings.getIntForUser(
@@ -69,6 +119,7 @@ constructor(
             )
             visibility = View.VISIBLE
             followDozeTimeTick(keyguardInteractor.dozeTimeTick)
+            followCrowding(crowding)
         }
         
         clockStyleView?.let { constraintLayout.addView(it) }
@@ -105,5 +156,9 @@ constructor(
             (clockView.parent as? ViewGroup)?.removeView(clockView)
         }
         clockStyleView = null
+    }
+
+    companion object {
+        private val ROW_BUCKETS = setOf(BUCKET_TOP_ONGOING, BUCKET_HEADS_UP, BUCKET_TOP_UNSEEN)
     }
 }

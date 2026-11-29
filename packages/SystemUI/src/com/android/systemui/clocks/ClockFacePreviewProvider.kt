@@ -94,6 +94,7 @@ class ClockFacePreviewProvider : ContentProvider() {
             clock.onTuningChanged(key, value)
         }
         if (extras.getBoolean(EXTRA_DOZING)) clock.previewDozing()
+        if (extras.getBoolean(EXTRA_GIVE_WAY)) clock.previewGiveWay()
 
         val live = ArrayList<View>()
         collectLiveViews(clock, live)
@@ -216,6 +217,7 @@ class ClockFacePreviewProvider : ContentProvider() {
         const val EXTRA_WIDTH = "width"
         const val EXTRA_HEIGHT_FRACTION = "height_fraction"
         const val EXTRA_DOZING = "dozing"
+        const val EXTRA_GIVE_WAY = "give_way"
         const val EXTRA_PNG = "png"
     }
 }

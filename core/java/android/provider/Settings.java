@@ -14176,6 +14176,16 @@ public final class Settings {
         public static final String LOCK_SCREEN_CUSTOM_CLOCK_GRID = "lock_screen_custom_clock_grid";
 
         /**
+         * @hide
+         */
+        public static final String LOCK_SCREEN_CUSTOM_CLOCK_GIVE_WAY = "lock_screen_custom_clock_give_way";
+
+        /**
+         * @hide
+         */
+        public static final String LOCK_SCREEN_CUSTOM_CLOCK_GIVE_WAY_SIZE = "lock_screen_custom_clock_give_way_size";
+
+        /**
          * Custom clock animation
          * @hide
          */

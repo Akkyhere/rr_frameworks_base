@@ -47,6 +47,10 @@ import android.widget.RelativeLayout
 import android.widget.TextClock
 import android.widget.TextView
 import androidx.core.graphics.ColorUtils
+import androidx.dynamicanimation.animation.DynamicAnimation
+import androidx.dynamicanimation.animation.FloatPropertyCompat
+import androidx.dynamicanimation.animation.SpringAnimation
+import androidx.dynamicanimation.animation.SpringForce
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import com.android.internal.util.catalyxx.GlassClockView
@@ -57,8 +61,11 @@ import com.android.systemui.plugins.statusbar.StatusBarStateController
 import com.android.systemui.res.R
 import com.android.systemui.rr.gridclock.GridClock
 import com.android.systemui.rr.nightstand.NightstandController
+import com.android.systemui.rr.qsmotion.QsMotionSpring
 import com.android.systemui.tuner.TunerService
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.sin
@@ -97,6 +104,17 @@ class ClockStyle @JvmOverloads constructor(
     private var clockOpacity = DEFAULT_OPACITY
     private var clockFrameMarginTop = DEFAULT_MARGIN_TOP
     private var clockSizeScale = DEFAULT_CLOCK_SIZE
+    private val giveWayOn = MutableStateFlow(false)
+    private val giveWayEnabled get() = giveWayOn.value
+    private var giveWaySize = DEFAULT_GIVE_WAY_SIZE
+    private var crowded = false
+    private var giveWay = 0f
+    private val giveWayAnimation = SpringAnimation(this, GIVE_WAY).apply {
+        spring = SpringForce(0f)
+            .setStiffness(GIVE_WAY_SPRING.stiffness)
+            .setDampingRatio(GIVE_WAY_SPRING.dampingRatio)
+        setMinimumVisibleChange(DynamicAnimation.MIN_VISIBLE_CHANGE_SCALE)
+    }
     private var gridLooks: String? = null
     private var clockFrameMarginStart = DEFAULT_MARGIN_START
     private var clockWeight = 0
@@ -239,6 +257,7 @@ class ClockStyle @JvmOverloads constructor(
         runCatching { MediaSessionManager.get().removeListener(mediaDataListener) }
         handler.removeCallbacks(aodTickRunnable)
         currentClockView?.animate()?.cancel()
+        giveWayAnimation.cancel()
         cancelWobbleAnimation()
         removePendingLayoutListener()
         runCatching { context.unregisterReceiver(screenReceiver) }
@@ -309,6 +328,15 @@ class ClockStyle @JvmOverloads constructor(
                 for (i in gridClocks.indices) {
                     gridClocks[i].setLooks(newValue, animate)
                 }
+            }
+            CLOCK_GIVE_WAY_KEY -> {
+                giveWayOn.value = TunerService.parseInteger(newValue, 0) != 0
+                updateGiveWay(animate = false)
+            }
+            CLOCK_GIVE_WAY_SIZE_KEY -> {
+                giveWaySize = TunerService.parseInteger(newValue, DEFAULT_GIVE_WAY_SIZE)
+                    .coerceIn(MIN_GIVE_WAY_SIZE, MAX_GIVE_WAY_SIZE)
+                placeFrame()
             }
             CLOCK_AOD_ANIM_KEY -> {
                 aodAnimEnabled = TunerService.parseInteger(newValue, 1) != 0
@@ -418,6 +446,7 @@ class ClockStyle @JvmOverloads constructor(
             dozing -> fadeOutFace()
             else -> fadeInFace()
         }
+        updateGiveWay(animate = true)
         applyClockAlpha()
         applyClockColors()
         if (dozing) {
@@ -437,6 +466,11 @@ class ClockStyle @JvmOverloads constructor(
         }
         applyClockAlpha()
         applyClockColors()
+    }
+
+    fun previewGiveWay() {
+        crowded = true
+        updateGiveWay(animate = false)
     }
 
     private fun shownFace(): Int = when {
@@ -500,6 +534,42 @@ class ClockStyle @JvmOverloads constructor(
         repeatWhenAttached {
             repeatOnLifecycle(Lifecycle.State.CREATED) {
                 tick.collect { shiftForBurnIn() }
+            }
+        }
+    }
+
+    fun followCrowding(crowding: Flow<Boolean>) {
+        repeatWhenAttached {
+            repeatOnLifecycle(Lifecycle.State.CREATED) {
+                giveWayOn.collectLatest { on ->
+                    if (!on) return@collectLatest
+                    var settled = false
+                    crowding.collect {
+                        crowded = it
+                        updateGiveWay(animate = settled)
+                        settled = true
+                    }
+                }
+            }
+        }
+    }
+
+    private fun updateGiveWay(animate: Boolean) {
+        val givingWay = giveWayEnabled && crowded && !isDozing
+        val moving = animate && isAttachedToWindow && !isPreview
+        for (i in gridClocks.indices) {
+            gridClocks[i].setGivingWay(givingWay, moving)
+        }
+        val target = if (givingWay && !isGridFace(faceStyle)) 1f else 0f
+        if (moving) {
+            if (target != giveWay || giveWayAnimation.isRunning) {
+                giveWayAnimation.animateToFinalPosition(target)
+            }
+        } else {
+            giveWayAnimation.cancel()
+            if (target != giveWay) {
+                giveWay = target
+                placeFrame()
             }
         }
     }
@@ -681,6 +751,7 @@ class ClockStyle @JvmOverloads constructor(
             currentClockView?.let { view ->
                 cacheClockViews(view)
                 setUpGridClocks()
+                updateGiveWay(animate = false)
                 disableClippingOnParents(view)
 
                 view.findViewById<ImageView?>(R.id.user_profile_icon)?.setImageDrawable(
@@ -1016,8 +1087,18 @@ class ClockStyle @JvmOverloads constructor(
         // translucent face draws through a layer clipped to its bounds, which cut off its ends.
         // Instead the frame moves up by what the scale frees above the face and gives back what
         // it frees below; burn-in and the wobble own the face's own translation.
+        placeFrame()
+    }
+
+    private fun placeFrame() {
+        val view = currentClockView ?: return
         val frame = clockContainer ?: return
-        val freed = (1f - scale) * view.height
+        val giveWayScale = 1f + (giveWaySize / 100f - 1f) * giveWay
+        frame.scaleX = giveWayScale
+        frame.scaleY = giveWayScale
+        frame.pivotX = view.left + view.width / 2f
+        frame.pivotY = view.top + view.height / 2f
+        val freed = (1f - getScaleFactor() * giveWayScale) * view.height
         frame.translationY = -freed / 2f
         setFrameBottomMargin(-freed.toInt())
     }
@@ -1356,6 +1437,8 @@ class ClockStyle @JvmOverloads constructor(
         @JvmField val CLOCK_FRAME_MARGIN_TOP_KEY: String = Settings.Secure.LOCK_SCREEN_CUSTOM_CLOCK_MARGIN_TOP
         @JvmField val CLOCK_SIZE_KEY: String = Settings.Secure.LOCK_SCREEN_CUSTOM_CLOCK_SIZE
         @JvmField val CLOCK_GRID_KEY: String = Settings.Secure.LOCK_SCREEN_CUSTOM_CLOCK_GRID
+        @JvmField val CLOCK_GIVE_WAY_KEY: String = Settings.Secure.LOCK_SCREEN_CUSTOM_CLOCK_GIVE_WAY
+        @JvmField val CLOCK_GIVE_WAY_SIZE_KEY: String = Settings.Secure.LOCK_SCREEN_CUSTOM_CLOCK_GIVE_WAY_SIZE
         @JvmField val CLOCK_AOD_ANIM_KEY: String = Settings.Secure.LOCK_SCREEN_CUSTOM_CLOCK_AOD_ANIM
         @JvmField val CLOCK_ALBUM_ART_COLOR_KEY: String = Settings.Secure.LOCK_SCREEN_CUSTOM_CLOCK_ALBUM_ART_COLOR
         @JvmField val CLOCK_WOBBLE_ON_CHARGE_KEY: String = Settings.Secure.LOCK_SCREEN_CUSTOM_CLOCK_WOBBLE_ON_CHARGE
@@ -1381,6 +1464,8 @@ class ClockStyle @JvmOverloads constructor(
             CLOCK_FRAME_MARGIN_TOP_KEY,
             CLOCK_SIZE_KEY,
             CLOCK_GRID_KEY,
+            CLOCK_GIVE_WAY_KEY,
+            CLOCK_GIVE_WAY_SIZE_KEY,
             CLOCK_AOD_ANIM_KEY,
             CLOCK_ALBUM_ART_COLOR_KEY,
             CLOCK_WOBBLE_ON_CHARGE_KEY,
@@ -1419,6 +1504,9 @@ class ClockStyle @JvmOverloads constructor(
         private const val DEFAULT_CLOCK_SIZE = 100
         private const val MIN_CLOCK_SIZE = 50
         private const val MAX_CLOCK_SIZE = 150
+        private const val DEFAULT_GIVE_WAY_SIZE = 75
+        private const val MIN_GIVE_WAY_SIZE = 50
+        private const val MAX_GIVE_WAY_SIZE = 100
         private const val DEFAULT_MARGIN_START = 0
         private const val MIN_CLOCK_WEIGHT = 100
         private const val MAX_CLOCK_WEIGHT = 900
@@ -1442,6 +1530,16 @@ class ClockStyle @JvmOverloads constructor(
         private const val AOD_SCALE_DOWN = 0.85f
         private const val AOD_ANIM_OUT_MS = 300L
         private const val AOD_ANIM_IN_MS = 400L
+
+        private val GIVE_WAY_SPRING = QsMotionSpring.of(0.5f, 0f)
+        private val GIVE_WAY = object : FloatPropertyCompat<ClockStyle>("giveWay") {
+            override fun getValue(clock: ClockStyle) = clock.giveWay
+
+            override fun setValue(clock: ClockStyle, value: Float) {
+                clock.giveWay = value
+                clock.placeFrame()
+            }
+        }
 
         private const val WOBBLE_RISE_DP = 26f
         private const val WOBBLE_DURATION_MS = 1150L

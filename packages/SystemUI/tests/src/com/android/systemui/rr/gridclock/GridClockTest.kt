@@ -8,6 +8,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SmallTest
 import com.android.systemui.SysuiTestCase
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -214,6 +215,21 @@ class GridClockTest : SysuiTestCase() {
                 assertEquals(expected, clock.typefaceOr(face.id))
             }
         }
+    }
+
+    @Test
+    fun givingWayDropsToTheTallestShorterFootprintOfTheSameWidth() {
+        assertEquals(Footprint(4, 3), GridClock.TOWER.shorterThan(Footprint(4, 4)))
+        assertEquals(Footprint(3, 3), GridClock.BLOCK.shorterThan(Footprint(3, 4)))
+        assertEquals(Footprint(2, 5), GridClock.COLUMN.shorterThan(Footprint(2, 6)))
+        assertEquals(Footprint(3, 5), GridClock.PILLAR.shorterThan(Footprint(3, 6)))
+        assertEquals(Footprint(2, 4), GridClock.STAGGER.shorterThan(Footprint(2, 5)))
+        assertEquals(Footprint(4, 5), GridClock.GALA.shorterThan(Footprint(4, 6)))
+        assertNull(GridClock.TOWER.shorterThan(Footprint(4, 2)))
+        assertNull(GridClock.TOWER.shorterThan(Footprint(3, 2)))
+        assertNull(GridClock.PILLAR.shorterThan(Footprint(3, 5)))
+        assertNull(GridClock.GALA.shorterThan(Footprint(4, 4)))
+        assertNull(GridClock.MARQUEE.shorterThan(Footprint(4, 2)))
     }
 
     @Test

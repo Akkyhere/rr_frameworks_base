@@ -88,6 +88,10 @@ enum class GridClock(
     fun footprintOr(id: String?): Footprint =
         Footprint.parse(id)?.takeIf { it in footprints } ?: footprint
 
+    fun shorterThan(footprint: Footprint): Footprint? =
+        footprints.filter { it.columns == footprint.columns && it.rows < footprint.rows }
+            .maxByOrNull { it.rows }
+
     fun columnFor(footprint: Footprint, column: Int?): Int =
         (column ?: this.column).coerceIn(0, ClockGrid.COLUMNS - footprint.columns)
 
