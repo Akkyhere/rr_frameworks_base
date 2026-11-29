@@ -11,6 +11,7 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Matrix
 import android.graphics.Paint
+import android.graphics.Path
 import android.graphics.Shader
 import android.graphics.Typeface
 import android.text.format.DateFormat
@@ -23,6 +24,8 @@ import com.android.systemui.rr.gridclock.ClockGrid
 import com.android.systemui.rr.gridclock.Footprint
 import com.android.systemui.rr.gridclock.GridClock
 import com.android.systemui.rr.gridclock.GridClockLayout
+import com.android.systemui.rr.gridclock.GridDigits
+import com.android.systemui.rr.gridclock.GridPath
 import com.android.systemui.rr.gridclock.GridRect
 import com.android.systemui.rr.gridclock.GridSpring
 import com.android.systemui.rr.gridclock.GridTexts
@@ -66,6 +69,16 @@ class GridClockView @JvmOverloads constructor(
     private val measuredSize = FloatArray(MEASURE_CACHE)
     private val measuredAdvance = FloatArray(MEASURE_CACHE)
     private var measuredNext = 0
+
+    private val glyphPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val glyphPaths = Array(layout.glyphs.size) { GlyphPath() }
+    private val builtChars = CharArray(layout.glyphs.size)
+    private val builtX = FloatArray(layout.glyphs.size)
+    private val builtY = FloatArray(layout.glyphs.size)
+    private var builtWidth = 0f
+    private var builtHeight = 0f
+    private var builtStroke = 0f
+    private var builtSquare = false
 
     fun setClock(clock: GridClock, looks: String?) {
         mover?.cancel()
@@ -203,6 +216,13 @@ class GridClockView @JvmOverloads constructor(
             paint.shader = shader
             canvas.drawText(run.text, run.x - run.letterSpacing / 2f, run.baseline, paint)
         }
+        for (i in 0 until layout.glyphCount) {
+            glyphPaint.color = color
+            glyphPaint.alpha = (alpha *
+                if (layout.glyphs[i].secondary) GridClock.SECONDARY_OPACITY else 1f).roundToInt()
+            glyphPaint.shader = shader
+            canvas.drawPath(glyphPaths[i], glyphPaint)
+        }
         canvas.restore()
     }
 
@@ -221,7 +241,31 @@ class GridClockView @JvmOverloads constructor(
             val run = layout.runs[i]
             runPaints[i] = paintFor(run.typeface, run.weight, run.size, run.tabular)
         }
+        buildGlyphs()
         invalidate()
+    }
+
+    private fun buildGlyphs() {
+        val square = face == GridTypeface.SQUARE
+        val box = layout.glyphWidth != builtWidth || layout.glyphHeight != builtHeight ||
+            layout.glyphStroke != builtStroke || square != builtSquare
+        builtWidth = layout.glyphWidth
+        builtHeight = layout.glyphHeight
+        builtStroke = layout.glyphStroke
+        builtSquare = square
+        for (i in 0 until layout.glyphCount) {
+            val glyph = layout.glyphs[i]
+            if (box || glyph.char != builtChars[i]) {
+                builtChars[i] = glyph.char
+                glyphPaths[i].rewind()
+                GridDigits.glyph(glyph.char, glyph.x, glyph.y, builtWidth, builtHeight,
+                    builtStroke, square, glyphPaths[i])
+            } else if (glyph.x != builtX[i] || glyph.y != builtY[i]) {
+                glyphPaths[i].offset(glyph.x - builtX[i], glyph.y - builtY[i])
+            }
+            builtX[i] = glyph.x
+            builtY[i] = glyph.y
+        }
     }
 
     private fun advance(
@@ -288,6 +332,13 @@ class GridClockView @JvmOverloads constructor(
 
     private fun lookOf(looks: String?): JSONObject? =
         looks?.let { runCatching { JSONObject(it) }.getOrNull() }?.optJSONObject(clock.id)
+
+    private class GlyphPath : Path(), GridPath {
+        override fun arcTo(
+            centerX: Float, centerY: Float, radius: Float, startDegrees: Float, sweepDegrees: Float,
+        ) = arcTo(centerX - radius, centerY - radius, centerX + radius, centerY + radius,
+            startDegrees, sweepDegrees, false)
+    }
 
     companion object {
         private const val LOOK_SIZE = "size"

@@ -1323,6 +1323,10 @@ class ClockStyle @JvmOverloads constructor(
             R.layout.keyguard_clock_grid,           // 101, Stack
             R.layout.keyguard_clock_grid,           // 102, Ticker
             R.layout.keyguard_clock_grid,           // 103, Card
+            R.layout.keyguard_clock_grid,           // 104, Tower
+            R.layout.keyguard_clock_grid,           // 105, Pillar
+            R.layout.keyguard_clock_grid,           // 106, Stagger
+            R.layout.keyguard_clock_grid,           // 107, Block
         )
 
         private val GRID_FACES = mapOf(
@@ -1333,6 +1337,10 @@ class ClockStyle @JvmOverloads constructor(
             101 to GridClock.STACK,
             102 to GridClock.TICKER,
             103 to GridClock.CARD,
+            104 to GridClock.TOWER,
+            105 to GridClock.PILLAR,
+            106 to GridClock.STAGGER,
+            107 to GridClock.BLOCK,
         )
 
         private val NO_COLOR_CLOCKS = hashSetOf(1, 2, 25, 26)
