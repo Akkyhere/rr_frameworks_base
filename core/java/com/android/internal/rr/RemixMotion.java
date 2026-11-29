@@ -21,6 +21,7 @@ import android.view.animation.TranslateAnimation;
 
 public final class RemixMotion {
     public static final String ORIGIN_TRANSITIONS = "rr_origin_transitions";
+    public static final String REDUCE_MOTION = "rr_reduce_motion";
 
     private static final float TASK_PUSH = 1.049988f;
     private static final float MENU_SETTLE_PX = 18f;
@@ -29,6 +30,10 @@ public final class RemixMotion {
 
     public static boolean originTransitions(Context context) {
         return Settings.System.getInt(context.getContentResolver(), ORIGIN_TRANSITIONS, 0) != 0;
+    }
+
+    public static boolean reduceMotion(Context context) {
+        return Settings.System.getInt(context.getContentResolver(), REDUCE_MOTION, 0) != 0;
     }
 
     @Nullable
