@@ -48,6 +48,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -156,6 +157,8 @@ private val Swatches: List<Pair<Long, Int>> =
         0xFFFFB870 to R.string.qs_custom_color_amber,
         0xFFE8E8E8 to R.string.qs_custom_color_white,
     )
+
+val LocalQsSearchFocus = staticCompositionLocalOf<(Boolean) -> Unit> { {} }
 
 /**
  * The customizer docked under the panel in edit mode. With a [tile] tapped it shows that tile's

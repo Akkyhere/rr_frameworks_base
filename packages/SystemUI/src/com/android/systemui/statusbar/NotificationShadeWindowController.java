@@ -137,6 +137,8 @@ public interface NotificationShadeWindowController extends RemoteInputController
     /** Sets the state of whether the remote input is active or not. */
     default void onRemoteInputActive(boolean remoteInputActive) {}
 
+    default void setQsSearchFocused(boolean focused) {}
+
     /**
      * Sets the screen brightness level for when the device is dozing.
      * @param value The brightness value between {@link PowerManager#BRIGHTNESS_MIN} and

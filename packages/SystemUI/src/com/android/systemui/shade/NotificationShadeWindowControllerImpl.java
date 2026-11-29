@@ -553,6 +553,7 @@ public class NotificationShadeWindowControllerImpl
         boolean panelFocusable = state.notificationShadeFocusable && state.shadeOrQsExpanded;
         if (state.bouncerShowing && (state.keyguardOccluded || state.keyguardNeedsInput)
                 || (ENABLE_REMOTE_INPUT && state.remoteInputActive)
+                || (panelFocusable && state.qsSearchFocused)
                 || state.glanceableHubShowing) {
             mLpChanged.flags &= ~LayoutParams.FLAG_NOT_FOCUSABLE;
             mLpChanged.flags &= ~LayoutParams.FLAG_ALT_FOCUSABLE_IM;
@@ -1022,6 +1023,12 @@ public class NotificationShadeWindowControllerImpl
     @Override
     public void onRemoteInputActive(boolean remoteInputActive) {
         mCurrentState.remoteInputActive = remoteInputActive;
+        apply(mCurrentState);
+    }
+
+    @Override
+    public void setQsSearchFocused(boolean focused) {
+        mCurrentState.qsSearchFocused = focused;
         apply(mCurrentState);
     }
 

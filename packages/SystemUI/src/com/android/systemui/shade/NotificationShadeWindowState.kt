@@ -56,6 +56,7 @@ class NotificationShadeWindowState(
     /** one of [StatusBarState] */
     @JvmField var statusBarState: Int = 0,
     @JvmField var remoteInputActive: Boolean = false,
+    @JvmField var qsSearchFocused: Boolean = false,
     @JvmField var forcePluginOpen: Boolean = false,
     @JvmField var dozing: Boolean = false,
     @JvmField var dreaming: Boolean = false,

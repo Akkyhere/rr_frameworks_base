@@ -118,6 +118,7 @@ import com.android.systemui.Flags
 import com.android.systemui.Flags.notificationShadeBlur
 import com.android.systemui.brightness.ui.compose.BrightnessSliderContainer
 import com.android.systemui.brightness.ui.compose.ContainerColors
+import com.android.systemui.common.ui.compose.SelectedUserAwareInputConnection
 import com.android.systemui.compose.modifiers.sysUiResTagContainer
 import com.android.systemui.compose.modifiers.sysuiResTag
 import com.android.systemui.dagger.qualifiers.Background
@@ -160,6 +161,7 @@ import com.android.systemui.qs.panels.shared.model.QSFragmentComposeClippingTabl
 import com.android.systemui.qs.panels.ui.compose.QsCirclesMediaRow
 import com.android.systemui.qs.panels.ui.compose.infinitegrid.LocalQsBrightness
 import com.android.systemui.qs.panels.ui.compose.infinitegrid.LocalQsChipTiles
+import com.android.systemui.qs.panels.ui.compose.infinitegrid.LocalQsSearchFocus
 import com.android.systemui.qs.panels.ui.compose.QsStyleSliderFrame
 import com.android.systemui.qs.panels.ui.compose.motion.LocalQsMotion
 import com.android.systemui.qs.panels.ui.compose.motion.QsMotionHost
@@ -180,8 +182,10 @@ import com.android.systemui.qs.ui.composable.QuickSettingsShade.systemGestureExc
 import com.android.systemui.qs.ui.composable.QuickSettingsTheme
 import com.android.systemui.res.R
 import com.android.systemui.rr.qsmotion.QsMotionEngine
+import com.android.systemui.settings.UserTracker
 import com.android.systemui.shade.ShadeDisplayAware
 import com.android.systemui.shade.data.repository.ShadeRepository
+import com.android.systemui.statusbar.NotificationShadeWindowController
 import com.android.systemui.statusbar.StatusBarState
 import com.android.systemui.statusbar.policy.ConfigurationController
 import com.android.systemui.statusbar.policy.ConfigurationController.ConfigurationListener
@@ -218,6 +222,8 @@ constructor(
     private val audioVolumeInteractor: AudioVolumeInteractor,
     private val shadeRepository: ShadeRepository,
     private val qsChipTilesViewModel: QsChipTilesViewModel,
+    private val notificationShadeWindowController: NotificationShadeWindowController,
+    private val userTracker: UserTracker,
 ) : LifecycleFragment(), QS, Dumpable {
 
     private val scrollListener = MutableStateFlow<QS.ScrollListener?>(null)
@@ -1170,15 +1176,20 @@ constructor(
     private fun ContentScope.EditModeElement(modifier: Modifier = Modifier) {
         // No need for top padding, the Scaffold inside takes care of the correct insets
         val horizontalPadding = QuickSettingsShade.Dimensions.HorizontalPadding
-        CompositionLocalProvider(LocalQsEditPreview provides { PanelPreview() }) {
-            EditMode(
-                viewModel = viewModel.containerViewModel.editModeViewModel,
-                modifier =
-                    modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = { horizontalPadding.roundToPx() })
-                        .padding(top = { viewModel.qqsHeaderHeight }),
-            )
+        CompositionLocalProvider(
+            LocalQsEditPreview provides { PanelPreview() },
+            LocalQsSearchFocus provides notificationShadeWindowController::setQsSearchFocused,
+        ) {
+            SelectedUserAwareInputConnection(userTracker.userId) {
+                EditMode(
+                    viewModel = viewModel.containerViewModel.editModeViewModel,
+                    modifier =
+                        modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = { horizontalPadding.roundToPx() })
+                            .padding(top = { viewModel.qqsHeaderHeight }),
+                )
+            }
         }
     }
 
