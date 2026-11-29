@@ -26,12 +26,17 @@ internal enum class QsModuleSheet {
     VOLUME,
     SLIDERS,
     NETWORK,
+    FOCUS,
 }
 
 internal object QsNetworkCard {
     const val TILE_SPEC = "rrnetwork"
     val CHIPS = listOf("internet", "wifi", "cell", "bt", "airplane", "nfc", "hotspot")
     val DEFAULT_CHIPS = listOf("wifi", "cell", "bt", "airplane", "nfc", "hotspot")
+}
+
+internal object QsFocusPill {
+    const val TILE_SPEC = "rrfocus"
 }
 
 internal class QsModuleSlot(
@@ -199,7 +204,21 @@ internal object QsModules {
             sheet = QsModuleSheet.NETWORK,
         )
 
-    private val bySpec = listOf(Media, Volume, Brightness, Sound, Network).associateBy { it.spec }
+    private val Focus =
+        QsModule(
+            spec = QsFocusPill.TILE_SPEC,
+            defaultSize = 2,
+            stored = { tiles[QsFocusPill.TILE_SPEC]?.columns },
+            store = { size -> withTile(QsFocusPill.TILE_SPEC) { it.copy(columns = size) } },
+            cells = { size, columns, _ ->
+                TileCells(if (size == 1) 1 else 2.coerceAtMost(columns), 1)
+            },
+            snap = { columns, _, _, _ -> if (columns == 1) 1 else 2 },
+            sheet = QsModuleSheet.FOCUS,
+        )
+
+    private val bySpec =
+        listOf(Media, Volume, Brightness, Sound, Network, Focus).associateBy { it.spec }
 
     operator fun get(spec: String): QsModule<*>? = bySpec[spec]
 }

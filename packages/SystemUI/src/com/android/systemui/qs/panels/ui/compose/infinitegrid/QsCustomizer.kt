@@ -71,6 +71,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.android.systemui.qs.panels.data.repository.QsStyleRepository
 import com.android.systemui.qs.panels.shared.model.LocalQsStyle
 import com.android.systemui.qs.panels.shared.model.LocalQsTweaks
+import com.android.systemui.qs.panels.shared.model.QsFocusPill
 import com.android.systemui.qs.panels.shared.model.QsIconBacking
 import com.android.systemui.qs.panels.shared.model.QsMediaArt
 import com.android.systemui.qs.panels.shared.model.QsMediaBar
@@ -254,6 +255,7 @@ internal fun QsCustomizerDock(
                         sheet == QsModuleSheet.SLIDERS -> SlidersTab(edit, currentTiles, onSetTiles)
                         sheet == QsModuleSheet.NETWORK ->
                             NetworkSheet(columns, allTiles, edit, resize)
+                        sheet == QsModuleSheet.FOCUS -> FocusSheet(columns, edit, resize)
                         tile != null -> TileSheet(tile.tileSpec.spec, columns, edit, resize)
                         tab == CustomizerTab.Theme -> ThemeTab(repository)
                         tab == CustomizerTab.Layout -> LayoutTab(columns, edit, onFreePlacement)
@@ -615,6 +617,49 @@ private fun NetworkSheet(
         selected = cells.rows,
     ) { height ->
         size(cells.columns, height)
+    }
+    SwatchRow(stringResource(R.string.qs_custom_tile_color), tile?.color) { color ->
+        change { it.copy(color = color) }
+    }
+    ChipRow(
+        title = stringResource(R.string.qs_custom_label),
+        options =
+            listOf(
+                false to stringResource(R.string.qs_custom_show),
+                true to stringResource(R.string.qs_custom_hide),
+            ),
+        selected = tile?.hideLabel == true,
+    ) { hide ->
+        change { it.copy(hideLabel = hide) }
+    }
+}
+
+@Composable
+private fun FocusSheet(
+    columns: Int,
+    edit: ((QsTweaks) -> QsTweaks) -> Unit,
+    resize: ((QsTweaks) -> QsTweaks) -> Unit,
+) {
+    val tweaks = LocalQsTweaks.current
+    val theme = LocalQsStyle.current
+    val spec = QsFocusPill.TILE_SPEC
+    val tile = tweaks.tiles[spec]
+    fun change(change: (QsTileTweak) -> QsTileTweak) {
+        edit { it.withTile(spec, change) }
+    }
+    ThemeChips(
+        stringResource(R.string.qs_custom_look),
+        tile?.look,
+        none = stringResource(R.string.qs_custom_same_as_panel),
+    ) { look ->
+        change { it.copy(look = look) }
+    }
+    ChipRow(
+        title = stringResource(R.string.qs_custom_tile_width),
+        options = (1..minOf(2, columns)).map { it to it.toString() },
+        selected = tweaks.cellsOf(spec, theme, false, 1, columns).columns,
+    ) { width ->
+        resize { it.resized(spec, theme, width, 1, columns) }
     }
     SwatchRow(stringResource(R.string.qs_custom_tile_color), tile?.color) { color ->
         change { it.copy(color = color) }
