@@ -409,7 +409,7 @@ private fun NetworkChip(
                             style =
                                 (look.labelStyle ?: MaterialTheme.typography.titleSmall).let {
                                     if (tileShapeStyle() == QsStyle.ORIGIN) {
-                                        it.copy(fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                                        it.copy(fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                                     } else {
                                         it
                                     }
