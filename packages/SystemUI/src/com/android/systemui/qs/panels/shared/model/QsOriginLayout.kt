@@ -24,6 +24,7 @@ fun QsTweaks.withOriginLayout(theme: QsStyle, order: List<String>): QsTweaks {
         withoutSlots()
             .copy(
                 columns = OriginColumns,
+                scroll = true,
                 freePlacement = true,
                 sizing = QsTileSizing.ICON,
                 mediaPlace = QsMediaPlace.GRID,
@@ -61,6 +62,7 @@ fun QsTweaks.withLayoutOf(before: QsTweaks): QsTweaks =
     (tiles.keys + before.tiles.keys).fold(
         copy(
             columns = before.columns,
+            scroll = before.scroll,
             freePlacement = before.freePlacement,
             sizing = before.sizing,
             mediaSize = before.mediaSize,
