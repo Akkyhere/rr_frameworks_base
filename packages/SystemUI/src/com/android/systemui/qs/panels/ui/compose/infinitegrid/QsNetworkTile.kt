@@ -41,9 +41,11 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.android.compose.animation.Expandable
 import com.android.compose.animation.rememberExpandableController
@@ -404,7 +406,14 @@ private fun NetworkChip(
                     ) {
                         Text(
                             text = if (look.caps) uiState.label.uppercase() else uiState.label,
-                            style = look.labelStyle ?: MaterialTheme.typography.titleSmall,
+                            style =
+                                (look.labelStyle ?: MaterialTheme.typography.titleSmall).let {
+                                    if (tileShapeStyle() == QsStyle.ORIGIN) {
+                                        it.copy(fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                                    } else {
+                                        it
+                                    }
+                                },
                             color = card.label,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
