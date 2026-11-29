@@ -82,13 +82,13 @@ fun placeTiles(tiles: List<TileCells>, slots: List<TileSlot?>, columns: Int): Li
     return tiles.indices.map { closed.getValue(it) }
 }
 
-private fun TilePlacement.overlaps(other: TilePlacement): Boolean =
+internal fun TilePlacement.overlaps(other: TilePlacement): Boolean =
     column < other.column + other.columns &&
         other.column < column + columns &&
         row - other.row < other.rows &&
         other.row - row < rows
 
-private fun <K> Map<K, TilePlacement>.closeRows(keep: Long = 0): Map<K, TilePlacement> {
+internal fun <K> Map<K, TilePlacement>.closeRows(keep: Long = 0): Map<K, TilePlacement> {
     var end = 0L
     var closed = 0L
     return entries
