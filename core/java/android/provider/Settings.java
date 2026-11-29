@@ -14126,6 +14126,11 @@ public final class Settings {
         public static final String LOCK_SCREEN_CUSTOM_CLOCK_STYLE = "lock_screen_custom_clock_style";
 
         /**
+         * @hide
+         */
+        public static final String LOCK_SCREEN_CUSTOM_CLOCK_AOD_STYLE = "lock_screen_custom_clock_aod_style";
+
+        /**
          * Whether to use default, system accent or custom color for lock screen clock text
          * @hide
          */

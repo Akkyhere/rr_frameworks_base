@@ -55,6 +55,7 @@ import com.android.systemui.lifecycle.repeatWhenAttached
 import com.android.systemui.media.MediaSessionManager
 import com.android.systemui.plugins.statusbar.StatusBarStateController
 import com.android.systemui.res.R
+import com.android.systemui.rr.nightstand.NightstandController
 import com.android.systemui.tuner.TunerService
 import kotlinx.coroutines.flow.Flow
 import kotlin.math.abs
@@ -83,6 +84,10 @@ class ClockStyle @JvmOverloads constructor(
     private val glassClocks = ArrayList<GlassClockView>()
 
     private var clockStyle = DEFAULT_STYLE
+    private var faceStyle = DEFAULT_STYLE
+    private var aodStyle = DEFAULT_STYLE
+    private var nightstandActive = false
+    private var nightstandFace = -1
     private var colorMode = COLOR_MODE_DEFAULT
     private var customColor = DEFAULT_CUSTOM_COLOR
     private var clockHue = DEFAULT_HUE
@@ -197,6 +202,7 @@ class ClockStyle @JvmOverloads constructor(
         }
 
         isDozing = statusBarStateController.isDozing
+        tunerService.addTunable(this, CLOCK_AOD_STYLE_KEY, NIGHTSTAND_ACTIVE_KEY, NIGHTSTAND_FACE_KEY)
         for (i in glassClocks.indices) {
             glassClocks[i].setDozing(isDozing)
         }
@@ -246,6 +252,18 @@ class ClockStyle @JvmOverloads constructor(
                     )
                 }
                 updateClockView()
+            }
+            CLOCK_AOD_STYLE_KEY -> {
+                aodStyle = TunerService.parseInteger(newValue, DEFAULT_STYLE)
+                updateShownFace()
+            }
+            NIGHTSTAND_ACTIVE_KEY -> {
+                nightstandActive = TunerService.parseInteger(newValue, 0) == 1
+                updateShownFace()
+            }
+            NIGHTSTAND_FACE_KEY -> {
+                nightstandFace = TunerService.parseInteger(newValue, -1)
+                updateShownFace()
             }
             CLOCK_COLOR_MODE_KEY -> {
                 colorMode = newValue ?: COLOR_MODE_DEFAULT
@@ -373,7 +391,11 @@ class ClockStyle @JvmOverloads constructor(
         for (i in glassClocks.indices) {
             glassClocks[i].setDozing(dozing)
         }
-        animateAodTransition(dozing)
+        when {
+            shownFace() == faceStyle -> animateAodTransition(dozing)
+            dozing -> fadeOutFace()
+            else -> fadeInFace()
+        }
         applyClockAlpha()
         applyClockColors()
         if (dozing) {
@@ -383,6 +405,51 @@ class ClockStyle @JvmOverloads constructor(
             stopAodTick()
             forceTimeUpdate()
         }
+    }
+
+    fun previewDozing() {
+        isDozing = true
+        currentClockView?.let { setDozingOn(it, true) }
+        for (i in glassClocks.indices) {
+            glassClocks[i].setDozing(true)
+        }
+        applyClockAlpha()
+        applyClockColors()
+    }
+
+    private fun shownFace(): Int = when {
+        !isDozing || clockStyle == 0 || aodStyle !in 1 until CLOCK_LAYOUTS.size -> clockStyle
+        nightstandActive && nightstandFace > 0 -> clockStyle
+        else -> aodStyle
+    }
+
+    private fun updateShownFace() {
+        if (shownFace() != faceStyle) updateClockView()
+    }
+
+    private fun fadeOutFace() {
+        val view = currentClockView ?: return
+        view.animate().cancel()
+        val fade = view.animate().alpha(0f)
+        if (aodAnimEnabled) fade.scaleX(AOD_SCALE_DOWN).scaleY(AOD_SCALE_DOWN)
+        fade.setDuration(AOD_ANIM_OUT_MS)
+            .setInterpolator(AccelerateInterpolator(1.5f))
+            .withEndAction { if (shownFace() != faceStyle) updateClockView() else applyClockAlpha() }
+            .start()
+    }
+
+    private fun fadeInFace() {
+        updateClockView()
+        val view = currentClockView ?: return
+        view.alpha = 0f
+        val fade = view.animate().alpha(clockOpacity / 100f).setDuration(AOD_ANIM_IN_MS)
+        if (aodAnimEnabled) {
+            view.scaleX = AOD_SCALE_DOWN
+            view.scaleY = AOD_SCALE_DOWN
+            fade.scaleX(getScaleFactor()).scaleY(getScaleFactor())
+                .setInterpolator(OvershootInterpolator(1.2f))
+        }
+        fade.start()
     }
 
     /** Faces that tick on their own slow down on the always-on display. */
@@ -434,8 +501,8 @@ class ClockStyle @JvmOverloads constructor(
 
     private fun animateAodTransition(toAod: Boolean) {
         val view = currentClockView ?: return
-        if (!aodAnimEnabled) return
         view.animate().cancel()
+        if (!aodAnimEnabled) return
         if (toAod) {
             view.animate()
                 .scaleX(AOD_SCALE_DOWN)
@@ -555,10 +622,11 @@ class ClockStyle @JvmOverloads constructor(
         glassClocks.clear()
         infoLine = null
 
-        if (clockStyle in 1 until CLOCK_LAYOUTS.size) {
+        faceStyle = shownFace()
+        if (faceStyle in 1 until CLOCK_LAYOUTS.size) {
             val stub = clockStub
             if (stub != null && !hasInfoLine) {
-                stub.layoutResource = CLOCK_LAYOUTS[clockStyle]
+                stub.layoutResource = CLOCK_LAYOUTS[faceStyle]
                 val inflated = stub.inflate()
                 currentClockView = inflated
                 clockContainer = inflated.parent as? ViewGroup
@@ -571,7 +639,7 @@ class ClockStyle @JvmOverloads constructor(
                 }
                 clockContainer?.let { container ->
                     val inflated = LayoutInflater.from(context)
-                        .inflate(CLOCK_LAYOUTS[clockStyle], container, false)
+                        .inflate(CLOCK_LAYOUTS[faceStyle], container, false)
                     val view = if (hasInfoLine) withInfoLine(inflated) else inflated
                     currentClockView = view
                     container.addView(view)
@@ -668,7 +736,7 @@ class ClockStyle @JvmOverloads constructor(
         val params = clockFrame.layoutParams as? ViewGroup.MarginLayoutParams ?: return
         val density = resources.displayMetrics.density
         params.topMargin = (clockFrameMarginTop * density).toInt()
-        if (!isNoHorizontalMarginClock(clockStyle)) {
+        if (!isNoHorizontalMarginClock(faceStyle)) {
             params.marginStart = (clockFrameMarginStart * density).toInt()
         } else {
             params.marginStart = 0
@@ -789,7 +857,7 @@ class ClockStyle @JvmOverloads constructor(
     }
 
     private fun applyClockColors() {
-        if (isNoColorClock(clockStyle) || textClocks.isEmpty()) return
+        if (isNoColorClock(faceStyle) || textClocks.isEmpty()) return
         val whiteColor = context.getColor(android.R.color.white)
         val useGradient = gradientEnabled && !isDozing
         for (i in textClocks.indices) {
@@ -1193,6 +1261,7 @@ class ClockStyle @JvmOverloads constructor(
         private val NO_HORIZONTAL_MARGIN_CLOCKS = hashSetOf(45, 73, 74)
 
         @JvmField val CLOCK_STYLE_KEY: String = Settings.Secure.LOCK_SCREEN_CUSTOM_CLOCK_STYLE
+        @JvmField val CLOCK_AOD_STYLE_KEY: String = Settings.Secure.LOCK_SCREEN_CUSTOM_CLOCK_AOD_STYLE
         @JvmField val CLOCK_COLOR_MODE_KEY: String = Settings.Secure.LOCK_SCREEN_CUSTOM_CLOCK_COLOR_MODE
         @JvmField val CLOCK_CUSTOM_COLOR_KEY: String = Settings.Secure.LOCK_SCREEN_CUSTOM_CLOCK_CUSTOM_COLOR
         @JvmField val CLOCK_HUE_KEY: String = Settings.Secure.LOCK_SCREEN_CUSTOM_CLOCK_HUE
@@ -1247,6 +1316,8 @@ class ClockStyle @JvmOverloads constructor(
         const val COLOR_MODE_HUE = "hue"
 
         private const val DOZE_PULSE_ACTION = "com.android.systemui.doze.pulse"
+        private const val NIGHTSTAND_ACTIVE_KEY = "system:" + NightstandController.KEY_ACTIVE
+        private const val NIGHTSTAND_FACE_KEY = "system:" + NightstandController.KEY_FACE
 
         private const val DEFAULT_STYLE = 0
         private const val DEFAULT_OPACITY = 100
