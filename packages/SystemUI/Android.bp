@@ -35,6 +35,22 @@ license {
     ],
 }
 
+license {
+    name: "frameworks_base_packages_SystemUI_clock_fonts_license",
+    visibility: ["//visibility:private"],
+    license_kinds: [
+        "SPDX-license-identifier-Apache-2.0",
+        "SPDX-license-identifier-OFL-1.1",
+    ],
+    license_text: [
+        "src/com/android/systemui/clocks/licenses/rr_clock_bodoni-OFL.txt",
+        "src/com/android/systemui/clocks/licenses/rr_clock_playfair-OFL.txt",
+        "src/com/android/systemui/clocks/licenses/rr_clock_serif-OFL.txt",
+        "src/com/android/systemui/clocks/licenses/rr_clock_slab-Apache-2.0.txt",
+        "src/com/android/systemui/clocks/licenses/rr_clock_stencil-OFL.txt",
+    ],
+}
+
 java_library {
     name: "SystemUI-proto",
 
@@ -407,6 +423,10 @@ filegroup {
 //Create a library to expose SystemUI's resources to other modules.
 android_library {
     name: "SystemUI-res",
+    licenses: [
+        "frameworks_base_packages_SystemUI_license",
+        "frameworks_base_packages_SystemUI_clock_fonts_license",
+    ],
     use_resource_processor: true,
     enable_ksp: true,
     resource_dirs: [
