@@ -17,6 +17,7 @@ import com.android.systemui.dagger.SysUISingleton
 import com.android.systemui.statusbar.policy.KeyguardStateController
 import java.time.LocalDate
 import javax.inject.Inject
+import org.json.JSONObject
 
 /**
  * Look roulette: a different saved Look on every unlock, or one a day. It never picks a Look
@@ -36,6 +37,7 @@ constructor(
     private var wasShowing = false
     private var startedAt = 0L
     private var lastSpin = 0L
+    private val faceNames by lazy { Looks.faceNames(context) }
 
     private val keyguardCallback = object : KeyguardStateController.Callback {
         override fun onKeyguardShowingChanged() {
@@ -76,14 +78,19 @@ constructor(
         val systemClock = Settings.Secure.getIntForUser(context.contentResolver,
             Settings.Secure.LOCK_SCREEN_CUSTOM_CLOCK_STYLE, 0, UserHandle.USER_CURRENT) == 0
         val choices = Looks.looks(context).filter { look ->
-            look.optString("name") != current &&
-                (!look.has("clock_face") || (look.optInt("clock_face") == 0) == systemClock)
+            look.optString("name") != current && !movesClock(look, systemClock)
         }
         if (choices.isEmpty()) return
         val pick = choices.random().optString("name")
         lastSpin = now
         Log.i(TAG, "Roulette picks $pick")
         Looks.apply(context, pick)
+    }
+
+    private fun movesClock(look: JSONObject, systemClock: Boolean): Boolean {
+        if (!look.has("clock_face")) return false
+        val face = Looks.faceIndex(faceNames, look.optString("clock_face"))
+        return face >= 0 && (face == 0) != systemClock
     }
 
     companion object {

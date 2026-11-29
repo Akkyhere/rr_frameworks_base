@@ -6,6 +6,7 @@ package com.android.systemui.rr.looks
 
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.os.UserHandle
 import android.provider.Settings
 import android.util.Log
@@ -23,6 +24,8 @@ object Looks {
     private const val PREFIX = "rrlook:"
     private const val ACTION_APPLY = "com.resurrection.settings.APPLY_LOOK"
     private const val SETTINGS_PACKAGE = "com.android.settings"
+    private const val FACE_NAMES = "clock_face_names"
+    private const val SYSTEM_FACE = "System"
 
     /** Saved Looks first, then the built-in ones in their order. */
     fun names(context: Context): List<String> = looks(context).map { it.optString("name") }
@@ -59,6 +62,23 @@ object Looks {
     fun current(context: Context): String? =
         Settings.System.getStringForUser(context.contentResolver, KEY_CURRENT, UserHandle.USER_CURRENT)
             ?.takeIf { it.isNotEmpty() }
+
+    fun faceNames(context: Context): Array<String> =
+        try {
+            val res = context.packageManager.getResourcesForApplication(SETTINGS_PACKAGE)
+            val id = res.getIdentifier(FACE_NAMES, "array", SETTINGS_PACKAGE)
+            if (id == 0) emptyArray() else res.getStringArray(id)
+        } catch (e: PackageManager.NameNotFoundException) {
+            emptyArray()
+        }
+
+    fun faceIndex(names: Array<String>, name: String): Int {
+        if (name == SYSTEM_FACE) return 0
+        val index = names.indexOfFirst { it.equals(name, ignoreCase = true) }
+        if (index >= 0) return index
+        return (1 until names.size).firstOrNull { "${names[it]} $it".equals(name, ignoreCase = true) }
+            ?: -1
+    }
 
     /** Asks Remixer to put [name] on, wallpaper included. */
     fun apply(context: Context, name: String) {
