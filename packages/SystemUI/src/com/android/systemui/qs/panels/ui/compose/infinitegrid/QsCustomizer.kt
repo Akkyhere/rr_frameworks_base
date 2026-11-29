@@ -79,6 +79,7 @@ import com.android.systemui.qs.panels.shared.model.QsMediaPlace
 import com.android.systemui.qs.panels.shared.model.QsMediaTileSize
 import com.android.systemui.qs.panels.shared.model.QsModuleSheet
 import com.android.systemui.qs.panels.shared.model.QsModules
+import com.android.systemui.qs.panels.shared.model.QsNetworkCard
 import com.android.systemui.qs.panels.shared.model.QsOffFill
 import com.android.systemui.qs.panels.shared.model.QsOnFill
 import com.android.systemui.qs.panels.shared.model.QsSliderLayout
@@ -97,6 +98,8 @@ import com.android.systemui.qs.panels.shared.model.QsVolumeShow
 import com.android.systemui.qs.panels.shared.model.QsVolumeSize
 import com.android.systemui.qs.panels.shared.model.QsVolumeSound
 import com.android.systemui.qs.panels.shared.model.QsVolumeTap
+import com.android.systemui.qs.panels.shared.model.cellsOf
+import com.android.systemui.qs.panels.shared.model.resized
 import com.android.systemui.qs.panels.ui.viewmodel.EditTileViewModel
 import com.android.systemui.qs.pipeline.shared.TileSpec
 import com.android.systemui.qs.shared.model.groupAndSort
@@ -249,6 +252,7 @@ internal fun QsCustomizerDock(
                         sheet == QsModuleSheet.MEDIA -> MediaSheet(edit, resize)
                         sheet == QsModuleSheet.VOLUME -> VolumeSheet(edit, resize)
                         sheet == QsModuleSheet.SLIDERS -> SlidersTab(edit, currentTiles, onSetTiles)
+                        sheet == QsModuleSheet.NETWORK -> NetworkSheet(columns, edit, resize)
                         tile != null -> TileSheet(tile.tileSpec.spec, columns, edit, resize)
                         tab == CustomizerTab.Theme -> ThemeTab(repository)
                         tab == CustomizerTab.Layout -> LayoutTab(columns, edit, onFreePlacement)
@@ -539,6 +543,60 @@ private fun VolumeSheet(
         selected = tweaks.volumeTicks != false,
     ) { ticks ->
         edit { it.copy(volumeTicks = false.takeIf { !ticks }) }
+    }
+}
+
+@Composable
+private fun NetworkSheet(
+    columns: Int,
+    edit: ((QsTweaks) -> QsTweaks) -> Unit,
+    resize: ((QsTweaks) -> QsTweaks) -> Unit,
+) {
+    val tweaks = LocalQsTweaks.current
+    val theme = LocalQsStyle.current
+    val spec = QsNetworkCard.TILE_SPEC
+    val tile = tweaks.tiles[spec]
+    val cells = tweaks.cellsOf(spec, theme, false, 1, columns)
+    fun change(change: (QsTileTweak) -> QsTileTweak) {
+        edit { it.withTile(spec, change) }
+    }
+    fun size(width: Int, height: Int) {
+        resize { it.resized(spec, theme, width, height, columns) }
+    }
+    ThemeChips(
+        stringResource(R.string.qs_custom_look),
+        tile?.look,
+        none = stringResource(R.string.qs_custom_same_as_panel),
+    ) { look ->
+        change { it.copy(look = look) }
+    }
+    ChipRow(
+        title = stringResource(R.string.qs_custom_tile_width),
+        options = (1..columns).map { it to it.toString() },
+        selected = cells.columns,
+    ) { width ->
+        size(width, cells.rows)
+    }
+    ChipRow(
+        title = stringResource(R.string.qs_custom_tile_height),
+        options = (1..4).map { it to it.toString() },
+        selected = cells.rows,
+    ) { height ->
+        size(cells.columns, height)
+    }
+    SwatchRow(stringResource(R.string.qs_custom_tile_color), tile?.color) { color ->
+        change { it.copy(color = color) }
+    }
+    ChipRow(
+        title = stringResource(R.string.qs_custom_label),
+        options =
+            listOf(
+                false to stringResource(R.string.qs_custom_show),
+                true to stringResource(R.string.qs_custom_hide),
+            ),
+        selected = tile?.hideLabel == true,
+    ) { hide ->
+        change { it.copy(hideLabel = hide) }
     }
 }
 

@@ -24,6 +24,11 @@ internal enum class QsModuleSheet {
     MEDIA,
     VOLUME,
     SLIDERS,
+    NETWORK,
+}
+
+internal object QsNetworkCard {
+    const val TILE_SPEC = "rrnetwork"
 }
 
 internal class QsModuleSlot(
@@ -165,7 +170,26 @@ internal object QsModules {
             sheet = QsModuleSheet.SLIDERS,
         )
 
-    private val bySpec = listOf(Media, Volume, Brightness, Sound).associateBy { it.spec }
+    private val Network =
+        QsModule(
+            spec = QsNetworkCard.TILE_SPEC,
+            defaultSize = TileCells(2, 2),
+            stored = {
+                tiles[QsNetworkCard.TILE_SPEC]?.let { TileCells(it.columns ?: 2, it.rows ?: 2) }
+            },
+            store = { size ->
+                withTile(QsNetworkCard.TILE_SPEC) {
+                    it.copy(columns = size?.columns, rows = size?.rows)
+                }
+            },
+            cells = { size, columns, _ ->
+                TileCells(size.columns.coerceIn(1, columns), size.rows.coerceAtLeast(1))
+            },
+            snap = { columns, rows, _, _ -> TileCells(columns, rows) },
+            sheet = QsModuleSheet.NETWORK,
+        )
+
+    private val bySpec = listOf(Media, Volume, Brightness, Sound, Network).associateBy { it.spec }
 
     operator fun get(spec: String): QsModule<*>? = bySpec[spec]
 }

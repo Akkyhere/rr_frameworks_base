@@ -33,6 +33,7 @@ import com.android.systemui.qs.tiles.ReadingModeTile
 import com.android.systemui.qs.tiles.LookTile
 import com.android.systemui.qs.tiles.RrMediaTile
 import com.android.systemui.qs.tiles.RrBrightnessTile
+import com.android.systemui.qs.tiles.RrNetworkTile
 import com.android.systemui.qs.tiles.RrSoundTile
 import com.android.systemui.qs.tiles.RrUsbTile
 import com.android.systemui.qs.tiles.RrVolumeTile
@@ -105,6 +106,12 @@ interface LineageModule {
     @IntoMap
     @StringKey(RrSoundTile.TILE_SPEC)
     fun bindRrSoundTile(rrSoundTile: RrSoundTile): QSTileImpl<*>
+
+    /** Inject RrNetworkTile into tileMap in QSModule */
+    @Binds
+    @IntoMap
+    @StringKey(RrNetworkTile.TILE_SPEC)
+    fun bindRrNetworkTile(rrNetworkTile: RrNetworkTile): QSTileImpl<*>
 
     /** Inject RrUsbTile into tileMap in QSModule */
     @Binds
@@ -351,6 +358,21 @@ interface LineageModule {
                     ),
                 instanceId = uiEventLogger.getNewInstanceId(),
                 category = TileCategory.UTILITIES,
+            )
+
+        @Provides
+        @IntoMap
+        @StringKey(RrNetworkTile.TILE_SPEC)
+        fun provideRrNetworkTileConfig(uiEventLogger: QsEventLogger): QSTileConfig =
+            QSTileConfig(
+                tileSpec = TileSpec.create(RrNetworkTile.TILE_SPEC),
+                uiConfig =
+                    QSTileUIConfig.Resource(
+                        iconRes = R.drawable.ic_qs_category_connectivty,
+                        labelRes = R.string.qs_network_tile_label
+                    ),
+                instanceId = uiEventLogger.getNewInstanceId(),
+                category = TileCategory.CONNECTIVITY,
             )
 
         @Provides

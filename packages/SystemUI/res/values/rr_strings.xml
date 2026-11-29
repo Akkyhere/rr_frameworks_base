@@ -207,6 +207,7 @@
     <string name="qs_sound_tile_ring">Ring</string>
     <string name="qs_sound_tile_vibrate">Vibrate</string>
     <string name="qs_sound_tile_silent">Silent</string>
+    <string name="qs_network_tile_label">Network</string>
     <string name="qs_usb_tile_label">USB access</string>
     <string name="qs_usb_tile_always">Always</string>
     <string name="qs_usb_tile_unlocked">When unlocked</string>
