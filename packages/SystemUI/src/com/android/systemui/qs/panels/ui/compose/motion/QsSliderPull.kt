@@ -21,42 +21,58 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import com.android.systemui.qs.panels.ui.compose.LocalQsPreviewTiles
-import com.android.systemui.rr.qsmotion.QsMotionEngine
 import com.android.systemui.rr.qsmotion.QsMotionSpring
 import kotlin.math.abs
 import kotlin.math.min
+import kotlin.math.sqrt
 import kotlinx.coroutines.flow.first
 
 @Stable
-class QsSliderPull(private val host: QsMotionHost) {
-    var along by mutableFloatStateOf(1f)
-        private set
+class QsSliderPull(private val host: QsMotionHost, density: Float) {
+    val along: Float
+        get() = 1f + ALONG * abs(stretch)
 
-    var across by mutableFloatStateOf(1f)
-        private set
+    val across: Float
+        get() = 1f - ACROSS * abs(stretch)
 
-    var anchor by mutableFloatStateOf(0f)
-        private set
+    val anchor: Float
+        get() = if (stretch > 0f) 0f else 1f
+
+    val shift: Float
+        get() = stretch * nudge
 
     var vertical by mutableStateOf(false)
         private set
 
-    private var loose by mutableStateOf(false)
+    private var stretch by mutableFloatStateOf(0f)
+    private var moving by mutableStateOf(false)
+    private val limit = LIMIT * density
+    private val firm = FIRM * density
+    private val nudge = NUDGE * density
+    private var held = false
+    private var from = 0f
     private var over = 0f
-    private var alongV = 0f
-    private var acrossV = 0f
+    private var acc = 0f
+    private var goal = 0f
+    private var stretchV = 0f
 
     fun past(at: Float, length: Float, vertical: Boolean) {
-        reach(
+        val over =
             when {
                 at < 0f -> at
                 at > length -> at - length
                 else -> 0f
-            },
-            vertical,
-        )
+            }
+        if (!held) {
+            held = true
+            from = over
+            this.over = over
+        }
+        reach(over, vertical)
     }
 
     fun pushed(delta: Float, spill: Float, vertical: Boolean) {
@@ -72,65 +88,72 @@ class QsSliderPull(private val host: QsMotionHost) {
     }
 
     fun release() {
+        held = false
         over = 0f
-        if (along != 1f || across != 1f) loose = true
+        acc = 0f
+        follow(0f)
     }
 
     private fun reach(over: Float, vertical: Boolean) {
         if (over == this.over) return
+        val fresh = over * this.over <= 0f
+        if (fresh) from = 0f
+        val give = 1f - min(1f, abs(over - from) / firm)
+        acc =
+            when {
+                fresh -> give * over
+                over > 0f -> (acc + give * (over - this.over)).coerceAtLeast(0f)
+                else -> (acc + give * (over - this.over)).coerceAtMost(0f)
+            }
         this.over = over
-        loose = false
-        alongV = 0f
-        acrossV = 0f
         this.vertical = vertical
-        if (over != 0f) anchor = if (over > 0f) 0f else 1f
-        along = 1f + STRETCH * QsMotionEngine.damped(over)
-        across = 1f / along
+        follow(acc.coerceIn(-limit, limit) / limit)
+    }
+
+    private fun follow(goal: Float) {
+        this.goal = goal
+        if (stretch != goal || stretchV != 0f) moving = true
     }
 
     suspend fun run() {
         while (true) {
-            snapshotFlow { loose }.first { it }
-            val a = host.engine.tuned(ALONG)
-            val c = host.engine.tuned(ACROSS)
+            snapshotFlow { moving }.first { it }
+            val spring = host.engine.tuned(FOLLOW)
             var last = 0L
-            while (true) {
+            while (moving) {
                 val now = withFrameNanos { it }
-                if (!loose) break
                 val frame = if (last == 0L) 1f / 120f else min((now - last) / 1e9f, MAX_FRAME)
                 last = now
-                var x = along
-                var y = across
+                var x = stretch
                 var done = 0f
                 while (frame - done > 1e-6f) {
                     val h = min(STEP, frame - done)
                     done += h
-                    alongV += (a.stiffness * (1f - x) - a.damping * alongV) * h
-                    x += alongV * h
-                    acrossV += (c.stiffness * (1f - y) - c.damping * acrossV) * h
-                    y += acrossV * h
+                    stretchV += (spring.stiffness * (goal - x) - spring.damping * stretchV) * h
+                    x += stretchV * h
                 }
-                if (abs(x - 1f) + abs(y - 1f) < REST && abs(alongV) + abs(acrossV) < REST_V) {
-                    x = 1f
-                    y = 1f
-                    alongV = 0f
-                    acrossV = 0f
-                    loose = false
+                if (abs(goal - x) < REST && abs(stretchV) < REST_V) {
+                    x = goal
+                    stretchV = 0f
+                    moving = false
                 }
-                along = x
-                across = y
+                stretch = x
             }
         }
     }
 
     private companion object {
-        const val STRETCH = .2f
+        const val ORIGIN_DENSITY = 3f
+        const val LIMIT = 280f / ORIGIN_DENSITY
+        const val FIRM = 80f / .1314f / ORIGIN_DENSITY
+        const val NUDGE = 12f / ORIGIN_DENSITY
+        const val ALONG = .04411765f
+        const val ACROSS = .13114753f
         const val STEP = 1f / 240f
         const val MAX_FRAME = .05f
         const val REST = .0005f
         const val REST_V = .005f
-        val ALONG = QsMotionSpring.of(1f, 2f)
-        val ACROSS = QsMotionSpring.of(1f, 1.8f)
+        val FOLLOW = QsMotionSpring(1f, sqrt(190f))
     }
 }
 
@@ -139,7 +162,8 @@ fun rememberQsSliderPull(): QsSliderPull? {
     val motion =
         LocalQsMotion.current?.takeIf { it.origin && LocalQsPreviewTiles.current == null }
             ?: return null
-    val pull = remember(motion) { QsSliderPull(motion) }
+    val density = LocalDensity.current.density
+    val pull = remember(motion, density) { QsSliderPull(motion, density) }
     LaunchedEffect(pull) { pull.run() }
     return pull
 }
@@ -156,15 +180,18 @@ fun Modifier.qsSliderPull(pull: QsSliderPull?): Modifier =
             } else {
                 val upright = pull.vertical
                 val end = pull.anchor
-                scale(
-                    if (upright) across else along,
-                    if (upright) along else across,
-                    Offset(
-                        if (upright) size.width / 2f else size.width * end,
-                        if (upright) size.height * end else size.height / 2f,
-                    ),
-                ) {
-                    this@drawWithContent.drawContent()
+                val shift = pull.shift
+                translate(if (upright) 0f else shift, if (upright) shift else 0f) {
+                    scale(
+                        if (upright) across else along,
+                        if (upright) along else across,
+                        Offset(
+                            if (upright) size.width / 2f else size.width * end,
+                            if (upright) size.height * end else size.height / 2f,
+                        ),
+                    ) {
+                        this@drawWithContent.drawContent()
+                    }
                 }
             }
         }
@@ -178,6 +205,7 @@ fun Modifier.qsSliderEnds(pull: QsSliderPull?): Modifier =
             awaitEachGesture {
                 val down = awaitFirstDown(requireUnconsumed = false)
                 try {
+                    pull.past(down.position.x, size.width.toFloat(), vertical = false)
                     while (true) {
                         val change =
                             awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
