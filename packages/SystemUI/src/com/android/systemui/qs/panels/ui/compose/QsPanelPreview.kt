@@ -78,6 +78,9 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.round
 import com.android.compose.modifiers.thenIf
+import com.android.systemui.qs.panels.shared.model.TileCells
+import com.android.systemui.qs.panels.shared.model.TileGhost
+import com.android.systemui.qs.panels.shared.model.TileMetrics
 import com.android.systemui.qs.panels.shared.model.TilePlacement
 import com.android.systemui.qs.panels.ui.compose.motion.LocalQsMotion
 import com.android.systemui.qs.pipeline.shared.TileSpec
@@ -104,6 +107,8 @@ interface QsPreviewHost {
     fun onDragTo(pointer: Offset)
 
     fun onDragEnd(cancelled: Boolean)
+
+    fun onResizeStart(spec: TileSpec)
 
     /** The corner of [spec] was dragged to [columns] by [rows] cells. */
     fun onResize(spec: TileSpec, columns: Int, rows: Int)
@@ -176,8 +181,10 @@ class QsPreviewGrid {
     var tiles: List<TileSpec> = emptyList()
     var columns = 0
     var rows = 0
-    var cell = Offset.Zero
+    var metrics = TileMetrics(0f, 0f, 0f, 0f)
     var rtl = false
+    var pushed by mutableStateOf<Map<TileSpec, TilePlacement>?>(null)
+    var pushedFrom = emptyMap<TileSpec, TilePlacement>()
 
     val bounds: Rect
         get() =
@@ -186,13 +193,15 @@ class QsPreviewGrid {
                 ?.let { it.findRootCoordinates().localBoundingBoxOf(it, clipBounds = false) }
                 ?: Rect.Zero
 
-    fun cellAt(corner: Offset, width: Int): IntOffset? {
+    fun ghost(corner: Offset, tile: TileCells): TileGhost? {
         val here = coordinates?.takeIf { it.isAttached } ?: return null
         val at = here.localPositionOf(here.findRootCoordinates(), corner)
-        if (cell.x <= 0f || cell.y <= 0f || !at.isFinite) return null
-        val column = (at.x / cell.x).roundToInt()
-        val row = (at.y / cell.y).roundToInt()
-        return IntOffset(if (rtl) columns - width - column else column, row)
+        if (metrics.cellWidth <= 0f || metrics.cellHeight <= 0f || !at.isFinite) return null
+        val pitch = metrics.cellWidth + metrics.gapX
+        val width = tile.columns * pitch - metrics.gapX
+        val height = tile.rows * (metrics.cellHeight + metrics.gapY) - metrics.gapY
+        val left = if (rtl) columns * pitch - metrics.gapX - at.x - width else at.x
+        return TileGhost(left, at.y, left + width, at.y + height)
     }
 }
 
@@ -381,6 +390,7 @@ private fun ResizeHandle(
                 var reach = Offset.Zero
                 detectDragGestures(
                     onDragStart = { start ->
+                        preview.host.onResizeStart(spec)
                         val t = tile()
                         val h = handle
                         if (t != null && h != null) {

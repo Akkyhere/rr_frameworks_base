@@ -32,7 +32,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.toMutableStateList
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
@@ -65,8 +64,10 @@ import com.android.systemui.qs.panels.shared.model.QsStyle
 import com.android.systemui.qs.panels.shared.model.QsTweaks
 import com.android.systemui.qs.panels.shared.model.SizedTileImpl
 import com.android.systemui.qs.panels.shared.model.TileCells
+import com.android.systemui.qs.panels.shared.model.TileMetrics
 import com.android.systemui.qs.panels.shared.model.TilePlacement
 import com.android.systemui.qs.panels.shared.model.cellsOf
+import com.android.systemui.qs.panels.shared.model.freeSpot
 import com.android.systemui.qs.panels.shared.model.isBeside
 import com.android.systemui.qs.panels.shared.model.packTiles
 import com.android.systemui.qs.panels.shared.model.placeTiles
@@ -145,10 +146,26 @@ constructor(
         // In edit mode the last page ends with the plus tile, when a cell is left for it.
         val plus = preview != null && previewPage?.last != false
         val places = LocalQsTilePlaces.current
+        val grid = remember { QsPreviewGrid() }
+        val pushed =
+            if (preview != null) grid.pushed?.takeIf { places == grid.pushedFrom } else null
+        val shoved =
+            pushed?.let {
+                shownTiles.mapIndexed { index, tile ->
+                    it[tile.spec]?.takeIf { place ->
+                        place.columns == cells[index].columns &&
+                            place.rows == cells[index].rows &&
+                            place.column + place.columns <= columns
+                    } ?: return@let null
+                }
+            }
         val packed =
-            remember(shownTiles, cells, columns, plus, places) {
+            remember(shownTiles, cells, columns, plus, places, pushed) {
                 val all = if (plus) cells + TileCells(1, 1) else cells
-                if (places == null) {
+                if (shoved != null) {
+                    val taken = pushed.orEmpty().values.filter { it.column + it.columns <= columns }
+                    if (plus) shoved + taken.freeSpot(TileCells(1, 1), columns) else shoved
+                } else if (places == null) {
                     packTiles(all, columns)
                 } else {
                     val shown = shownTiles.map { places[it.spec]?.slot }
@@ -180,14 +197,18 @@ constructor(
                 val cell = if (gridWidth > 0) (gridWidth - gapX * (columns - 1)) / columns else 0f
                 (if (cell > 0f) cell + gapX else 0f) to tileHeight.toPx() + rowSpacing.toPx()
             }
-        val grid = remember { QsPreviewGrid() }
         if (preview != null) {
             val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+            val metrics =
+                with(LocalDensity.current) {
+                    val gapX = columnSpacing.toPx()
+                    TileMetrics(cellWidth - gapX, tileHeight.toPx(), gapX, rowSpacing.toPx())
+                }
             SideEffect {
                 grid.tiles = shownTiles.map { it.spec }
                 grid.columns = columns
                 grid.rows = previewPage?.rows ?: Int.MAX_VALUE
-                grid.cell = Offset(cellWidth, rowHeight)
+                grid.metrics = metrics
                 grid.rtl = rtl
             }
             DisposableEffect(preview) {
@@ -210,6 +231,7 @@ constructor(
                     }
             },
             animate = preview?.settling == true,
+            emptyRowHeight = if (shoved != null) tileHeight else 0.dp,
             modifier =
                 modifier.thenIf(preview != null) {
                     Modifier.onSizeChanged { gridWidth = it.width }
@@ -408,6 +430,7 @@ internal fun TilePlacementGrid(
     modifier: Modifier = Modifier,
     raised: (index: Int) -> Boolean = { false },
     animate: Boolean = false,
+    emptyRowHeight: Dp = 0.dp,
     motionPage: Int = LocalQsMotionPage.current,
     content: @Composable (index: Int) -> Unit,
 ) {
@@ -466,6 +489,8 @@ internal fun TilePlacementGrid(
                 }
             }
         }
+        val emptyRow = emptyRowHeight.roundToPx()
+        heights.indices.forEach { if (heights[it] == 0) heights[it] = emptyRow }
         val tops = IntArray(rows)
         for (row in 1 until rows) tops[row] = tops[row - 1] + heights[row - 1] + gapY
         if (motion != null && motionPage == 0 && rows > 0) {

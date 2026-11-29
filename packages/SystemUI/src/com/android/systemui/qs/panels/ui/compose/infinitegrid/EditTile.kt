@@ -51,6 +51,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.snapshots.SnapshotStateList
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
@@ -72,14 +73,20 @@ import com.android.systemui.qs.panels.shared.model.LocalQsStyle
 import com.android.systemui.qs.panels.shared.model.LocalQsTweaks
 import com.android.systemui.qs.panels.shared.model.QsStyle
 import com.android.systemui.qs.panels.shared.model.QsTweaks
+import com.android.systemui.qs.panels.shared.model.TileCells
 import com.android.systemui.qs.panels.shared.model.TilePlacement
 import com.android.systemui.qs.panels.shared.model.cellsOf
-import com.android.systemui.qs.panels.shared.model.moveTile
+import com.android.systemui.qs.panels.shared.model.dragTile
+import com.android.systemui.qs.panels.shared.model.pageLayout
+import com.android.systemui.qs.panels.shared.model.placePage
+import com.android.systemui.qs.panels.shared.model.resizeTile
 import com.android.systemui.qs.panels.shared.model.resized
+import com.android.systemui.qs.panels.shared.model.snapTile
 import com.android.systemui.qs.panels.ui.compose.EditTileListState
 import com.android.systemui.qs.panels.ui.compose.LocalQsEditPreview
 import com.android.systemui.qs.panels.ui.compose.LocalQsPreviewTiles
 import com.android.systemui.qs.panels.ui.compose.QsFitToHeight
+import com.android.systemui.qs.panels.ui.compose.QsPreviewGrid
 import com.android.systemui.qs.panels.ui.compose.QsPreviewHost
 import com.android.systemui.qs.panels.ui.compose.QsPreviewTiles
 import com.android.systemui.qs.panels.ui.compose.motion.LocalQsMotion
@@ -142,6 +149,10 @@ fun DefaultEditTileGrid(
             var edgeDirection = 0
             var lastPointer = Offset.Unspecified
             var liftPlaces = emptyMap<TileSpec, TilePlacement>()
+            var resizeFrom: Map<TileSpec, TilePlacement>? = null
+            var shoved: QsPreviewGrid? = null
+            var shovedTo: TilePlacement? = null
+            var tried: Pair<QsPreviewGrid, TilePlacement>? = null
             var settleJob: Job? = null
             fun settle() {
                 settleJob?.cancel()
@@ -160,6 +171,37 @@ fun DefaultEditTileGrid(
                 val at = order.indexOf(target) + (if (after) 1 else 0)
                 order.add(at.coerceIn(0, order.size), moving)
                 if (order != p.order) p.order = order
+            }
+            fun unshove() {
+                shoved?.pushed = null
+                shoved = null
+                shovedTo = null
+                tried = null
+            }
+            fun shove() {
+                val moving = p.dragging ?: return
+                val place = liftPlaces[moving] ?: return
+                val grid = p.gridAt(lastPointer) ?: return
+                val page = pageLayout(liftPlaces, grid.tiles)
+                val layout = page - moving
+                val cells = TileCells(place.columns, place.rows)
+                val ghost = grid.ghost(p.dragCorner, cells) ?: return
+                val rows = maxOf(grid.rows, page.values.maxOfOrNull { it.row + it.rows } ?: 0)
+                val to = grid.metrics.snapTile(layout, ghost, cells, grid.columns, rows)
+                val from = if (shoved == null) page[moving] else shovedTo.takeIf { shoved === grid }
+                if (to == from || tried == grid to to) return
+                val pushed = grid.metrics.dragTile(layout, from, to, ghost, grid.columns, rows)
+                if (pushed == null && shoved !== grid) unshove()
+                tried = grid to to
+                if (pushed == null) return
+                if (shoved !== grid) shoved?.pushed = null
+                shoved = grid
+                shovedTo = to
+                grid.pushedFrom = liftPlaces
+                grid.pushed = pushed + (moving to to)
+            }
+            fun follow() {
+                if (free) shove() else retarget()
             }
             fun drop(moving: TileSpec, remove: Boolean, keepOrder: Boolean) {
                 val order = p.order
@@ -194,6 +236,7 @@ fun DefaultEditTileGrid(
                     override fun onDragStart(spec: TileSpec) {
                         p.order = currentListState.tileSpecs()
                         liftPlaces = p.places
+                        unshove()
                         p.landing = null
                         p.dragging = spec
                         p.removeArmed = false
@@ -226,14 +269,15 @@ fun DefaultEditTileGrid(
                                             delay(EdgeFlipDelayMillis)
                                             p.flips.trySend(direction)
                                             delay(EdgeFlipPauseMillis)
-                                            retarget()
+                                            follow()
                                         }
                                     }
                                 }
                         }
+                        if (p.removeArmed) unshove()
                         val onPage = p.bounds[moving]?.let { pager.contains(it.center) } == true
                         if ((direction != 0 && onPage) || p.removeArmed) return
-                        retarget()
+                        follow()
                     }
 
                     override fun onDragEnd(cancelled: Boolean) {
@@ -242,24 +286,37 @@ fun DefaultEditTileGrid(
                         edgeJob = null
                         edgeDirection = 0
                         val remove = p.removeArmed && !cancelled
+                        val grid = shoved.takeIf { free && !remove && !cancelled }
+                        val pushed = grid?.pushed
                         val places =
-                            if (free && !remove && !cancelled) {
-                                p.placedAt(moving, lastPointer)
+                            if (grid == null || pushed == null) {
+                                liftPlaces
                             } else {
-                                null
+                                placePage(liftPlaces, grid.tiles, pushed)
                             }
-                        if (places == null) {
-                            val still = free && p.places == liftPlaces
-                            drop(moving, remove, keepOrder = cancelled || still)
+                        if (!free || remove) {
+                            unshove()
+                            drop(moving, remove, keepOrder = cancelled)
                             return
                         }
-                        qsStyleRepository.editTweaks { it.placed(places) }
+                        if (places == liftPlaces) {
+                            unshove()
+                        } else {
+                            qsStyleRepository.editTweaks { it.placed(places) }
+                        }
                         scope.launch {
                             withTimeoutOrNull(PlaceWaitMillis) {
-                                snapshotFlow { p.places[moving] }.first { it == places[moving] }
+                                snapshotFlow { p.places }.first { it == places }
                             }
+                            repeat(2) { withFrameNanos {} }
+                            unshove()
                             drop(moving, remove = false, keepOrder = true)
                         }
+                    }
+
+                    override fun onResizeStart(spec: TileSpec) {
+                        val grid = p.grids.firstOrNull { spec in it.tiles }
+                        resizeFrom = grid?.let { pageLayout(p.places, it.tiles) }
                     }
 
                     override fun onResize(spec: TileSpec, columns: Int, rows: Int) {
@@ -268,7 +325,7 @@ fun DefaultEditTileGrid(
                         qsStyleRepository.editTweaks {
                             val resized = it.resized(spec.spec, theme, columns, rows, list.columns)
                             if (it.freePlacement) {
-                                p.resizedInPlace(spec, resized, theme, list) ?: it
+                                p.resizedInPlace(spec, resized, theme, list, resizeFrom) ?: it
                             } else {
                                 resized
                             }
@@ -436,32 +493,18 @@ private fun QsPreviewTiles.targetFor(moving: TileSpec, pointer: Offset): Pair<Ti
     return onPage.minByOrNull { order.indexOf(it.key) }?.let { it.key to false }
 }
 
-private fun QsPreviewTiles.placedAt(
-    moving: TileSpec,
-    pointer: Offset,
-): Map<TileSpec, TilePlacement>? {
-    val place = places[moving] ?: return null
-    val grid =
-        grids.filter { !it.bounds.isEmpty }.minByOrNull { abs(pointer.x - it.bounds.center.x) }
-            ?: return null
-    val cell = grid.cellAt(dragCorner, place.columns) ?: return null
-    val to =
-        place.copy(
-            column = cell.x.coerceIn(0, (grid.columns - place.columns).coerceAtLeast(0)),
-            row = cell.y.coerceIn(0, (grid.rows - place.rows).coerceAtLeast(0)),
-        )
-    return moveTile(places, moving, grid.tiles, to, grid.columns, grid.rows)
-}
+private fun QsPreviewTiles.gridAt(pointer: Offset): QsPreviewGrid? =
+    grids.filter { !it.bounds.isEmpty }.minByOrNull { abs(pointer.x - it.bounds.center.x) }
 
 private fun QsPreviewTiles.resizedInPlace(
     spec: TileSpec,
     resized: QsTweaks,
     theme: QsStyle,
     list: EditTileListState,
+    from: Map<TileSpec, TilePlacement>? = null,
 ): QsTweaks? {
-    val place = places[spec] ?: return null
     val grid = grids.firstOrNull { spec in it.tiles } ?: return null
-    val top = grid.tiles.mapNotNull { places[it]?.row }.minOrNull() ?: return null
+    val page = from ?: pageLayout(places, grid.tiles)
     val cells =
         resized.cellsOf(
             spec.spec,
@@ -470,8 +513,9 @@ private fun QsPreviewTiles.resizedInPlace(
             list.largeTilesSpan,
             grid.columns,
         )
-    val to = TilePlacement(place.column, place.row - top, cells.columns, cells.rows)
-    return moveTile(places, spec, grid.tiles, to, grid.columns, grid.rows)?.let(resized::placed)
+    val rows = maxOf(grid.rows, page.values.maxOfOrNull { it.row + it.rows } ?: 0)
+    val sized = resizeTile(page, spec, cells, grid.columns, rows) ?: return null
+    return resized.placed(placePage(places, page.keys, sized))
 }
 
 private fun QsTweaks.placed(places: Map<TileSpec, TilePlacement>): QsTweaks =

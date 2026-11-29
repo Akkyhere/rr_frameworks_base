@@ -159,31 +159,10 @@ fun pageTiles(placements: List<TilePlacement>, rows: Int): List<List<Int>> {
 private fun List<TilePlacement>.crossed(row: Int): Boolean =
     any { it.row < row && row < it.row + it.rows }
 
-fun <K> moveTile(
-    places: Map<K, TilePlacement>,
-    tile: K,
-    page: Collection<K>,
-    to: TilePlacement,
-    columns: Int,
-    rows: Int,
-): Map<K, TilePlacement>? {
-    if (tile !in places || to.column < 0 || to.column + to.columns > columns) return null
-    if (to.row < 0 || (to.row > 0 && to.row + to.rows > rows)) return null
-    val shown = page.mapNotNull { places[it] }
-    val top = shown.minOfOrNull { it.row } ?: return null
-    val end = shown.maxOf { it.row + it.rows }
-    val target = to.copy(row = top + to.row)
-    val grow = (target.row + target.rows - end).coerceAtLeast(0)
-    val moved =
-        places.mapValues { (key, place) ->
-            when {
-                key == tile -> target
-                place.row >= end -> place.copy(row = place.row + grow)
-                else -> place
-            }
-        }
-    if (moved.any { (key, place) -> key != tile && place.overlaps(target) }) return null
-    return moved.closeRows()
+fun List<TilePlacement>.freeSpot(tile: TileCells, columns: Int): TilePlacement {
+    val grid = CellGrid(columns)
+    forEach { grid.take(it.column, it.row, TileCells(it.columns, it.rows)) }
+    return checkNotNull(grid.place(tile, Int.MAX_VALUE))
 }
 
 /** The cells of the tile [spec], on a grid of [columns] columns. */
