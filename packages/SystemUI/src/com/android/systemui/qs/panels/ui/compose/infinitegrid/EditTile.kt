@@ -131,6 +131,7 @@ fun DefaultEditTileGrid(
     snapshotViewModel: InfiniteGridSnapshotViewModel,
     topBarActions: SnapshotStateList<EditTopBarActionViewModel>,
     qsStyleRepository: QsStyleRepository,
+    landscape: Boolean,
     modifier: Modifier = Modifier,
     onStopEditing: () -> Unit = {},
     onEditAction: (EditAction) -> Unit = {},
@@ -141,7 +142,8 @@ fun DefaultEditTileGrid(
     val scope = rememberCoroutineScope()
     val haptics by rememberUpdatedState(LocalHapticFeedback.current)
     val origin by rememberUpdatedState(LocalQsMotion.current?.origin == true)
-    val free by rememberUpdatedState(LocalQsTweaks.current.freePlacement)
+    val portrait by rememberUpdatedState(!landscape)
+    val free by rememberUpdatedState(LocalQsTweaks.current.freePlacement && portrait)
     val edge = with(LocalDensity.current) { EdgeFlipWidth.toPx() }
     var topBarBottom by remember { mutableFloatStateOf(0f) }
     var tapped by remember { mutableStateOf<TileSpec?>(null) }
@@ -153,6 +155,7 @@ fun DefaultEditTileGrid(
             var edgeDirection = 0
             var lastPointer = Offset.Unspecified
             var liftPlaces = emptyMap<TileSpec, TilePlacement>()
+            var startedFree = false
             var resizeFrom: Map<TileSpec, TilePlacement>? = null
             var shoved: QsPreviewGrid? = null
             var shovedTo: TilePlacement? = null
@@ -205,6 +208,7 @@ fun DefaultEditTileGrid(
                 grid.pushed = pushed + (moving to to)
             }
             fun follow() {
+                if (free != startedFree) return
                 if (free) shove() else retarget()
             }
             fun drop(moving: TileSpec, remove: Boolean, keepOrder: Boolean) {
@@ -240,6 +244,7 @@ fun DefaultEditTileGrid(
                     override fun onDragStart(spec: TileSpec) {
                         p.order = currentListState.tileSpecs()
                         liftPlaces = p.places
+                        startedFree = free
                         unshove()
                         p.landing = null
                         p.dragging = spec
@@ -289,6 +294,7 @@ fun DefaultEditTileGrid(
                         edgeJob?.cancel()
                         edgeJob = null
                         edgeDirection = 0
+                        val turned = free != startedFree
                         val remove = p.removeArmed && !cancelled
                         val grid = shoved.takeIf { free && !remove && !cancelled }
                         val pushed = grid?.pushed
@@ -298,9 +304,9 @@ fun DefaultEditTileGrid(
                             } else {
                                 placePage(liftPlaces, grid.tiles, pushed)
                             }
-                        if (!free || remove) {
+                        if (!free || remove || turned) {
                             unshove()
-                            drop(moving, remove, keepOrder = cancelled)
+                            drop(moving, remove, keepOrder = cancelled || turned)
                             return
                         }
                         if (places == liftPlaces) {
@@ -319,16 +325,18 @@ fun DefaultEditTileGrid(
                     }
 
                     override fun onResizeStart(spec: TileSpec) {
+                        startedFree = free
                         val grid = p.grids.firstOrNull { spec in it.tiles }
                         resizeFrom = grid?.let { pageLayout(p.places, it.tiles) }
                     }
 
                     override fun onResize(spec: TileSpec, columns: Int, rows: Int) {
+                        if (free != startedFree) return
                         settle()
                         val list = currentListState
                         qsStyleRepository.editTweaks {
                             val resized = it.resized(spec.spec, theme, columns, rows, list.columns)
-                            if (it.freePlacement) {
+                            if (it.freePlacement && portrait) {
                                 p.resizedInPlace(spec, resized, theme, list, resizeFrom) ?: it
                             } else {
                                 resized
@@ -442,7 +450,11 @@ fun DefaultEditTileGrid(
                 onFreePlacement = { on ->
                     qsStyleRepository.editTweaks {
                         val tweaks = it.copy(freePlacement = on)
-                        if (on) tweaks.placed(preview.places) else tweaks.withoutSlots()
+                        when {
+                            !on -> tweaks.withoutSlots()
+                            portrait -> tweaks.placed(preview.places)
+                            else -> tweaks
+                        }
                     }
                 },
                 onOriginLayout = {
@@ -468,7 +480,7 @@ fun DefaultEditTileGrid(
                 onResizeTile = { spec, change ->
                     qsStyleRepository.editTweaks {
                         val sized = change(it)
-                        if (it.freePlacement) {
+                        if (it.freePlacement && portrait) {
                             preview.resizedInPlace(spec, sized, theme, currentListState) ?: it
                         } else {
                             sized

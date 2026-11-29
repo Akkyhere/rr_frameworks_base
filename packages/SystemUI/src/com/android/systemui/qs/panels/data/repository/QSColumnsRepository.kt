@@ -16,6 +16,7 @@
 
 package com.android.systemui.qs.panels.data.repository
 
+import android.content.res.Configuration
 import android.content.res.Resources
 import com.android.systemui.common.ui.data.repository.ConfigurationRepository
 import com.android.systemui.dagger.SysUISingleton
@@ -44,6 +45,10 @@ constructor(
     val columns: Flow<Int> =
         configurationRepository.onConfigurationChange.emitOnStart().mapDirect {
             resources.getInteger(R.integer.quick_settings_infinite_grid_num_columns)
+        }
+    val landscape: Flow<Boolean> =
+        configurationRepository.onConfigurationChange.emitOnStart().mapDirect {
+            resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
         }
     val defaultColumns: Int =
         resources.getInteger(R.integer.quick_settings_infinite_grid_num_columns)

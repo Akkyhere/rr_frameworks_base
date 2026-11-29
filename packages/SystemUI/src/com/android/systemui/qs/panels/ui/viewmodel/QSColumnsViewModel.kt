@@ -78,6 +78,8 @@ constructor(
 
     private val columnsWithoutMedia by interactor.columns.hydratedStateOf()
 
+    val landscape by interactor.landscape.hydratedStateOf()
+
     override suspend fun onActivated() {
         coroutineScope { launch { mediaInRowInLandscapeViewModel?.activate() } }
     }

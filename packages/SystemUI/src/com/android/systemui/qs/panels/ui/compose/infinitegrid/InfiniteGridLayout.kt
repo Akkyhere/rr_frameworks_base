@@ -390,6 +390,7 @@ constructor(
             modifier = modifier,
             snapshotViewModel = snapshotViewModel,
             qsStyleRepository = viewModel.qsStyleRepository,
+            landscape = columnsViewModel.landscape,
             onStopEditing = onStopEditing,
             topBarActions = actions,
         ) { action ->

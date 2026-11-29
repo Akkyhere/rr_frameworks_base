@@ -159,15 +159,16 @@ constructor(
                 }
             }
         }
+        val free = delegateGridViewModel.freePlacement
         val grid =
-            if (preview != null || tweaks.freePlacement) {
+            if (preview != null || free) {
                 remember(tiles, rows, *delegateGridViewModel.pageKeys) {
                     delegateGridViewModel.placeTiles(tiles, rows)
                 }
             } else {
                 null
             }
-        val places = grid.takeIf { tweaks.freePlacement }
+        val places = grid.takeIf { free }
         if (preview != null) {
             SideEffect { preview.places = grid.orEmpty() }
             DisposableEffect(preview, pagerState) {

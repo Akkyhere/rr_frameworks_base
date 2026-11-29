@@ -274,6 +274,138 @@ class TilePushTest : SysuiTestCase() {
         assertThat(resized).isEqualTo(mapOf("a" to at(0, 0), "b" to at(0, 1)))
     }
 
+    @Test
+    fun landscape_packsInTileOrderOnEveryColumn() {
+        val cells = List(8) { TileCells(1, 1) }
+        val slots = List(8) { TileSlot(it % 2, it / 2) }
+
+        val bySlots = placeTiles(cells, slots, 8)
+        val packed = paginateTiles(cells, 8, 2).map { page -> packTiles(page.map { cells[it] }, 8) }
+
+        assertThat(bySlots.maxOf { it.column }).isEqualTo(1)
+        assertThat(packed).isEqualTo(listOf(List(8) { at(it, 0) }))
+    }
+
+    @Test
+    fun landscape_reorder_keepsThePortraitLayout() {
+        val slots =
+            mapOf(
+                "a" to TileSlot(0, 0),
+                "b" to TileSlot(2, 0),
+                "c" to TileSlot(0, 1),
+                "d" to TileSlot(3, 1),
+                "e" to TileSlot(1, 2),
+            )
+        val cells = mapOf("a" to TileCells(2, 1))
+
+        val before = layout(listOf("a", "b", "c", "d", "e"), slots, cells)
+        val after = layout(listOf("e", "c", "a", "d", "b"), slots, cells)
+
+        assertThat(before["a"]).isEqualTo(at(0, 0, 2))
+        assertThat(after).isEqualTo(before)
+    }
+
+    @Test
+    fun landscape_newTile_takesTheFirstFreeCellInPortrait() {
+        val slots = mapOf("a" to TileSlot(0, 0), "b" to TileSlot(2, 0), "c" to TileSlot(0, 1))
+        val cells = mapOf("c" to TileCells(2, 1))
+
+        val before = layout(listOf("a", "b", "c"), slots, cells)
+        val after = layout(listOf("a", "b", "c", "n"), slots, cells)
+
+        assertThat(after).isEqualTo(before + ("n" to at(1, 0)))
+    }
+
+    @Test
+    fun landscape_reAddedTile_goesBackToItsCell() {
+        val slots = mapOf("a" to TileSlot(0, 0), "b" to TileSlot(1, 0), "x" to TileSlot(3, 1))
+
+        val removed = layout(listOf("a", "b"), slots)
+        val back = layout(listOf("a", "b", "x"), slots)
+
+        assertThat(removed).isEqualTo(mapOf("a" to at(0, 0), "b" to at(1, 0)))
+        assertThat(back).isEqualTo(removed + ("x" to at(3, 1)))
+    }
+
+    @Test
+    fun landscape_reAddedTile_onTakenCells_takesTheFirstFreeCell() {
+        val slots =
+            mapOf(
+                "a" to TileSlot(0, 0),
+                "b" to TileSlot(1, 0),
+                "n" to TileSlot(3, 1),
+                "x" to TileSlot(3, 1),
+            )
+
+        val back = layout(listOf("a", "b", "n", "x"), slots)
+
+        assertThat(back)
+            .isEqualTo(mapOf("a" to at(0, 0), "b" to at(1, 0), "n" to at(3, 1), "x" to at(2, 0)))
+    }
+
+    @Test
+    fun landscape_removedTile_closesItsRow_undoRestoresIt() {
+        val slots =
+            mapOf(
+                "a" to TileSlot(0, 0),
+                "b" to TileSlot(1, 0),
+                "c" to TileSlot(0, 1),
+                "d" to TileSlot(2, 2),
+            )
+
+        val removed = layout(listOf("a", "b", "d"), slots)
+        val undone = layout(listOf("a", "b", "c", "d"), slots)
+
+        assertThat(removed).isEqualTo(mapOf("a" to at(0, 0), "b" to at(1, 0), "d" to at(2, 1)))
+        assertThat(undone)
+            .isEqualTo(mapOf("a" to at(0, 0), "b" to at(1, 0), "c" to at(0, 1), "d" to at(2, 2)))
+    }
+
+    @Test
+    fun landscape_resize_keepsEverySlot() {
+        val tweaks =
+            QsTweaks(freePlacement = true)
+                .withSlots(mapOf("a" to TileSlot(0, 0), "b" to TileSlot(1, 0)))
+
+        val wider = tweaks.withTile("a") { it.copy(columns = 2) }
+        val shown = layout(listOf("a", "b"), slotsOf(wider), mapOf("a" to TileCells(2, 1)))
+
+        assertThat(slotsOf(wider)).isEqualTo(slotsOf(tweaks))
+        assertThat(shown).isEqualTo(mapOf("a" to at(0, 0, 2), "b" to at(2, 0)))
+    }
+
+    @Test
+    fun landscape_switchOn_portraitPacksInTileOrder() {
+        val cells = listOf(TileCells(2, 2), TileCells(1, 1), TileCells(4, 1), TileCells(1, 1))
+
+        val shown = placeTiles(cells, cells.map { null }, 4)
+
+        assertThat(shown).isEqualTo(packTiles(cells, 4))
+    }
+
+    @Test
+    fun portrait_fewerColumns_stillClampsTheSlots() {
+        val slots = mapOf("a" to TileSlot(3, 0), "b" to TileSlot(0, 0))
+
+        val shown = layout(listOf("a", "b"), slots, columns = 3)
+
+        assertThat(shown).isEqualTo(mapOf("a" to at(2, 0), "b" to at(0, 0)))
+    }
+
+    private fun layout(
+        order: List<String>,
+        slots: Map<String, TileSlot>,
+        cells: Map<String, TileCells> = emptyMap(),
+        columns: Int = 4,
+    ): Map<String, TilePlacement> {
+        val places =
+            placeTiles(order.map { cells[it] ?: TileCells(1, 1) }, order.map { slots[it] }, columns)
+        return order.zip(places).toMap()
+    }
+
+    private fun slotsOf(tweaks: QsTweaks): Map<String, TileSlot> =
+        tweaks.tiles.mapNotNull { (spec, tile) -> tile.slot?.let { spec to it } }.toMap()
+
     private fun at(column: Int, row: Int, columns: Int = 1, rows: Int = 1) =
         TilePlacement(column, row, columns, rows)
 

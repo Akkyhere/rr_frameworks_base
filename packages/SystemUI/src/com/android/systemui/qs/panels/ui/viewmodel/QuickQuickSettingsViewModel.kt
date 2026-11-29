@@ -99,7 +99,7 @@ constructor(
             currentTiles.filter { QsModules[it.spec.spec]?.isInGrid(tweaks, style) != false }
         val cells = shown.map { it.spec.cells() }
         val places =
-            if (tweaks.freePlacement) {
+            if (tweaks.freePlacement && !qsColumnsViewModel.landscape) {
                 placeTiles(cells, shown.map { tweaks.tiles[it.spec.spec]?.slot }, columns)
             } else {
                 null

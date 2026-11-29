@@ -55,4 +55,7 @@ constructor(
                 tweaks.columns ?: (tweaks.shapeFrom ?: style).columns(columns)
             }
             .stateIn(scope, SharingStarted.WhileSubscribed(), repo.defaultColumns)
+
+    val landscape: StateFlow<Boolean> =
+        repo.landscape.stateIn(scope, SharingStarted.WhileSubscribed(), false)
 }

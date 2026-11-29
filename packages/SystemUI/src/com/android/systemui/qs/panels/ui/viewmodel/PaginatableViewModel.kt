@@ -26,6 +26,8 @@ interface PaginatableViewModel {
     /** Keys to use to invalidate the pages, other than the tiles and rows. */
     val pageKeys: Array<Any>
 
+    val freePlacement: Boolean
+
     fun splitIntoPages(tiles: List<TileViewModel>, rows: Int): List<List<TileViewModel>>
 
     fun placeTiles(tiles: List<TileViewModel>, rows: Int): Map<TileSpec, TilePlacement>

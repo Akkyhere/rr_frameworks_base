@@ -71,11 +71,15 @@ constructor(
                 iconTilesViewModel.largeTilesState.value,
                 style,
                 tweaks,
+                freePlacement,
             )
+
+    override val freePlacement: Boolean
+        get() = tweaks.freePlacement && !columnsWithMediaViewModel.landscape
 
     override fun splitIntoPages(tiles: List<TileViewModel>, rows: Int): List<List<TileViewModel>> {
         val shown = tiles.filter { isInGrid(it.spec) }
-        if (tweaks.freePlacement) {
+        if (freePlacement) {
             return pageTiles(place(shown), rows).map { page -> page.map { shown[it] } }
         }
         return paginateTiles(
@@ -89,7 +93,7 @@ constructor(
     override fun placeTiles(tiles: List<TileViewModel>, rows: Int): Map<TileSpec, TilePlacement> {
         val shown = tiles.filter { isInGrid(it.spec) }
         val places =
-            if (tweaks.freePlacement) {
+            if (freePlacement) {
                 place(shown)
             } else {
                 packPages(shown.map { cellsOf(it.spec) }, columnsWithMediaViewModel.columns, rows)
