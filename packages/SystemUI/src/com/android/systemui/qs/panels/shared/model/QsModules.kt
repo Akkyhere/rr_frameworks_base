@@ -11,6 +11,7 @@ import com.android.systemui.media.remedia.ui.compose.QsMediaTile
 import com.android.systemui.media.remedia.ui.viewmodel.MediaViewModel
 import com.android.systemui.qs.panels.ui.compose.infinitegrid.QsModuleBody
 import com.android.systemui.qs.panels.ui.compose.infinitegrid.rememberBrightnessTile
+import com.android.systemui.qs.panels.ui.compose.infinitegrid.rememberNetworkCard
 import com.android.systemui.qs.panels.ui.compose.infinitegrid.rememberSoundMode
 import com.android.systemui.qs.panels.ui.compose.infinitegrid.rememberVolumeTile
 
@@ -29,6 +30,7 @@ internal enum class QsModuleSheet {
 
 internal object QsNetworkCard {
     const val TILE_SPEC = "rrnetwork"
+    val DEFAULT_CHIPS = listOf("wifi", "cell", "bt", "airplane", "nfc", "hotspot")
 }
 
 internal class QsModuleSlot(
@@ -50,7 +52,13 @@ internal class QsModule<S : Any>(
     private val cells: QsTweaks.(size: S, columns: Int, tall: Int) -> TileCells,
     private val snap: (columns: Int, rows: Int, gridColumns: Int, tall: Int) -> S,
     val draw: (@Composable (QsModuleSlot) -> Unit)? = null,
-    val body: (@Composable (tweaks: QsTweaks, iconOnly: Boolean) -> QsModuleBody?)? = null,
+    val body:
+        (@Composable (
+            tweaks: QsTweaks,
+            iconOnly: Boolean,
+            listening: () -> Boolean,
+        ) -> QsModuleBody?)? =
+        null,
     val sheet: QsModuleSheet? = null,
     val hides: Set<QsPanelPiece> = emptySet(),
     private val inGrid: QsTweaks.(theme: QsStyle) -> Boolean = { true },
@@ -128,7 +136,7 @@ internal object QsModules {
             store = { copy(volumeSize = it) },
             cells = { size, columns, tall -> levelCells(size, columns, tall, volumeLook) },
             snap = { columns, rows, gridColumns, _ -> levelSize(columns, rows, gridColumns) },
-            body = { tweaks, _ -> rememberVolumeTile(tweaks) },
+            body = { tweaks, _, _ -> rememberVolumeTile(tweaks) },
             sheet = QsModuleSheet.VOLUME,
             hides = setOf(QsPanelPiece.VOLUME_SLIDER),
         )
@@ -141,7 +149,7 @@ internal object QsModules {
             store = { copy(brightnessSize = it) },
             cells = { size, columns, tall -> levelCells(size, columns, tall, null) },
             snap = { columns, rows, gridColumns, _ -> levelSize(columns, rows, gridColumns) },
-            body = { tweaks, _ -> rememberBrightnessTile(tweaks) },
+            body = { tweaks, _, _ -> rememberBrightnessTile(tweaks) },
             sheet = QsModuleSheet.SLIDERS,
             hides = setOf(QsPanelPiece.BRIGHTNESS_SLIDER),
         )
@@ -166,7 +174,7 @@ internal object QsModules {
                     else -> QsVolumeSize.HALF
                 }
             },
-            body = { _, iconOnly -> if (iconOnly) null else rememberSoundMode() },
+            body = { _, iconOnly, _ -> if (iconOnly) null else rememberSoundMode() },
             sheet = QsModuleSheet.SLIDERS,
         )
 
@@ -186,6 +194,7 @@ internal object QsModules {
                 TileCells(size.columns.coerceIn(1, columns), size.rows.coerceAtLeast(1))
             },
             snap = { columns, rows, _, _ -> TileCells(columns, rows) },
+            body = { tweaks, _, listening -> rememberNetworkCard(tweaks, listening) },
             sheet = QsModuleSheet.NETWORK,
         )
 

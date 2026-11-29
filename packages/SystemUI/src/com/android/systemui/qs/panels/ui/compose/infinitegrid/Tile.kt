@@ -201,7 +201,7 @@ fun ContentScope.Tile(
 
         val tweaks = LocalQsTweaks.current
         val tileTweak = tweaks.tiles[tile.spec.spec]
-        val body = QsModules[tile.spec.spec]?.body?.invoke(tweaks, iconOnly)
+        val body = QsModules[tile.spec.spec]?.body?.invoke(tweaks, iconOnly, isVisible)
         val volume = body as? VolumeTileState
         val paintState =
             if (body != null) uiState.copy(visualState = STATE_INACTIVE)
@@ -782,7 +782,7 @@ fun LargeStaticTile(
     }
 }
 
-private fun Context.getTileIcon(icon: IconProvider): Icon {
+internal fun Context.getTileIcon(icon: IconProvider): Icon {
     return icon.icon?.let {
         if (it is QSTileImpl.ResourceIcon) {
             Icon.Resource(it.resId, null)
@@ -851,6 +851,20 @@ internal interface QsModuleBody {
         rows: Int,
         onLongClick: (() -> Unit)?,
     )
+}
+
+@Composable
+@ReadOnlyComposable
+internal fun chipColors(uiState: TileUiState, tone: Color?, ownColor: Boolean): TileColors {
+    val tweaks = LocalQsTweaks.current
+    val paint = tilePaintStyle()
+    val active = uiState.visualState == STATE_ACTIVE
+    val colors =
+        TileDefaults.getColorForState(uiState, true, paint, tone)
+            .withFills(tweaks, uiState.visualState, tone, ownColor, true)
+            .withBacking(tweaks.iconBacking, active, tone)
+    return if (active && paint == QsStyle.ORIGIN) colors
+    else colors.glassy(LocalQsGlass.current, active, LocalQsGlassTune.current)
 }
 
 @VisibleForTesting
@@ -1010,7 +1024,7 @@ private object TileDefaults {
  */
 @Composable
 @ReadOnlyComposable
-private fun resources(): Resources {
+internal fun resources(): Resources {
     LocalConfiguration.current
     return LocalResources.current
 }

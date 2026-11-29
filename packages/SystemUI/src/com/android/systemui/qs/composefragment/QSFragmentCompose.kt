@@ -159,6 +159,7 @@ import com.android.systemui.qs.panels.shared.model.QsMediaTileSize
 import com.android.systemui.qs.panels.shared.model.QSFragmentComposeClippingTableLog
 import com.android.systemui.qs.panels.ui.compose.QsCirclesMediaRow
 import com.android.systemui.qs.panels.ui.compose.infinitegrid.LocalQsBrightness
+import com.android.systemui.qs.panels.ui.compose.infinitegrid.LocalQsChipTiles
 import com.android.systemui.qs.panels.ui.compose.QsStyleSliderFrame
 import com.android.systemui.qs.panels.ui.compose.motion.LocalQsMotion
 import com.android.systemui.qs.panels.ui.compose.motion.QsMotionHost
@@ -171,6 +172,7 @@ import com.android.systemui.qs.panels.ui.compose.LocalQsPreviewTiles
 import com.android.systemui.qs.panels.ui.compose.QsPreviewCover
 import com.android.systemui.qs.panels.ui.compose.QuickQuickSettings
 import com.android.systemui.qs.panels.ui.compose.TileGrid
+import com.android.systemui.qs.panels.ui.viewmodel.QsChipTilesViewModel
 import com.android.systemui.qs.shared.ui.QuickSettings.Elements
 import com.android.systemui.qs.pipeline.shared.TileSpec
 import com.android.systemui.qs.ui.composable.QuickSettingsShade
@@ -215,6 +217,7 @@ constructor(
     private val qsStyleRepository: QsStyleRepository,
     private val audioVolumeInteractor: AudioVolumeInteractor,
     private val shadeRepository: ShadeRepository,
+    private val qsChipTilesViewModel: QsChipTilesViewModel,
 ) : LifecycleFragment(), QS, Dumpable {
 
     private val scrollListener = MutableStateFlow<QS.ScrollListener?>(null)
@@ -352,6 +355,7 @@ constructor(
                 LocalQsMediaTileSize provides qsMediaTileSize,
                 LocalQsTweaks provides qsTweaks,
                 LocalQsBrightness provides viewModel.containerViewModel.brightnessSliderViewModel,
+                LocalQsChipTiles provides qsChipTilesViewModel,
                 LocalQsMotion provides motion,
             ) {
                 ProvideShortcutHelperIndication(interactionsConfig = interactionsConfig()) {
