@@ -6,6 +6,7 @@ package com.android.systemui.rr
 
 import com.android.systemui.CoreStartable
 import com.android.systemui.edgelight.EdgeLightMomentsController
+import com.android.systemui.rr.aod.AodScheduleController
 import com.android.systemui.rr.chargereport.ChargeReportController
 import com.android.systemui.rr.island.IslandRepository
 import com.android.systemui.rr.looks.LookRouletteController
@@ -73,6 +74,11 @@ abstract class RrModule {
     @IntoMap
     @ClassKey(NightstandController::class)
     abstract fun bindNightstand(impl: NightstandController): CoreStartable
+
+    @Binds
+    @IntoMap
+    @ClassKey(AodScheduleController::class)
+    abstract fun bindAodSchedule(impl: AodScheduleController): CoreStartable
 
     @Binds
     @IntoMap

@@ -218,6 +218,16 @@ public final class DozeServiceHost implements DozeHost {
         }
     }
 
+    public void fireAlwaysOnChanged() {
+        Assert.isMainThread();
+        for (Callback callback : mCallbacks) {
+            callback.onAlwaysOnChanged();
+        }
+        if (mDozingRequested) {
+            startCollectingScreenOffFingerprintPulseEvents();
+        }
+    }
+
     /**
      * Notify the registered callback about SPFS fingerprint acquisition started event.
      */

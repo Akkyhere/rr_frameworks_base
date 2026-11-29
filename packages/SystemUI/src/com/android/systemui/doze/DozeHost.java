@@ -125,6 +125,8 @@ public interface DozeHost {
          */
         default void onAlwaysOnSuppressedChanged(boolean suppressed) {}
 
+        default void onAlwaysOnChanged() {}
+
         /**
          * Called when the dozing state may have been updated.
          */

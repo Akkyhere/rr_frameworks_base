@@ -147,5 +147,16 @@ public class DozeSuppressor implements DozeMachine.Part {
             mDozeLog.traceAlwaysOnSuppressedChange(suppressed, nextState);
             mMachine.requestState(nextState);
         }
+
+        @Override
+        public void onAlwaysOnChanged() {
+            final DozeMachine.State state = mMachine.getState();
+            if (!mConfig.alwaysOnEnabled(mUserTracker.getUserId())
+                    && (state == DozeMachine.State.DOZE_AOD
+                            || state == DozeMachine.State.DOZE_AOD_PAUSING
+                            || state == DozeMachine.State.DOZE_AOD_PAUSED)) {
+                mMachine.requestState(DozeMachine.State.DOZE);
+            }
+        }
     };
 }
