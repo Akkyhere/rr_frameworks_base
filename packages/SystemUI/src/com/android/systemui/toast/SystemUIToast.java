@@ -41,6 +41,7 @@ import android.widget.ImageView;
 import android.widget.TextView;
 
 import com.android.internal.R;
+import com.android.internal.rr.RemixMotion;
 import com.android.systemui.plugins.ToastPlugin;
 
 /**
@@ -68,6 +69,7 @@ public class SystemUIToast implements ToastPlugin.Toast {
     @NonNull private final View mToastView;
     @Nullable private final Animator mInAnimator;
     @Nullable private final Animator mOutAnimator;
+    private final boolean mOrigin;
 
     SystemUIToast(LayoutInflater layoutInflater, Context applicationContext, Context displayContext,
             CharSequence text, String packageName, int userId, int orientation) {
@@ -85,6 +87,8 @@ public class SystemUIToast implements ToastPlugin.Toast {
         mPluginToast = pluginToast;
         mPackageName = packageName;
         mUserId = userId;
+        mOrigin = RemixMotion.originTransitions(applicationContext)
+                && !RemixMotion.reduceMotion(applicationContext);
         mToastView = inflateToastView();
         mInAnimator = createInAnimator();
         mOutAnimator = createOutAnimator();
@@ -162,6 +166,10 @@ public class SystemUIToast implements ToastPlugin.Toast {
         return getInAnimation() != null || getOutAnimation() != null;
     }
 
+    boolean isOrigin() {
+        return mOrigin;
+    }
+
     private boolean isPluginToast() {
         return mPluginToast != null;
     }
@@ -233,14 +241,14 @@ public class SystemUIToast implements ToastPlugin.Toast {
             return mPluginToast.getInAnimation();
         }
 
-        return ToastDefaultAnimation.Companion.toastIn(getView());
+        return ToastDefaultAnimation.Companion.toastIn(getView(), mOrigin);
     }
 
     private Animator createOutAnimator() {
         if (isPluginToast() && mPluginToast.getOutAnimation() != null) {
             return mPluginToast.getOutAnimation();
         }
-        return ToastDefaultAnimation.Companion.toastOut(getView());
+        return ToastDefaultAnimation.Companion.toastOut(getView(), mOrigin);
     }
 
     /**

@@ -17,10 +17,15 @@
 package com.android.systemui.toast
 
 import android.animation.ObjectAnimator
+import android.animation.TimeInterpolator
 import android.view.View
+import android.view.WindowManager
 import android.view.animation.LinearInterpolator
 import android.view.animation.PathInterpolator
 import android.animation.AnimatorSet
+import com.android.systemui.rr.qsmotion.QsMotionSpring
+import com.android.systemui.rr.qsmotion.QsMotionTwoStageSpring
+import kotlin.math.ceil
 
 class ToastDefaultAnimation {
     /**
@@ -29,8 +34,14 @@ class ToastDefaultAnimation {
      * window from being removed before animations are completed
      */
     companion object {
+        private const val POP_FROM_X = .7f
+        private const val POP_FROM_Y = .5f
+        private val POP_X = QsMotionTwoStageSpring(.32f, 1f, .58f, .02f)
+        private val POP_Y = QsMotionTwoStageSpring(.15f, 2f, .75f, .8f)
+        private val SHRINK = QsMotionSpring.of(.35f, 0f)
+
         // total duration shouldn't exceed NotificationManagerService's delay for "in" animation
-        fun toastIn(view: View): AnimatorSet? {
+        fun toastIn(view: View, origin: Boolean): AnimatorSet? {
             val icon: View? = view.findViewById(com.android.systemui.res.R.id.icon)
             val text: View? = view.findViewById(com.android.systemui.res.R.id.text)
             if (icon == null || text == null) {
@@ -41,10 +52,12 @@ class ToastDefaultAnimation {
             val sX = ObjectAnimator.ofFloat(view, "scaleX", 0.9f, 1f).apply {
                 interpolator = scaleInterp
                 duration = 333
+                if (origin) spring(900, POP_FROM_X, 1f) { POP_X.progress(it) }
             }
             val sY = ObjectAnimator.ofFloat(view, "scaleY", 0.9f, 1f).apply {
                 interpolator = scaleInterp
                 duration = 333
+                if (origin) spring(900, POP_FROM_Y, 1f) { POP_Y.progress(it) }
             }
             val vA = ObjectAnimator.ofFloat(view, "alpha", 0f, 1f).apply {
                 interpolator = linearInterp
@@ -67,7 +80,7 @@ class ToastDefaultAnimation {
             }
         }
 
-        fun toastOut(view: View): AnimatorSet? {
+        fun toastOut(view: View, origin: Boolean): AnimatorSet? {
             // total duration shouldn't exceed NotificationManagerService's delay for "out" anim
             val icon: View? = view.findViewById(com.android.systemui.res.R.id.icon)
             val text: View? = view.findViewById(com.android.systemui.res.R.id.text)
@@ -79,10 +92,12 @@ class ToastDefaultAnimation {
             val viewScaleX = ObjectAnimator.ofFloat(view, "scaleX", 1f, 0.9f).apply {
                 interpolator = scaleInterp
                 duration = 250
+                if (origin) spring(250, POP_FROM_X) { SHRINK.progress(it, 5f) }
             }
             val viewScaleY = ObjectAnimator.ofFloat(view, "scaleY", 1f, 0.9f).apply {
                 interpolator = scaleInterp
                 duration = 250
+                if (origin) spring(250, POP_FROM_Y) { SHRINK.progress(it, 5f) }
             }
             val viewElevation = ObjectAnimator.ofFloat(view, "elevation",
                 view.elevation, 0f).apply {
@@ -112,6 +127,35 @@ class ToastDefaultAnimation {
                     textAlpha,
                     iconAlpha)
             }
+        }
+
+        fun makeRoom(view: View, params: WindowManager.LayoutParams) {
+            val metrics = view.resources.displayMetrics
+            val base = view.resources.getDimension(
+                com.android.internal.R.dimen.config_prefDialogWidth).toInt()
+            val width = if (base in 1 until metrics.widthPixels) base else metrics.widthPixels
+            view.measure(
+                View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.AT_MOST),
+                View.MeasureSpec.makeMeasureSpec(metrics.heightPixels, View.MeasureSpec.AT_MOST))
+            val shadow = ceil(view.z * 2f).toInt()
+            val room = shadow + maxOf(
+                overshoot(view.measuredWidth, POP_FROM_X, POP_X),
+                overshoot(view.measuredHeight, POP_FROM_Y, POP_Y))
+            params.surfaceInsets.set(room, room, room, room)
+            params.hasManualSurfaceInsets = true
+        }
+
+        private fun overshoot(size: Int, from: Float, spring: QsMotionTwoStageSpring): Int =
+            ceil(size * (1f - from) * (spring.progress(spring.peak) - 1f) / 2f).toInt()
+
+        private fun ObjectAnimator.spring(
+            ms: Long,
+            vararg values: Float,
+            curve: (Float) -> Float,
+        ) {
+            setFloatValues(*values)
+            duration = ms
+            interpolator = TimeInterpolator { if (it < 1f) curve(it * ms / 1000f) else 1f }
         }
     }
 }
