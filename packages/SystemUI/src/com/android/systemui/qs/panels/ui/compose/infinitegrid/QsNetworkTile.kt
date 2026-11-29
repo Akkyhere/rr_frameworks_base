@@ -106,8 +106,10 @@ internal class NetworkCardState(
 @Composable
 internal fun rememberNetworkCard(tweaks: QsTweaks, listening: () -> Boolean): NetworkCardState? {
     val chips = LocalQsChipTiles.current ?: return null
-    val columns = tweaks.tiles[QsNetworkCard.TILE_SPEC]?.columns ?: 2
-    val specs = remember { QsNetworkCard.DEFAULT_CHIPS.map(TileSpec::create) }
+    val tile = tweaks.tiles[QsNetworkCard.TILE_SPEC]
+    val columns = tile?.columns ?: 2
+    val picked = tile?.chips ?: QsNetworkCard.DEFAULT_CHIPS
+    val specs = remember(picked) { picked.distinct().map(TileSpec::create) }
     return remember(chips, specs, columns, listening) {
         NetworkCardState(chips, specs, columns, listening)
     }

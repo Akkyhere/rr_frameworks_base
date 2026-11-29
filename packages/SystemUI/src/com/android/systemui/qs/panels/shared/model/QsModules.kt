@@ -30,6 +30,7 @@ internal enum class QsModuleSheet {
 
 internal object QsNetworkCard {
     const val TILE_SPEC = "rrnetwork"
+    val CHIPS = listOf("internet", "wifi", "cell", "bt", "airplane", "nfc", "hotspot")
     val DEFAULT_CHIPS = listOf("wifi", "cell", "bt", "airplane", "nfc", "hotspot")
 }
 

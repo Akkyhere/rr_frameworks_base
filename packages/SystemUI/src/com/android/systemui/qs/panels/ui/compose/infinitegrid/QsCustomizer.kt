@@ -252,7 +252,8 @@ internal fun QsCustomizerDock(
                         sheet == QsModuleSheet.MEDIA -> MediaSheet(edit, resize)
                         sheet == QsModuleSheet.VOLUME -> VolumeSheet(edit, resize)
                         sheet == QsModuleSheet.SLIDERS -> SlidersTab(edit, currentTiles, onSetTiles)
-                        sheet == QsModuleSheet.NETWORK -> NetworkSheet(columns, edit, resize)
+                        sheet == QsModuleSheet.NETWORK ->
+                            NetworkSheet(columns, allTiles, edit, resize)
                         tile != null -> TileSheet(tile.tileSpec.spec, columns, edit, resize)
                         tab == CustomizerTab.Theme -> ThemeTab(repository)
                         tab == CustomizerTab.Layout -> LayoutTab(columns, edit, onFreePlacement)
@@ -546,9 +547,11 @@ private fun VolumeSheet(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun NetworkSheet(
     columns: Int,
+    allTiles: List<EditTileViewModel>,
     edit: ((QsTweaks) -> QsTweaks) -> Unit,
     resize: ((QsTweaks) -> QsTweaks) -> Unit,
 ) {
@@ -557,11 +560,40 @@ private fun NetworkSheet(
     val spec = QsNetworkCard.TILE_SPEC
     val tile = tweaks.tiles[spec]
     val cells = tweaks.cellsOf(spec, theme, false, 1, columns)
+    val picked = tile?.chips ?: QsNetworkCard.DEFAULT_CHIPS
+    val offered =
+        QsNetworkCard.CHIPS.mapNotNull { chip -> allTiles.find { it.tileSpec.spec == chip } }
+    val shown = picked.filter { chip -> offered.any { it.tileSpec.spec == chip } }
     fun change(change: (QsTileTweak) -> QsTileTweak) {
         edit { it.withTile(spec, change) }
     }
     fun size(width: Int, height: Int) {
         resize { it.resized(spec, theme, width, height, columns) }
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        RowTitle(stringResource(R.string.qs_custom_network_chips))
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            OptionChip(stringResource(R.string.qs_custom_default), tile?.chips == null) {
+                change { it.copy(chips = null) }
+            }
+            offered.forEach { chip ->
+                val name = chip.tileSpec.spec
+                val label = chip.label.text
+                val at = shown.indexOf(name)
+                OptionChip(
+                    text =
+                        if (at < 0) label
+                        else stringResource(R.string.qs_custom_network_chip, at + 1, label),
+                    selected = at >= 0,
+                ) {
+                    val next = if (at < 0) picked + name else picked - name
+                    if (next.any { it == name || it in shown }) change { it.copy(chips = next) }
+                }
+            }
+        }
     }
     ThemeChips(
         stringResource(R.string.qs_custom_look),

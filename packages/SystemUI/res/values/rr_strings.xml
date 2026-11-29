@@ -311,6 +311,8 @@
     <string name="qs_custom_mixed">Mixed</string>
     <string name="qs_custom_my_theme_name">My theme %1$d</string>
     <string name="qs_custom_my_themes">My themes (hold to delete)</string>
+    <string name="qs_custom_network_chip"><xliff:g id="place" example="1">%1$d</xliff:g> · <xliff:g id="tile" example="Wi-Fi">%2$s</xliff:g></string>
+    <string name="qs_custom_network_chips">Toggles, in the order you tap them</string>
     <string name="qs_custom_none">None</string>
     <string name="qs_custom_off">Off</string>
     <string name="qs_custom_off_fill">Off tiles</string>

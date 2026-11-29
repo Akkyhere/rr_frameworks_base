@@ -161,6 +161,7 @@ data class QsTileTweak(
     val hideLabel: Boolean = false,
     /** The theme this one tile is drawn in, on the panel's grid. */
     val look: QsStyle? = null,
+    val chips: List<String>? = null,
 ) {
     val isEmpty: Boolean
         get() = this == QsTileTweak()
@@ -419,6 +420,7 @@ object QsTweaksCodec {
             putOpt("icon", icon)
             if (hideLabel) put("hideLabel", true)
             putOpt("look", look?.value)
+            putOpt("chips", chips?.joinToString(","))
         }
 
     private fun JSONObject.toTiles(): Map<String, QsTileTweak> = buildMap {
@@ -434,6 +436,7 @@ object QsTweaksCodec {
                     icon = tile.optString("icon").takeIf { it.isNotEmpty() },
                     hideLabel = tile.optBoolean("hideLabel"),
                     look = tile.styleOrNull("look"),
+                    chips = tile.optString("chips").takeIf { it.isNotEmpty() }?.split(","),
                 ),
             )
         }
