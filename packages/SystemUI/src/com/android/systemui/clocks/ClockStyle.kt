@@ -55,6 +55,7 @@ import com.android.systemui.lifecycle.repeatWhenAttached
 import com.android.systemui.media.MediaSessionManager
 import com.android.systemui.plugins.statusbar.StatusBarStateController
 import com.android.systemui.res.R
+import com.android.systemui.rr.gridclock.GridClock
 import com.android.systemui.rr.nightstand.NightstandController
 import com.android.systemui.tuner.TunerService
 import kotlinx.coroutines.flow.Flow
@@ -82,6 +83,7 @@ class ClockStyle @JvmOverloads constructor(
     private val styledShapes = ArrayList<View>()
     private val faceShapes = ArrayList<Pair<View, ColorStateList?>>()
     private val glassClocks = ArrayList<GlassClockView>()
+    private val gridClocks = ArrayList<GridClockView>()
 
     private var clockStyle = DEFAULT_STYLE
     private var faceStyle = DEFAULT_STYLE
@@ -95,6 +97,7 @@ class ClockStyle @JvmOverloads constructor(
     private var clockOpacity = DEFAULT_OPACITY
     private var clockFrameMarginTop = DEFAULT_MARGIN_TOP
     private var clockSizeScale = DEFAULT_CLOCK_SIZE
+    private var gridLooks: String? = null
     private var clockFrameMarginStart = DEFAULT_MARGIN_START
     private var clockWeight = 0
     private val weightedTypefaces = HashMap<Typeface?, Typeface>()
@@ -206,6 +209,9 @@ class ClockStyle @JvmOverloads constructor(
         for (i in glassClocks.indices) {
             glassClocks[i].setDozing(isDozing)
         }
+        for (i in gridClocks.indices) {
+            gridClocks[i].setDozing(isDozing)
+        }
         if (isDozing) {
             applyClockAlpha()
             applyClockColors()
@@ -297,6 +303,13 @@ class ClockStyle @JvmOverloads constructor(
                     .coerceIn(MIN_CLOCK_SIZE, MAX_CLOCK_SIZE)
                 applyClockScale()
             }
+            CLOCK_GRID_KEY -> {
+                gridLooks = newValue
+                val animate = isAttachedToWindow && !isDozing && !isPreview
+                for (i in gridClocks.indices) {
+                    gridClocks[i].setLooks(newValue, animate)
+                }
+            }
             CLOCK_AOD_ANIM_KEY -> {
                 aodAnimEnabled = TunerService.parseInteger(newValue, 1) != 0
             }
@@ -355,7 +368,7 @@ class ClockStyle @JvmOverloads constructor(
                     ?: ClockInfoLine.MODE_OFF
                 val rebuild = (mode != ClockInfoLine.MODE_OFF) != hasInfoLine
                 infoMode = mode
-                if (!rebuild) {
+                if (!rebuild || isGridFace(faceStyle)) {
                     showInfo()
                 } else {
                     updateClockView()
@@ -383,6 +396,15 @@ class ClockStyle @JvmOverloads constructor(
 
     private fun showInfo() {
         infoLine?.show(infoMode, infoText, infoLabel, infoDate)
+        showGridInfo()
+    }
+
+    private fun showGridInfo() {
+        if (gridClocks.isEmpty()) return
+        val line = ClockInfoLine.lineOf(resources, infoMode, infoText, infoLabel, infoDate)
+        for (i in gridClocks.indices) {
+            gridClocks[i].setInfo(line)
+        }
     }
 
     private fun applyDozing(dozing: Boolean) {
@@ -456,6 +478,7 @@ class ClockStyle @JvmOverloads constructor(
     private fun setDozingOn(view: View, dozing: Boolean) {
         if (view is NothingAnalogClockView) view.setDozing(dozing)
         if (view is FlatlineClockView) view.setDozing(dozing)
+        if (view is GridClockView) view.setDozing(dozing)
         if (view is ViewGroup) {
             for (i in 0 until view.childCount) setDozingOn(view.getChildAt(i), dozing)
         }
@@ -549,7 +572,11 @@ class ClockStyle @JvmOverloads constructor(
         for (i in glassClocks.indices) {
             glassClocks[i].refreshTime()
         }
+        for (i in gridClocks.indices) {
+            gridClocks[i].refreshTime()
+        }
         infoLine?.refresh()
+        showGridInfo()
         lastUpdateTimeMillis = System.currentTimeMillis()
     }
 
@@ -558,6 +585,9 @@ class ClockStyle @JvmOverloads constructor(
         for (i in styledTextViews.indices) {
             val tv = styledTextViews[i]
             tv.typeface = faceTypeface(tv)
+        }
+        for (i in gridClocks.indices) {
+            gridClocks[i].setWeight(clockWeight)
         }
     }
 
@@ -620,12 +650,14 @@ class ClockStyle @JvmOverloads constructor(
         clockContainer?.translationY = 0f
         setFrameBottomMargin(0)
         glassClocks.clear()
+        gridClocks.clear()
         infoLine = null
 
         faceStyle = shownFace()
         if (faceStyle in 1 until CLOCK_LAYOUTS.size) {
             val stub = clockStub
-            if (stub != null && !hasInfoLine) {
+            val wrapInfo = hasInfoLine && !isGridFace(faceStyle)
+            if (stub != null && !wrapInfo) {
                 stub.layoutResource = CLOCK_LAYOUTS[faceStyle]
                 val inflated = stub.inflate()
                 currentClockView = inflated
@@ -640,7 +672,7 @@ class ClockStyle @JvmOverloads constructor(
                 clockContainer?.let { container ->
                     val inflated = LayoutInflater.from(context)
                         .inflate(CLOCK_LAYOUTS[faceStyle], container, false)
-                    val view = if (hasInfoLine) withInfoLine(inflated) else inflated
+                    val view = if (wrapInfo) withInfoLine(inflated) else inflated
                     currentClockView = view
                     container.addView(view)
                 }
@@ -648,6 +680,7 @@ class ClockStyle @JvmOverloads constructor(
 
             currentClockView?.let { view ->
                 cacheClockViews(view)
+                setUpGridClocks()
                 disableClippingOnParents(view)
 
                 view.findViewById<ImageView?>(R.id.user_profile_icon)?.setImageDrawable(
@@ -668,6 +701,16 @@ class ClockStyle @JvmOverloads constructor(
         forceTimeUpdate()
         visibility = if (clockStyle != 0) View.VISIBLE else View.GONE
         if (isDozing && clockStyle != 0) startAodTick()
+    }
+
+    private fun setUpGridClocks() {
+        val clock = GRID_FACES[faceStyle] ?: return
+        for (i in gridClocks.indices) {
+            val grid = gridClocks[i]
+            grid.setClock(clock, gridLooks)
+            grid.setWeight(clockWeight)
+        }
+        showGridInfo()
     }
 
     private fun withInfoLine(face: View): View {
@@ -713,6 +756,7 @@ class ClockStyle @JvmOverloads constructor(
                 root.setDozing(isDozing)
                 glassClocks.add(root)
             }
+            is GridClockView -> gridClocks.add(root)
         }
         val fill = when (val background = root.background) {
             is ColorDrawable -> background.color.takeIf { Color.alpha(it) > 0 }
@@ -857,7 +901,9 @@ class ClockStyle @JvmOverloads constructor(
     }
 
     private fun applyClockColors() {
-        if (isNoColorClock(faceStyle) || textClocks.isEmpty()) return
+        if (isNoColorClock(faceStyle)) return
+        applyGridColors()
+        if (textClocks.isEmpty()) return
         val whiteColor = context.getColor(android.R.color.white)
         val useGradient = gradientEnabled && !isDozing
         for (i in textClocks.indices) {
@@ -935,6 +981,17 @@ class ClockStyle @JvmOverloads constructor(
         currentClockView?.let { setFlatlineColor(it, if (isDozing) whiteColor else shapeColor) }
     }
 
+    private fun applyGridColors() {
+        for (i in gridClocks.indices) {
+            val grid = gridClocks[i]
+            val gradient = gradientEnabled && !isDozing && grid.width > 0 && grid.height > 0
+            grid.setColors(
+                if (isDozing) context.getColor(android.R.color.white) else resolveClockColor(),
+                if (gradient) buildGradientShader(grid.width, grid.height) else null,
+            )
+        }
+    }
+
     private fun setFlatlineColor(view: View, color: Int) {
         if (view is FlatlineClockView) view.setColor(color)
         if (view is ViewGroup) {
@@ -942,8 +999,10 @@ class ClockStyle @JvmOverloads constructor(
         }
     }
 
-    private fun getScaleFactor(): Float =
-        clockSizeScale.coerceIn(MIN_CLOCK_SIZE, MAX_CLOCK_SIZE) / 100f
+    private fun getScaleFactor(): Float = when {
+        isGridFace(faceStyle) -> 1f
+        else -> clockSizeScale.coerceIn(MIN_CLOCK_SIZE, MAX_CLOCK_SIZE) / 100f
+    }
 
     private fun applyClockScale() {
         val view = currentClockView ?: return
@@ -1014,7 +1073,9 @@ class ClockStyle @JvmOverloads constructor(
     }
 
     private fun isNoColorClock(style: Int): Boolean = NO_COLOR_CLOCKS.contains(style)
-    private fun isNoHorizontalMarginClock(style: Int): Boolean = NO_HORIZONTAL_MARGIN_CLOCKS.contains(style)
+    private fun isNoHorizontalMarginClock(style: Int): Boolean =
+        NO_HORIZONTAL_MARGIN_CLOCKS.contains(style) || isGridFace(style)
+    private fun isGridFace(style: Int): Boolean = GRID_FACES.containsKey(style)
 
     private fun startWobbleAnimation() {
         val view = currentClockView ?: return
@@ -1255,6 +1316,23 @@ class ClockStyle @JvmOverloads constructor(
             R.layout.keyguard_clock_flatline_card,  // 94
             R.layout.keyguard_clock_flatline_signature, // 95
             R.layout.keyguard_clock_glass,          // 96, Catalyxx's Glass clock
+            R.layout.keyguard_clock_grid,           // 97, Gala
+            R.layout.keyguard_clock_grid,           // 98, Column
+            R.layout.keyguard_clock_grid,           // 99, Marquee
+            R.layout.keyguard_clock_grid,           // 100, Ledger
+            R.layout.keyguard_clock_grid,           // 101, Stack
+            R.layout.keyguard_clock_grid,           // 102, Ticker
+            R.layout.keyguard_clock_grid,           // 103, Card
+        )
+
+        private val GRID_FACES = mapOf(
+            97 to GridClock.GALA,
+            98 to GridClock.COLUMN,
+            99 to GridClock.MARQUEE,
+            100 to GridClock.LEDGER,
+            101 to GridClock.STACK,
+            102 to GridClock.TICKER,
+            103 to GridClock.CARD,
         )
 
         private val NO_COLOR_CLOCKS = hashSetOf(1, 2, 25, 26)
@@ -1269,6 +1347,7 @@ class ClockStyle @JvmOverloads constructor(
         @JvmField val CLOCK_TEXT_OPACITY_KEY: String = Settings.Secure.LOCK_SCREEN_CUSTOM_CLOCK_OPACITY
         @JvmField val CLOCK_FRAME_MARGIN_TOP_KEY: String = Settings.Secure.LOCK_SCREEN_CUSTOM_CLOCK_MARGIN_TOP
         @JvmField val CLOCK_SIZE_KEY: String = Settings.Secure.LOCK_SCREEN_CUSTOM_CLOCK_SIZE
+        @JvmField val CLOCK_GRID_KEY: String = Settings.Secure.LOCK_SCREEN_CUSTOM_CLOCK_GRID
         @JvmField val CLOCK_AOD_ANIM_KEY: String = Settings.Secure.LOCK_SCREEN_CUSTOM_CLOCK_AOD_ANIM
         @JvmField val CLOCK_ALBUM_ART_COLOR_KEY: String = Settings.Secure.LOCK_SCREEN_CUSTOM_CLOCK_ALBUM_ART_COLOR
         @JvmField val CLOCK_WOBBLE_ON_CHARGE_KEY: String = Settings.Secure.LOCK_SCREEN_CUSTOM_CLOCK_WOBBLE_ON_CHARGE
@@ -1293,6 +1372,7 @@ class ClockStyle @JvmOverloads constructor(
             CLOCK_TEXT_OPACITY_KEY,
             CLOCK_FRAME_MARGIN_TOP_KEY,
             CLOCK_SIZE_KEY,
+            CLOCK_GRID_KEY,
             CLOCK_AOD_ANIM_KEY,
             CLOCK_ALBUM_ART_COLOR_KEY,
             CLOCK_WOBBLE_ON_CHARGE_KEY,

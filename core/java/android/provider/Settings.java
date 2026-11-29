@@ -14171,6 +14171,11 @@ public final class Settings {
         public static final String LOCK_SCREEN_CUSTOM_CLOCK_SIZE = "lock_screen_custom_clock_size_scale";
 
         /**
+         * @hide
+         */
+        public static final String LOCK_SCREEN_CUSTOM_CLOCK_GRID = "lock_screen_custom_clock_grid";
+
+        /**
          * Custom clock animation
          * @hide
          */

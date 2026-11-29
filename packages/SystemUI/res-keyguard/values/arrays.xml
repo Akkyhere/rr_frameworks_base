@@ -33,6 +33,14 @@
         <item>WXYZ</item><!-- 9 -->
     </string-array>
 
+    <array name="grid_clock_fonts">
+        <item>@font/rr_clock_stencil</item>
+        <item>@font/rr_clock_serif</item>
+        <item>@font/rr_clock_slab</item>
+        <item>@font/rr_clock_playfair</item>
+        <item>@font/rr_clock_bodoni</item>
+    </array>
+
     <integer-array name="bouncer_pin_shapes">
         <item>@drawable/pin_dot_shape_1_avd</item>
         <item>@drawable/pin_dot_shape_2_avd</item>

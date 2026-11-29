@@ -5,6 +5,7 @@
 package com.android.systemui.clocks
 
 import android.content.Context
+import android.content.res.Resources
 import android.graphics.Color
 import android.graphics.Rect
 import android.graphics.RectF
@@ -46,38 +47,18 @@ class ClockInfoLine(context: Context) : TextView(context) {
         this.mode = mode
         ownText = text?.trim()
         this.label = label?.trim()
-        this.date = date?.let { runCatching { LocalDate.parse(it.trim()) }.getOrNull() }
+        this.date = dateOf(date)
         refresh()
     }
 
     fun refresh() {
-        val line = when (mode) {
-            MODE_TEXT -> ownText
-            MODE_COUNTDOWN -> countdown()
-            else -> null
-        }
+        val line = lineOf(resources, mode, ownText, label, date)
         if (line.isNullOrEmpty()) {
             visibility = GONE
             return
         }
         if (line != text.toString()) text = line
         visibility = VISIBLE
-    }
-
-    private fun countdown(): String? {
-        val target = date ?: return null
-        val days = ChronoUnit.DAYS.between(LocalDate.now(), target).toInt()
-        val count = when {
-            days > 0 -> resources.getQuantityString(R.plurals.clock_info_days_left, days, days)
-            days < 0 -> resources.getQuantityString(R.plurals.clock_info_days_ago, -days, -days)
-            else -> resources.getString(R.string.clock_info_today)
-        }
-        val name = label
-        return if (name.isNullOrEmpty()) {
-            count
-        } else {
-            resources.getString(R.string.clock_info_countdown, name, count)
-        }
     }
 
     fun follow(face: View) {
@@ -185,5 +166,35 @@ class ClockInfoLine(context: Context) : TextView(context) {
         private const val GAP_DP = 4
         private const val SLACK_DP = 16
         private const val CENTER_SLACK = 0.1f
+
+        fun lineOf(
+            resources: Resources, mode: Int, text: String?, label: String?, date: String?,
+        ): String? = lineOf(resources, mode, text?.trim(), label?.trim(), dateOf(date))
+
+        private fun dateOf(date: String?): LocalDate? =
+            date?.let { runCatching { LocalDate.parse(it.trim()) }.getOrNull() }
+
+        private fun lineOf(
+            resources: Resources, mode: Int, text: String?, label: String?, date: LocalDate?,
+        ): String? = when (mode) {
+            MODE_TEXT -> text
+            MODE_COUNTDOWN -> countdown(resources, label, date)
+            else -> null
+        }
+
+        private fun countdown(resources: Resources, label: String?, date: LocalDate?): String? {
+            val target = date ?: return null
+            val days = ChronoUnit.DAYS.between(LocalDate.now(), target).toInt()
+            val count = when {
+                days > 0 -> resources.getQuantityString(R.plurals.clock_info_days_left, days, days)
+                days < 0 -> resources.getQuantityString(R.plurals.clock_info_days_ago, -days, -days)
+                else -> resources.getString(R.string.clock_info_today)
+            }
+            return if (label.isNullOrEmpty()) {
+                count
+            } else {
+                resources.getString(R.string.clock_info_countdown, label, count)
+            }
+        }
     }
 }
