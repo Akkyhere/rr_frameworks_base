@@ -42,6 +42,7 @@ import android.media.ImageReader;
 import android.os.Handler;
 import android.os.UserHandle;
 import android.util.Slog;
+import android.view.Gravity;
 import android.view.InflateException;
 import android.view.SurfaceControl;
 import android.view.WindowManager.LayoutParams;
@@ -58,6 +59,7 @@ import android.view.animation.TranslateAnimation;
 import android.window.ScreenCaptureInternal;
 
 import com.android.internal.R;
+import com.android.internal.rr.RemixMotion;
 
 import java.nio.ByteBuffer;
 import java.util.List;
@@ -275,7 +277,9 @@ public class TransitionAnimation {
             }
         }
         if (ResourceId.isValid(resId)) {
-            return loadAnimationSafely(context, resId, mTag);
+            final Animation origin = RemixMotion.originAnimation(mContext, resId,
+                    (lp.gravity & Gravity.VERTICAL_GRAVITY_MASK) == Gravity.BOTTOM);
+            return origin != null ? origin : loadAnimationSafely(context, resId, mTag);
         }
         return null;
     }
@@ -331,7 +335,8 @@ public class TransitionAnimation {
             resId = updateToTranslucentAnimIfNeeded(resId);
         }
         if (ResourceId.isValid(resId)) {
-            return loadAnimationSafely(context, resId, mTag);
+            final Animation origin = RemixMotion.originAnimation(mContext, resId, false);
+            return origin != null ? origin : loadAnimationSafely(context, resId, mTag);
         }
         return null;
     }
