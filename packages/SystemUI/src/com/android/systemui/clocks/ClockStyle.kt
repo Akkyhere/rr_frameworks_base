@@ -49,6 +49,7 @@ import android.widget.TextView
 import androidx.core.graphics.ColorUtils
 import androidx.dynamicanimation.animation.DynamicAnimation
 import androidx.dynamicanimation.animation.FloatPropertyCompat
+import androidx.dynamicanimation.animation.FloatValueHolder
 import androidx.dynamicanimation.animation.SpringAnimation
 import androidx.dynamicanimation.animation.SpringForce
 import androidx.lifecycle.Lifecycle
@@ -136,6 +137,7 @@ class ClockStyle @JvmOverloads constructor(
     private var gradientAngleDeg = 90
 
     private var aodAnimEnabled = true
+    private var faceSpring: SpringAnimation? = null
     private var albumArtColorEnabled = false
     private var currentAlbumColor: Int? = null
 
@@ -257,6 +259,7 @@ class ClockStyle @JvmOverloads constructor(
         runCatching { MediaSessionManager.get().removeListener(mediaDataListener) }
         handler.removeCallbacks(aodTickRunnable)
         currentClockView?.animate()?.cancel()
+        faceSpring?.cancel()
         giveWayAnimation.cancel()
         cancelWobbleAnimation()
         removePendingLayoutListener()
@@ -446,7 +449,7 @@ class ClockStyle @JvmOverloads constructor(
             dozing -> fadeOutFace()
             else -> fadeInFace()
         }
-        updateGiveWay(animate = true)
+        updateGiveWay(animate = true, AOD_SPRING)
         applyClockAlpha()
         applyClockColors()
         if (dozing) {
@@ -486,6 +489,13 @@ class ClockStyle @JvmOverloads constructor(
     private fun fadeOutFace() {
         val view = currentClockView ?: return
         view.animate().cancel()
+        faceSpring?.cancel()
+        if (giveWayEnabled) {
+            springFace(view, if (aodAnimEnabled) AOD_SCALE_DOWN else null, 0f) {
+                if (shownFace() != faceStyle) updateClockView() else applyClockAlpha()
+            }
+            return
+        }
         val fade = view.animate().alpha(0f)
         if (aodAnimEnabled) fade.scaleX(AOD_SCALE_DOWN).scaleY(AOD_SCALE_DOWN)
         fade.setDuration(AOD_ANIM_OUT_MS)
@@ -498,6 +508,14 @@ class ClockStyle @JvmOverloads constructor(
         updateClockView()
         val view = currentClockView ?: return
         view.alpha = 0f
+        if (giveWayEnabled) {
+            if (aodAnimEnabled) {
+                view.scaleX = AOD_SCALE_DOWN
+                view.scaleY = AOD_SCALE_DOWN
+            }
+            springFace(view, if (aodAnimEnabled) getScaleFactor() else null, clockOpacity / 100f)
+            return
+        }
         val fade = view.animate().alpha(clockOpacity / 100f).setDuration(AOD_ANIM_IN_MS)
         if (aodAnimEnabled) {
             view.scaleX = AOD_SCALE_DOWN
@@ -554,7 +572,7 @@ class ClockStyle @JvmOverloads constructor(
         }
     }
 
-    private fun updateGiveWay(animate: Boolean) {
+    private fun updateGiveWay(animate: Boolean, spring: QsMotionSpring = GIVE_WAY_SPRING) {
         val givingWay = giveWayEnabled && crowded && !isDozing
         val moving = animate && isAttachedToWindow && !isPreview
         for (i in gridClocks.indices) {
@@ -563,6 +581,9 @@ class ClockStyle @JvmOverloads constructor(
         val target = if (givingWay && !isGridFace(faceStyle)) 1f else 0f
         if (moving) {
             if (target != giveWay || giveWayAnimation.isRunning) {
+                giveWayAnimation.spring
+                    .setStiffness(spring.stiffness)
+                    .setDampingRatio(spring.dampingRatio)
                 giveWayAnimation.animateToFinalPosition(target)
             }
         } else {
@@ -595,8 +616,13 @@ class ClockStyle @JvmOverloads constructor(
     private fun animateAodTransition(toAod: Boolean) {
         val view = currentClockView ?: return
         view.animate().cancel()
+        faceSpring?.cancel()
         if (!aodAnimEnabled) return
         if (toAod) {
+            if (giveWayEnabled) {
+                springFace(view, AOD_SCALE_DOWN, 0f) { applyClockAlpha() }
+                return
+            }
             view.animate()
                 .scaleX(AOD_SCALE_DOWN)
                 .scaleY(AOD_SCALE_DOWN)
@@ -613,6 +639,10 @@ class ClockStyle @JvmOverloads constructor(
             view.scaleX = AOD_SCALE_DOWN
             view.scaleY = AOD_SCALE_DOWN
             val targetScale = getScaleFactor()
+            if (giveWayEnabled) {
+                springFace(view, targetScale, clockOpacity / 100f)
+                return
+            }
             view.animate()
                 .scaleX(targetScale)
                 .scaleY(targetScale)
@@ -620,6 +650,35 @@ class ClockStyle @JvmOverloads constructor(
                 .setDuration(AOD_ANIM_IN_MS)
                 .setInterpolator(OvershootInterpolator(1.2f))
                 .start()
+        }
+    }
+
+    private fun springFace(view: View, scale: Float?, alpha: Float, then: (() -> Unit)? = null) {
+        val fromScale = view.scaleX
+        val fromAlpha = view.alpha
+        faceSpring = SpringAnimation(FloatValueHolder(0f)).apply {
+            spring = SpringForce(1f)
+                .setStiffness(AOD_SPRING.stiffness)
+                .setDampingRatio(AOD_SPRING.dampingRatio)
+            setMinimumVisibleChange(DynamicAnimation.MIN_VISIBLE_CHANGE_SCALE)
+            addUpdateListener { _, progress, _ ->
+                if (scale != null) {
+                    view.scaleX = fromScale + (scale - fromScale) * progress
+                    view.scaleY = view.scaleX
+                }
+                view.alpha = fromAlpha + (alpha - fromAlpha) * progress
+            }
+            addEndListener { _, canceled, _, _ ->
+                if (!canceled) {
+                    if (scale != null) {
+                        view.scaleX = scale
+                        view.scaleY = scale
+                    }
+                    view.alpha = alpha
+                    then?.invoke()
+                }
+            }
+            start()
         }
     }
 
@@ -1530,6 +1589,7 @@ class ClockStyle @JvmOverloads constructor(
         private const val AOD_SCALE_DOWN = 0.85f
         private const val AOD_ANIM_OUT_MS = 300L
         private const val AOD_ANIM_IN_MS = 400L
+        private val AOD_SPRING = QsMotionSpring.of(0.7f, 0f)
 
         private val GIVE_WAY_SPRING = QsMotionSpring.of(0.5f, 0f)
         private val GIVE_WAY = object : FloatPropertyCompat<ClockStyle>("giveWay") {
