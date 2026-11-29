@@ -71,6 +71,7 @@ import com.android.systemui.compose.modifiers.sysuiResTag
 import com.android.systemui.qs.panels.data.repository.QsStyleRepository
 import com.android.systemui.qs.panels.shared.model.LocalQsStyle
 import com.android.systemui.qs.panels.shared.model.LocalQsTweaks
+import com.android.systemui.qs.panels.shared.model.OriginModules
 import com.android.systemui.qs.panels.shared.model.QsStyle
 import com.android.systemui.qs.panels.shared.model.QsTweaks
 import com.android.systemui.qs.panels.shared.model.TileCells
@@ -83,6 +84,8 @@ import com.android.systemui.qs.panels.shared.model.placePage
 import com.android.systemui.qs.panels.shared.model.resizeTile
 import com.android.systemui.qs.panels.shared.model.resized
 import com.android.systemui.qs.panels.shared.model.snapTile
+import com.android.systemui.qs.panels.shared.model.withLayoutOf
+import com.android.systemui.qs.panels.shared.model.withOriginLayout
 import com.android.systemui.qs.panels.ui.compose.EditTileListState
 import com.android.systemui.qs.panels.ui.compose.LocalQsEditPreview
 import com.android.systemui.qs.panels.ui.compose.LocalQsPreviewTiles
@@ -111,7 +114,7 @@ sealed interface EditAction {
 
     data class RemoveTile(val tileSpec: TileSpec) : EditAction
 
-    data class SetTiles(val tileSpecs: List<TileSpec>) : EditAction
+    data class SetTiles(val tileSpecs: List<TileSpec>, val undo: (() -> Unit)? = null) : EditAction
 
     data object ResetGrid : EditAction
 }
@@ -441,6 +444,26 @@ fun DefaultEditTileGrid(
                         val tweaks = it.copy(freePlacement = on)
                         if (on) tweaks.placed(preview.places) else tweaks.withoutSlots()
                     }
+                },
+                onOriginLayout = {
+                    val style = theme
+                    val places = preview.places
+                    val order =
+                        OriginModules.map { TileSpec.create(it) } +
+                            currentListState
+                                .tileSpecs()
+                                .filter { it.spec !in OriginModules }
+                                .sortedWith(compareBy({ places[it]?.row }, { places[it]?.column }))
+                    var before = QsTweaks()
+                    qsStyleRepository.editTweaks(style) {
+                        before = it
+                        it.withOriginLayout(style, order.map { spec -> spec.spec })
+                    }
+                    onEditAction(
+                        EditAction.SetTiles(order) {
+                            qsStyleRepository.editTweaks(style) { it.withLayoutOf(before) }
+                        }
+                    )
                 },
                 onResizeTile = { spec, change ->
                     qsStyleRepository.editTweaks {

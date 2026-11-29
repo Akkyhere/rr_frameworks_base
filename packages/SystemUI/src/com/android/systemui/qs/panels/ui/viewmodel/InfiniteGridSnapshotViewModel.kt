@@ -49,12 +49,13 @@ constructor(
         snapshots.removeLastOrNull()?.let {
             currentTilesInteractor.setTiles(it.tiles)
             iconTilesInteractor.setLargeTiles(it.largeTiles)
+            it.undo?.invoke()
         }
     }
 
     /** Create a snapshot of the current tiles and large tiles and save it. */
-    fun takeSnapshot(tiles: List<TileSpec>, largeTiles: Set<TileSpec>) {
-        val snapshot = InfiniteGridSnapshot(tiles, largeTiles)
+    fun takeSnapshot(tiles: List<TileSpec>, largeTiles: Set<TileSpec>, undo: (() -> Unit)? = null) {
+        val snapshot = InfiniteGridSnapshot(tiles, largeTiles, undo)
         if (snapshot != snapshots.lastOrNull()) {
             snapshots.add(snapshot)
         }
@@ -73,7 +74,11 @@ constructor(
         fun create(): InfiniteGridSnapshotViewModel
     }
 
-    data class InfiniteGridSnapshot(val tiles: List<TileSpec>, val largeTiles: Set<TileSpec>)
+    data class InfiniteGridSnapshot(
+        val tiles: List<TileSpec>,
+        val largeTiles: Set<TileSpec>,
+        val undo: (() -> Unit)? = null,
+    )
 
     private companion object {
         const val SNAPSHOTS_MAX_SIZE = 10

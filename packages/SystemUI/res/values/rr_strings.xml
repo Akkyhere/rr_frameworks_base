@@ -320,6 +320,8 @@
     <string name="qs_custom_on_fill">On tiles</string>
     <string name="qs_custom_paste_code">Paste code</string>
     <string name="qs_custom_pill">Pill</string>
+    <string name="qs_custom_preset_origin">Origin</string>
+    <string name="qs_custom_presets">Presets</string>
     <string name="qs_custom_reset">Reset this theme</string>
     <string name="qs_custom_reset_tiles">Reset tiles</string>
     <string name="qs_custom_resize">Resize</string>

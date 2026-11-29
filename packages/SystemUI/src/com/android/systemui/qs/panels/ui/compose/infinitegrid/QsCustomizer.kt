@@ -175,6 +175,7 @@ internal fun QsCustomizerDock(
     currentTiles: List<TileSpec>,
     onSetTiles: (List<TileSpec>) -> Unit,
     onFreePlacement: (Boolean) -> Unit,
+    onOriginLayout: () -> Unit,
     onResizeTile: (TileSpec, (QsTweaks) -> QsTweaks) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -258,7 +259,8 @@ internal fun QsCustomizerDock(
                         sheet == QsModuleSheet.FOCUS -> FocusSheet(columns, edit, resize)
                         tile != null -> TileSheet(tile.tileSpec.spec, columns, edit, resize)
                         tab == CustomizerTab.Theme -> ThemeTab(repository)
-                        tab == CustomizerTab.Layout -> LayoutTab(columns, edit, onFreePlacement)
+                        tab == CustomizerTab.Layout ->
+                            LayoutTab(columns, edit, onFreePlacement, onOriginLayout)
                         tab == CustomizerTab.Tiles -> TilesTab(edit)
                         tab == CustomizerTab.Color -> ColorTab(edit)
                         tab == CustomizerTab.Mix -> MixTab(edit)
@@ -751,6 +753,7 @@ private fun LayoutTab(
     columns: Int,
     edit: ((QsTweaks) -> QsTweaks) -> Unit,
     onFreePlacement: (Boolean) -> Unit,
+    onOriginLayout: () -> Unit,
 ) {
     val tweaks = LocalQsTweaks.current
     val shape = tileShapeStyle()
@@ -760,6 +763,10 @@ private fun LayoutTab(
         (themeTileLook(shape).spacing ?: dimensionResource(R.dimen.qs_tile_margin_horizontal))
             .value
             .roundToInt()
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        RowTitle(stringResource(R.string.qs_custom_presets))
+        ActionChip(stringResource(R.string.qs_custom_preset_origin)) { onOriginLayout() }
+    }
     SliderRow(stringResource(R.string.qs_custom_columns), columns, 3..6) { value ->
         edit { it.copy(columns = value) }
     }

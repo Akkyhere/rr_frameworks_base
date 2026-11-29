@@ -395,7 +395,11 @@ constructor(
         ) { action ->
             // Opening the dialog doesn't require a snapshot
             if (action != EditAction.ResetGrid) {
-                snapshotViewModel.takeSnapshot(currentTiles.map { it.tileSpec }, largeTiles)
+                snapshotViewModel.takeSnapshot(
+                    currentTiles.map { it.tileSpec },
+                    largeTiles,
+                    (action as? EditAction.SetTiles)?.undo,
+                )
             }
 
             when (action) {

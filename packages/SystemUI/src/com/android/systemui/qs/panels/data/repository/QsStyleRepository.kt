@@ -152,11 +152,12 @@ constructor(
     }
 
     /** Changes the current theme. Quick edits, like a slider drag, are saved together. */
-    fun editTweaks(edit: (QsTweaks) -> QsTweaks) {
-        val theme = style.value.value
+    fun editTweaks(edit: (QsTweaks) -> QsTweaks) = editTweaks(style.value, edit)
+
+    fun editTweaks(theme: QsStyle, edit: (QsTweaks) -> QsTweaks) {
         tweakStore.update { store ->
-            val tweaks = edit(store[theme] ?: QsTweaks())
-            if (tweaks == QsTweaks()) store - theme else store + (theme to tweaks)
+            val tweaks = edit(store[theme.value] ?: QsTweaks())
+            if (tweaks == QsTweaks()) store - theme.value else store + (theme.value to tweaks)
         }
         saveTweaks()
     }
