@@ -15,6 +15,10 @@ class GridTexts {
         private set
     var minutes = ""
         private set
+    var time = ""
+        private set
+    var fourDigits = ""
+        private set
     var digits = arrayOf("", "", "", "")
         private set
     var date = ""
@@ -32,6 +36,8 @@ class GridTexts {
         if (hours == this.hours && minutes == this.minutes) return false
         this.hours = hours
         this.minutes = minutes
+        time = "$hours:$minutes"
+        fourDigits = hours + minutes
         digits = arrayOf(hours.substring(0, 1), hours.substring(1), minutes.substring(0, 1),
             minutes.substring(1))
         return true
@@ -67,9 +73,25 @@ class GridText {
     var advance = 0f
 }
 
+class GridGlyph {
+    var char = '0'
+    var x = 0f
+    var y = 0f
+    var secondary = false
+}
+
 class GridClockLayout(private val measurer: GridMeasurer) {
     val runs = Array(MAX_RUNS) { GridText() }
     var count = 0
+        private set
+    val glyphs = Array(MAX_GLYPHS) { GridGlyph() }
+    var glyphCount = 0
+        private set
+    var glyphWidth = 0f
+        private set
+    var glyphHeight = 0f
+        private set
+    var glyphStroke = 0f
         private set
 
     private var rectX = 0f
@@ -80,6 +102,7 @@ class GridClockLayout(private val measurer: GridMeasurer) {
         clock: GridClock, rect: GridRect, typeface: GridTypeface, weight: Int, texts: GridTexts,
     ) {
         count = 0
+        glyphCount = 0
         rectX = rect.x
         rectWidth = rect.width
         val slack = ClockGrid.COLUMNS * ClockGrid.CELL - rect.width
@@ -195,8 +218,80 @@ class GridClockLayout(private val measurer: GridMeasurer) {
                     piecewise(h, Column.HEIGHTS, Column.DATE_SIZES), Column.DATE_WEIGHT, true,
                     Column.DATE_SPACING)
             }
-            GridClock.TOWER, GridClock.PILLAR, GridClock.STAGGER, GridClock.BLOCK -> Unit
+            GridClock.TOWER, GridClock.BLOCK -> {
+                val w = rect.width
+                dateLine(cx, y + piecewise(w, Tower.WIDTHS, Tower.DATE_BASELINES),
+                    piecewise(w, Tower.WIDTHS, Tower.DATE_SIZES), Tower.DATE_WEIGHT, texts.date,
+                    info, piecewise(w, Tower.WIDTHS, Tower.INFO_GAPS))
+                val line = if (clock == GridClock.TOWER) texts.time else texts.fourDigits
+                val top = piecewise(w, Tower.WIDTHS, Tower.TOPS)
+                val height = maxOf(MIN_BOX_HEIGHT, h - Tower.BOTTOM - top)
+                box(GridDigits.fit(line, w - 2f * Tower.EDGE, height, weight), height, weight)
+                val nudge = GridDigits.nudge(line, glyphWidth, glyphHeight, weight,
+                    typeface == GridTypeface.SQUARE)
+                glyphRun(line, rect.x + Tower.EDGE + nudge, y + top, weight, false)
+            }
+            GridClock.PILLAR -> {
+                val w = rect.width
+                dateLine(cx, y + piecewise(w, Pillar.WIDTHS, Pillar.DATE_BASELINES),
+                    piecewise(w, Pillar.WIDTHS, Pillar.DATE_SIZES), Pillar.DATE_WEIGHT, texts.date,
+                    "", 0f)
+                val pitch = (h - Pillar.INSET) / 2f
+                box(piecewise(w, Pillar.WIDTHS, Pillar.BOX_WIDTHS),
+                    maxOf(MIN_BOX_HEIGHT, pitch - Pillar.ROW_GAP), weight)
+                val start = cx - GridDigits.width(texts.hours, glyphWidth, glyphHeight, weight) / 2f
+                glyphRun(texts.hours, start, y + Pillar.TOP, weight, false)
+                glyphRun(texts.minutes, start, y + Pillar.TOP + pitch, weight, true)
+            }
+            GridClock.STAGGER -> {
+                val w = rect.width
+                val row = (h - Stagger.INSET) / 2f
+                box(piecewise(w, Stagger.WIDTHS, Stagger.BOX_WIDTHS),
+                    maxOf(MIN_BOX_HEIGHT, row - Stagger.ROW_GAP), weight)
+                val low = y + Stagger.TOP
+                val high = low - Stagger.RAISE
+                val gap = GridDigits.gap(glyphWidth, weight) * Stagger.GAP_SCALE
+                val start = cx - (2f * glyphWidth + gap) / 2f
+                val size = piecewise(w, Stagger.WIDTHS, Stagger.DATE_SIZES)
+                centeredText(texts.monthDay, start + glyphWidth / 2f, y + Stagger.DATE_BASELINE,
+                    size, Stagger.DATE_WEIGHT, false, 0f)
+                centeredText(texts.day, start + glyphWidth / 2f,
+                    y + Stagger.DATE_BASELINE + size * Stagger.DAY_LINE, size, Stagger.DATE_WEIGHT,
+                    true, 0f)
+                glyphRun(texts.digits[0], start, low, weight, false)
+                glyphRun(texts.digits[1], start + glyphWidth + gap, high, weight, false)
+                glyphRun(texts.digits[2], start, low + row, weight, true)
+                glyphRun(texts.digits[3], start + glyphWidth + gap, high + row, weight, true)
+            }
         }
+    }
+
+    private fun box(width: Float, height: Float, weight: Int) {
+        glyphWidth = width
+        glyphHeight = height
+        glyphStroke = GridDigits.stroke(width, height, weight)
+    }
+
+    private fun glyphRun(text: String, x: Float, y: Float, weight: Int, secondary: Boolean) {
+        val gap = GridDigits.gap(glyphWidth, weight)
+        var left = x
+        for (ch in text) {
+            glyph(ch, left, y, secondary)
+            val width = if (ch == GridDigits.COLON) {
+                GridDigits.colonWidth(glyphWidth, glyphStroke)
+            } else {
+                glyphWidth
+            }
+            left += width + gap
+        }
+    }
+
+    private fun glyph(ch: Char, x: Float, y: Float, secondary: Boolean) {
+        val glyph = glyphs[glyphCount++]
+        glyph.char = ch
+        glyph.x = x
+        glyph.y = y
+        glyph.secondary = secondary
     }
 
     private fun edge(pad: Float, width: Float): Float =
@@ -387,8 +482,46 @@ class GridClockLayout(private val measurer: GridMeasurer) {
         const val DATE_SPACING = 2f
     }
 
+    private object Tower {
+        val WIDTHS = floatArrayOf(246f, 328f)
+        val DATE_SIZES = floatArrayOf(12f, 15f)
+        val DATE_BASELINES = floatArrayOf(21f, 24f)
+        val INFO_GAPS = floatArrayOf(6f, 8f)
+        const val DATE_WEIGHT = 600
+        val TOPS = floatArrayOf(36f, 42f)
+        const val BOTTOM = 10f
+        const val EDGE = 12f
+    }
+
+    private object Pillar {
+        val WIDTHS = floatArrayOf(164f, 246f, 328f)
+        val DATE_SIZES = floatArrayOf(15f, 12f, 13f)
+        val DATE_BASELINES = floatArrayOf(24f, 19f, 19f)
+        const val DATE_WEIGHT = 600
+        val BOX_WIDTHS = floatArrayOf(62f, 78f, 90f)
+        const val INSET = 48f
+        const val ROW_GAP = 14f
+        const val TOP = 44f
+    }
+
+    private object Stagger {
+        val WIDTHS = floatArrayOf(164f, 246f, 328f)
+        val BOX_WIDTHS = floatArrayOf(62f, 78f, 86f)
+        const val INSET = 62f
+        const val ROW_GAP = 12f
+        const val TOP = 64f
+        const val RAISE = 46f
+        const val GAP_SCALE = 1.5f
+        val DATE_SIZES = floatArrayOf(15f, 12f, 13f)
+        const val DATE_BASELINE = 27f
+        const val DAY_LINE = 1.25f
+        const val DATE_WEIGHT = 600
+    }
+
     companion object {
         private const val MAX_RUNS = 8
+        private const val MAX_GLYPHS = 5
+        private const val MIN_BOX_HEIGHT = 40f
         private const val COLON = ":"
         private const val CENTERED = 0.5f
 
