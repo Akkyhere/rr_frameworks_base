@@ -446,7 +446,7 @@ internal fun rememberVolumeTile(tweaks: QsTweaks): VolumeTileState {
     val tap = tweaks.volumeTap ?: QsVolumeTap.MUTE
     val look = levelLookFor(tweaks.volumeLook, qsSliderStyle(), LocalQsGlass.current == QsGlass.LIQUID)
     val show = tweaks.volumeShow ?: QsVolumeShow.ALL
-    val percent = tweaks.sliderPercent ?: QsSliderPercent.ALWAYS
+    val percent = tweaks.sliderPercentIn(qsSliderStyle())
     val channels =
         remember(context, view, sounds, ticks) {
             val audio = context.getSystemService(AudioManager::class.java)
@@ -488,7 +488,7 @@ internal fun rememberBrightnessTile(tweaks: QsTweaks): VolumeTileState? {
             qsSliderStyle(),
             LocalQsGlass.current == QsGlass.LIQUID,
         )
-    val percent = tweaks.sliderPercent ?: QsSliderPercent.ALWAYS
+    val percent = tweaks.sliderPercentIn(qsSliderStyle())
     val restriction by
         viewModel.policyRestriction.collectAsStateWithLifecycle(
             initialValue = PolicyRestriction.NoRestriction
@@ -541,6 +541,7 @@ internal fun levelPaint(look: QsVolumeLook): LevelPaint {
     val tone = LocalQsTweaks.current.accent?.let { Color(it) }
     val on = glassAlphas(LocalQsGlass.current, LocalQsGlassTune.current)?.first ?: 1f
     val liquid = look == QsVolumeLook.LIQUID
+    if (style == QsStyle.ORIGIN) return LevelPaint(OriginOn, originInk(tone))
     if (style == QsStyle.REMIX) {
         val start = tone ?: colorResource(android.R.color.system_accent1_500)
         if (liquid) return LevelPaint(start.copy(alpha = on), start.inkOn())
@@ -573,6 +574,7 @@ internal fun TileColors.withLevelTrack(style: QsStyle): TileColors =
             QsStyle.DUO -> copy(background = Color.White.copy(alpha = .1f))
             QsStyle.CIRCLES,
             QsStyle.SHAPES -> copy(background = LocalAndroidColorScheme.current.surfaceEffect1)
+            QsStyle.ORIGIN -> copy(background = originVeil())
             else -> this
         }
     }
@@ -839,7 +841,9 @@ private class VolumeParts(
         }
 
     val iconSize: Dp
-        get() = look.largeIconSize.takeIf { it > 0.dp } ?: look.smallIconSize
+        get() =
+            if (paint == QsStyle.ORIGIN) look.smallIconSize
+            else look.largeIconSize.takeIf { it > 0.dp } ?: look.smallIconSize
 
     val labelStyle: TextStyle?
         get() = look.labelStyle
@@ -1153,7 +1157,7 @@ private fun BoxScope.TallContent(
         tint = parts.colors.icon,
         modifier =
             Modifier.align(Alignment.BottomCenter)
-                .padding(bottom = 10.dp)
+                .padding(bottom = if (parts.paint == QsStyle.ORIGIN) 12.dp else 10.dp)
                 .size(parts.iconSize),
     )
     val lane =

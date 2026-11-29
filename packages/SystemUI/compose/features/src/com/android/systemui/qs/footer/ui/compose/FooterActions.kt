@@ -90,7 +90,10 @@ import com.android.compose.theme.LocalAndroidColorScheme
 import com.android.systemui.qs.panels.shared.model.LocalQsStyle
 import com.android.systemui.qs.panels.shared.model.LocalQsTweaks
 import com.android.systemui.qs.panels.shared.model.QsStyle
+import com.android.systemui.qs.panels.ui.compose.infinitegrid.OriginOn
+import com.android.systemui.qs.panels.ui.compose.infinitegrid.OriginVeil
 import com.android.systemui.qs.panels.ui.compose.infinitegrid.inkOn
+import com.android.systemui.qs.panels.ui.compose.infinitegrid.originInk
 import com.android.compose.theme.colorAttr
 import com.android.systemui.Flags.notificationShadeBlur
 import com.android.systemui.animation.Expandable
@@ -733,6 +736,12 @@ private fun styledButtonColors(footerAction: FooterActionsButtonViewModel): Butt
                     if (user) Color.Unspecified else scheme.onSurface,
                     Color.White.copy(alpha = .09f),
                 )
+            }
+        QsStyle.ORIGIN ->
+            if (power) {
+                ButtonColors(originInk(tone), OriginOn)
+            } else {
+                ButtonColors(if (user) Color.Unspecified else scheme.onSurface, OriginVeil)
             }
         else -> null
     }

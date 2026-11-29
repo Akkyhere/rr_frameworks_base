@@ -187,8 +187,11 @@ constructor(
         val bounceables =
             remember(shownTiles) { List(shownTiles.size) { BounceableTileViewModel() } }
         val columnSpacing =
-            tweaks.spacing?.dp ?: dimensionResource(R.dimen.qs_tile_margin_horizontal)
-        val rowSpacing = tweaks.spacing?.dp ?: dimensionResource(R.dimen.qs_tile_margin_vertical)
+            tweaks.spacing?.dp
+                ?: look.spacing
+                ?: dimensionResource(R.dimen.qs_tile_margin_horizontal)
+        val rowSpacing =
+            tweaks.spacing?.dp ?: look.spacing ?: dimensionResource(R.dimen.qs_tile_margin_vertical)
         val rowGap = with(LocalDensity.current) { rowSpacing.roundToPx() }
         // One cell with its gap, for the resize handle to snap to.
         val (cellWidth, rowHeight) =

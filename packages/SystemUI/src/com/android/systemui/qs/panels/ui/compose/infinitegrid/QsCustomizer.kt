@@ -139,6 +139,7 @@ private val QsStyle.label: Int
             QsStyle.BLUEPRINT -> R.string.qs_custom_theme_blueprint
             QsStyle.DUO -> R.string.qs_custom_theme_duo
             QsStyle.SOFT -> R.string.qs_custom_theme_soft
+            QsStyle.ORIGIN -> R.string.qs_custom_theme_origin
         }
 
 private val Swatches: List<Pair<Long, Int>> =
@@ -620,7 +621,10 @@ private fun LayoutTab(
     val shape = tileShapeStyle()
     val themeRows = integerResource(R.integer.quick_settings_paginated_grid_num_rows)
     val themeHeight = themeTileLook(shape).height.value.roundToInt()
-    val themeSpacing = dimensionResource(R.dimen.qs_tile_margin_horizontal).value.roundToInt()
+    val themeSpacing =
+        (themeTileLook(shape).spacing ?: dimensionResource(R.dimen.qs_tile_margin_horizontal))
+            .value
+            .roundToInt()
     SliderRow(stringResource(R.string.qs_custom_columns), columns, 3..6) { value ->
         edit { it.copy(columns = value) }
     }
@@ -683,6 +687,15 @@ private fun TilesTab(edit: ((QsTweaks) -> QsTweaks) -> Unit) {
         display = { if (it >= 40) pill else it.toString() },
     ) { value ->
         edit { it.copy(radius = value.takeIf { radius -> radius != themeRadius }) }
+    }
+    if (tileShapeStyle() == QsStyle.ORIGIN) {
+        ChipRow(
+            title = stringResource(R.string.qs_custom_corner_style),
+            options = OriginCorners.map { (radius, name) -> radius to stringResource(name) },
+            selected = tweaks.radius ?: themeRadius,
+        ) { value ->
+            edit { it.copy(radius = value.takeIf { radius -> radius != themeRadius }) }
+        }
     }
     ChipRow(
         title = stringResource(R.string.qs_custom_label),
@@ -813,6 +826,14 @@ private fun MixTab(edit: ((QsTweaks) -> QsTweaks) -> Unit) {
     }
 }
 
+private val OriginCorners =
+    listOf(
+        6 to R.string.qs_custom_corner_sharp,
+        18 to R.string.qs_custom_default,
+        25 to R.string.qs_custom_corner_smooth,
+        31 to R.string.qs_custom_corner_round,
+    )
+
 private val MediaSpec = TileSpec.create(QsMediaTileSize.TILE_SPEC)
 private val BrightnessSpec = TileSpec.create(QsVolumeSize.BRIGHTNESS_SPEC)
 private val VolumeSpec = TileSpec.create(QsVolumeSize.TILE_SPEC)
@@ -891,6 +912,7 @@ private fun SlidersTab(
 ) {
     val tweaks = LocalQsTweaks.current
     val sound = SoundSpec in current
+    val themePercent = tweaks.copy(sliderPercent = null).sliderPercentIn(LocalQsStyle.current)
     ChipRow(
         title = stringResource(R.string.qs_custom_sliders_layout),
         options =
@@ -919,9 +941,9 @@ private fun SlidersTab(
                 QsSliderPercent.DRAG to stringResource(R.string.qs_custom_sliders_dragging),
                 QsSliderPercent.OFF to stringResource(R.string.qs_custom_off),
             ),
-        selected = tweaks.sliderPercent ?: QsSliderPercent.ALWAYS,
+        selected = tweaks.sliderPercent ?: themePercent,
     ) { percent ->
-        edit { it.copy(sliderPercent = percent.takeIf { p -> p != QsSliderPercent.ALWAYS }) }
+        edit { it.copy(sliderPercent = percent.takeIf { p -> p != themePercent }) }
     }
     ChipRow(
         title = stringResource(R.string.qs_custom_sliders_sound),

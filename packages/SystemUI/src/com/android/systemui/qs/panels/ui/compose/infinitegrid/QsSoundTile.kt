@@ -27,8 +27,10 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
@@ -57,6 +59,7 @@ import kotlin.math.roundToInt
 internal class SoundMode(val mode: Int, val icon: Int, val label: Int)
 
 private val SWITCH_INSET = 3.dp
+private val ROUND_CHIP = 42.dp
 
 private val Ring =
     SoundMode(AudioManager.RINGER_MODE_NORMAL, R.drawable.ic_volume_ringer, R.string.qs_sound_tile_ring)
@@ -104,7 +107,7 @@ internal class SoundModeState(
         rows: Int,
         onLongClick: (() -> Unit)?,
     ) {
-        SoundModeContent(this@SoundModeState, colors, look)
+        SoundModeContent(this@SoundModeState, colors, look, round = paint == QsStyle.ORIGIN)
     }
 }
 
@@ -139,7 +142,12 @@ internal fun rememberSoundMode(): SoundModeState {
 }
 
 @Composable
-internal fun BoxScope.SoundModeContent(state: SoundModeState, colors: TileColors, look: TileLook) {
+internal fun BoxScope.SoundModeContent(
+    state: SoundModeState,
+    colors: TileColors,
+    look: TileLook,
+    round: Boolean,
+) {
     val paint = levelPaint(QsVolumeLook.FILL)
     val selected = state.modes.indexOfFirst { it.mode == state.mode }.coerceAtLeast(0)
     val last = (state.modes.size - 1).toFloat()
@@ -152,11 +160,17 @@ internal fun BoxScope.SoundModeContent(state: SoundModeState, colors: TileColors
     BoxWithConstraints(Modifier.fillMaxSize().padding(SWITCH_INSET)) {
         val segment = maxWidth / state.modes.size
         val step = constraints.maxWidth.toFloat() / state.modes.size
-        val shape = RoundedCornerShape((look.inactiveRadius - SWITCH_INSET).coerceAtLeast(4.dp))
+        val shape =
+            if (round) CircleShape
+            else RoundedCornerShape((look.inactiveRadius - SWITCH_INSET).coerceAtLeast(4.dp))
+        val fit =
+            if (round) Modifier.wrapContentSize().size(minOf(segment, maxHeight, ROUND_CHIP))
+            else Modifier
         Box(
             Modifier.offset { IntOffset((step * at.coerceIn(0f, last)).roundToInt(), 0) }
                 .width(segment)
                 .fillMaxHeight()
+                .then(fit)
                 .then(
                     paint.fade?.let { Modifier.background(Brush.linearGradient(listOf(paint.fill, it)), shape) }
                         ?: Modifier.background(paint.fill, shape)
@@ -170,6 +184,7 @@ internal fun BoxScope.SoundModeContent(state: SoundModeState, colors: TileColors
                     modifier =
                         Modifier.weight(1f)
                             .fillMaxHeight()
+                            .then(fit)
                             .clip(shape)
                             .selectable(
                                 selected = on,

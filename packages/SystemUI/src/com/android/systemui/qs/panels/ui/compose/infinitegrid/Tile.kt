@@ -215,8 +215,18 @@ fun ContentScope.Tile(
         val ownColor = tileTweak?.color?.let { Color(it) }
         val tone = ownColor ?: tweaks.accent?.let { Color(it) }
         val layout = tileLayout(shape, tweaks.label, tileTweak?.hideLabel == true, iconOnly, rows)
+        val originChip =
+            shape == QsStyle.ORIGIN &&
+                iconOnly &&
+                body == null &&
+                tweaks.iconBacking == null &&
+                (layout == TileLayout.Under || layout == TileLayout.Icon)
         val chipFills =
-            layout == TileLayout.Under && (shape == QsStyle.CIRCLES || shape == QsStyle.SHAPES)
+            originChip ||
+                layout == TileLayout.Under &&
+                    (shape == QsStyle.CIRCLES ||
+                        shape == QsStyle.SHAPES ||
+                        shape == QsStyle.ORIGIN && iconOnly)
         val chipShape =
             tweaks.iconBacking.chipShape(uiState.label)
                 ?: CircleShape.takeIf {
@@ -230,7 +240,9 @@ fun ContentScope.Tile(
                 .let { if (body != null) it.withLevelTrack(paint) else it }
                 .withFills(tweaks, paintState.visualState, tone, ownColor != null, chipFills)
                 .withBacking(tweaks.iconBacking, active, tone)
-                .glassy(glass, active, tune)
+                .let {
+                    if (active && paint == QsStyle.ORIGIN) it else it.glassy(glass, active, tune)
+                }
         val hapticsViewModel: TileHapticsViewModel =
             rememberViewModel(traceName = "TileHapticsViewModel") {
                 tileHapticsViewModelFactory.create(tile)
@@ -294,6 +306,13 @@ fun ContentScope.Tile(
         // Catalyxx glass: the tile's rim catches the light, and a finger lights it up
         OwnGlassShown(GlassSettings.PLACE_SHADE, isVisible)
         val glassTouch = rememberOwnGlassTouch()
+        val chipGlass =
+            Modifier.ownGlassTouchPool(GlassSettings.PLACE_SHADE, CircleShape, glassTouch)
+                .then(
+                    if (glass == QsGlass.LIQUID && tune.sheen) Modifier.liquidSheen(CircleShape)
+                    else Modifier
+                )
+                .ownGlassRim(GlassSettings.PLACE_SHADE, CircleShape, glassTouch)
         val isDualTarget = uiState.handlesToggleClick
         // A tile that only shows its icon toggles on tap, whatever its size.
         val tapToggles = iconOnly || layout == TileLayout.Icon
@@ -375,9 +394,13 @@ fun ContentScope.Tile(
                 squishGaps = { squishGaps },
                 hapticsViewModel = hapticsViewModel,
                 glassRim =
-                    (if (glass == QsGlass.LIQUID && tune.sheen) Modifier.liquidSheen(tileShape)
-                        else Modifier)
-                        .ownGlassRim(GlassSettings.PLACE_SHADE, tileShape, glassTouch),
+                    if (originChip) {
+                        Modifier
+                    } else {
+                        (if (glass == QsGlass.LIQUID && tune.sheen) Modifier.liquidSheen(tileShape)
+                            else Modifier)
+                            .ownGlassRim(GlassSettings.PLACE_SHADE, tileShape, glassTouch)
+                    },
                 modifier =
                     modifier
                         .then(if (mirrored) Modifier.drawInOverlay() else Modifier)
@@ -480,7 +503,13 @@ fun ContentScope.Tile(
                         fillModifier
                             .then(contentRevealModifier)
                             .then(levelModifier)
-                            .ownGlassTouchPool(GlassSettings.PLACE_SHADE, tileShape, glassTouch),
+                            .thenIf(!originChip) {
+                                Modifier.ownGlassTouchPool(
+                                    GlassSettings.PLACE_SHADE,
+                                    tileShape,
+                                    glassTouch,
+                                )
+                            },
                 ) {
                     val iconProvider: Context.() -> Icon = {
                         tileTweak?.icon?.let { name ->
@@ -535,6 +564,16 @@ fun ContentScope.Tile(
                                         iconSize = look.smallIconSize,
                                         iconModifier = iconBounce,
                                     )
+                                originChip ->
+                                    OriginTileContent(
+                                        label = label,
+                                        iconProvider = iconProvider,
+                                        colors = colors,
+                                        iconSize = look.smallIconSize,
+                                        room = height ?: look.height,
+                                        glass = chipGlass,
+                                        iconModifier = iconBounce,
+                                    )
                                 else ->
                                     ClassicTileContent(
                                         label = label,
@@ -578,6 +617,16 @@ fun ContentScope.Tile(
                                     iconSize = look.smallIconSize,
                                     modifier = Modifier.align(Alignment.Center).then(iconBounce),
                                 )
+                            } else if (originChip) {
+                                OriginTileContent(
+                                    label = null,
+                                    iconProvider = iconProvider,
+                                    colors = colors,
+                                    iconSize = look.smallIconSize,
+                                    room = height ?: look.height,
+                                    glass = chipGlass,
+                                    iconModifier = iconBounce,
+                                )
                             } else {
                                 SmallTileContent(
                                     iconProvider = iconProvider,
@@ -598,7 +647,7 @@ fun ContentScope.Tile(
                                 colors = colors,
                                 iconShape = iconShape,
                                 iconClip = chipShape ?: iconShape,
-                                alwaysBacked = chipShape != null,
+                                alwaysBacked = chipShape != null || shape == QsStyle.ORIGIN,
                                 toggleClick = secondaryClick,
                                 toggleInteractionSource = glassPress,
                                 onLongClick = longClick,

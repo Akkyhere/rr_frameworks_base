@@ -126,6 +126,7 @@ enum class QsSliderPercent {
 fun levelLookFor(own: QsVolumeLook?, theme: QsStyle, liquidGlass: Boolean): QsVolumeLook =
     own
         ?: when {
+            theme == QsStyle.ORIGIN -> QsVolumeLook.FILL
             liquidGlass -> QsVolumeLook.LIQUID
             theme == QsStyle.CLASSIC || theme == QsStyle.SOFT -> QsVolumeLook.SLIDER
             theme == QsStyle.BLUEPRINT -> QsVolumeLook.BLOCKS
@@ -230,6 +231,11 @@ data class QsTweaks(
 
     fun slidersByMediaIn(theme: QsStyle): Boolean =
         slidersByMedia ?: ((shapeFrom ?: theme) == QsStyle.CIRCLES)
+
+    fun sliderPercentIn(theme: QsStyle): QsSliderPercent =
+        sliderPercent
+            ?: if ((sliderFrom ?: theme) == QsStyle.ORIGIN) QsSliderPercent.DRAG
+            else QsSliderPercent.ALWAYS
 }
 
 val LocalQsTweaks = staticCompositionLocalOf { QsTweaks() }

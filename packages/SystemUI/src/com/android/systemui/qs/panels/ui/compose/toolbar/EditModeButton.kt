@@ -22,6 +22,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.PlainTooltip
@@ -60,6 +61,10 @@ import androidx.compose.ui.window.PopupPositionProvider
 import com.android.compose.lifecycle.DisposableEffectWithLifecycle
 import com.android.systemui.common.ui.icons.Edit
 import com.android.systemui.compose.modifiers.sysuiResTag
+import com.android.systemui.qs.panels.shared.model.LocalQsStyle
+import com.android.systemui.qs.panels.shared.model.LocalQsTweaks
+import com.android.systemui.qs.panels.shared.model.QsStyle
+import com.android.systemui.qs.panels.ui.compose.infinitegrid.OriginVeil
 import com.android.systemui.qs.panels.ui.compose.toolbar.EditModeButtonDefaults.SpacingBetweenTooltipAndAnchor
 import com.android.systemui.qs.panels.ui.compose.toolbar.EditModeButtonDefaults.TooltipMaxWidth
 import com.android.systemui.qs.panels.ui.viewmodel.toolbar.EditModeButtonViewModel
@@ -101,6 +106,7 @@ fun EditModeButton(
         val tertiaryColor = MaterialTheme.colorScheme.tertiary
         val caretPath = remember { mutableStateOf(Path()) }
         val coroutineScope = rememberCoroutineScope()
+        val origin = (LocalQsTweaks.current.footerFrom ?: LocalQsStyle.current) == QsStyle.ORIGIN
 
         DisposableEffectWithLifecycle(Unit) { onDispose(viewModel::onTooltipDisposed) }
 
@@ -149,6 +155,9 @@ fun EditModeButton(
             IconButton(
                 onClick = viewModel::onButtonClick,
                 shape = RoundedCornerShape(CornerSize(28.dp)),
+                colors =
+                    if (origin) IconButtonDefaults.iconButtonColors(containerColor = OriginVeil)
+                    else IconButtonDefaults.iconButtonColors(),
                 modifier =
                     Modifier.sysuiResTag("qs_edit_mode_button")
                         .borderOnFocus(

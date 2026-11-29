@@ -74,9 +74,12 @@ fun ContentScope.QuickQuickSettings(
     val squishiness by viewModel.squishinessViewModel.squishiness.collectAsStateWithLifecycle()
     val customMotion = LocalQsMotion.current?.custom == true
     val scope = rememberCoroutineScope()
-    val tileHeight = tileLook(tileShapeStyle()).height
-    val columnSpacing = tweaks.spacing?.dp ?: dimensionResource(R.dimen.qs_tile_margin_horizontal)
-    val rowSpacing = tweaks.spacing?.dp ?: dimensionResource(R.dimen.qs_tile_margin_vertical)
+    val look = tileLook(tileShapeStyle())
+    val tileHeight = look.height
+    val columnSpacing =
+        tweaks.spacing?.dp ?: look.spacing ?: dimensionResource(R.dimen.qs_tile_margin_horizontal)
+    val rowSpacing =
+        tweaks.spacing?.dp ?: look.spacing ?: dimensionResource(R.dimen.qs_tile_margin_vertical)
     val rowGap = with(LocalDensity.current) { rowSpacing.roundToPx() }
 
     Box(modifier = modifier) {
