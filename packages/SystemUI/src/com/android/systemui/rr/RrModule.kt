@@ -17,6 +17,7 @@ import com.android.systemui.rr.nowbar.NowBarRepository
 import com.android.systemui.rr.pie.PieController
 import com.android.systemui.rr.quicklaunch.QuickLaunchController
 import com.android.systemui.rr.wallpaper.AccentWallpaperController
+import com.android.systemui.rr.workbench.WorkbenchController
 import dagger.Binds
 import dagger.Module
 import dagger.multibindings.ClassKey
@@ -54,6 +55,11 @@ abstract class RrModule {
     @IntoMap
     @ClassKey(PieController::class)
     abstract fun bindPie(impl: PieController): CoreStartable
+
+    @Binds
+    @IntoMap
+    @ClassKey(WorkbenchController::class)
+    abstract fun bindWorkbench(impl: WorkbenchController): CoreStartable
 
     @Binds
     @IntoMap

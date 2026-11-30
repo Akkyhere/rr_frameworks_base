@@ -38,6 +38,7 @@ import android.window.SystemPerformanceHinter;
 
 import com.android.internal.logging.UiEventLogger;
 import com.android.internal.policy.DesktopModeCompatPolicy;
+import com.android.internal.rr.RemixShell;
 import com.android.launcher3.icons.IconProvider;
 import com.android.systemui.animation.ActivityTransitionAnimator;
 import com.android.window.flags.Flags;
@@ -1346,8 +1347,13 @@ public abstract class WMShellBaseModule {
             Transitions transitions,
             StartingWindowController startingWindow,
             ProtoLogController protoLogController,
+            RootTaskDisplayAreaOrganizer rootTaskDisplayAreaOrganizer,
+            RootDisplayAreaOrganizer rootDisplayAreaOrganizer,
+            @ShellMainThread ShellExecutor mainExecutor,
             @ShellCreateTriggerOverride Optional<Object> overriddenCreateTrigger,
             @ContainerHierarchyCreateTriggerOverride Optional<Object> hierarchyCreateTrigger) {
+        RemixShell.publish(mainExecutor, transitions, shellTaskOrganizer,
+                rootTaskDisplayAreaOrganizer, rootDisplayAreaOrganizer);
         return new Object();
     }
 
