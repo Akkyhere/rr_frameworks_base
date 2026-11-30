@@ -29,8 +29,6 @@ import android.util.Log;
 import android.view.Display;
 import android.view.Surface;
 
-import com.android.internal.rr.RemixMotion;
-
 import java.util.Collections;
 import java.util.Set;
 import java.util.WeakHashMap;
@@ -344,15 +342,12 @@ public final class GlassTilt {
 
     /**
      * How far the light follows the phone, see {@link GlassSettings#tiltAmount}, and 0 too while
-     * animations are off (Remove animations), in Battery Saver or with Reduce motion on.
+     * animations are off (Remove animations) or in Battery Saver.
      */
     private float tiltAmount() {
         final ContentResolver resolver = mContext.getContentResolver();
         if (Settings.Global.getFloat(resolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f)
                 == 0f) {
-            return 0f;
-        }
-        if (RemixMotion.reduceMotion(mContext)) {
             return 0f;
         }
         final PowerManager power = mContext.getSystemService(PowerManager.class);
