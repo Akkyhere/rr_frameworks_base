@@ -9,6 +9,11 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.ContentResolver
 import android.os.UserHandle
+import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputConnection
+import android.view.inputmethod.InputMethodManager
+import android.window.OnBackInvokedCallback
+import android.window.OnBackInvokedDispatcher
 import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -28,6 +33,8 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -36,25 +43,44 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.InterceptPlatformTextInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.PlatformTextInputMethodRequest
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.integerResource
@@ -66,9 +92,11 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.android.compose.modifiers.thenIf
 import com.android.systemui.qs.panels.data.repository.QsStyleRepository
 import com.android.systemui.qs.panels.shared.model.LocalQsStyle
 import com.android.systemui.qs.panels.shared.model.LocalQsTweaks
@@ -107,7 +135,10 @@ import com.android.systemui.qs.pipeline.shared.TileSpec
 import com.android.systemui.qs.shared.model.groupAndSort
 import com.android.systemui.common.ui.compose.load
 import com.android.systemui.res.R
+import java.text.Normalizer
 import kotlin.math.roundToInt
+import kotlinx.coroutines.flow.dropWhile
+import kotlinx.coroutines.flow.first
 import lineageos.providers.LineageSettings
 
 internal enum class CustomizerTab(@StringRes val label: Int) {
@@ -183,6 +214,8 @@ internal fun QsCustomizerDock(
     modifier: Modifier = Modifier,
 ) {
     val edit: ((QsTweaks) -> QsTweaks) -> Unit = repository::editTweaks
+    var typing by remember { mutableStateOf(false) }
+    val keyboard = WindowInsets.ime
 
     BackHandler(enabled = tab != null || tile != null) {
         if (tile != null) onCloseTile() else onTabChange(null)
@@ -193,6 +226,7 @@ internal fun QsCustomizerDock(
         modifier =
             modifier
                 .fillMaxWidth()
+                .thenIf(typing) { Modifier.windowInsetsPadding(keyboard) }
                 .clip(RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp))
                 .background(MaterialTheme.colorScheme.surfaceContainer)
                 .animateContentSize()
@@ -268,7 +302,7 @@ internal fun QsCustomizerDock(
                         tab == CustomizerTab.Color -> ColorTab(edit)
                         tab == CustomizerTab.Mix -> MixTab(edit)
                         tab == CustomizerTab.Slider -> SlidersTab(edit, currentTiles, onSetTiles)
-                        else -> AddTab(allTiles, onAddTile)
+                        else -> AddTab(allTiles, onAddTile) { typing = it }
                     }
                 }
             }
@@ -279,7 +313,11 @@ internal fun QsCustomizerDock(
 /** The tiles not on the panel, by category; a tap adds one at the end. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun AddTab(allTiles: List<EditTileViewModel>, onAddTile: (TileSpec) -> Unit) {
+private fun AddTab(
+    allTiles: List<EditTileViewModel>,
+    onAddTile: (TileSpec) -> Unit,
+    onTyping: (Boolean) -> Unit,
+) {
     val available = allTiles.filter { !it.isCurrent }
     if (available.isEmpty()) {
         Text(
@@ -289,8 +327,26 @@ private fun AddTab(allTiles: List<EditTileViewModel>, onAddTile: (TileSpec) -> U
         )
         return
     }
+    val search = remember { TextFieldState() }
+    TraySearch(search, onTyping)
+    val query = search.text.toString().searchFolded().filter { it.isLetterOrDigit() }
     val grouped = remember(available) { groupAndSort(available) }
-    grouped.forEach { (category, tiles) ->
+    val shown =
+        if (query.isEmpty()) {
+            grouped
+        } else {
+            grouped
+                .mapValues { (_, tiles) -> tiles.filter { it.label.text.matchesSearch(query) } }
+                .filterValues { it.isNotEmpty() }
+        }
+    if (shown.isEmpty()) {
+        Text(
+            text = stringResource(R.string.qs_custom_search_none),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+    shown.forEach { (category, tiles) ->
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             RowTitle(category.label.load() ?: "")
             FlowRow(
@@ -302,6 +358,139 @@ private fun AddTab(allTiles: List<EditTileViewModel>, onAddTile: (TileSpec) -> U
                 }
             }
         }
+    }
+}
+
+private val SearchMarks = Regex("\\p{Mn}+")
+
+private fun String.searchFolded(): String =
+    Normalizer.normalize(this, Normalizer.Form.NFD).replace(SearchMarks, "").lowercase()
+
+private fun String.matchesSearch(query: String): Boolean {
+    val words = searchFolded()
+    return words.indices.any { at ->
+        (at == 0 || !words[at - 1].isLetterOrDigit()) &&
+            words.substring(at).filter { it.isLetterOrDigit() }.startsWith(query)
+    }
+}
+
+@OptIn(ExperimentalComposeUiApi::class, ExperimentalLayoutApi::class)
+@Composable
+private fun TraySearch(state: TextFieldState, onTyping: (Boolean) -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    val view = LocalView.current
+    val focusManager = LocalFocusManager.current
+    val takeKeyboard = LocalQsSearchFocus.current
+    var focused by remember { mutableStateOf(false) }
+    var showOnConnect by remember { mutableStateOf(false) }
+    if (focused) {
+        val keyboardUp by rememberUpdatedState(WindowInsets.isImeVisible)
+        LaunchedEffect(Unit) {
+            snapshotFlow { keyboardUp }.dropWhile { !it }.first { !it }
+            focusManager.clearFocus()
+        }
+        DisposableEffect(Unit) {
+            val back = OnBackInvokedCallback { focusManager.clearFocus() }
+            val dispatcher = view.findOnBackInvokedDispatcher()
+            dispatcher?.registerOnBackInvokedCallback(
+                OnBackInvokedDispatcher.PRIORITY_OVERLAY,
+                back,
+            )
+            takeKeyboard(true)
+            onTyping(true)
+            onDispose {
+                view.context
+                    .getSystemService(InputMethodManager::class.java)
+                    ?.hideSoftInputFromWindow(view.windowToken, 0)
+                dispatcher?.unregisterOnBackInvokedCallback(back)
+                takeKeyboard(false)
+                onTyping(false)
+            }
+        }
+    }
+    InterceptPlatformTextInput(
+        interceptor = { request, next ->
+            next.startInputMethod(
+                object : PlatformTextInputMethodRequest {
+                    override fun createInputConnection(outAttributes: EditorInfo): InputConnection {
+                        val connection = request.createInputConnection(outAttributes)
+                        if (showOnConnect) {
+                            showOnConnect = false
+                            next.view.post {
+                                next.view.context
+                                    .getSystemService(InputMethodManager::class.java)
+                                    ?.showSoftInput(next.view, 0)
+                            }
+                        }
+                        return connection
+                    }
+                }
+            )
+        }
+    ) {
+        BasicTextField(
+            state = state,
+            textStyle = MaterialTheme.typography.bodyLarge.copy(color = scheme.onSurface),
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+            onKeyboardAction = { focusManager.clearFocus() },
+            lineLimits = TextFieldLineLimits.SingleLine,
+            cursorBrush = SolidColor(scheme.primary),
+            modifier =
+                Modifier.fillMaxWidth().onFocusChanged {
+                    if (it.isFocused && !focused) showOnConnect = true
+                    focused = it.isFocused
+                },
+            decorator = { field ->
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier =
+                        Modifier.height(44.dp)
+                            .clip(RoundedCornerShape(22.dp))
+                            .background(scheme.surfaceContainerHighest)
+                            .padding(start = 14.dp, end = 6.dp),
+                ) {
+                    Icon(
+                        Icons.Default.Search,
+                        contentDescription = null,
+                        tint = scheme.onSurfaceVariant,
+                        modifier = Modifier.size(20.dp),
+                    )
+                    Box(Modifier.weight(1f)) {
+                        if (state.text.isEmpty()) {
+                            Text(
+                                text = stringResource(R.string.qs_custom_search),
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = scheme.onSurfaceVariant,
+                                maxLines = 1,
+                            )
+                        }
+                        field()
+                    }
+                    if (state.text.isNotEmpty()) {
+                        val clear = stringResource(R.string.qs_custom_search_clear)
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier =
+                                Modifier.size(32.dp)
+                                    .clip(CircleShape)
+                                    .clickable { state.clearText() }
+                                    .semantics {
+                                        contentDescription = clear
+                                        role = Role.Button
+                                    },
+                        ) {
+                            Icon(
+                                Icons.Default.Close,
+                                contentDescription = null,
+                                tint = scheme.onSurfaceVariant,
+                                modifier = Modifier.size(18.dp),
+                            )
+                        }
+                    }
+                }
+            },
+        )
     }
 }
 
