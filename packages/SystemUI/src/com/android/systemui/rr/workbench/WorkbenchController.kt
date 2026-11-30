@@ -7,23 +7,28 @@ package com.android.systemui.rr.workbench
 import android.app.ActivityManager
 import android.app.ActivityTaskManager
 import android.app.ActivityTaskManager.INVALID_TASK_ID
+import android.app.TaskInfo
 import android.app.WindowConfiguration.ACTIVITY_TYPE_STANDARD
 import android.app.WindowConfiguration.WINDOWING_MODE_FULLSCREEN
 import android.app.WindowConfiguration.WINDOWING_MODE_UNDEFINED
 import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.Color
 import android.graphics.PixelFormat
+import android.graphics.drawable.Drawable
 import android.hardware.display.DisplayManager
+import android.os.UserHandle
 import android.util.Log
 import android.view.Display
 import android.view.SurfaceControl
 import android.view.SurfaceControlViewHost
-import android.view.View
 import android.view.WindowInsets
 import android.view.WindowManager
 import android.view.WindowlessWindowManager
 import com.android.systemui.CoreStartable
 import com.android.systemui.dagger.SysUISingleton
+import com.android.systemui.dagger.qualifiers.Background
 import com.android.systemui.dagger.qualifiers.Main
 import com.android.systemui.shared.system.ActivityManagerWrapper
 import com.android.systemui.statusbar.commandline.Command
@@ -42,6 +47,7 @@ constructor(
     private val windowManager: WindowManager,
     private val displayManager: DisplayManager,
     @Main private val mainExecutor: Executor,
+    @Background private val bgExecutor: Executor,
 ) : CoreStartable {
 
     private var session: Session? = null
@@ -67,15 +73,19 @@ constructor(
         val strip = recents(main.taskId, count - 1)
         if (strip.isEmpty()) return "The workbench needs a second recent app"
         val display = displayManager.getDisplay(Display.DEFAULT_DISPLAY) ?: return "No display"
+        val infos = listOf<TaskInfo>(main) + strip
         val root = SurfaceControl.Builder().setName(TITLE).setContainerLayer()
             .setCallsite("WorkbenchController.open").build()
         val host = SurfaceControlViewHost(context, display,
             WindowlessWindowManager(context.resources.configuration, root, null), TITLE)
-        val s = Session(settings, shell, listOf(main.taskId) + strip, root, host)
+        val s = Session(settings, shell, infos.map { it.taskId }, root, host,
+            infos.associate { it.taskId to WorkbenchView.Item(color(it)) })
         session = s
         val frame = s.frame()
-        host.setView(View(context), params(frame))
+        host.setView(s.view, params(frame))
+        s.show(frame)
         shell.open(main.taskId, frame.place, root, s, mainExecutor)
+        load(s, infos)
         return null
     }
 
@@ -89,10 +99,12 @@ constructor(
         val s = session ?: return
         if (slot !in 1 until s.tasks.size) return
         s.tasks = WorkbenchFocus.swap(s.tasks, slot)
-        s.shell.swap(s.tasks[0], s.frame().place)
+        val frame = s.frame()
+        s.show(frame)
+        s.shell.swap(s.tasks[0], frame.place)
     }
 
-    private fun recents(main: Int, wanted: Int): List<Int> {
+    private fun recents(main: Int, wanted: Int): List<ActivityManager.RecentTaskInfo> {
         val list = try {
             ActivityTaskManager.getService().getRecentTasks(MAX_RECENTS,
                 ActivityManager.RECENT_IGNORE_UNAVAILABLE, ActivityManager.getCurrentUser())?.list
@@ -108,9 +120,53 @@ constructor(
                 mode == WINDOWING_MODE_FULLSCREEN || mode == WINDOWING_MODE_UNDEFINED
             }
             .filter { it.baseIntent?.hasCategory(Intent.CATEGORY_HOME) != true }
-            .map { it.taskId }
             .take(wanted)
             .toList()
+    }
+
+    private fun load(s: Session, infos: List<TaskInfo>) {
+        val main = s.tasks[0]
+        bgExecutor.execute {
+            val loaded = infos.map {
+                Triple(it.taskId, icon(it), if (it.taskId == main) null else shot(it.taskId))
+            }
+            mainExecutor.execute {
+                if (session !== s) return@execute
+                for ((id, icon, snapshot) in loaded) {
+                    val item = s.items[id] ?: continue
+                    if (icon != null) item.icon = icon
+                    if (snapshot != null) item.snapshot = snapshot
+                }
+                s.view.invalidate()
+            }
+        }
+    }
+
+    private fun shot(taskId: Int): Bitmap? = try {
+        activityManagerWrapper.getTaskThumbnail(taskId, true).thumbnail
+    } catch (e: RuntimeException) {
+        Log.w(TAG, "No snapshot for task $taskId", e)
+        null
+    }
+
+    private fun icon(info: TaskInfo): Drawable? {
+        val component = info.baseActivity ?: info.baseIntent?.component ?: info.realActivity
+            ?: info.topActivity ?: return null
+        return try {
+            val user = UserHandle.of(info.userId)
+            val pm = context.createContextAsUser(user, 0).packageManager
+            pm.getUserBadgedIcon(pm.getActivityIcon(component), user)
+        } catch (e: Exception) {
+            Log.w(TAG, "No icon for $component", e)
+            null
+        }
+    }
+
+    private fun color(info: TaskInfo): Int {
+        val description = info.taskDescription ?: return WorkbenchView.PLACEHOLDER
+        var color = description.backgroundColor
+        if (Color.alpha(color) == 0) color = description.primaryColor
+        return if (Color.alpha(color) == 0) WorkbenchView.PLACEHOLDER else color or Color.BLACK
     }
 
     private fun params(frame: Frame) = WindowManager.LayoutParams(
@@ -140,7 +196,9 @@ constructor(
         var tasks: List<Int>,
         val root: SurfaceControl,
         val host: SurfaceControlViewHost,
+        val items: Map<Int, WorkbenchView.Item>,
     ) : WorkbenchShell.Listener {
+        val view = WorkbenchView(context) { swap(it) }
 
         fun frame(): Frame {
             val metrics = windowManager.currentWindowMetrics
@@ -169,6 +227,11 @@ constructor(
             return Frame(bounds.width(), bounds.height(), density, layout, place)
         }
 
+        fun show(frame: Frame) {
+            view.bind(frame.layout, settings.windows, frame.density,
+                tasks.drop(1).mapNotNull { items[it] })
+        }
+
         fun release() {
             host.release()
             root.release()
@@ -185,8 +248,20 @@ constructor(
         }
 
         override fun onMain(taskId: Int) {
-            if (session === this && tasks[0] != taskId && taskId in tasks) {
+            if (session !== this || taskId !in tasks) return
+            if (tasks[0] != taskId) {
                 tasks = listOf(taskId) + (tasks - taskId)
+                show(frame())
+            }
+            val missing = tasks.drop(1).filter { items[it]?.snapshot == null }
+            if (missing.isEmpty()) return
+            bgExecutor.execute {
+                val shots = missing.associateWith { shot(it) }
+                mainExecutor.execute {
+                    if (session !== this) return@execute
+                    shots.forEach { (id, shot) -> if (shot != null) items[id]?.snapshot = shot }
+                    view.invalidate()
+                }
             }
         }
     }

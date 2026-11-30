@@ -1,0 +1,349 @@
+/*
+ * SPDX-FileCopyrightText: The Resurrected Remix Project
+ * SPDX-License-Identifier: Apache-2.0
+ */
+package com.android.systemui.rr.workbench
+
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapShader
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.LinearGradient
+import android.graphics.Matrix
+import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.RadialGradient
+import android.graphics.Shader
+import android.graphics.drawable.Drawable
+import android.view.MotionEvent
+import android.view.View
+import android.view.ViewConfiguration
+import com.android.internal.graphics.ColorUtils
+import com.android.settingslib.Utils
+import kotlin.math.hypot
+import kotlin.math.max
+import kotlin.math.min
+
+class WorkbenchView(context: Context, private val onTap: (Int) -> Unit) : View(context) {
+
+    class Item(val color: Int) {
+        var icon: Drawable? = null
+        var snapshot: Bitmap? = null
+            set(value) {
+                field = value
+                shader = value?.let {
+                    BitmapShader(it, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
+                }
+            }
+        var shader: BitmapShader? = null
+            private set
+    }
+
+    private var layout: WorkbenchLayout? = null
+    private var windows = WorkbenchSettings.WINDOWS_TILTED
+    private var density = 1f
+    private var items: List<Item> = emptyList()
+
+    private val base = Paint()
+    private val glow = Paint()
+    private val accent = Paint()
+    private val scrim = Paint().apply { color = SCRIM }
+    private val shadow = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val content = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+    private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val edge = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        color = EDGE
+    }
+    private val glass = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = GLASS }
+    private val glassLine = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        color = GLASS_LINE
+    }
+    private val plus = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeCap = Paint.Cap.ROUND
+        color = GLASS_INK
+    }
+    private val path = Path()
+    private val matrix = Matrix()
+    private val quad = FloatArray(8)
+    private val flat = FloatArray(8)
+    private val source = FloatArray(8)
+    private val touchSlop = ViewConfiguration.get(context).scaledTouchSlop
+    private var downSlot = NONE
+    private var downX = 0f
+    private var downY = 0f
+
+    fun bind(layout: WorkbenchLayout, windows: Int, density: Float, items: List<Item>) {
+        this.layout = layout
+        this.windows = windows
+        this.density = density
+        this.items = items
+        shadow.setShadowLayer(SHADOW_BLUR * density, 0f, SHADOW_Y * density, SHADOW)
+        shadow.color = Color.BLACK
+        edge.strokeWidth = EDGE_WIDTH * density
+        glassLine.strokeWidth = GLASS_LINE_WIDTH * density
+        plus.strokeWidth = PLUS_STROKE * density
+        invalidate()
+    }
+
+    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+        if (w <= 0 || h <= 0) return
+        val tone = Utils.getColorAttrDefaultColor(context, android.R.attr.colorAccent)
+        val hsl = FloatArray(3)
+        ColorUtils.colorToHSL(tone, hsl)
+        val hue = hsl[0]
+        val deep = ColorUtils.HSLToColor(floatArrayOf(hue, DEEP_SATURATION, DEEP_LIGHTNESS))
+        val lit = ColorUtils.HSLToColor(floatArrayOf(hue, GLOW_SATURATION, GLOW_LIGHTNESS))
+        base.shader = LinearGradient(0f, 0f, 0f, h.toFloat(), intArrayOf(deep, WELL, deep),
+            floatArrayOf(0f, WELL_STOP, 1f), Shader.TileMode.CLAMP)
+        glow.shader = ellipse(w * GLOW_X, h * GLOW_Y, w * GLOW_RX, h * GLOW_RY, lit, 1f, GLOW_STOP)
+        accent.shader = ellipse(w * ACCENT_X, h * ACCENT_Y, w * ACCENT_RX, h * ACCENT_RY, tone,
+            ACCENT_ALPHA, ACCENT_STOP)
+    }
+
+    override fun onDraw(canvas: Canvas) {
+        if (base.shader != null) {
+            canvas.drawPaint(base)
+            canvas.drawPaint(glow)
+            canvas.drawPaint(accent)
+            canvas.drawPaint(scrim)
+        }
+        val layout = layout ?: return
+        for (window in layout.strip.sortedBy { it.z }) {
+            shape(layout, window, quad)
+            if (window.kind == WorkbenchWindow.Kind.ADD) {
+                drawAdd(canvas, window)
+            } else {
+                drawSmall(canvas, layout, window)
+            }
+        }
+    }
+
+    private fun drawSmall(canvas: Canvas, layout: WorkbenchLayout, window: WorkbenchWindow) {
+        val item = items.getOrNull(window.slot - 1)
+        round(quad, min(window.radiusX, window.radiusY) * density)
+        canvas.drawPath(path, shadow)
+        val bitmap = item?.snapshot
+        val shader = item?.shader
+        if (bitmap != null && shader != null && bitmap.width > 0 && bitmap.height > 0 &&
+            (canvas.isHardwareAccelerated || bitmap.config != Bitmap.Config.HARDWARE)) {
+            val target = if (windows == WorkbenchSettings.WINDOWS_TILTED) {
+                quad
+            } else {
+                corners(window.flat, flat)
+            }
+            source[0] = 0f
+            source[1] = 0f
+            source[2] = bitmap.width.toFloat()
+            source[3] = 0f
+            source[4] = bitmap.width.toFloat()
+            source[5] = bitmap.height.toFloat()
+            source[6] = 0f
+            source[7] = bitmap.height.toFloat()
+            matrix.setPolyToPoly(source, 0, target, 0, 4)
+            shader.setLocalMatrix(matrix)
+            content.shader = shader
+            canvas.drawPath(path, content)
+            content.shader = null
+        } else {
+            fill.color = item?.color ?: PLACEHOLDER
+            canvas.drawPath(path, fill)
+        }
+        canvas.drawPath(path, edge)
+        val icon = item?.icon ?: return
+        val size = BADGE * density
+        val inset = BADGE_INSET * density
+        val left = max(quad[0], quad[6]) + inset
+        val span = max(1f, quad[4] - quad[6])
+        val slope = (quad[5] - quad[7]) / span
+        val bottom = min(min(quad[7] + slope * (left - quad[6]),
+            quad[7] + slope * (left + size - quad[6])), visibleBottom(layout))
+        val top = bottom - inset - size
+        icon.setBounds(left.toInt(), top.toInt(), (left + size).toInt(), (top + size).toInt())
+        icon.draw(canvas)
+    }
+
+    private fun drawAdd(canvas: Canvas, window: WorkbenchWindow) {
+        round(quad, window.radiusX * density)
+        canvas.drawPath(path, glass)
+        canvas.drawPath(path, glassLine)
+        val x = (quad[0] + quad[2] + quad[4] + quad[6]) / 4f
+        val y = (quad[1] + quad[3] + quad[5] + quad[7]) / 4f
+        val arm = PLUS_ARM * density
+        canvas.drawLine(x - arm, y, x + arm, y, plus)
+        canvas.drawLine(x, y - arm, x, y + arm, plus)
+    }
+
+    private fun visibleBottom(layout: WorkbenchLayout): Float {
+        var bottom = max(quad[5], quad[7])
+        if (layout.side == WorkbenchSide.TOP) {
+            val main = layout.main.flat
+            if (main.top * density < bottom && main.top * density > min(quad[1], quad[3])) {
+                bottom = main.top * density
+            }
+        }
+        return bottom
+    }
+
+    private fun shape(layout: WorkbenchLayout, window: WorkbenchWindow, out: FloatArray) {
+        if (windows == WorkbenchSettings.WINDOWS_TILTED) {
+            val q = window.quad
+            out[0] = q.leftTop.x * density
+            out[1] = q.leftTop.y * density
+            out[2] = q.rightTop.x * density
+            out[3] = q.rightTop.y * density
+            out[4] = q.rightBottom.x * density
+            out[5] = q.rightBottom.y * density
+            out[6] = q.leftBottom.x * density
+            out[7] = q.leftBottom.y * density
+            return
+        }
+        val f = window.flat
+        var right = f.right
+        var bottom = f.bottom
+        if (windows == WorkbenchSettings.WINDOWS_CLIPPED) {
+            val m = layout.main.flat
+            if (layout.side == WorkbenchSide.LEFT) {
+                if (m.top < f.bottom && m.bottom > f.top && m.left < f.right && m.left > f.left) {
+                    right = m.left
+                }
+            } else if (m.left < f.right && m.right > f.left && m.top < f.bottom && m.top > f.top) {
+                bottom = m.top
+            }
+        }
+        corners(WorkbenchRect(f.left, f.top, right, bottom), out)
+    }
+
+    private fun corners(rect: WorkbenchRect, out: FloatArray): FloatArray {
+        out[0] = rect.left * density
+        out[1] = rect.top * density
+        out[2] = rect.right * density
+        out[3] = rect.top * density
+        out[4] = rect.right * density
+        out[5] = rect.bottom * density
+        out[6] = rect.left * density
+        out[7] = rect.bottom * density
+        return out
+    }
+
+    private fun round(q: FloatArray, radius: Float) {
+        path.rewind()
+        for (i in 0 until 4) {
+            val a = (i + 3) % 4 * 2
+            val b = i * 2
+            val c = (i + 1) % 4 * 2
+            val toA = hypot(q[a] - q[b], q[a + 1] - q[b + 1])
+            val toC = hypot(q[c] - q[b], q[c + 1] - q[b + 1])
+            val ra = if (toA > 0f) min(radius, toA / 2f) / toA else 0f
+            val rc = if (toC > 0f) min(radius, toC / 2f) / toC else 0f
+            val sx = q[b] + (q[a] - q[b]) * ra
+            val sy = q[b + 1] + (q[a + 1] - q[b + 1]) * ra
+            if (i == 0) path.moveTo(sx, sy) else path.lineTo(sx, sy)
+            path.quadTo(q[b], q[b + 1],
+                q[b] + (q[c] - q[b]) * rc, q[b + 1] + (q[c + 1] - q[b + 1]) * rc)
+        }
+        path.close()
+    }
+
+    private fun hit(x: Float, y: Float): Int {
+        val layout = layout ?: return NONE
+        val m = layout.main.flat
+        if (x >= m.left * density && x < m.right * density &&
+            y >= m.top * density && y < m.bottom * density) {
+            return NONE
+        }
+        for (window in layout.strip.sortedByDescending { it.z }) {
+            if (window.kind != WorkbenchWindow.Kind.SMALL) continue
+            shape(layout, window, quad)
+            val left = min(quad[0], quad[6])
+            val right = max(quad[2], quad[4])
+            val top = min(quad[1], quad[3])
+            val bottom = max(quad[5], quad[7])
+            if (x >= left && x < right && y >= top && y < bottom) return window.slot
+        }
+        return NONE
+    }
+
+    override fun onTouchEvent(event: MotionEvent): Boolean {
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                downSlot = hit(event.x, event.y)
+                downX = event.x
+                downY = event.y
+            }
+            MotionEvent.ACTION_UP -> {
+                val slot = downSlot
+                downSlot = NONE
+                if (slot != NONE && hypot(event.x - downX, event.y - downY) < touchSlop &&
+                    hit(event.x, event.y) == slot) {
+                    onTap(slot)
+                }
+            }
+            MotionEvent.ACTION_CANCEL -> downSlot = NONE
+        }
+        return true
+    }
+
+    private fun ellipse(
+        x: Float,
+        y: Float,
+        rx: Float,
+        ry: Float,
+        color: Int,
+        alpha: Float,
+        stop: Float,
+    ): Shader {
+        val from = ColorUtils.setAlphaComponent(color, (alpha * 255).toInt())
+        val to = ColorUtils.setAlphaComponent(color, 0)
+        return RadialGradient(0f, 0f, 1f, intArrayOf(from, to), floatArrayOf(0f, stop),
+            Shader.TileMode.CLAMP).apply {
+            setLocalMatrix(Matrix().apply {
+                setScale(rx, ry)
+                postTranslate(x, y)
+            })
+        }
+    }
+
+    companion object {
+        const val PLACEHOLDER = 0xFF2B2B30.toInt()
+
+        private const val NONE = -1
+
+        private const val WELL = 0xFF120B0D.toInt()
+        private const val SCRIM = 0x1E000000
+        private const val SHADOW = 0x66000000
+        private const val EDGE = 0x24FFFFFF
+        private const val GLASS = 0x1AFFFFFF
+        private const val GLASS_LINE = 0x57FFFFFF
+        private const val GLASS_INK = 0xEBFFFFFF.toInt()
+
+        private const val DEEP_SATURATION = .4f
+        private const val DEEP_LIGHTNESS = .09f
+        private const val GLOW_SATURATION = .75f
+        private const val GLOW_LIGHTNESS = .38f
+        private const val WELL_STOP = .46f
+        private const val GLOW_X = .04f
+        private const val GLOW_Y = .26f
+        private const val GLOW_RX = .8f
+        private const val GLOW_RY = .42f
+        private const val GLOW_STOP = .72f
+        private const val ACCENT_X = .86f
+        private const val ACCENT_Y = 1.04f
+        private const val ACCENT_RX = .95f
+        private const val ACCENT_RY = .48f
+        private const val ACCENT_ALPHA = .62f
+        private const val ACCENT_STOP = .7f
+
+        private const val SHADOW_BLUR = 13f
+        private const val SHADOW_Y = 8f
+        private const val EDGE_WIDTH = 1f
+        private const val GLASS_LINE_WIDTH = 1.2f
+        private const val BADGE = 22f
+        private const val BADGE_INSET = 5f
+        private const val PLUS_ARM = 6.42f
+        private const val PLUS_STROKE = 2.02f
+    }
+}
