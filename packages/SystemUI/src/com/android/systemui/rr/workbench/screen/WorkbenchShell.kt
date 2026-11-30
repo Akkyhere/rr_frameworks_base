@@ -29,7 +29,7 @@ import com.android.wm.shell.common.ShellExecutor
 import com.android.wm.shell.transition.Transitions
 import java.util.concurrent.Executor
 
-class WorkbenchPlace(
+data class WorkbenchPlace(
     val left: Float,
     val top: Float,
     val scale: Float,
@@ -71,6 +71,12 @@ class WorkbenchShell private constructor(
     private var swapping: IBinder? = null
     private var swapTo = INVALID_TASK_ID
     private var swapPlace: WorkbenchPlace? = null
+    private val places = HashMap<Int, WorkbenchPlace>()
+    private var wanted = INVALID_TASK_ID
+    private val hidden = ArrayList<SurfaceControl>()
+    private var idle = false
+
+    @Volatile var showing = INVALID_TASK_ID
 
     fun open(
         taskId: Int,
@@ -82,7 +88,16 @@ class WorkbenchShell private constructor(
 
     fun place(place: WorkbenchPlace) = executor.execute { move(place) }
 
-    fun swap(taskId: Int, place: WorkbenchPlace) = executor.execute { bringToFront(taskId, place) }
+    fun aim(want: Int, poses: List<Pair<Int, WorkbenchPlace>>) = executor.execute {
+        if (taskId == INVALID_TASK_ID) return@execute
+        places.clear()
+        for ((id, pose) in poses) places[id] = pose
+        wanted = want
+        places[taskId]?.let { move(it) }
+        if (want != INVALID_TASK_ID && taskId != want && swapping == null) {
+            places[want]?.let { bringToFront(want, it) }
+        }
+    }
 
     fun close(done: Runnable) = executor.execute {
         stop(SurfaceControl.Transaction(), true)
@@ -106,6 +121,8 @@ class WorkbenchShell private constructor(
         this.listener = listener
         this.callbacks = callbacks
         taskId = id
+        showing = id
+        wanted = id
         displayId = info.displayId
         leash = found.second
         backdrop = surface
@@ -133,8 +150,9 @@ class WorkbenchShell private constructor(
 
     private fun move(next: WorkbenchPlace) {
         val sc = leash ?: return
-        place = next
         bars(next.hideBars)
+        if (place == next) return
+        place = next
         if (pending.isEmpty()) {
             val t = SurfaceControl.Transaction()
             put(t, sc, next)
@@ -142,11 +160,15 @@ class WorkbenchShell private constructor(
             return
         }
         pending.values.forEach { put(it, sc, next) }
+        if (idle) return
+        idle = true
         transitions.runOnIdle {
+            idle = false
             val now = leash
-            if (now != null && place === next) {
+            val posed = place
+            if (now != null && posed != null) {
                 val t = SurfaceControl.Transaction()
-                put(t, now, next)
+                put(t, now, posed)
                 t.apply()
             }
         }
@@ -172,6 +194,12 @@ class WorkbenchShell private constructor(
             reset(t, sc)
             pending.values.forEach { reset(it, sc) }
         }
+        for (gone in hidden) {
+            if (!gone.isValid) continue
+            t.setAlpha(gone, 1f)
+            pending.values.forEach { it.setAlpha(gone, 1f) }
+        }
+        hidden.clear()
         backdrop?.let { surface ->
             t.reparent(surface, null)
             pending.values.forEach { it.reparent(surface, null) }
@@ -181,7 +209,11 @@ class WorkbenchShell private constructor(
         leash = null
         backdrop = null
         place = null
+        places.clear()
         taskId = INVALID_TASK_ID
+        showing = INVALID_TASK_ID
+        wanted = INVALID_TASK_ID
+        idle = false
         listener = null
         callbacks = null
         swapping = null
@@ -287,24 +319,35 @@ class WorkbenchShell private constructor(
             if (old != null) leave(startTransaction)
             return false
         }
+        val posed = places[swapTo] ?: next
         val sc = change.leash
-        startTransaction.show(sc).setAlpha(sc, 1f)
+        hidden.remove(sc)
+        hidden.remove(kept)
+        startTransaction.show(sc).setAlpha(sc, 1f).setAlpha(kept, 1f)
+        finishTransaction.setAlpha(sc, 1f).setAlpha(kept, 1f)
         width = change.endAbsBounds.width()
         height = change.endAbsBounds.height()
-        put(startTransaction, sc, next)
-        put(finishTransaction, sc, next)
+        put(startTransaction, sc, posed)
+        put(finishTransaction, sc, posed)
+        startTransaction.setAlpha(old, 0f)
+        finishTransaction.setAlpha(old, 0f)
         reset(finishTransaction, old)
+        hidden.remove(old)
+        if (old.isValid) hidden.add(old)
         backdrop?.let { startTransaction.setRelativeLayer(it, sc, -1) }
         startTransaction.apply()
         taskId = swapTo
+        showing = swapTo
         displayId = front.displayId
         position.set(front.positionInParent.x, front.positionInParent.y)
-        place = next
+        place = posed
         leash = kept
         finishCallback.onTransitionFinished(null)
         val listener = listener
         val id = taskId
         if (listener != null) callbacks?.execute { listener.onMain(id) }
+        val again = wanted
+        if (again != taskId) places[again]?.let { bringToFront(again, it) }
         return true
     }
 
@@ -313,7 +356,11 @@ class WorkbenchShell private constructor(
         aborted: Boolean,
         finishTransaction: SurfaceControl.Transaction?,
     ) {
-        if (transition == swapping) swapping = null
+        if (transition != swapping) return
+        swapping = null
+        if (wanted != taskId && leash != null) {
+            places[wanted]?.let { bringToFront(wanted, it) }
+        }
     }
 
     private fun adopt(info: RunningTaskInfo, w: Int, h: Int) {

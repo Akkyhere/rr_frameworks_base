@@ -13,4 +13,6 @@
     <item type="id" name="rr_island_minimize" />
     <!-- RR Island in the status bar -->
     <item type="id" name="rr_island" />
+    <!-- Workbench strip: TalkBack actions on a small window -->
+    <item type="id" name="rr_workbench_swap" />
 </resources>

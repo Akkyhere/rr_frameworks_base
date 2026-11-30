@@ -35,9 +35,12 @@ import com.android.systemui.dagger.SysUISingleton
 import com.android.systemui.dagger.qualifiers.Background
 import com.android.systemui.dagger.qualifiers.Main
 import com.android.systemui.rr.workbench.WorkbenchFocus
+import com.android.systemui.rr.workbench.WorkbenchHold
 import com.android.systemui.rr.workbench.WorkbenchInsets
 import com.android.systemui.rr.workbench.WorkbenchLayout
+import com.android.systemui.rr.workbench.WorkbenchMotion
 import com.android.systemui.rr.workbench.WorkbenchSide
+import com.android.systemui.rr.workbench.WorkbenchSpring
 import com.android.systemui.shared.system.ActivityManagerWrapper
 import com.android.systemui.shared.system.TaskStackChangeListener
 import com.android.systemui.shared.system.TaskStackChangeListeners
@@ -99,13 +102,12 @@ constructor(
         val host = SurfaceControlViewHost(context, display,
             WindowlessWindowManager(context.resources.configuration, root, null), TITLE)
         val s = Session(settings, shell, infos.map { it.taskId }, root, host,
-            infos.associate { it.taskId to WorkbenchView.Item(color(it)) })
+            infos.associate { it.taskId to item(it) }.toMutableMap())
         session = s
-        val frame = s.frame()
-        host.setView(s.view, params(frame))
-        s.show(frame)
+        host.setView(s.view, params(s.frame()))
+        s.render(null, false)
         s.listen()
-        shell.open(main.taskId, frame.place, root, s, mainExecutor)
+        shell.open(main.taskId, s.frame().place, root, s, mainExecutor)
         load(s, infos)
         return null
     }
@@ -120,10 +122,11 @@ constructor(
     fun swap(slot: Int) {
         val s = session ?: return
         if (slot !in 1 until s.tasks.size) return
+        s.releaseHolds()
+        val leaving = s.tasks[0]
         s.tasks = WorkbenchFocus.swap(s.tasks, slot)
-        val frame = s.frame()
-        s.show(frame)
-        s.shell.swap(s.tasks[0], frame.place)
+        s.refreshShot(leaving)
+        s.render(WorkbenchMotion.SWITCH, true)
     }
 
     private fun recents(main: Int, wanted: Int): List<ActivityManager.RecentTaskInfo> {
@@ -153,16 +156,17 @@ constructor(
         val main = s.tasks[0]
         bgExecutor.execute {
             val loaded = infos.map {
-                Triple(it.taskId, icon(it), if (it.taskId == main) null else shot(it.taskId))
+                Triple(it.taskId, art(it), if (it.taskId == main) null else shot(it.taskId))
             }
             mainExecutor.execute {
                 if (session !== s) return@execute
-                for ((id, icon, snapshot) in loaded) {
+                for ((id, face, snapshot) in loaded) {
                     val item = s.items[id] ?: continue
-                    if (icon != null) item.icon = icon
+                    if (face.icon != null) item.icon = face.icon
+                    if (!face.label.isNullOrEmpty()) item.label = face.label
                     if (snapshot != null) item.snapshot = snapshot
                 }
-                s.view.invalidate()
+                s.view.redraw()
             }
         }
     }
@@ -174,16 +178,31 @@ constructor(
         null
     }
 
-    private fun icon(info: TaskInfo): Drawable? {
+    private fun item(info: TaskInfo) =
+        WorkbenchView.Item(color(info)).apply { label = labelOf(info) }
+
+    private fun labelOf(info: TaskInfo): String {
+        val described = info.taskDescription?.label?.toString()
+        if (!described.isNullOrEmpty()) return described
         val component = info.baseActivity ?: info.baseIntent?.component ?: info.realActivity
-            ?: info.topActivity ?: return null
+            ?: info.topActivity
+        return component?.packageName ?: ""
+    }
+
+    private class Art(val icon: Drawable?, val label: String?)
+
+    private fun art(info: TaskInfo): Art {
+        val component = info.baseActivity ?: info.baseIntent?.component ?: info.realActivity
+            ?: info.topActivity ?: return Art(null, null)
         return try {
             val user = UserHandle.of(info.userId)
             val pm = context.createContextAsUser(user, 0).packageManager
-            pm.getUserBadgedIcon(pm.getActivityIcon(component), user)
+            val icon = pm.getUserBadgedIcon(pm.getActivityIcon(component), user)
+            val label = pm.getActivityInfo(component, 0).loadLabel(pm)?.toString()
+            Art(icon, label)
         } catch (e: Exception) {
             Log.w(TAG, "No icon for $component", e)
-            null
+            Art(null, null)
         }
     }
 
@@ -221,9 +240,27 @@ constructor(
         var tasks: List<Int>,
         val root: SurfaceControl,
         val host: SurfaceControlViewHost,
-        val items: Map<Int, WorkbenchView.Item>,
+        val items: MutableMap<Int, WorkbenchView.Item>,
     ) : WorkbenchShell.Listener {
-        val view = WorkbenchView(context) { swap(it) }
+        val focus = WorkbenchFocus()
+        val view = WorkbenchView(context, object : WorkbenchView.Host {
+            override fun onSwap(slot: Int) {
+                if (session !== this@Session) return
+                swap(slot)
+            }
+
+            override fun onPose(want: Int, poses: List<Pair<Int, WorkbenchPlace>>) {
+                if (session !== this@Session) return
+                shell.aim(want, poses)
+            }
+
+            override fun onSettled() {}
+
+            override fun covered(): Int {
+                val live = shell.showing
+                return if (live != INVALID_TASK_ID) live else tasks.firstOrNull() ?: INVALID_TASK_ID
+            }
+        })
 
         private val keyguardCallback = object : KeyguardStateController.Callback {
             override fun onKeyguardShowingChanged() {
@@ -250,10 +287,23 @@ constructor(
             }
         }
 
+        fun releaseHolds() {
+            for (hold in WorkbenchHold.values()) focus.release(hold)
+        }
+
         fun frame(): Frame {
+            if (focus.focused !in 1 until tasks.size) releaseHolds()
             val metrics = windowManager.currentWindowMetrics
             val bounds = metrics.bounds
-            val density = context.resources.displayMetrics.density
+            var density = context.resources.displayMetrics.density
+            if (density <= 0f) density = 1f
+            val apps = tasks.size.coerceIn(WorkbenchLayout.MIN_APPS, WorkbenchLayout.MAX_APPS)
+            if (bounds.width() <= 0 || bounds.height() <= 0) {
+                val layout = WorkbenchLayout.of(1f, 2f, WorkbenchInsets(0f, 0f, 0f, 0f), apps,
+                    WorkbenchSide.LEFT, focus.focused)
+                return Frame(bounds.width().coerceAtLeast(0), bounds.height().coerceAtLeast(0),
+                    density, layout, WorkbenchPlace(0f, 0f, 1f, layout.main.radius, false))
+            }
             val landscape = bounds.width() > bounds.height()
             val side = settings.side(landscape)
             val hideBars = landscape && side == WorkbenchSide.LEFT
@@ -269,7 +319,7 @@ constructor(
                 width, height,
                 WorkbenchInsets(insets.left / density, insets.top / density,
                     insets.right / density, insets.bottom / density),
-                tasks.size.coerceIn(WorkbenchLayout.MIN_APPS, WorkbenchLayout.MAX_APPS), side,
+                apps, side, focus.focused,
             )
             val main = layout.main
             val place = WorkbenchPlace(main.flat.left * density, main.flat.top * density,
@@ -277,20 +327,30 @@ constructor(
             return Frame(bounds.width(), bounds.height(), density, layout, place)
         }
 
-        fun show(frame: Frame) {
-            view.bind(frame.layout, settings.windows, frame.density,
-                tasks.drop(1).mapNotNull { items[it] })
-        }
-
-        fun refresh() {
+        fun render(spec: WorkbenchSpring?, stagger: Boolean) {
             val frame = frame()
             host.relayout(params(frame))
-            show(frame)
-            shell.place(frame.place)
+            view.render(frame.layout, settings.windows, frame.density, frame.width, frame.height,
+                tasks, items, spec, stagger, frame.place.hideBars)
+            if (spec == null) shell.place(frame.place)
+        }
+
+        fun refresh() = render(null, false)
+
+        fun refreshShot(taskId: Int) {
+            bgExecutor.execute {
+                val bitmap = shot(taskId)
+                mainExecutor.execute {
+                    if (session !== this@Session || bitmap == null) return@execute
+                    items[taskId]?.snapshot = bitmap
+                    view.redraw()
+                }
+            }
         }
 
         fun drop(taskId: Int) {
-            if (taskId == tasks[0] || taskId !in tasks) return
+            if (tasks.isEmpty() || taskId == tasks[0] || taskId !in tasks) return
+            releaseHolds()
             tasks = tasks - taskId
             if (tasks.size < WorkbenchLayout.MIN_APPS) close() else refresh()
         }
@@ -312,6 +372,7 @@ constructor(
         }
 
         fun release() {
+            view.cancel()
             host.release()
             root.release()
         }
@@ -327,20 +388,18 @@ constructor(
             if (session === this) refresh()
         }
 
-        override fun onMain(taskId: Int) {
-            if (session !== this || taskId !in tasks) return
-            if (tasks[0] != taskId) {
-                tasks = listOf(taskId) + (tasks - taskId)
-                show(frame())
-            }
-            val missing = tasks.drop(1).filter { items[it]?.snapshot == null }
-            if (missing.isEmpty()) return
+        override fun onMain(arrived: Int) {
+            if (session !== this || arrived !in tasks) return
+            val strip = tasks.filter { it != shell.showing }
+            if (strip.isEmpty()) return
             bgExecutor.execute {
-                val shots = missing.associateWith { shot(it) }
+                val shots = strip.associateWith { shot(it) }
                 mainExecutor.execute {
-                    if (session !== this) return@execute
-                    shots.forEach { (id, shot) -> if (shot != null) items[id]?.snapshot = shot }
-                    view.invalidate()
+                    if (session !== this@Session) return@execute
+                    shots.forEach { (id, bitmap) ->
+                        if (bitmap != null) items[id]?.snapshot = bitmap
+                    }
+                    view.redraw()
                 }
             }
         }

@@ -16,22 +16,43 @@ import android.graphics.Path
 import android.graphics.RadialGradient
 import android.graphics.Shader
 import android.graphics.drawable.Drawable
+import android.graphics.Rect
+import android.os.Bundle
+import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
+import android.widget.Button
+import androidx.core.view.ViewCompat
+import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
+import androidx.core.view.accessibility.AccessibilityNodeInfoCompat.AccessibilityActionCompat
+import androidx.customview.widget.ExploreByTouchHelper
 import com.android.internal.graphics.ColorUtils
 import com.android.settingslib.Utils
+import com.android.systemui.res.R
 import com.android.systemui.rr.workbench.WorkbenchLayout
 import com.android.systemui.rr.workbench.WorkbenchRect
 import com.android.systemui.rr.workbench.WorkbenchSide
+import com.android.systemui.rr.workbench.WorkbenchSpring
 import com.android.systemui.rr.workbench.WorkbenchWindow
 import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
 
-class WorkbenchView(context: Context, private val onTap: (Int) -> Unit) : View(context) {
+class WorkbenchView(context: Context, private val host: Host) : View(context) {
+
+    interface Host {
+        fun onSwap(slot: Int)
+
+        fun onPose(want: Int, poses: List<Pair<Int, WorkbenchPlace>>)
+
+        fun onSettled()
+
+        fun covered(): Int
+    }
 
     class Item(val color: Int) {
+        var label: String = ""
         var icon: Drawable? = null
         var snapshot: Bitmap? = null
             set(value) {
@@ -47,7 +68,18 @@ class WorkbenchView(context: Context, private val onTap: (Int) -> Unit) : View(c
     private var layout: WorkbenchLayout? = null
     private var windows = WorkbenchSettings.WINDOWS_TILTED
     private var density = 1f
-    private var items: List<Item> = emptyList()
+    private var screenW = 1
+    private var tasks: List<Int> = emptyList()
+    private var items: Map<Int, Item> = emptyMap()
+    private var hideBars = false
+    private val stage = WorkbenchStage { publish() }
+    private var wasBusy = false
+    private var publishPending = false
+    private val publishTask = Runnable {
+        publishPending = false
+        publishNow()
+    }
+    private val a11y = Accessibility()
 
     private val base = Paint()
     private val glow = Paint()
@@ -76,20 +108,96 @@ class WorkbenchView(context: Context, private val onTap: (Int) -> Unit) : View(c
     private val flat = FloatArray(8)
     private val source = FloatArray(8)
     private val touchSlop = ViewConfiguration.get(context).scaledTouchSlop
+    private val nodeBounds = Rect()
     private var downSlot = NONE
     private var downX = 0f
     private var downY = 0f
 
-    fun bind(layout: WorkbenchLayout, windows: Int, density: Float, items: List<Item>) {
+    init {
+        stage.attach(this)
+        importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_YES
+        ViewCompat.setAccessibilityDelegate(this, a11y)
+    }
+
+    fun render(
+        layout: WorkbenchLayout,
+        windows: Int,
+        density: Float,
+        widthPx: Int,
+        heightPx: Int,
+        tasks: List<Int>,
+        items: Map<Int, Item>,
+        spec: WorkbenchSpring?,
+        stagger: Boolean,
+        hideBars: Boolean,
+    ) {
         this.layout = layout
         this.windows = windows
         this.density = density
+        this.screenW = widthPx.coerceAtLeast(1)
+        this.tasks = tasks
         this.items = items
+        this.hideBars = hideBars
         shadow.setShadowLayer(SHADOW_BLUR * density, 0f, SHADOW_Y * density, SHADOW)
         shadow.color = Color.BLACK
         edge.strokeWidth = EDGE_WIDTH * density
         glassLine.strokeWidth = GLASS_LINE_WIDTH * density
         plus.strokeWidth = PLUS_STROKE * density
+        val targets = targets(layout, tasks)
+        if (spec == null) {
+            stage.snap(targets, screenW)
+            wasBusy = false
+        } else {
+            stage.move(targets, spec, stagger, screenW)
+        }
+        a11y.invalidateRoot()
+        invalidate()
+    }
+
+    fun cancel() {
+        removeCallbacks(publishTask)
+        publishPending = false
+        stage.cancel()
+        wasBusy = false
+    }
+
+    private fun targets(layout: WorkbenchLayout, tasks: List<Int>): List<WorkbenchStage.Target> {
+        val out = ArrayList<WorkbenchStage.Target>(layout.windows.size)
+        val mainId = tasks.firstOrNull() ?: return out
+        val q = FloatArray(8)
+        corners(layout.main.flat, q)
+        out += WorkbenchStage.Target(mainId, 0, layout.main.z, q,
+            min(layout.main.radiusX, layout.main.radiusY) * density, layout.main.radius * density)
+        for (window in layout.strip) {
+            shape(layout, window, q)
+            val key = if (window.kind == WorkbenchWindow.Kind.ADD) ADD
+                else tasks.getOrNull(window.slot) ?: continue
+            out += WorkbenchStage.Target(key, window.slot, window.z, q,
+                min(window.radiusX, window.radiusY) * density, window.radius * density)
+        }
+        return out
+    }
+
+    private fun publish() {
+        if (publishPending) return
+        publishPending = true
+        postOnAnimation(publishTask)
+    }
+
+    private fun publishNow() {
+        val busy = stage.busy()
+        if (!busy) stage.reap()
+        val want = tasks.firstOrNull()
+        if (want != null && (busy || wasBusy)) {
+            val poses = ArrayList<Pair<Int, WorkbenchPlace>>(tasks.size)
+            for (id in tasks) {
+                val place = stage.place(id, hideBars) ?: continue
+                poses += id to place
+            }
+            if (poses.isNotEmpty()) host.onPose(want, poses)
+        }
+        if (!busy && wasBusy) host.onSettled()
+        wasBusy = busy
         invalidate()
     }
 
@@ -108,6 +216,21 @@ class WorkbenchView(context: Context, private val onTap: (Int) -> Unit) : View(c
             ACCENT_ALPHA, ACCENT_STOP)
     }
 
+    fun redraw() {
+        a11y.invalidateRoot()
+        invalidate()
+    }
+
+    override fun dispatchHoverEvent(event: MotionEvent): Boolean = a11y.dispatchHoverEvent(event)
+
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean =
+        a11y.dispatchKeyEvent(event) || super.dispatchKeyEvent(event)
+
+    override fun onFocusChanged(gainFocus: Boolean, direction: Int, previouslyFocusedRect: Rect?) {
+        super.onFocusChanged(gainFocus, direction, previouslyFocusedRect)
+        a11y.onFocusChanged(gainFocus, direction, previouslyFocusedRect)
+    }
+
     override fun onDraw(canvas: Canvas) {
         if (base.shader != null) {
             canvas.drawPaint(base)
@@ -116,29 +239,27 @@ class WorkbenchView(context: Context, private val onTap: (Int) -> Unit) : View(c
             canvas.drawPaint(scrim)
         }
         val layout = layout ?: return
-        for (window in layout.strip.sortedBy { it.z }) {
-            shape(layout, window, quad)
-            if (window.kind == WorkbenchWindow.Kind.ADD) {
-                drawAdd(canvas, window)
-            } else {
-                drawSmall(canvas, layout, window)
-            }
+        val live = host.covered()
+        for (key in stage.keys().sortedBy { stage.z(it) }) {
+            if (key == live) continue
+            val alpha = stage.visual(key, quad)
+            if (alpha <= 0f) continue
+            val layer = alpha < 1f
+            val count = if (layer) canvas.saveLayerAlpha(0f, 0f, width.toFloat(), height.toFloat(),
+                (alpha * 255f).toInt().coerceIn(0, 255)) else 0
+            if (key == ADD) drawAdd(canvas) else drawSmall(canvas, layout, key)
+            if (layer) canvas.restoreToCount(count)
         }
     }
 
-    private fun drawSmall(canvas: Canvas, layout: WorkbenchLayout, window: WorkbenchWindow) {
-        val item = items.getOrNull(window.slot - 1)
-        round(quad, min(window.radiusX, window.radiusY) * density)
+    private fun drawSmall(canvas: Canvas, layout: WorkbenchLayout, key: Int) {
+        val item = items[key]
+        round(quad, stage.radius(key))
         canvas.drawPath(path, shadow)
         val bitmap = item?.snapshot
         val shader = item?.shader
         if (bitmap != null && shader != null && bitmap.width > 0 && bitmap.height > 0 &&
             (canvas.isHardwareAccelerated || bitmap.config != Bitmap.Config.HARDWARE)) {
-            val target = if (windows == WorkbenchSettings.WINDOWS_TILTED) {
-                quad
-            } else {
-                corners(window.flat, flat)
-            }
             source[0] = 0f
             source[1] = 0f
             source[2] = bitmap.width.toFloat()
@@ -147,7 +268,7 @@ class WorkbenchView(context: Context, private val onTap: (Int) -> Unit) : View(c
             source[5] = bitmap.height.toFloat()
             source[6] = 0f
             source[7] = bitmap.height.toFloat()
-            matrix.setPolyToPoly(source, 0, target, 0, 4)
+            matrix.setPolyToPoly(source, 0, quad, 0, 4)
             shader.setLocalMatrix(matrix)
             content.shader = shader
             canvas.drawPath(path, content)
@@ -170,8 +291,8 @@ class WorkbenchView(context: Context, private val onTap: (Int) -> Unit) : View(c
         icon.draw(canvas)
     }
 
-    private fun drawAdd(canvas: Canvas, window: WorkbenchWindow) {
-        round(quad, window.radiusX * density)
+    private fun drawAdd(canvas: Canvas) {
+        round(quad, stage.radius(ADD))
         canvas.drawPath(path, glass)
         canvas.drawPath(path, glassLine)
         val x = (quad[0] + quad[2] + quad[4] + quad[6]) / 4f
@@ -184,9 +305,10 @@ class WorkbenchView(context: Context, private val onTap: (Int) -> Unit) : View(c
     private fun visibleBottom(layout: WorkbenchLayout): Float {
         var bottom = max(quad[5], quad[7])
         if (layout.side == WorkbenchSide.TOP) {
-            val main = layout.main.flat
-            if (main.top * density < bottom && main.top * density > min(quad[1], quad[3])) {
-                bottom = main.top * density
+            val main = tasks.firstOrNull()
+            if (main != null && stage.visual(main, flat) > 0f) {
+                val edge = min(flat[1], flat[3])
+                if (edge < bottom && edge > min(quad[1], quad[3])) bottom = edge
             }
         }
         return bottom
@@ -253,22 +375,41 @@ class WorkbenchView(context: Context, private val onTap: (Int) -> Unit) : View(c
     }
 
     private fun hit(x: Float, y: Float): Int {
-        val layout = layout ?: return NONE
-        val m = layout.main.flat
-        if (x >= m.left * density && x < m.right * density &&
-            y >= m.top * density && y < m.bottom * density) {
-            return NONE
+        val main = tasks.firstOrNull()
+        val live = host.covered()
+        var best = NONE
+        var bestZ = Int.MIN_VALUE
+        for (key in stage.keys()) {
+            if (key == ADD || key == main || key == live) continue
+            if (!stage.contains(key, x, y)) continue
+            val z = stage.z(key)
+            if (z >= bestZ) {
+                bestZ = z
+                best = stage.slot(key)
+            }
         }
-        for (window in layout.strip.sortedByDescending { it.z }) {
-            if (window.kind != WorkbenchWindow.Kind.SMALL) continue
-            shape(layout, window, quad)
-            val left = min(quad[0], quad[6])
-            val right = max(quad[2], quad[4])
-            val top = min(quad[1], quad[3])
-            val bottom = max(quad[5], quad[7])
-            if (x >= left && x < right && y >= top && y < bottom) return window.slot
+        return best
+    }
+
+    private fun slotBounds(slot: Int, out: Rect) {
+        val key = tasks.getOrNull(slot)
+        if (key == null || stage.visual(key, quad) <= 0f) {
+            out.set(0, 0, 1, 1)
+            return
         }
-        return NONE
+        var left = quad[0]
+        var top = quad[1]
+        var right = quad[0]
+        var bottom = quad[1]
+        for (i in 2 until 8 step 2) {
+            if (quad[i] < left) left = quad[i]
+            if (quad[i] > right) right = quad[i]
+            if (quad[i + 1] < top) top = quad[i + 1]
+            if (quad[i + 1] > bottom) bottom = quad[i + 1]
+        }
+        val l = left.toInt()
+        val t = top.toInt()
+        out.set(l, t, right.toInt().coerceAtLeast(l + 1), bottom.toInt().coerceAtLeast(t + 1))
     }
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
@@ -283,12 +424,54 @@ class WorkbenchView(context: Context, private val onTap: (Int) -> Unit) : View(c
                 downSlot = NONE
                 if (slot != NONE && hypot(event.x - downX, event.y - downY) < touchSlop &&
                     hit(event.x, event.y) == slot) {
-                    onTap(slot)
+                    host.onSwap(slot)
                 }
             }
             MotionEvent.ACTION_CANCEL -> downSlot = NONE
         }
         return true
+    }
+
+    private inner class Accessibility : ExploreByTouchHelper(this@WorkbenchView) {
+        override fun getVirtualViewAt(x: Float, y: Float): Int {
+            val slot = hit(x, y)
+            return if (slot == NONE) INVALID_ID else slot
+        }
+
+        override fun getVisibleVirtualViews(ids: MutableList<Int>) {
+            for (slot in 1 until tasks.size) ids += slot
+        }
+
+        @Suppress("DEPRECATION")
+        override fun onPopulateNodeForVirtualView(id: Int, node: AccessibilityNodeInfoCompat) {
+            val key = tasks.getOrNull(id)
+            val name = key?.let { items[it]?.label }?.takeIf { it.isNotEmpty() }
+                ?: context.getString(R.string.rr_workbench_app)
+            node.contentDescription = context.getString(R.string.rr_workbench_window, name, id)
+            node.className = Button::class.java.name
+            slotBounds(id, nodeBounds)
+            node.setBoundsInParent(nodeBounds)
+            node.isClickable = true
+            node.isFocusable = true
+            val swap = context.getString(R.string.rr_workbench_swap)
+            node.addAction(AccessibilityActionCompat(
+                AccessibilityNodeInfoCompat.ACTION_CLICK, swap))
+            node.addAction(AccessibilityActionCompat(R.id.rr_workbench_swap, swap))
+        }
+
+        override fun onPerformActionForVirtualView(
+            id: Int,
+            action: Int,
+            arguments: Bundle?,
+        ): Boolean {
+            if (id !in 1 until tasks.size) return false
+            if (action != AccessibilityNodeInfoCompat.ACTION_CLICK &&
+                action != R.id.rr_workbench_swap) {
+                return false
+            }
+            host.onSwap(id)
+            return true
+        }
     }
 
     private fun ellipse(
@@ -313,6 +496,7 @@ class WorkbenchView(context: Context, private val onTap: (Int) -> Unit) : View(c
 
     companion object {
         const val PLACEHOLDER = 0xFF2B2B30.toInt()
+        const val ADD = -2
 
         private const val NONE = -1
 

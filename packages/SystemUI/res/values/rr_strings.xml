@@ -413,4 +413,8 @@
     <string name="rr_island_position"><xliff:g id="elapsed" example="1:12">%1$s</xliff:g> of <xliff:g id="total" example="4:18">%2$s</xliff:g></string>
     <!-- RR Island: the alert slider set to silent -->
     <string name="rr_island_silent">Silent</string>
+    <!-- Workbench: a small window, named by its app and its place in the strip -->
+    <string name="rr_workbench_app">App</string>
+    <string name="rr_workbench_window"><xliff:g id="app" example="Photos">%1$s</xliff:g>, small window <xliff:g id="slot" example="1">%2$d</xliff:g></string>
+    <string name="rr_workbench_swap">Swap</string>
 </resources>
