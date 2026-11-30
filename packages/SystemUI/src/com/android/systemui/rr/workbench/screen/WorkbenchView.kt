@@ -21,16 +21,20 @@ import android.os.Bundle
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
-import android.view.ViewConfiguration
 import android.widget.Button
 import androidx.core.view.ViewCompat
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat.AccessibilityActionCompat
 import androidx.customview.widget.ExploreByTouchHelper
+import androidx.dynamicanimation.animation.DynamicAnimation
+import androidx.dynamicanimation.animation.FloatValueHolder
+import androidx.dynamicanimation.animation.SpringAnimation
+import androidx.dynamicanimation.animation.SpringForce
 import com.android.internal.graphics.ColorUtils
 import com.android.settingslib.Utils
 import com.android.systemui.res.R
 import com.android.systemui.rr.workbench.WorkbenchLayout
+import com.android.systemui.rr.workbench.WorkbenchMotion
 import com.android.systemui.rr.workbench.WorkbenchRect
 import com.android.systemui.rr.workbench.WorkbenchSide
 import com.android.systemui.rr.workbench.WorkbenchSpring
@@ -44,6 +48,12 @@ class WorkbenchView(context: Context, private val host: Host) : View(context) {
     interface Host {
         fun onSwap(slot: Int)
 
+        fun onDrag(slot: Int, active: Boolean)
+
+        fun onRemove(slot: Int, slid: Boolean): Boolean
+
+        fun removable(slot: Int): Boolean
+
         fun onPose(want: Int, poses: List<Pair<Int, WorkbenchPlace>>)
 
         fun onSettled()
@@ -53,6 +63,7 @@ class WorkbenchView(context: Context, private val host: Host) : View(context) {
 
     class Item(val color: Int) {
         var label: String = ""
+        var packageName: String = ""
         var icon: Drawable? = null
         var snapshot: Bitmap? = null
             set(value) {
@@ -107,8 +118,47 @@ class WorkbenchView(context: Context, private val host: Host) : View(context) {
     private val quad = FloatArray(8)
     private val flat = FloatArray(8)
     private val source = FloatArray(8)
-    private val touchSlop = ViewConfiguration.get(context).scaledTouchSlop
     private val nodeBounds = Rect()
+    private var slideColumn = true
+    private var dragKey = NONE
+    private var dragX = 0f
+    private var dragY = 0f
+    private var pressKey = NONE
+    private var press = 0f
+    private var pressTo = 0f
+    private val slideBack = SpringAnimation(FloatValueHolder(0f))
+        .setMinimumVisibleChange(DynamicAnimation.MIN_VISIBLE_CHANGE_PIXELS).apply {
+            spring = SpringForce(0f).setStiffness(BACK_STIFFNESS).setDampingRatio(BACK_DAMPING)
+            addUpdateListener { _, value, _ ->
+                if (slideColumn) dragX = value else dragY = value
+                invalidate()
+            }
+            addEndListener { _, canceled, _, _ ->
+                if (!canceled) {
+                    dragX = 0f
+                    dragY = 0f
+                    dragKey = NONE
+                    invalidate()
+                }
+            }
+        }
+    private val pressAnim = SpringAnimation(FloatValueHolder(0f))
+        .setMinimumVisibleChange(DynamicAnimation.MIN_VISIBLE_CHANGE_SCALE).apply {
+            spring = SpringForce(0f)
+            addUpdateListener { _, value, _ ->
+                press = value
+                invalidate()
+            }
+            addEndListener { _, canceled, _, _ ->
+                if (!canceled && pressTo == 0f) pressKey = NONE
+            }
+        }
+    private var pending: Pair<Int, FloatArray>? = null
+    private var pointer = -1
+    private var moved = false
+    private var lastAlong = 0f
+    private var lastTime = 0L
+    private var velocity = 0f
     private var downSlot = NONE
     private var downX = 0f
     private var downY = 0f
@@ -150,13 +200,49 @@ class WorkbenchView(context: Context, private val host: Host) : View(context) {
         } else {
             stage.move(targets, spec, stagger, screenW)
         }
+        pending?.let { (id, delta) ->
+            stage.dismiss(id, delta[0], delta[1])
+            pending = null
+        }
         a11y.invalidateRoot()
         invalidate()
+    }
+
+    fun absorb() {
+        slideBack.cancel()
+        if (dragKey != NONE && (dragX != 0f || dragY != 0f)) stage.bake(dragKey, dragX, dragY)
+        dragX = 0f
+        dragY = 0f
+        dragKey = NONE
+    }
+
+    fun slide(taskId: Int, slid: Boolean) {
+        val dx = if (dragKey == taskId) dragX else 0f
+        val dy = if (dragKey == taskId) dragY else 0f
+        slideBack.cancel()
+        dragX = 0f
+        dragY = 0f
+        dragKey = NONE
+        stage.bake(taskId, dx, dy)
+        val extra = if (slid) -SLIDE_DP * density else 0f
+        val column = layout?.side == WorkbenchSide.LEFT
+        pending = taskId to floatArrayOf(if (column) extra else 0f, if (column) 0f else extra)
+        pressToward(0f)
     }
 
     fun cancel() {
         removeCallbacks(publishTask)
         publishPending = false
+        pending = null
+        slideBack.cancel()
+        pressAnim.cancel()
+        dragX = 0f
+        dragY = 0f
+        dragKey = NONE
+        press = 0f
+        pressTo = 0f
+        pressKey = NONE
+        pointer = -1
         stage.cancel()
         wasBusy = false
     }
@@ -242,7 +328,7 @@ class WorkbenchView(context: Context, private val host: Host) : View(context) {
         val live = host.covered()
         for (key in stage.keys().sortedBy { stage.z(it) }) {
             if (key == live) continue
-            val alpha = stage.visual(key, quad)
+            val alpha = pose(key)
             if (alpha <= 0f) continue
             val layer = alpha < 1f
             val count = if (layer) canvas.saveLayerAlpha(0f, 0f, width.toFloat(), height.toFloat(),
@@ -391,9 +477,60 @@ class WorkbenchView(context: Context, private val host: Host) : View(context) {
         return best
     }
 
+    private fun pose(key: Int): Float {
+        var alpha = stage.visual(key, quad)
+        if (key == pressKey && press > 0f) {
+            val k = 1f - (1f - WorkbenchMotion.PRESS_SCALE) * press
+            var cx = 0f
+            var cy = 0f
+            for (i in 0 until 8 step 2) {
+                cx += quad[i]
+                cy += quad[i + 1]
+            }
+            cx /= 4f
+            cy /= 4f
+            for (i in 0 until 8 step 2) {
+                quad[i] = cx + (quad[i] - cx) * k
+                quad[i + 1] = cy + (quad[i + 1] - cy) * k
+            }
+        }
+        if (key == dragKey && (dragX != 0f || dragY != 0f)) {
+            for (i in 0 until 8 step 2) {
+                quad[i] += dragX
+                quad[i + 1] += dragY
+            }
+            val dist = hypot(dragX, dragY) / density.coerceAtLeast(.1f)
+            alpha *= max(.3f, 1f - dist / FADE_DP)
+        }
+        return alpha
+    }
+
+    private fun pressToward(to: Float) {
+        pressTo = to
+        val force = pressAnim.spring ?: SpringForce(to).also { pressAnim.spring = it }
+        force.dampingRatio = WorkbenchMotion.REMOVE.dampingRatio
+        force.stiffness = WorkbenchMotion.REMOVE.stiffness
+        pressAnim.animateToFinalPosition(to)
+    }
+
+    private fun springBack(along: Float, speed: Float, column: Boolean) {
+        slideColumn = column
+        if (column) {
+            dragX = along
+            dragY = 0f
+        } else {
+            dragX = 0f
+            dragY = along
+        }
+        slideBack.cancel()
+        slideBack.setStartValue(along)
+        slideBack.setStartVelocity(speed)
+        slideBack.animateToFinalPosition(0f)
+    }
+
     private fun slotBounds(slot: Int, out: Rect) {
         val key = tasks.getOrNull(slot)
-        if (key == null || stage.visual(key, quad) <= 0f) {
+        if (key == null || pose(key) <= 0f) {
             out.set(0, 0, 1, 1)
             return
         }
@@ -415,19 +552,81 @@ class WorkbenchView(context: Context, private val host: Host) : View(context) {
     override fun onTouchEvent(event: MotionEvent): Boolean {
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
-                downSlot = hit(event.x, event.y)
+                if (pointer != -1) return true
+                val slot = hit(event.x, event.y)
+                downSlot = slot
                 downX = event.x
                 downY = event.y
+                if (slot == NONE) return true
+                pointer = event.getPointerId(0)
+                moved = false
+                velocity = 0f
+                lastAlong = 0f
+                lastTime = event.eventTime
+                absorb()
+                dragKey = tasks.getOrNull(slot) ?: NONE
+                pressKey = dragKey
+                pressToward(1f)
             }
-            MotionEvent.ACTION_UP -> {
-                val slot = downSlot
-                downSlot = NONE
-                if (slot != NONE && hypot(event.x - downX, event.y - downY) < touchSlop &&
-                    hit(event.x, event.y) == slot) {
-                    host.onSwap(slot)
+            MotionEvent.ACTION_MOVE -> {
+                if (pointer == -1 || downSlot == NONE) return true
+                val index = event.findPointerIndex(pointer)
+                if (index < 0) return true
+                val x = event.getX(index)
+                val y = event.getY(index)
+                val dx = x - downX
+                val dy = y - downY
+                val slop = SLOP_DP * density
+                if (!moved && hypot(dx, dy) > slop) {
+                    moved = true
+                    host.onDrag(downSlot, true)
                 }
+                if (!moved) return true
+                val column = layout?.side == WorkbenchSide.LEFT
+                val along = if (column) dx else dy
+                val off = if (along < 0f) along else along * RUBBER
+                dragKey = tasks.getOrNull(downSlot) ?: dragKey
+                if (column) {
+                    dragX = off
+                    dragY = 0f
+                } else {
+                    dragX = 0f
+                    dragY = off
+                }
+                val dt = (event.eventTime - lastTime) / 1000f
+                if (dt > .004f) {
+                    val sample = (along - lastAlong) / dt
+                    velocity += (sample - velocity) * .6f
+                    lastAlong = along
+                    lastTime = event.eventTime
+                }
+                invalidate()
             }
-            MotionEvent.ACTION_CANCEL -> downSlot = NONE
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                val cancel = event.actionMasked == MotionEvent.ACTION_CANCEL
+                val mine = cancel || event.getPointerId(event.actionIndex) == pointer
+                if (pointer == -1 || !mine) return true
+                val slot = downSlot
+                pointer = -1
+                downSlot = NONE
+                pressToward(0f)
+                if (slot == NONE) return true
+                if (!moved) {
+                    dragKey = NONE
+                    if (!cancel && hit(event.x, event.y) == slot) host.onSwap(slot)
+                    return true
+                }
+                val column = layout?.side == WorkbenchSide.LEFT
+                val along = if (column) dragX else dragY
+                val out = -along
+                val landscape = layout?.landscape == true
+                val threshold = thresholdDp(column, landscape) * density
+                val fling = out > SLOP_DP * density && velocity < FLING_DP * density
+                val cap = VEL_CAP_DP * density
+                if (!cancel && (out >= threshold || fling) && host.onRemove(slot, true)) return true
+                springBack(along, if (cancel) 0f else velocity.coerceIn(-cap, cap), column)
+                host.onDrag(slot, false)
+            }
         }
         return true
     }
@@ -457,6 +656,10 @@ class WorkbenchView(context: Context, private val host: Host) : View(context) {
             node.addAction(AccessibilityActionCompat(
                 AccessibilityNodeInfoCompat.ACTION_CLICK, swap))
             node.addAction(AccessibilityActionCompat(R.id.rr_workbench_swap, swap))
+            if (host.removable(id)) {
+                node.addAction(AccessibilityActionCompat(R.id.rr_workbench_remove,
+                    context.getString(R.string.rr_workbench_remove)))
+            }
         }
 
         override fun onPerformActionForVirtualView(
@@ -465,11 +668,13 @@ class WorkbenchView(context: Context, private val host: Host) : View(context) {
             arguments: Bundle?,
         ): Boolean {
             if (id !in 1 until tasks.size) return false
-            if (action != AccessibilityNodeInfoCompat.ACTION_CLICK &&
-                action != R.id.rr_workbench_swap) {
-                return false
+            when (action) {
+                AccessibilityNodeInfoCompat.ACTION_CLICK, R.id.rr_workbench_swap -> host.onSwap(id)
+                R.id.rr_workbench_remove -> {
+                    if (!host.removable(id) || !host.onRemove(id, false)) return false
+                }
+                else -> return false
             }
-            host.onSwap(id)
             return true
         }
     }
@@ -533,5 +738,21 @@ class WorkbenchView(context: Context, private val host: Host) : View(context) {
         private const val BADGE_INSET = 5f
         private const val PLUS_ARM = 6.42f
         private const val PLUS_STROKE = 2.02f
+
+        private const val SLOP_DP = 8f
+        private const val FLING_DP = -430f
+        private const val RUBBER = .16f
+        private const val FADE_DP = 150f
+        private const val SLIDE_DP = 64f
+        private const val BACK_STIFFNESS = 300f
+        private const val BACK_DAMPING = .95f
+        private const val VEL_CAP_DP = 2000f
+
+        private fun thresholdDp(column: Boolean, landscape: Boolean) = when {
+            column && landscape -> 78f
+            column -> 27f
+            landscape -> 22f
+            else -> 60f
+        }
     }
 }

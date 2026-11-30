@@ -125,6 +125,16 @@ internal class WorkbenchStage(private val kick: () -> Unit) {
         return px >= left && px < right && py >= top && py < bottom
     }
 
+    fun bake(key: Int, dx: Float, dy: Float) {
+        actors[key]?.bake(dx, dy)
+    }
+
+    fun dismiss(key: Int, dx: Float, dy: Float) {
+        val actor = actors[key] ?: return
+        shown = shown - key
+        actor.dismiss(dx, dy)
+    }
+
     fun place(key: Int, hideBars: Boolean): WorkbenchPlace? {
         val a = actors[key] ?: return null
         var left = Float.POSITIVE_INFINITY
@@ -197,6 +207,23 @@ internal class WorkbenchStage(private val kick: () -> Unit) {
         }
 
         fun fade(spec: WorkbenchSpring) {
+            alpha.go(spec, 0f, 0)
+            scale.go(spec, WorkbenchMotion.REMOVE_SCALE, 0)
+        }
+
+        fun bake(dx: Float, dy: Float) {
+            for (i in 0 until 8 step 2) {
+                x[i].snap(x[i].value + dx)
+                x[i + 1].snap(x[i + 1].value + dy)
+            }
+        }
+
+        fun dismiss(dx: Float, dy: Float) {
+            val spec = WorkbenchMotion.REMOVE
+            for (i in 0 until 8 step 2) {
+                x[i].go(spec, x[i].value + dx, 0)
+                x[i + 1].go(spec, x[i + 1].value + dy, 0)
+            }
             alpha.go(spec, 0f, 0)
             scale.go(spec, WorkbenchMotion.REMOVE_SCALE, 0)
         }

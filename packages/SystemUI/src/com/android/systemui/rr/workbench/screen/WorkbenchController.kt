@@ -122,6 +122,7 @@ constructor(
     fun swap(slot: Int) {
         val s = session ?: return
         if (slot !in 1 until s.tasks.size) return
+        s.view.absorb()
         s.releaseHolds()
         val leaving = s.tasks[0]
         s.tasks = WorkbenchFocus.swap(s.tasks, slot)
@@ -178,15 +179,21 @@ constructor(
         null
     }
 
-    private fun item(info: TaskInfo) =
-        WorkbenchView.Item(color(info)).apply { label = labelOf(info) }
+    private fun item(info: TaskInfo) = WorkbenchView.Item(color(info)).apply {
+        packageName = packageOf(info)
+        label = labelOf(info)
+    }
+
+    private fun packageOf(info: TaskInfo): String {
+        val component = info.baseActivity ?: info.baseIntent?.component ?: info.realActivity
+            ?: info.topActivity
+        return component?.packageName ?: ""
+    }
 
     private fun labelOf(info: TaskInfo): String {
         val described = info.taskDescription?.label?.toString()
         if (!described.isNullOrEmpty()) return described
-        val component = info.baseActivity ?: info.baseIntent?.component ?: info.realActivity
-            ?: info.topActivity
-        return component?.packageName ?: ""
+        return packageOf(info)
     }
 
     private class Art(val icon: Drawable?, val label: String?)
@@ -247,6 +254,23 @@ constructor(
             override fun onSwap(slot: Int) {
                 if (session !== this@Session) return
                 swap(slot)
+            }
+
+            override fun onDrag(slot: Int, active: Boolean) {
+                if (session !== this@Session || slot !in 1 until tasks.size) return
+                val changed = if (active) focus.hold(WorkbenchHold.SLIDE_REMOVE, slot)
+                    else focus.release(WorkbenchHold.SLIDE_REMOVE)
+                if (changed) render(WorkbenchMotion.MAIN_SIZE, false)
+            }
+
+            override fun onRemove(slot: Int, slid: Boolean): Boolean {
+                if (session !== this@Session) return false
+                return removeAt(slot, slid)
+            }
+
+            override fun removable(slot: Int): Boolean {
+                val id = tasks.getOrNull(slot) ?: return false
+                return !locked(id)
             }
 
             override fun onPose(want: Int, poses: List<Pair<Int, WorkbenchPlace>>) {
@@ -335,7 +359,30 @@ constructor(
             if (spec == null) shell.place(frame.place)
         }
 
-        fun refresh() = render(null, false)
+        fun refresh() {
+            view.absorb()
+            render(null, false)
+        }
+
+        fun removeAt(slot: Int, slid: Boolean): Boolean {
+            if (slot !in 1 until tasks.size) return false
+            val id = tasks[slot]
+            if (locked(id)) return false
+            view.slide(id, slid)
+            releaseHolds()
+            tasks = tasks - id
+            if (tasks.size < WorkbenchLayout.MIN_APPS) close()
+            else render(WorkbenchMotion.RELAYOUT, true)
+            return true
+        }
+
+        private fun locked(taskId: Int): Boolean {
+            val pkg = items[taskId]?.packageName ?: return false
+            if (pkg.isEmpty()) return false
+            val raw = Settings.System.getStringForUser(context.contentResolver,
+                RECENTS_LOCKED_TASKS, UserHandle.USER_CURRENT) ?: return false
+            return raw.split(',').any { it.isNotBlank() && it == pkg }
+        }
 
         fun refreshShot(taskId: Int) {
             bgExecutor.execute {
@@ -429,5 +476,6 @@ constructor(
         private const val TITLE = "RRWorkbench"
         private const val MAX_RECENTS = 20
         private const val DEFAULT_APPS = 4
+        private const val RECENTS_LOCKED_TASKS = "recents_locked_tasks"
     }
 }
