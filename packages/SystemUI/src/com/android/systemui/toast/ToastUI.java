@@ -147,10 +147,6 @@ public class ToastUI implements
                     mNotificationManager, packageName);
             // Set as trusted overlay so touches can pass through toasts
             mPresenter.getLayoutParams().setTrustedOverlay();
-            if (mToast.isOrigin()) {
-                ToastDefaultAnimation.Companion.makeRoom(mToast.getView(),
-                        mPresenter.getLayoutParams());
-            }
             mToastLogger.logOnShowToast(uid, packageName, text.toString(), token.toString());
             mPresenter.show(mToast.getView(), token, windowToken, duration, mToast.getGravity(),
                     mToast.getXOffset(), mToast.getYOffset(), mToast.getHorizontalMargin(),
