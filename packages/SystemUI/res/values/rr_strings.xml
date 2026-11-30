@@ -418,4 +418,7 @@
     <string name="rr_workbench_window"><xliff:g id="app" example="Photos">%1$s</xliff:g>, small window <xliff:g id="slot" example="1">%2$d</xliff:g></string>
     <string name="rr_workbench_swap">Swap</string>
     <string name="rr_workbench_remove">Remove</string>
+    <string name="rr_workbench_pin">Pin</string>
+    <string name="rr_workbench_unpin">Unpin</string>
+    <string name="rr_workbench_close">Close</string>
 </resources>

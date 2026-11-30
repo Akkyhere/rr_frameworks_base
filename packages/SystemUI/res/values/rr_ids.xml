@@ -16,4 +16,5 @@
     <!-- Workbench strip: TalkBack actions on a small window -->
     <item type="id" name="rr_workbench_swap" />
     <item type="id" name="rr_workbench_remove" />
+    <item type="id" name="rr_workbench_pin" />
 </resources>

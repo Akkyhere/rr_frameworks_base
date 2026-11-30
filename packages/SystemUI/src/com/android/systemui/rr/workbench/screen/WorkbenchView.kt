@@ -14,7 +14,9 @@ import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RadialGradient
+import android.graphics.RectF
 import android.graphics.Shader
+import android.graphics.Typeface
 import android.graphics.drawable.Drawable
 import android.graphics.Rect
 import android.os.Bundle
@@ -51,6 +53,12 @@ class WorkbenchView(context: Context, private val host: Host) : View(context) {
         fun onDrag(slot: Int, active: Boolean)
 
         fun onRemove(slot: Int, slid: Boolean): Boolean
+
+        fun onMenu(slot: Int, open: Boolean)
+
+        fun onPin(slot: Int)
+
+        fun pinned(): Int
 
         fun removable(slot: Int): Boolean
 
@@ -113,6 +121,29 @@ class WorkbenchView(context: Context, private val host: Host) : View(context) {
         strokeCap = Paint.Cap.ROUND
         color = GLASS_INK
     }
+    private val menuFill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = MENU_BG }
+    private val menuText = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = MENU_INK
+        typeface = Typeface.create(Typeface.DEFAULT, 600, false)
+    }
+    private val pinFill = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val pinInk = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = PIN_INK }
+    private val pinGlyph = Path().apply {
+        moveTo(9f, 3.5f)
+        rLineTo(6f, 0f)
+        rLineTo(-1f, 5.2f)
+        rLineTo(3f, 3.3f)
+        rLineTo(0f, 1.5f)
+        rLineTo(-4.2f, 0f)
+        lineTo(12.8f, 19f)
+        rLineTo(-.8f, 1.5f)
+        rLineTo(-.8f, -1.5f)
+        rLineTo(0f, -5.5f)
+        lineTo(7f, 13.5f)
+        lineTo(7f, 12f)
+        rLineTo(3f, -3.3f)
+        close()
+    }
     private val path = Path()
     private val matrix = Matrix()
     private val quad = FloatArray(8)
@@ -162,6 +193,25 @@ class WorkbenchView(context: Context, private val host: Host) : View(context) {
     private var downSlot = NONE
     private var downX = 0f
     private var downY = 0f
+    private var tone = PIN_INK
+    private var menuKey = NONE
+    private var menuSlot = NONE
+    private var menuShown = 0f
+    private var menuTo = 0f
+    private var menuDown = NONE
+    private var held = false
+    private val menuRect = RectF()
+    private val pinButton = RectF()
+    private val closeButton = RectF()
+    private val menuAnim = SpringAnimation(FloatValueHolder(0f))
+        .setMinimumVisibleChange(DynamicAnimation.MIN_VISIBLE_CHANGE_ALPHA).apply {
+            spring = SpringForce(0f)
+            addUpdateListener { _, value, _ ->
+                menuShown = value
+                invalidate()
+            }
+        }
+    private val holdTask = Runnable { openHeldMenu() }
 
     init {
         stage.attach(this)
@@ -193,6 +243,7 @@ class WorkbenchView(context: Context, private val host: Host) : View(context) {
         edge.strokeWidth = EDGE_WIDTH * density
         glassLine.strokeWidth = GLASS_LINE_WIDTH * density
         plus.strokeWidth = PLUS_STROKE * density
+        menuText.textSize = MENU_TEXT * density
         val targets = targets(layout, tasks)
         if (spec == null) {
             stage.snap(targets, screenW)
@@ -243,6 +294,14 @@ class WorkbenchView(context: Context, private val host: Host) : View(context) {
         pressTo = 0f
         pressKey = NONE
         pointer = -1
+        held = false
+        menuKey = NONE
+        menuSlot = NONE
+        menuDown = NONE
+        menuShown = 0f
+        menuTo = 0f
+        menuAnim.cancel()
+        removeCallbacks(holdTask)
         stage.cancel()
         wasBusy = false
     }
@@ -290,6 +349,7 @@ class WorkbenchView(context: Context, private val host: Host) : View(context) {
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
         if (w <= 0 || h <= 0) return
         val tone = Utils.getColorAttrDefaultColor(context, android.R.attr.colorAccent)
+        this.tone = tone
         val hsl = FloatArray(3)
         ColorUtils.colorToHSL(tone, hsl)
         val hue = hsl[0]
@@ -309,8 +369,13 @@ class WorkbenchView(context: Context, private val host: Host) : View(context) {
 
     override fun dispatchHoverEvent(event: MotionEvent): Boolean = a11y.dispatchHoverEvent(event)
 
-    override fun dispatchKeyEvent(event: KeyEvent): Boolean =
-        a11y.dispatchKeyEvent(event) || super.dispatchKeyEvent(event)
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (event.keyCode == KeyEvent.KEYCODE_ESCAPE && menuKey != NONE) {
+            if (event.action == KeyEvent.ACTION_UP) closeMenu(true)
+            return true
+        }
+        return a11y.dispatchKeyEvent(event) || super.dispatchKeyEvent(event)
+    }
 
     override fun onFocusChanged(gainFocus: Boolean, direction: Int, previouslyFocusedRect: Rect?) {
         super.onFocusChanged(gainFocus, direction, previouslyFocusedRect)
@@ -336,6 +401,7 @@ class WorkbenchView(context: Context, private val host: Host) : View(context) {
             if (key == ADD) drawAdd(canvas) else drawSmall(canvas, layout, key)
             if (layer) canvas.restoreToCount(count)
         }
+        if (menuShown > .01f && !menuRect.isEmpty) drawMenu(canvas)
     }
 
     private fun drawSmall(canvas: Canvas, layout: WorkbenchLayout, key: Int) {
@@ -375,6 +441,7 @@ class WorkbenchView(context: Context, private val host: Host) : View(context) {
         val top = bottom - inset - size
         icon.setBounds(left.toInt(), top.toInt(), (left + size).toInt(), (top + size).toInt())
         icon.draw(canvas)
+        if (host.pinned() == key) drawPin(canvas)
     }
 
     private fun drawAdd(canvas: Canvas) {
@@ -528,6 +595,156 @@ class WorkbenchView(context: Context, private val host: Host) : View(context) {
         slideBack.animateToFinalPosition(0f)
     }
 
+    private fun clamp(v: Float, a: Float, b: Float): Float {
+        val lo = min(a, b)
+        val hi = max(a, b)
+        return if (v < lo) lo else if (v > hi) hi else v
+    }
+
+    private fun menuToward(to: Float) {
+        menuTo = to
+        val force = menuAnim.spring ?: SpringForce(to).also { menuAnim.spring = it }
+        force.dampingRatio = WorkbenchMotion.REMOVE.dampingRatio
+        force.stiffness = WorkbenchMotion.REMOVE.stiffness
+        menuAnim.animateToFinalPosition(to)
+    }
+
+    private fun openHeldMenu() {
+        if (pointer == -1 || moved || downSlot == NONE) return
+        val key = tasks.getOrNull(downSlot) ?: return
+        held = true
+        pressToward(0f)
+        menuSlot = downSlot
+        menuKey = key
+        placeMenu(key)
+        menuToward(1f)
+        host.onMenu(downSlot, true)
+    }
+
+    private fun placeMenu(key: Int) {
+        if (stage.visual(key, quad) <= 0f) return
+        var left = quad[0]
+        var top = quad[1]
+        var right = quad[0]
+        var bottom = quad[1]
+        for (i in 2 until 8 step 2) {
+            if (quad[i] < left) left = quad[i]
+            if (quad[i] > right) right = quad[i]
+            if (quad[i + 1] < top) top = quad[i + 1]
+            if (quad[i + 1] > bottom) bottom = quad[i + 1]
+        }
+        val column = layout?.side == WorkbenchSide.LEFT
+        val x: Float
+        val y: Float
+        if (column) {
+            x = min(width - 140f * density, right + 10f * density)
+            y = clamp(top + 6f * density, 46f * density, height - 104f * density)
+        } else {
+            x = clamp(left, 8f * density, width - 140f * density)
+            y = min(height - 100f * density, bottom + 10f * density)
+        }
+        menuRect.set(x, y, x + MENU_W * density, y + MENU_H * density)
+        val pad = MENU_PAD * density
+        val button = MENU_BTN * density
+        pinButton.set(pad, pad, menuRect.width() - pad, pad + button)
+        closeButton.set(pad, pinButton.bottom + MENU_GAP * density, menuRect.width() - pad,
+            pinButton.bottom + MENU_GAP * density + button)
+    }
+
+    private fun closeMenu(hold: Boolean) {
+        val slot = menuSlot
+        menuToward(0f)
+        menuKey = NONE
+        menuSlot = NONE
+        menuDown = NONE
+        if (hold && slot != NONE) host.onMenu(slot, false)
+    }
+
+    private fun menuHit(x: Float, y: Float): Int {
+        if (menuShown < .5f || menuRect.isEmpty) return NONE
+        val k = .86f + .14f * menuShown
+        val localX = (x - menuRect.left) / k
+        val localY = (y - menuRect.top) / k
+        if (pinButton.contains(localX, localY)) return MENU_PIN
+        if (closeButton.contains(localX, localY)) return MENU_CLOSE
+        val inside = localX >= 0f && localY >= 0f && localX < menuRect.width() &&
+            localY < menuRect.height()
+        if (inside) return MENU_BOX
+        return NONE
+    }
+
+    private fun actMenu(which: Int) {
+        val slot = menuSlot
+        if (which == MENU_PIN) {
+            host.onPin(slot)
+            closeMenu(true)
+        } else if (which == MENU_CLOSE) {
+            if (host.onRemove(slot, false)) closeMenu(false) else closeMenu(true)
+        }
+    }
+
+    private fun drawMenu(canvas: Canvas) {
+        val k = .86f + .14f * menuShown
+        val layer = menuShown < 1f
+        val count = if (layer) canvas.saveLayerAlpha(0f, 0f, width.toFloat(), height.toFloat(),
+            (menuShown * 255f).toInt().coerceIn(0, 255)) else canvas.save()
+        canvas.translate(menuRect.left, menuRect.top)
+        canvas.scale(k, k)
+        val radius = MENU_RADIUS * density
+        canvas.drawRoundRect(0f, 0f, menuRect.width(), menuRect.height(), radius, radius, menuFill)
+        drawMenuButton(canvas, pinButton, host.pinned() == menuKey)
+        drawMenuButton(canvas, closeButton, false)
+        canvas.restoreToCount(count)
+    }
+
+    private fun drawMenuButton(canvas: Canvas, button: RectF, unpin: Boolean) {
+        val icon = MENU_ICON * density
+        val gap = 10f * density
+        val text = context.getString(when {
+            !unpin && button === pinButton -> R.string.rr_workbench_pin
+            unpin -> R.string.rr_workbench_unpin
+            else -> R.string.rr_workbench_close
+        })
+        val x = button.left + 12f * density
+        val y = button.centerY()
+        canvas.save()
+        canvas.translate(x, y - icon / 2f)
+        canvas.scale(icon / GLYPH, icon / GLYPH)
+        if (button === pinButton) {
+            pinInk.color = MENU_INK
+            canvas.drawPath(pinGlyph, pinInk)
+        } else {
+            plus.color = MENU_INK
+            plus.strokeWidth = 2.2f
+            canvas.drawLine(6.5f, 6.5f, 17.5f, 17.5f, plus)
+            canvas.drawLine(17.5f, 6.5f, 6.5f, 17.5f, plus)
+            plus.color = GLASS_INK
+            plus.strokeWidth = PLUS_STROKE * density
+        }
+        canvas.restore()
+        val baseline = y - (menuText.ascent() + menuText.descent()) / 2f
+        canvas.drawText(text, x + icon + gap, baseline, menuText)
+    }
+
+    private fun drawPin(canvas: Canvas) {
+        val span = max(1f, quad[2] - quad[0])
+        val size = PIN_SIZE * density
+        val inset = PIN_INSET * density
+        val left = max(quad[0], quad[6]) + inset
+        val slope = (quad[3] - quad[1]) / span
+        val top = max(quad[1] + slope * (left - quad[0]),
+            quad[1] + slope * (left + size - quad[0])) + inset
+        pinFill.color = tone
+        canvas.drawCircle(left + size / 2f, top + size / 2f, size / 2f, pinFill)
+        val glyph = PIN_GLYPH * density
+        canvas.save()
+        canvas.translate(left + (size - glyph) / 2f, top + (size - glyph) / 2f)
+        canvas.scale(glyph / GLYPH, glyph / GLYPH)
+        pinInk.color = PIN_INK
+        canvas.drawPath(pinGlyph, pinInk)
+        canvas.restore()
+    }
+
     private fun slotBounds(slot: Int, out: Rect) {
         val key = tasks.getOrNull(slot)
         if (key == null || pose(key) <= 0f) {
@@ -552,6 +769,11 @@ class WorkbenchView(context: Context, private val host: Host) : View(context) {
     override fun onTouchEvent(event: MotionEvent): Boolean {
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
+                if (menuKey != NONE) {
+                    menuDown = menuHit(event.x, event.y)
+                    if (menuDown == NONE) closeMenu(true)
+                    return true
+                }
                 if (pointer != -1) return true
                 val slot = hit(event.x, event.y)
                 downSlot = slot
@@ -567,8 +789,10 @@ class WorkbenchView(context: Context, private val host: Host) : View(context) {
                 dragKey = tasks.getOrNull(slot) ?: NONE
                 pressKey = dragKey
                 pressToward(1f)
+                postDelayed(holdTask, HOLD_MS)
             }
             MotionEvent.ACTION_MOVE -> {
+                if (held) return true
                 if (pointer == -1 || downSlot == NONE) return true
                 val index = event.findPointerIndex(pointer)
                 if (index < 0) return true
@@ -579,6 +803,7 @@ class WorkbenchView(context: Context, private val host: Host) : View(context) {
                 val slop = SLOP_DP * density
                 if (!moved && hypot(dx, dy) > slop) {
                     moved = true
+                    removeCallbacks(holdTask)
                     host.onDrag(downSlot, true)
                 }
                 if (!moved) return true
@@ -604,12 +829,26 @@ class WorkbenchView(context: Context, private val host: Host) : View(context) {
             }
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                 val cancel = event.actionMasked == MotionEvent.ACTION_CANCEL
-                val mine = cancel || event.getPointerId(event.actionIndex) == pointer
+                if (menuDown != NONE) {
+                    val which = menuDown
+                    menuDown = NONE
+                    if (!cancel && which == menuHit(event.x, event.y)) actMenu(which)
+                    return true
+                }
+                removeCallbacks(holdTask)
+                val mine = cancel || pointer == -1 ||
+                    event.getPointerId(event.actionIndex) == pointer
                 if (pointer == -1 || !mine) return true
                 val slot = downSlot
+                val wasHeld = held
+                held = false
                 pointer = -1
                 downSlot = NONE
                 pressToward(0f)
+                if (wasHeld) {
+                    dragKey = NONE
+                    return true
+                }
                 if (slot == NONE) return true
                 if (!moved) {
                     dragKey = NONE
@@ -660,6 +899,9 @@ class WorkbenchView(context: Context, private val host: Host) : View(context) {
                 node.addAction(AccessibilityActionCompat(R.id.rr_workbench_remove,
                     context.getString(R.string.rr_workbench_remove)))
             }
+            val pinned = key != null && host.pinned() == key
+            node.addAction(AccessibilityActionCompat(R.id.rr_workbench_pin, context.getString(
+                if (pinned) R.string.rr_workbench_unpin else R.string.rr_workbench_pin)))
         }
 
         override fun onPerformActionForVirtualView(
@@ -673,6 +915,7 @@ class WorkbenchView(context: Context, private val host: Host) : View(context) {
                 R.id.rr_workbench_remove -> {
                     if (!host.removable(id) || !host.onRemove(id, false)) return false
                 }
+                R.id.rr_workbench_pin -> host.onPin(id)
                 else -> return false
             }
             return true
@@ -747,6 +990,25 @@ class WorkbenchView(context: Context, private val host: Host) : View(context) {
         private const val BACK_STIFFNESS = 300f
         private const val BACK_DAMPING = .95f
         private const val VEL_CAP_DP = 2000f
+        private const val HOLD_MS = 400L
+        private const val MENU_W = 132f
+        private const val MENU_H = 92f
+        private const val MENU_PAD = 5f
+        private const val MENU_GAP = 2f
+        private const val MENU_BTN = 40f
+        private const val MENU_RADIUS = 17f
+        private const val MENU_ICON = 17f
+        private const val MENU_TEXT = 14f
+        private const val MENU_BG = 0xFF362B2F.toInt()
+        private const val MENU_INK = 0xFFF0DEE0.toInt()
+        private const val PIN_SIZE = 18f
+        private const val PIN_GLYPH = 12f
+        private const val PIN_INSET = 5f
+        private const val PIN_INK = 0xFF2B0710.toInt()
+        private const val GLYPH = 24f
+        private const val MENU_PIN = 1
+        private const val MENU_CLOSE = 2
+        private const val MENU_BOX = 3
 
         private fun thresholdDp(column: Boolean, landscape: Boolean) = when {
             column && landscape -> 78f

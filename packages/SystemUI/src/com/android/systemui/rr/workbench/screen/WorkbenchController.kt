@@ -250,6 +250,7 @@ constructor(
         val items: MutableMap<Int, WorkbenchView.Item>,
     ) : WorkbenchShell.Listener {
         val focus = WorkbenchFocus()
+        var pinnedId = INVALID_TASK_ID
         val view = WorkbenchView(context, object : WorkbenchView.Host {
             override fun onSwap(slot: Int) {
                 if (session !== this@Session) return
@@ -266,6 +267,29 @@ constructor(
             override fun onRemove(slot: Int, slid: Boolean): Boolean {
                 if (session !== this@Session) return false
                 return removeAt(slot, slid)
+            }
+
+            override fun onMenu(slot: Int, open: Boolean) {
+                if (session !== this@Session) return
+                if (!open) {
+                    if (focus.release(WorkbenchHold.POP_MENU)) {
+                        render(WorkbenchMotion.MAIN_SIZE, false)
+                    }
+                    return
+                }
+                if (slot !in 1 until tasks.size) return
+                if (focus.hold(WorkbenchHold.POP_MENU, slot)) {
+                    render(WorkbenchMotion.MAIN_SIZE, false)
+                }
+            }
+
+            override fun onPin(slot: Int) {
+                pinAt(slot)
+            }
+
+            override fun pinned(): Int {
+                if (session !== this@Session) return INVALID_TASK_ID
+                return pinnedId
             }
 
             override fun removable(slot: Int): Boolean {
@@ -368,6 +392,7 @@ constructor(
             if (slot !in 1 until tasks.size) return false
             val id = tasks[slot]
             if (locked(id)) return false
+            if (pinnedId == id) pinnedId = INVALID_TASK_ID
             view.slide(id, slid)
             releaseHolds()
             tasks = tasks - id
@@ -384,6 +409,13 @@ constructor(
             return raw.split(',').any { it.isNotBlank() && it == pkg }
         }
 
+        fun pinAt(slot: Int) {
+            if (session !== this) return
+            val id = tasks.getOrNull(slot) ?: return
+            pinnedId = if (pinnedId == id) INVALID_TASK_ID else id
+            view.redraw()
+        }
+
         fun refreshShot(taskId: Int) {
             bgExecutor.execute {
                 val bitmap = shot(taskId)
@@ -397,6 +429,7 @@ constructor(
 
         fun drop(taskId: Int) {
             if (tasks.isEmpty() || taskId == tasks[0] || taskId !in tasks) return
+            if (pinnedId == taskId) pinnedId = INVALID_TASK_ID
             releaseHolds()
             tasks = tasks - taskId
             if (tasks.size < WorkbenchLayout.MIN_APPS) close() else refresh()
