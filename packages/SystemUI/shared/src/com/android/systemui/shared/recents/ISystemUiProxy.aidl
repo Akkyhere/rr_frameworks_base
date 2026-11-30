@@ -219,5 +219,10 @@ interface ISystemUiProxy {
      */
     oneway void showCustomRecents() = 64;
 
-    // Next id = 65
+    /**
+     * Opens the workbench with the given recent task as its live app.
+     */
+    oneway void openWorkbench(int taskId) = 65;
+
+    // Next id = 66
 }

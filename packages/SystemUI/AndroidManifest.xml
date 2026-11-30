@@ -487,6 +487,10 @@
             android:exported="true"
         />
         <service
+            android:name=".rr.workbench.screen.WorkbenchShortcutService"
+            android:exported="true"
+            android:permission="android.permission.STATUS_BAR" />
+        <service
             android:name=".ax.AxPlatformBinderService"
             android:exported="true">
             <intent-filter>

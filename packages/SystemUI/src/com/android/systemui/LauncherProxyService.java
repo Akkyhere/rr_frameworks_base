@@ -111,6 +111,7 @@ import com.android.systemui.navigationbar.views.NavigationBarView;
 import com.android.systemui.navigationbar.views.buttons.KeyButtonView;
 import com.android.systemui.process.ProcessWrapper;
 import com.android.systemui.recents.ScreenPinningRequest;
+import com.android.systemui.rr.workbench.screen.WorkbenchController;
 import com.android.systemui.scene.domain.interactor.SceneInteractor;
 import com.android.systemui.scene.shared.flag.SceneContainerFlag;
 import com.android.systemui.settings.DisplayTracker;
@@ -200,6 +201,7 @@ public class LauncherProxyService implements CallbackController<LauncherProxyLis
 
     private final DesktopState mDesktopState;
     private final ShadeModeInteractor mShadeModeInteractor;
+    private final WorkbenchController mWorkbenchController;
 
     private ILauncherProxy mLauncherProxy;
     private int mConnectionBackoffAttempts;
@@ -534,6 +536,16 @@ public class LauncherProxyService implements CallbackController<LauncherProxyLis
                     mCommandQueue.showRecentApps(false /* triggeredFromAltTab */));
         }
 
+        public void openWorkbench(int taskId) {
+            verifyCallerAndClearCallingIdentityPostMain("openWorkbench", () -> {
+                String reason = mWorkbenchController.openTask(
+                        WorkbenchController.DEFAULT_APPS, taskId);
+                if (reason != null) {
+                    Log.w(TAG_OPS, "Unable to open the workbench: " + reason);
+                }
+            });
+        }
+
         private boolean verifyCaller(String reason) {
             final int callerId = Binder.getCallingUserHandle().getIdentifier();
             if (callerId != mCurrentBoundedUserId || mLauncherProxy == null) {
@@ -798,7 +810,8 @@ public class LauncherProxyService implements CallbackController<LauncherProxyLis
             DisplayRepository displayRepository,
             DesktopState desktopState,
             HeadlessSystemUserMode headlessSystemUserMode,
-            ShadeModeInteractor shadeModeInteractor
+            ShadeModeInteractor shadeModeInteractor,
+            WorkbenchController workbenchController
     ) {
         mHeadlessSystemUserMode = headlessSystemUserMode;
         // b/241601880: This component should only be running for primary users or
@@ -843,6 +856,7 @@ public class LauncherProxyService implements CallbackController<LauncherProxyLis
         mBackAnimation = backAnimation.orElse(null);
         mDesktopState = desktopState;
         mShadeModeInteractor = shadeModeInteractor;
+        mWorkbenchController = workbenchController;
 
         if (!KeyguardWmStateRefactor.isEnabled()) {
             mSysuiUnlockAnimationController = sysuiUnlockAnimationController;

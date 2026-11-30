@@ -7,6 +7,7 @@ package com.android.systemui.rr.workbench.screen
 import android.app.ActivityManager
 import android.app.ActivityTaskManager
 import android.app.ActivityTaskManager.INVALID_TASK_ID
+import android.app.ActivityOptions
 import android.app.TaskInfo
 import android.app.WindowConfiguration.ACTIVITY_TYPE_STANDARD
 import android.app.WindowConfiguration.WINDOWING_MODE_FULLSCREEN
@@ -71,6 +72,9 @@ constructor(
 ) : CoreStartable {
 
     private var session: Session? = null
+    private var pendingOpen = 0
+    private var pendingKeyguardCallback: KeyguardStateController.Callback? = null
+    private var pendingSwitchObserver: ContentObserver? = null
 
     val isOpen: Boolean
         get() = session != null
@@ -80,15 +84,51 @@ constructor(
     }
 
     fun open(apps: Int, mainTaskId: Int = INVALID_TASK_ID): String? {
+        cancelPendingOpen()
+        return openNow(apps, mainTaskId)
+    }
+
+    fun openTask(apps: Int, taskId: Int): String? {
+        cancelPendingOpen()
+        session?.let { closeNow(it) }
+        entryReason()?.let { return it }
+        if (taskId == INVALID_TASK_ID ||
+            recents(INVALID_TASK_ID).none { it.taskId == taskId }) {
+            return "That recent app is no longer available"
+        }
+        val main = currentTask()
+        if (main?.taskId != taskId || !WorkbenchShell.fits(main)) {
+            if (!activityManagerWrapper.startActivityFromRecents(
+                    taskId, ActivityOptions.makeBasic())) {
+                return "The selected app could not be opened"
+            }
+            listenForPendingOpen(pendingOpen)
+            waitForTask(apps, taskId, pendingOpen, MAX_OPEN_ATTEMPTS)
+            return null
+        }
+        return openNow(apps, taskId)
+    }
+
+    fun openRecent(apps: Int = DEFAULT_APPS): String? {
+        cancelPendingOpen()
+        entryReason()?.let { return it }
+        val recent = recents(INVALID_TASK_ID).firstOrNull()
+            ?: return "There is no recent app to open"
+        return openTask(apps, recent.taskId)
+    }
+
+    fun canOpenCurrent(): Boolean {
+        if (entryReason() != null) return false
+        val main = currentTask() ?: return false
+        return WorkbenchShell.fits(main) && recents(main.taskId).isNotEmpty()
+    }
+
+    private fun openNow(apps: Int, mainTaskId: Int): String? {
         session?.let { closeNow(it) }
         val settings = WorkbenchSettings(context)
-        if (!settings.enabled) {
-            return "The workbench is off: adb shell settings put system rr_workbench 1"
-        }
-        if (keyguardStateController.isShowing) return "Not over the lock screen"
+        entryReason(settings)?.let { return it }
         val shell = WorkbenchShell.get() ?: return "The shell is not ready"
-        val main = activityManagerWrapper.getRunningTasks(false, Display.DEFAULT_DISPLAY)
-            .firstOrNull()
+        val main = currentTask()
         if (main == null || !WorkbenchShell.fits(main) ||
             (mainTaskId != INVALID_TASK_ID && mainTaskId != main.taskId)) {
             return "The app on screen can't be the main app"
@@ -119,7 +159,83 @@ constructor(
     }
 
     fun close() {
+        cancelPendingOpen()
         close(true)
+    }
+
+    private fun entryReason(settings: WorkbenchSettings = WorkbenchSettings(context)): String? {
+        if (!settings.enabled) {
+            return "The workbench is off: adb shell settings put system rr_workbench 1"
+        }
+        if (keyguardStateController.isShowing) return "Not over the lock screen"
+        if (WorkbenchShell.get() == null) return "The shell is not ready"
+        if (displayManager.getDisplay(Display.DEFAULT_DISPLAY) == null) return "No display"
+        return null
+    }
+
+    private fun currentTask() =
+        activityManagerWrapper.getRunningTasks(false, Display.DEFAULT_DISPLAY).firstOrNull()
+
+    private fun waitForTask(apps: Int, taskId: Int, token: Int, attempts: Int) {
+        mainHandler.postDelayed({
+            if (token != pendingOpen) return@postDelayed
+            val main = currentTask()
+            if (main?.taskId == taskId && WorkbenchShell.fits(main)) {
+                finishPendingOpen(token)
+                val reason = openNow(apps, taskId)
+                if (reason != null) Log.w(TAG, "Unable to open the requested app: $reason")
+                return@postDelayed
+            }
+            if (attempts > 1) {
+                waitForTask(apps, taskId, token, attempts - 1)
+            } else {
+                finishPendingOpen(token)
+                Log.w(TAG, "The requested app did not reach the foreground")
+            }
+        }, OPEN_RETRY_DELAY_MS)
+    }
+
+    private fun listenForPendingOpen(token: Int) {
+        val keyguardCallback = object : KeyguardStateController.Callback {
+            override fun onKeyguardShowingChanged() {
+                if (token == pendingOpen && keyguardStateController.isShowing) {
+                    cancelPendingOpen()
+                }
+            }
+        }
+        val switchObserver = object : ContentObserver(mainHandler) {
+            override fun onChange(selfChange: Boolean) {
+                if (token != pendingOpen) return
+                if (Settings.System.getIntForUser(context.contentResolver,
+                        WorkbenchSettings.KEY_ENABLED, 0, UserHandle.USER_CURRENT) != 1) {
+                    cancelPendingOpen()
+                }
+            }
+        }
+        pendingKeyguardCallback = keyguardCallback
+        pendingSwitchObserver = switchObserver
+        keyguardStateController.addCallback(keyguardCallback)
+        context.contentResolver.registerContentObserver(
+            Settings.System.getUriFor(WorkbenchSettings.KEY_ENABLED), false, switchObserver,
+            UserHandle.USER_ALL)
+    }
+
+    private fun cancelPendingOpen() {
+        pendingOpen++
+        stopListeningForPendingOpen()
+    }
+
+    private fun finishPendingOpen(token: Int) {
+        if (token != pendingOpen) return
+        pendingOpen++
+        stopListeningForPendingOpen()
+    }
+
+    private fun stopListeningForPendingOpen() {
+        pendingKeyguardCallback?.let { keyguardStateController.removeCallback(it) }
+        pendingKeyguardCallback = null
+        pendingSwitchObserver?.let { context.contentResolver.unregisterContentObserver(it) }
+        pendingSwitchObserver = null
     }
 
     private fun close(animated: Boolean) {
@@ -641,7 +757,9 @@ constructor(
         private const val TITLE = "RRWorkbench"
         private const val VEIL_TITLE = "RRWorkbenchVeil"
         private const val MAX_RECENTS = 20
-        private const val DEFAULT_APPS = 4
+        const val DEFAULT_APPS = 4
+        private const val OPEN_RETRY_DELAY_MS = 25L
+        private const val MAX_OPEN_ATTEMPTS = 24
         private const val RECENTS_LOCKED_TASKS = "recents_locked_tasks"
     }
 }
