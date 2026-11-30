@@ -159,6 +159,7 @@ class WorkbenchView(context: Context, private val host: Host) : View(context) {
     private val matrix = Matrix()
     private val quad = FloatArray(8)
     private val flat = FloatArray(8)
+    private val mapped = FloatArray(8)
     private val source = FloatArray(8)
     private val nodeBounds = Rect()
     private val veilBounds = FloatArray(4)
@@ -396,14 +397,21 @@ class WorkbenchView(context: Context, private val host: Host) : View(context) {
         val out = ArrayList<WorkbenchStage.Target>(layout.windows.size)
         val mainId = tasks.firstOrNull() ?: return out
         val q = FloatArray(8)
+        val content = FloatArray(8)
         corners(layout.main.flat, q)
-        out += WorkbenchStage.Target(mainId, 0, layout.main.z, q,
+        out += WorkbenchStage.Target(mainId, 0, layout.main.z, q, q,
             min(layout.main.radiusX, layout.main.radiusY) * density, layout.main.radius * density)
         for (window in layout.strip) {
             shape(layout, window, q)
+            val contentQuad =
+                if (windows == WorkbenchSettings.WINDOWS_CLIPPED) {
+                    corners(window.flat, content)
+                } else {
+                    q
+                }
             val key = if (window.kind == WorkbenchWindow.Kind.ADD) ADD
                 else tasks.getOrNull(window.slot) ?: continue
-            out += WorkbenchStage.Target(key, window.slot, window.z, q,
+            out += WorkbenchStage.Target(key, window.slot, window.z, q, contentQuad,
                 min(window.radiusX, window.radiusY) * density, window.radius * density)
         }
         return out
@@ -586,7 +594,7 @@ class WorkbenchView(context: Context, private val host: Host) : View(context) {
             source[5] = bitmap.height.toFloat()
             source[6] = 0f
             source[7] = bitmap.height.toFloat()
-            matrix.setPolyToPoly(source, 0, quad, 0, 4)
+            matrix.setPolyToPoly(source, 0, mapped, 0, 4)
             shader.setLocalMatrix(matrix)
             content.shader = shader
             canvas.drawPath(path, content)
@@ -750,7 +758,7 @@ class WorkbenchView(context: Context, private val host: Host) : View(context) {
     }
 
     private fun pose(key: Int): Float {
-        var alpha = stage.visual(key, quad)
+        var alpha = stage.visual(key, quad, mapped)
         if (key == pressKey && press > 0f) {
             val k = 1f - (1f - WorkbenchMotion.PRESS_SCALE) * press
             var cx = 0f
@@ -764,12 +772,16 @@ class WorkbenchView(context: Context, private val host: Host) : View(context) {
             for (i in 0 until 8 step 2) {
                 quad[i] = cx + (quad[i] - cx) * k
                 quad[i + 1] = cy + (quad[i + 1] - cy) * k
+                mapped[i] = cx + (mapped[i] - cx) * k
+                mapped[i + 1] = cy + (mapped[i + 1] - cy) * k
             }
         }
         if (key == dragKey && (dragX != 0f || dragY != 0f)) {
             for (i in 0 until 8 step 2) {
                 quad[i] += dragX
                 quad[i + 1] += dragY
+                mapped[i] += dragX
+                mapped[i + 1] += dragY
             }
             val dist = hypot(dragX, dragY) / density.coerceAtLeast(.1f)
             alpha *= max(.3f, 1f - dist / FADE_DP)

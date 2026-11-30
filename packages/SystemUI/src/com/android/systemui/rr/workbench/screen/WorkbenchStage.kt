@@ -22,10 +22,12 @@ internal class WorkbenchStage(private val kick: () -> Unit) {
         val slot: Int,
         val z: Int,
         quad: FloatArray,
+        content: FloatArray,
         val radius: Float,
         val leashRadius: Float,
     ) {
         val quad = quad.copyOf(8)
+        val content = content.copyOf(8)
     }
 
     private val actors = LinkedHashMap<Int, Actor>()
@@ -126,7 +128,7 @@ internal class WorkbenchStage(private val kick: () -> Unit) {
         return min(a.x[1].value, a.x[3].value)
     }
 
-    fun visual(key: Int, out: FloatArray): Float {
+    fun visual(key: Int, out: FloatArray, contentOut: FloatArray = out): Float {
         val a = actors[key] ?: return 0f
         val k = a.scale.value
         var cx = 0f
@@ -140,6 +142,10 @@ internal class WorkbenchStage(private val kick: () -> Unit) {
         for (i in 0 until 8 step 2) {
             out[i] = cx + (a.x[i].value - cx) * k
             out[i + 1] = cy + (a.x[i + 1].value - cy) * k
+            if (contentOut !== out) {
+                contentOut[i] = cx + (a.content[i].value - cx) * k
+                contentOut[i + 1] = cy + (a.content[i + 1].value - cy) * k
+            }
         }
         return a.alpha.value
     }
@@ -215,19 +221,19 @@ internal class WorkbenchStage(private val kick: () -> Unit) {
         Actor(key).also { created -> view?.let { created.bind(it) } }
     }
 
-    private fun full(key: Int, width: Int, height: Int) = Target(
-        key, 0, 0,
-        floatArrayOf(
+    private fun full(key: Int, width: Int, height: Int): Target {
+        val quad = floatArrayOf(
             0f, 0f,
             width.toFloat(), 0f,
             width.toFloat(), height.toFloat(),
             0f, height.toFloat(),
-        ),
-        0f, 0f,
-    )
+        )
+        return Target(key, 0, 0, quad, quad, 0f, 0f)
+    }
 
     private inner class Actor(val key: Int) {
         val x = Array(8) { channel(DynamicAnimation.MIN_VISIBLE_CHANGE_PIXELS) }
+        val content = Array(8) { channel(DynamicAnimation.MIN_VISIBLE_CHANGE_PIXELS) }
         val alpha = channel(DynamicAnimation.MIN_VISIBLE_CHANGE_ALPHA)
         val scale = channel(DynamicAnimation.MIN_VISIBLE_CHANGE_SCALE)
         val radius = channel(DynamicAnimation.MIN_VISIBLE_CHANGE_PIXELS)
@@ -237,6 +243,7 @@ internal class WorkbenchStage(private val kick: () -> Unit) {
 
         fun bind(v: View) {
             x.forEach { it.bind(v) }
+            content.forEach { it.bind(v) }
             alpha.bind(v)
             scale.bind(v)
             radius.bind(v)
@@ -245,19 +252,21 @@ internal class WorkbenchStage(private val kick: () -> Unit) {
 
         fun cancel() {
             x.forEach { it.cancel() }
+            content.forEach { it.cancel() }
             alpha.cancel()
             scale.cancel()
             radius.cancel()
             leash.cancel()
         }
 
-        fun running(): Boolean = x.any { it.running } || alpha.running || scale.running ||
-            radius.running || leash.running
+        fun running(): Boolean = x.any { it.running } || content.any { it.running } ||
+            alpha.running || scale.running || radius.running || leash.running
 
         fun snap(t: Target) {
             slot = t.slot
             z = t.z
             for (i in 0 until 8) x[i].snap(t.quad[i])
+            for (i in 0 until 8) content[i].snap(t.content[i])
             alpha.snap(1f)
             scale.snap(1f)
             radius.snap(t.radius)
@@ -268,6 +277,7 @@ internal class WorkbenchStage(private val kick: () -> Unit) {
             slot = t.slot
             z = t.z
             for (i in 0 until 8) x[i].go(spec, t.quad[i], delay)
+            for (i in 0 until 8) content[i].go(spec, t.content[i], delay)
             alpha.go(spec, 1f, delay)
             scale.go(spec, 1f, delay)
             radius.go(spec, t.radius, delay)
@@ -288,6 +298,8 @@ internal class WorkbenchStage(private val kick: () -> Unit) {
             for (i in 0 until 8 step 2) {
                 x[i].snap(x[i].value + dx)
                 x[i + 1].snap(x[i + 1].value + dy)
+                content[i].snap(content[i].value + dx)
+                content[i + 1].snap(content[i + 1].value + dy)
             }
         }
 
@@ -296,6 +308,8 @@ internal class WorkbenchStage(private val kick: () -> Unit) {
             for (i in 0 until 8 step 2) {
                 x[i].go(spec, x[i].value + dx, 0)
                 x[i + 1].go(spec, x[i + 1].value + dy, 0)
+                content[i].go(spec, content[i].value + dx, 0)
+                content[i + 1].go(spec, content[i + 1].value + dy, 0)
             }
             alpha.go(spec, 0f, 0)
             scale.go(spec, WorkbenchMotion.REMOVE_SCALE, 0)
