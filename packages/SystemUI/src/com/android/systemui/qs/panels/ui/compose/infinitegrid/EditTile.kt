@@ -93,7 +93,6 @@ import com.android.systemui.qs.panels.ui.compose.QsFitToHeight
 import com.android.systemui.qs.panels.ui.compose.QsPreviewGrid
 import com.android.systemui.qs.panels.ui.compose.QsPreviewHost
 import com.android.systemui.qs.panels.ui.compose.QsPreviewTiles
-import com.android.systemui.qs.panels.ui.compose.motion.LocalQsMotion
 import com.android.systemui.qs.panels.ui.compose.qsPreviewDrag
 import com.android.systemui.qs.panels.ui.viewmodel.EditTileViewModel
 import com.android.systemui.qs.panels.ui.viewmodel.EditTopBarActionViewModel
@@ -141,7 +140,6 @@ fun DefaultEditTileGrid(
     val theme by rememberUpdatedState(LocalQsStyle.current)
     val scope = rememberCoroutineScope()
     val haptics by rememberUpdatedState(LocalHapticFeedback.current)
-    val origin by rememberUpdatedState(LocalQsMotion.current?.origin == true)
     val portrait by rememberUpdatedState(!landscape)
     val free by rememberUpdatedState(LocalQsTweaks.current.freePlacement && portrait)
     val edge = with(LocalDensity.current) { EdgeFlipWidth.toPx() }
@@ -216,7 +214,6 @@ fun DefaultEditTileGrid(
                 p.dragging = null
                 p.dragCorner = Offset.Unspecified
                 p.removeArmed = false
-                if (origin && !remove) p.landing = moving
                 settle()
                 when {
                     remove -> currentAction(EditAction.RemoveTile(moving))
@@ -246,7 +243,6 @@ fun DefaultEditTileGrid(
                         liftPlaces = p.places
                         startedFree = free
                         unshove()
-                        p.landing = null
                         p.dragging = spec
                         p.removeArmed = false
                         haptics.performHapticFeedback(HapticFeedbackType.LongPress)

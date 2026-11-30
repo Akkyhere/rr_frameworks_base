@@ -117,9 +117,6 @@ import com.android.systemui.qs.panels.shared.model.QsGlass
 import com.android.systemui.qs.panels.ui.compose.glassy
 import com.android.systemui.qs.panels.ui.compose.infinitegrid.glassAlphas
 import com.android.systemui.qs.panels.ui.compose.infinitegrid.liquidRim
-import com.android.systemui.qs.panels.ui.compose.motion.qsSliderEnds
-import com.android.systemui.qs.panels.ui.compose.motion.qsSliderPull
-import com.android.systemui.qs.panels.ui.compose.motion.rememberQsSliderPull
 import com.android.systemui.qs.panels.ui.compose.qsSliderStyle
 import com.android.systemui.qs.panels.ui.compose.qsStyleSliderColors
 import com.android.systemui.qs.panels.ui.compose.qsStyleSliderDimensions
@@ -192,7 +189,6 @@ fun BrightnessSlider(
     val colors =
         (qsStyleSliderColors(qsSliderStyle()) ?: SystemUISliderColors.Defaults)
             .glassy(glass, tune)
-    val pull = rememberQsSliderPull()?.takeIf { enabled && !overriddenByAppState }
 
     // The value state is recreated every time gammaValue changes, so we recreate this derivedState
     // We have to use value as that's the value that changes when the user is dragging (gammaValue
@@ -295,8 +291,6 @@ fun BrightnessSlider(
             modifier =
                 Modifier
                     .weight(1f)
-                    .qsSliderPull(pull)
-                    .qsSliderEnds(pull)
                     .sysuiResTag("slider")
                     .semantics(mergeDescendants = true) {
                         this.text = AnnotatedString(contentDescription)

@@ -227,11 +227,7 @@ constructor(
             rowSpacing = rowSpacing,
             keys = { if (it < shownTiles.size) shownTiles[it].spec else PlusTileKey },
             raised = {
-                preview != null &&
-                    it < shownTiles.size &&
-                    shownTiles[it].spec.let { spec ->
-                        spec == preview.dragging || spec == preview.landing
-                    }
+                preview != null && it < shownTiles.size && shownTiles[it].spec == preview.dragging
             },
             animate = preview?.settling == true,
             emptyRowHeight = if (shoved != null) tileHeight else 0.dp,

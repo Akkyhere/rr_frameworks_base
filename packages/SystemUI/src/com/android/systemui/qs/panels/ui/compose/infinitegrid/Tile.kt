@@ -110,7 +110,6 @@ import com.android.systemui.qs.panels.shared.model.QsOnFill
 import com.android.systemui.qs.panels.shared.model.QsStyle
 import com.android.systemui.qs.panels.shared.model.QsTileDepth
 import com.android.systemui.qs.panels.ui.compose.BounceableInfo
-import com.android.systemui.qs.panels.ui.compose.LocalQsPreviewTiles
 import com.android.systemui.qs.panels.ui.compose.Tooltip
 import com.android.systemui.qs.panels.ui.compose.infinitegrid.CommonTileDefaults.ActiveIconCornerRadius
 import com.android.systemui.qs.panels.ui.compose.infinitegrid.CommonTileDefaults.ActiveTileCornerRadius
@@ -120,9 +119,6 @@ import com.android.systemui.qs.panels.ui.compose.infinitegrid.CommonTileDefaults
 import com.android.systemui.qs.panels.ui.compose.infinitegrid.CommonTileDefaults.longPressLabelMoreDetails
 import com.android.systemui.qs.panels.ui.compose.infinitegrid.CommonTileDefaults.longPressLabelSettings
 import com.android.systemui.qs.panels.ui.compose.motion.LocalQsMotion
-import com.android.systemui.qs.panels.ui.compose.motion.qsMotionLean
-import com.android.systemui.qs.panels.ui.compose.motion.qsSliderPull
-import com.android.systemui.qs.panels.ui.compose.motion.rememberQsSliderPull
 import com.android.systemui.qs.panels.ui.viewmodel.AccessibilityUiState
 import com.android.systemui.qs.panels.ui.viewmodel.DetailsViewModel
 import com.android.systemui.qs.panels.ui.viewmodel.IconProvider
@@ -297,10 +293,8 @@ fun ContentScope.Tile(
                     Modifier.softInset(active, tileShape)
                 else -> Modifier
             }
-        val pull = if (volume != null) rememberQsSliderPull() else null
         val levelModifier =
-            if (volume != null) volumeLevelModifier(volume, tweaks, iconOnly, rows, pull)
-            else Modifier
+            if (volume != null) volumeLevelModifier(volume, tweaks, iconOnly, rows) else Modifier
         // Dragging brightness pops the tile out over the faded shade, on the stock bar's backing.
         val mirrored = volume?.mirrored == true
         val animatedColor by
@@ -332,17 +326,8 @@ fun ContentScope.Tile(
         val pressSource =
             if (bounceContainer && volume == null) interactionSource else glassPress
         val motion = LocalQsMotion.current
-        val motionTouch =
-            motion != null &&
-                (motion.touch != QsMotionTouch.STOCK ||
-                    (motion.origin && LocalQsPreviewTiles.current == null))
+        val motionTouch = motion != null && motion.touch != QsMotionTouch.STOCK
         val idleSource = remember { MutableInteractionSource() }
-        val leans =
-            motion != null &&
-                motion.origin &&
-                motion.touch == QsMotionTouch.STOCK &&
-                volume == null &&
-                LocalQsPreviewTiles.current == null
         if (motion != null && motionTouch) {
             LaunchedEffect(motion, pressSource, tile.spec) {
                 pressSource.interactions.collect { interaction ->
@@ -414,9 +399,7 @@ fun ContentScope.Tile(
                     },
                 modifier =
                     modifier
-                        .thenIf(leans) { Modifier.qsMotionLean(motion!!, tile.spec) }
                         .then(if (mirrored) Modifier.drawInOverlay() else Modifier)
-                        .qsSliderPull(pull)
                         .then(surfaceRevealModifier)
                         .then(styleModifier)
                         .borderOnFocus(

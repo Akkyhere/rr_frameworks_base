@@ -114,9 +114,6 @@ import com.android.systemui.qs.panels.shared.model.QsVolumeShow
 import com.android.systemui.qs.panels.shared.model.QsVolumeSound
 import com.android.systemui.qs.panels.shared.model.QsVolumeTap
 import com.android.systemui.qs.panels.ui.compose.glassy
-import com.android.systemui.qs.panels.ui.compose.motion.QsSliderPull
-import com.android.systemui.qs.panels.ui.compose.motion.qsSliderPull
-import com.android.systemui.qs.panels.ui.compose.motion.rememberQsSliderPull
 import com.android.systemui.qs.panels.ui.compose.qsSliderStyle
 import com.android.systemui.qs.panels.ui.compose.qsStyleSliderColors
 import com.android.systemui.qs.panels.ui.compose.qsStyleSliderDimensions
@@ -194,7 +191,7 @@ internal abstract class LevelChannel {
         private set
 
     /** A policy blocks changes, so a drag must not move the fill. */
-    open val blocked: Boolean
+    protected open val blocked: Boolean
         get() = false
 
     open val silent: Boolean
@@ -582,11 +579,7 @@ internal fun TileColors.withLevelTrack(style: QsStyle): TileColors =
         }
     }
 
-private fun Modifier.horizontalLevelDrag(
-    channel: LevelChannel,
-    rtl: Boolean,
-    pull: () -> QsSliderPull?,
-): Modifier =
+private fun Modifier.horizontalLevelDrag(channel: LevelChannel, rtl: Boolean): Modifier =
     pointerInput(channel, rtl) {
         var exact = 0f
         detectHorizontalDragGestures(
@@ -594,34 +587,18 @@ private fun Modifier.horizontalLevelDrag(
                 exact = channel.level.toFloat()
                 channel.startDrag()
             },
-            onDragEnd = {
-                channel.endDrag()
-                pull()?.release()
-            },
-            onDragCancel = {
-                channel.endDrag()
-                pull()?.release()
-            },
+            onDragEnd = { channel.endDrag() },
+            onDragCancel = { channel.endDrag() },
         ) { input, dx ->
             input.consume()
             val span = maxOf(size.width.toFloat(), 180.dp.toPx())
             val steps = (if (rtl) -dx else dx) / span * (channel.max - channel.min)
-            val next = exact + steps
-            exact = next.coerceIn(channel.min.toFloat(), channel.max.toFloat())
-            val stretch = pull()
-            if (stretch != null && !channel.blocked) {
-                val spill = (next - exact) / (channel.max - channel.min) * span
-                stretch.pushed(dx, if (rtl) -spill else spill, vertical = false)
-            }
+            exact = (exact + steps).coerceIn(channel.min.toFloat(), channel.max.toFloat())
             channel.drag(exact)
         }
     }
 
-private fun Modifier.verticalLevelDrag(
-    channel: LevelChannel,
-    view: View,
-    pull: () -> QsSliderPull?,
-): Modifier =
+private fun Modifier.verticalLevelDrag(channel: LevelChannel, view: View): Modifier =
     pointerInput(channel) {
             awaitEachGesture {
                 awaitFirstDown(requireUnconsumed = false)
@@ -635,24 +612,12 @@ private fun Modifier.verticalLevelDrag(
                     exact = channel.level.toFloat()
                     channel.startDrag()
                 },
-                onDragEnd = {
-                    channel.endDrag()
-                    pull()?.release()
-                },
-                onDragCancel = {
-                    channel.endDrag()
-                    pull()?.release()
-                },
+                onDragEnd = { channel.endDrag() },
+                onDragCancel = { channel.endDrag() },
             ) { input, dy ->
                 input.consume()
                 val steps = -dy / size.height * (channel.max - channel.min)
-                val next = exact + steps
-                exact = next.coerceIn(channel.min.toFloat(), channel.max.toFloat())
-                val stretch = pull()
-                if (stretch != null && !channel.blocked) {
-                    val spill = (next - exact) / (channel.max - channel.min) * size.height
-                    stretch.pushed(dy, -spill, vertical = true)
-                }
+                exact = (exact + steps).coerceIn(channel.min.toFloat(), channel.max.toFloat())
                 channel.drag(exact)
             }
         }
@@ -685,7 +650,6 @@ internal fun volumeLevelModifier(
     tweaks: QsTweaks,
     iconOnly: Boolean,
     rows: Int,
-    pull: QsSliderPull?,
 ): Modifier {
     val vertical = iconOnly && rows >= 2
     val look = state.lookFor(vertical)
@@ -694,7 +658,6 @@ internal fun volumeLevelModifier(
     val view = LocalView.current
     val collapsed = LocalQsCollapsed.current
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
-    val currentPull by rememberUpdatedState(pull)
     val filled = look == QsVolumeLook.FILL || look == QsVolumeLook.LIQUID
     val paints = filled || (iconOnly && !vertical)
     val fraction by rememberLevelFraction(channel)
@@ -783,9 +746,9 @@ internal fun volumeLevelModifier(
         .tapSpot(state, vertical, filled && !iconOnly, rtl, jumps = vertical && collapsed)
         .then(
             when {
-                !vertical -> Modifier.horizontalLevelDrag(channel, rtl) { currentPull }
+                !vertical -> Modifier.horizontalLevelDrag(channel, rtl)
                 collapsed -> Modifier
-                else -> Modifier.verticalLevelDrag(channel, view) { currentPull }
+                else -> Modifier.verticalLevelDrag(channel, view)
             }
         )
 }
@@ -1309,8 +1272,6 @@ private fun ColumnScope.StackRow(
     dimensions: BrightnessSliderDimensions,
 ) {
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
-    val pull = rememberQsSliderPull()
-    val currentPull by rememberUpdatedState(pull)
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -1336,8 +1297,7 @@ private fun ColumnScope.StackRow(
             dimensions,
             Modifier.weight(1f)
                 .fillMaxHeight()
-                .qsSliderPull(pull)
-                .horizontalLevelDrag(channel, rtl) { currentPull }
+                .horizontalLevelDrag(channel, rtl)
                 .trackTap(channel, rtl, parts.onLongClick),
         )
         if (parts.show != QsVolumeShow.ICON) {

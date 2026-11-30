@@ -28,7 +28,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -51,8 +50,6 @@ import com.android.settingslib.volume.shared.model.AudioStream
 import com.android.systemui.brightness.domain.model.GammaBrightness
 import com.android.systemui.brightness.ui.viewmodel.BrightnessSliderViewModel
 import com.android.systemui.brightness.ui.viewmodel.Drag
-import com.android.systemui.qs.panels.ui.compose.motion.qsSliderPull
-import com.android.systemui.qs.panels.ui.compose.motion.rememberQsSliderPull
 import com.android.systemui.res.R
 import com.android.systemui.util.policy.PolicyRestriction
 import kotlin.math.roundToInt
@@ -192,13 +189,10 @@ private fun VerticalSlider(
     val view = LocalView.current
     val scheme = MaterialTheme.colorScheme
     val shape = RoundedCornerShape(SliderWidth / 2)
-    val pull = rememberQsSliderPull()
-    val currentPull by rememberUpdatedState(pull)
     BoxWithConstraints(
         modifier =
             Modifier.width(SliderWidth)
                 .fillMaxHeight()
-                .qsSliderPull(pull)
                 .clip(shape)
                 .background(Color.White.copy(alpha = .1f))
                 .semantics {
@@ -228,11 +222,9 @@ private fun VerticalSlider(
                         drag(down.id) { change ->
                             last = at(change.position.y)
                             onChange(last)
-                            currentPull?.past(change.position.y, size.height - cap, vertical = true)
                             change.consume()
                         }
                         onStop(last)
-                        currentPull?.release()
                     }
                 }
     ) {

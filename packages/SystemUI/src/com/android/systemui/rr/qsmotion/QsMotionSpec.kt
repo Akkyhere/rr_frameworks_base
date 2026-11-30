@@ -36,8 +36,7 @@ enum class QsMotionShape(val id: String, val pivotX: Float, val pivotY: Float) {
     UNFOLD("unfold", .5f, .5f),
     RISE("rise", .5f, 1f),
     FLIP("flip", .5f, 0f),
-    DEAL("deal", .5f, .5f),
-    ORIGIN("origin", .5f, .5f);
+    DEAL("deal", .5f, .5f);
 
     val flatForSlider: QsMotionShape
         get() =
@@ -151,7 +150,6 @@ class QsMotionSpec(
     val stretch: Boolean = false,
     val ripple: Boolean = false,
     val stock: Boolean = false,
-    val origin: Boolean = false,
 ) {
     val mix: String
         get() = "${shape.id},${order.id},${feel.id}"
@@ -201,13 +199,6 @@ class QsMotionSpec(
                     QsMotionOrder.TOGETHER,
                     QsMotionFeel.SMOOTH,
                     ripple = true,
-                ),
-                QsMotionSpec(
-                    "origin",
-                    QsMotionShape.ORIGIN,
-                    QsMotionOrder.TOGETHER,
-                    QsMotionFeel.SMOOTH,
-                    origin = true,
                 ),
             )
 

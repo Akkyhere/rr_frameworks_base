@@ -116,10 +116,6 @@ class QsMotionEngine {
     private var cx = FloatArray(0)
     private var cy = FloatArray(0)
     private var top = FloatArray(0)
-    private var rank = FloatArray(0)
-    private var wait = FloatArray(0)
-    private var lateX = FloatArray(0)
-    private var grow = FloatArray(0)
     private var near = arrayOf<IntArray>()
 
     private var fx = FloatArray(0)
@@ -136,27 +132,12 @@ class QsMotionEngine {
     private var ny = FloatArray(0)
     private var nvx = FloatArray(0)
     private var nvy = FloatArray(0)
-    private var leaning = BooleanArray(0)
-    private var lx = FloatArray(0)
-    private var ly = FloatArray(0)
-    private var lvx = FloatArray(0)
-    private var lvy = FloatArray(0)
-    private var wx = FloatArray(0)
-    private var wy = FloatArray(0)
-    private var wvx = FloatArray(0)
-    private var wvy = FloatArray(0)
     private var rowPage = FloatArray(0)
     private var rowPageV = FloatArray(0)
     private var spread = 0f
     private var couple = 0f
     private var settleK = 0f
     private var settleC = 0f
-    private var leaveK = 0f
-    private var leaveC = 0f
-    private var leanK = 0f
-    private var leanC = 0f
-    private var warpK = 0f
-    private var warpC = 0f
     private var offset = 0f
     private var heading = 0f
     private var still = 0f
@@ -169,10 +150,6 @@ class QsMotionEngine {
     private var ripples = 0
     private var landed = true
     private var lastTarget = -1f
-
-    private val pastX = FloatArray(PAST)
-    private val pastDt = FloatArray(PAST)
-    private var pastAt = 0
 
     fun indexOf(key: Any): Int = index[key] ?: -1
 
@@ -192,7 +169,6 @@ class QsMotionEngine {
             fx[i] = x
             fv[i] = 0f
         }
-        if (spec.origin) hold()
     }
 
     fun setPull(pull: Boolean) {
@@ -253,16 +229,11 @@ class QsMotionEngine {
             fx[i] = x
             fv[i] = 0f
         }
-        if (spec.origin) hold()
     }
 
     fun press(key: Any, down: Boolean) {
         val i = indexOf(key)
-        if (i < 0 || (touch == QsMotionTouch.STOCK && !spec.origin)) return
-        if (touch == QsMotionTouch.STOCK) {
-            liquid(i, down)
-            return
-        }
+        if (i < 0 || touch == QsMotionTouch.STOCK) return
         val z = if (down) touch.downZ else touch.upZ
         val r = if (down) touch.downR else touch.upR
         val w = omega(r)
@@ -283,33 +254,6 @@ class QsMotionEngine {
         }
         awake = true
     }
-
-    fun lean(key: Any, dx: Float, dy: Float) {
-        val i = indexOf(key)
-        if (i < 0 || slider[i] || !spec.origin || touch != QsMotionTouch.STOCK) return
-        val px = damped(dx)
-        val py = damped(dy)
-        leaning[i] = true
-        lx[i] = sign(dx) * px * LEAN_X * unit
-        ly[i] = sign(dy) * py * LEAN_Y * unit
-        lvx[i] = 0f
-        lvy[i] = 0f
-        wx[i] = 1f + LEAN_STRETCH * px
-        wy[i] = 1f + LEAN_STRETCH * py
-        wvx[i] = 0f
-        wvy[i] = 0f
-        awake = true
-    }
-
-    fun letGo(key: Any) {
-        val i = indexOf(key)
-        if (i < 0 || !leaning[i]) return
-        leaning[i] = false
-        awake = true
-    }
-
-    fun tuned(spring: QsMotionSpring): QsMotionSpring =
-        QsMotionSpring(followerDamping(spring.dampingRatio), spring.frequency * speed)
 
     fun step(
         dt: Float,
@@ -337,8 +281,6 @@ class QsMotionEngine {
         val from = lastTarget
         lastTarget = target
         val settle = settleK > 0f && !tracking
-        val sk = if (heading < 0f) leaveK else settleK
-        val sc = if (heading < 0f) leaveC else settleC
         val stop =
             when {
                 !settle || still > STILL || target == 0f || target == 1f || target == 2f -> target
@@ -352,7 +294,7 @@ class QsMotionEngine {
             done += h
             time += h
             if (settle) {
-                v += (sk * (stop - x) - sc * v) * h
+                v += (settleK * (stop - x) - settleC * v) * h
                 x += v * h
                 if (stop == target && abs(x - stop) < REST_X && abs(v) < REST_V) {
                     x = stop
@@ -386,16 +328,6 @@ class QsMotionEngine {
                 nx[i] += nvx[i] * h
                 nvy[i] += (-NUDGE_K * ny[i] - NUDGE_C * nvy[i]) * h
                 ny[i] += nvy[i] * h
-                if (spec.origin && !leaning[i]) {
-                    lvx[i] += (-leanK * lx[i] - leanC * lvx[i]) * h
-                    lx[i] += lvx[i] * h
-                    lvy[i] += (-leanK * ly[i] - leanC * lvy[i]) * h
-                    ly[i] += lvy[i] * h
-                    wvx[i] += (warpK * (1f - wx[i]) - warpC * wvx[i]) * h
-                    wx[i] += wvx[i] * h
-                    wvy[i] += (warpK * (1f - wy[i]) - warpC * wvy[i]) * h
-                    wy[i] += wvy[i] * h
-                }
             }
             for (i in 0 until count) if (k[i] != 0f) fx[i] += fv[i] * h
             val jelly = pages == QsMotionPages.JELLY
@@ -423,7 +355,6 @@ class QsMotionEngine {
             }
         }
         while (ripples > 0 && time > rippleEnd[0]) dropRipple()
-        if (spec.origin) delays(frame)
         awake = busy(target, over)
         if (!awake) settleAll(over)
         compute()
@@ -442,34 +373,21 @@ class QsMotionEngine {
             ny[i] = 0f
             nvx[i] = 0f
             nvy[i] = 0f
-            if (!leaning[i]) {
-                lx[i] = 0f
-                ly[i] = 0f
-                lvx[i] = 0f
-                lvy[i] = 0f
-                wx[i] = 1f
-                wy[i] = 1f
-                wvx[i] = 0f
-                wvy[i] = 0f
-            }
         }
         for (r in rowPage.indices) {
             rowPage[r] = page
             rowPageV[r] = 0f
         }
-        if (spec.origin) hold()
     }
 
     private fun busy(target: Float, over: Float): Boolean {
         if (x != target || ripples > 0) return true
-        if (spec.origin) for (i in 0 until count) if (abs(lateX[i] - x) > REST_X) return true
         val stretched = if (spec.stretch) over else 0f
         if (abs(stretch - stretched) > .001f || abs(stretchV) > .01f) return true
         for (i in 0 until count) {
             if (k[i] != 0f && (abs(fx[i] - x) > REST_X || abs(fv[i]) > REST_V)) return true
             if (abs(ps[i] - pt[i]) > .002f || abs(pv[i]) > .02f) return true
             if (abs(nx[i]) + abs(ny[i]) > .05f || abs(nvx[i]) + abs(nvy[i]) > .5f) return true
-            if (spec.origin && swaying(i)) return true
         }
         for (r in rowPage.indices) {
             if (abs(rowPage[r] - page) > REST_PAGE || abs(rowPageV[r]) > REST_PAGE_V) return true
@@ -477,18 +395,11 @@ class QsMotionEngine {
         return false
     }
 
-    private fun swaying(i: Int): Boolean =
-        !leaning[i] &&
-            (abs(lx[i]) + abs(ly[i]) > .05f ||
-                abs(lvx[i]) + abs(lvy[i]) > .5f ||
-                abs(wx[i] - 1f) + abs(wy[i] - 1f) > .0005f ||
-                abs(wvx[i]) + abs(wvy[i]) > .005f)
-
     private fun compute() {
         val feel = spec.feel
         val opening = !inB
-        val qa = phase(true, x)
-        val qb = phase(false, x)
+        val qa = if (opening && x > 1f) min(x, 1.3f) else x.coerceIn(0f, 1f)
+        val qb = if (inB) (x - 1f).coerceIn(0f, if (spec.stretch) 1f else 1.3f) else 0f
         val wa =
             if (opening || x <= 1.02f) 1f else lerp(1f, -feel.tug, smooth((x - 1.02f) / .25f))
         val wb = if (inB) smooth((x - 1f) / .25f) else 0f
@@ -497,7 +408,7 @@ class QsMotionEngine {
         val pagePitch = width + PAGE_GAP * unit
         for (i in 0 until count) {
             val a = phaseA[i]
-            val q = if (spec.origin) phase(a, lateX[i]) else if (a) qa else qb
+            val q = if (a) qa else qb
             val e = (min((min(q, 1f) - d[i]) / span, 1f) + max(0f, q - 1f)).coerceIn(0f, 1.4f)
             tx[i] = 0f
             ty[i] = 0f
@@ -544,14 +455,7 @@ class QsMotionEngine {
                         sy[i] *= 1f - .10f * p
                     }
                     QsMotionTouch.POP -> scale(i, 1f - .06f * p)
-                    else -> if (spec.origin) scale(i, 1f + grow[i] * p)
-                }
-                if (spec.origin) {
-                    tx[i] += lx[i]
-                    ty[i] += ly[i]
-                    val q = wx[i] / wy[i]
-                    sx[i] *= q
-                    sy[i] /= q
+                    else -> {}
                 }
                 val r = rowOf[i]
                 if (r < rowPage.size) tx[i] += (page - rowPage[r]) * pagePitch
@@ -630,74 +534,12 @@ class QsMotionEngine {
                 scale(i, .5f + .5f * t + pop)
                 alpha[i] = (e * 5f).coerceIn(0f, 1f)
             }
-            QsMotionShape.ORIGIN -> {
-                ty[i] = -(1f - e) * ORIGIN_RISE * u
-                scale(i, ORIGIN_SCALE + (1f - ORIGIN_SCALE) * e1)
-                alpha[i] = 1f - (1f - e1).pow(3)
-            }
         }
     }
 
     private fun scale(i: Int, s: Float) {
         sx[i] *= s
         sy[i] *= s
-    }
-
-    private fun liquid(i: Int, down: Boolean) {
-        val spring = if (down) ORIGIN_PRESS else ORIGIN_RELEASE
-        val w = spring.frequency * speed
-        pk[i] = w * w
-        pc[i] = 2f * followerDamping(spring.dampingRatio) * w
-        pt[i] = if (down) 1f else 0f
-        if (down) pv[i] += ORIGIN_PRESS_SPEED
-        awake = true
-    }
-
-    private fun phase(a: Boolean, at: Float): Float =
-        when {
-            a -> if (!inB && at > 1f) min(at, 1.3f) else at.coerceIn(0f, 1f)
-            inB -> (at - 1f).coerceIn(0f, if (spec.stretch) 1f else 1.3f)
-            else -> 0f
-        }
-
-    private fun stagger(i: Int): Float =
-        STAGGER * if (heading < 0f) min(rank[i], STAGGER_LEAVING) else rank[i]
-
-    private fun hold() {
-        pastX.fill(x)
-        pastDt.fill(0f)
-        for (i in 0 until count) {
-            wait[i] = stagger(i)
-            lateX[i] = x
-        }
-    }
-
-    private fun delays(frame: Float) {
-        if (frame > 0f) {
-            pastAt = (pastAt + 1) % PAST
-            pastX[pastAt] = x
-            pastDt[pastAt] = frame
-        }
-        for (i in 0 until count) {
-            wait[i] += (stagger(i) - wait[i]).coerceIn(-frame, frame)
-            lateX[i] = ago(wait[i])
-        }
-    }
-
-    private fun ago(delay: Float): Float {
-        if (delay <= 0f) return x
-        var j = pastAt
-        var back = 0f
-        repeat(PAST - 1) {
-            val dt = pastDt[j]
-            val before = (j + PAST - 1) % PAST
-            if (back + dt >= delay) {
-                return pastX[j] + (pastX[before] - pastX[j]) * ((delay - back) / dt)
-            }
-            back += dt
-            j = before
-        }
-        return pastX[j]
     }
 
     private fun shapeOf(i: Int): QsMotionShape =
@@ -741,9 +583,6 @@ class QsMotionEngine {
 
     private fun followerDamping(z: Float): Float = (z * (1.5f - bounce)).coerceIn(.2f, 1.3f)
 
-    private fun settleDamping(z: Float, w: Float): Float =
-        2f * (z * (1.25f - .5f * bounce)).coerceIn(.45f, 1.2f) * w
-
     private fun rebuild() {
         val n = tiles.size + if (hasSlider) 1 else 0
         val old = HashMap<Any, Float>()
@@ -765,10 +604,6 @@ class QsMotionEngine {
         cx = FloatArray(n)
         cy = FloatArray(n)
         top = FloatArray(n)
-        rank = FloatArray(n)
-        wait = FloatArray(n)
-        lateX = FloatArray(n) { x }
-        grow = FloatArray(n)
         fx = FloatArray(n) { x }
         fv = FloatArray(n)
         k = FloatArray(n)
@@ -783,15 +618,6 @@ class QsMotionEngine {
         ny = FloatArray(n)
         nvx = FloatArray(n)
         nvy = FloatArray(n)
-        leaning = BooleanArray(n)
-        lx = FloatArray(n)
-        ly = FloatArray(n)
-        lvx = FloatArray(n)
-        lvy = FloatArray(n)
-        wx = FloatArray(n) { 1f }
-        wy = FloatArray(n) { 1f }
-        wvx = FloatArray(n)
-        wvy = FloatArray(n)
         tx = FloatArray(n)
         ty = FloatArray(n)
         sx = FloatArray(n) { 1f }
@@ -815,13 +641,6 @@ class QsMotionEngine {
             index[t.key] = i
             pageOf[i] = t.page
             rowOf[i] = t.row
-            grow[i] =
-                when {
-                    t.columns * t.rows == 1 -> ORIGIN_GROW[0]
-                    t.columns * t.rows == 2 -> ORIGIN_GROW[1]
-                    t.columns == 2 && t.rows == 2 -> ORIGIN_GROW[2]
-                    else -> ORIGIN_GROW[3]
-                }
             phaseA[i] = t.page == 0 && t.key in qqs
             val group = t.page * 2 + if (phaseA[i]) 0 else 1
             firstRow[group] = min(firstRow[group] ?: t.row, t.row)
@@ -842,7 +661,6 @@ class QsMotionEngine {
                 } else {
                     0f
                 }
-            rank[i] = (t.row - (firstRow[group] ?: 0) + 1).toFloat()
             groups.getOrPut(group) { ArrayList() }.add(i)
         }
         for (list in groups.values) {
@@ -884,7 +702,6 @@ class QsMotionEngine {
             colOf[i] = min(1, gridColumns - 1)
         }
         for (i in 0 until n) keys[i]?.let { key -> old[key]?.let { ps[i] = it } }
-        for (i in 0 until n) wait[i] = stagger(i)
         positions()
     }
 
@@ -931,30 +748,13 @@ class QsMotionEngine {
         val pulled = pull && !spec.stock
         spread = order.spread
         couple = feel.couple * speed * speed
-        if (spec.origin) {
-            val w = ORIGIN_OPEN.frequency * speed
-            val l = ORIGIN_CLOSE.frequency * speed
-            settleK = w * w
-            settleC = settleDamping(ORIGIN_OPEN.dampingRatio, w)
-            leaveK = l * l
-            leaveC = settleDamping(ORIGIN_CLOSE.dampingRatio, l)
-            val move = tuned(ORIGIN_LEAN_MOVE)
-            val warp = tuned(ORIGIN_LEAN_WARP)
-            leanK = move.stiffness
-            leanC = move.damping
-            warpK = warp.stiffness
-            warpC = warp.damping
-        } else if (feel.settleR > 0f && !spec.stock) {
+        if (feel.settleR > 0f && !spec.stock) {
             val w = omega(feel.settleR)
             settleK = w * w
-            settleC = settleDamping(feel.settleZ, w)
-            leaveK = settleK
-            leaveC = settleC
+            settleC = 2f * (feel.settleZ * (1.25f - .5f * bounce)).coerceIn(.45f, 1.2f) * w
         } else {
             settleK = 0f
             settleC = 0f
-            leaveK = 0f
-            leaveC = 0f
         }
         for (i in 0 until count) {
             d[i] =
@@ -1013,8 +813,6 @@ class QsMotionEngine {
             if (height <= 0f) 0f
             else min(MAX_STRETCH, 1.2f * friction(pull, STRETCH_LIMIT * unit) / height)
 
-        fun damped(distance: Float): Float = 1f - exp(-abs(distance) / LIQUID_REACH)
-
         private fun lerp(a: Float, b: Float, t: Float) = a + (b - a) * t
 
         private fun smooth(t: Float): Float {
@@ -1047,22 +845,5 @@ class QsMotionEngine {
         private val BAR_RESPONSE = floatArrayOf(.34f, .46f, .28f, .40f)
         private val STRETCH_K = (2f * PI.toFloat() / .4f).let { it * it }
         private val STRETCH_C = 2f * .7f * (2f * PI.toFloat() / .4f)
-        private const val PAST = 96
-        private const val STAGGER = .01f
-        private const val STAGGER_LEAVING = 8f
-        private const val ORIGIN_RISE = 30f
-        private const val ORIGIN_SCALE = .75f
-        private val ORIGIN_OPEN = QsMotionSpring.of(.6f, .3f)
-        private val ORIGIN_CLOSE = QsMotionSpring.of(.5f, 0f)
-        private val ORIGIN_PRESS = QsMotionSpring.of(.3f, 0f)
-        private val ORIGIN_RELEASE = QsMotionSpring.of(.8f, 1f)
-        private const val ORIGIN_PRESS_SPEED = 20f
-        private val ORIGIN_GROW = floatArrayOf(.10f, .08f, .05f, .02f)
-        private const val LIQUID_REACH = 600f
-        private const val LEAN_X = 20f
-        private const val LEAN_Y = 18f
-        private const val LEAN_STRETCH = .15f
-        private val ORIGIN_LEAN_MOVE = QsMotionSpring.of(.5f, .8f)
-        private val ORIGIN_LEAN_WARP = QsMotionSpring.of(1f, 1.2f)
     }
 }

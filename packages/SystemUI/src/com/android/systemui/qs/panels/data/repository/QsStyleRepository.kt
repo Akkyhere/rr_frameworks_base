@@ -7,7 +7,6 @@ package com.android.systemui.qs.panels.data.repository
 
 import com.android.systemui.dagger.SysUISingleton
 import com.android.systemui.dagger.qualifiers.Background
-import com.android.internal.rr.RemixMotion
 import com.android.internal.util.catalyxx.GlassSettings
 import com.android.systemui.qs.panels.shared.model.QsGlass
 import com.android.systemui.qs.panels.shared.model.QsGlassTune
@@ -132,9 +131,8 @@ constructor(
                 },
                 batteryRepository.isPowerSaveEnabled,
                 animationStatus.areAnimationsEnabled(),
-                systemSettings.boolSetting(RemixMotion.REDUCE_MOTION),
-            ) { config, saving, animations, reduced ->
-                if (saving || !animations || reduced) QsMotionConfig() else config
+            ) { config, saving, animations ->
+                if (saving || !animations) QsMotionConfig() else config
             }
             .stateIn(scope, SharingStarted.Eagerly, QsMotionConfig())
 
