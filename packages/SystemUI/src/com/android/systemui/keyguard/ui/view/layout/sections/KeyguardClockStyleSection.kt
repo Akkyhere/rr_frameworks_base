@@ -33,10 +33,6 @@ import com.android.systemui.media.controls.domain.pipeline.interactor.MediaCarou
 import com.android.systemui.res.R
 import com.android.systemui.rr.nowbar.NowBarSettings
 import com.android.systemui.statusbar.notification.domain.interactor.ActiveNotificationsInteractor
-import com.android.systemui.statusbar.notification.domain.interactor.SeenNotificationsInteractor
-import com.android.systemui.statusbar.notification.stack.BUCKET_HEADS_UP
-import com.android.systemui.statusbar.notification.stack.BUCKET_TOP_ONGOING
-import com.android.systemui.statusbar.notification.stack.BUCKET_TOP_UNSEEN
 import com.android.systemui.util.settings.SecureSettings
 import javax.inject.Inject
 import kotlinx.coroutines.CoroutineDispatcher
@@ -54,7 +50,6 @@ constructor(
     private val secureSettings: SecureSettings,
     private val keyguardInteractor: KeyguardInteractor,
     private val activeNotificationsInteractor: ActiveNotificationsInteractor,
-    private val seenNotificationsInteractor: SeenNotificationsInteractor,
     private val deviceEntryBypassInteractor: DeviceEntryBypassInteractor,
     private val mediaCarouselInteractor: MediaCarouselInteractor,
     @Background private val backgroundDispatcher: CoroutineDispatcher,
@@ -78,13 +73,11 @@ constructor(
     private val crowding: Flow<Boolean> =
         combine(
             activeNotificationsInteractor.areAnyNotificationsPresent,
-            activeNotificationsInteractor.topLevelRepresentativeNotifications,
-            seenNotificationsInteractor.isLockScreenNotificationMinimalismEnabled(),
             deviceEntryBypassInteractor.isBypassEnabled,
             lockscreenMedia,
-        ) { present, notifications, minimalism, bypass, media ->
-            val rows = if (minimalism) notifications.any { it.bucket in ROW_BUCKETS } else present
-            media || rows && !bypass
+        ) { present, bypass, media ->
+            // Seen notifications shown only as shelf icons count too.
+            media || present && !bypass
         }
             .combine(keyguardInteractor.statusBarState) { crowded, state ->
                 crowded && state == StatusBarState.KEYGUARD
@@ -154,9 +147,5 @@ constructor(
             (clockView.parent as? ViewGroup)?.removeView(clockView)
         }
         clockStyleView = null
-    }
-
-    companion object {
-        private val ROW_BUCKETS = setOf(BUCKET_TOP_ONGOING, BUCKET_HEADS_UP, BUCKET_TOP_UNSEEN)
     }
 }
