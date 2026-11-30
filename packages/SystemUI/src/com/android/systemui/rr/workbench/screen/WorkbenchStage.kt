@@ -140,6 +140,29 @@ internal class WorkbenchStage(private val kick: () -> Unit) {
         actor.dismiss(dx, dy)
     }
 
+    fun rawBounds(key: Int, out: FloatArray): Boolean {
+        val a = actors[key] ?: return false
+        var left = Float.POSITIVE_INFINITY
+        var top = Float.POSITIVE_INFINITY
+        var right = Float.NEGATIVE_INFINITY
+        var bottom = Float.NEGATIVE_INFINITY
+        for (i in 0 until 8 step 2) {
+            val x = a.x[i].value
+            val y = a.x[i + 1].value
+            if (!x.isFinite() || !y.isFinite()) return false
+            if (x < left) left = x
+            if (y < top) top = y
+            if (x > right) right = x
+            if (y > bottom) bottom = y
+        }
+        if (right - left < 1f || bottom - top < 1f) return false
+        out[0] = left
+        out[1] = top
+        out[2] = right
+        out[3] = bottom
+        return true
+    }
+
     fun place(key: Int, hideBars: Boolean): WorkbenchPlace? {
         val a = actors[key] ?: return null
         var left = Float.POSITIVE_INFINITY

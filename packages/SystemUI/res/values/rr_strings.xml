@@ -422,4 +422,6 @@
     <string name="rr_workbench_unpin">Unpin</string>
     <string name="rr_workbench_close">Close</string>
     <string name="rr_workbench_add">Add an app</string>
+    <string name="rr_workbench_strip_top">Move the strip to the top</string>
+    <string name="rr_workbench_strip_left">Move the strip to the left</string>
 </resources>

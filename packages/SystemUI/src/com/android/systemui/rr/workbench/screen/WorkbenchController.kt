@@ -18,6 +18,7 @@ import android.database.ContentObserver
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.PixelFormat
+import android.graphics.RectF
 import android.graphics.drawable.Drawable
 import android.hardware.display.DisplayManager
 import android.os.Handler
@@ -99,15 +100,20 @@ constructor(
         val infos = listOf<TaskInfo>(main) + strip
         val root = SurfaceControl.Builder().setName(TITLE).setContainerLayer()
             .setCallsite("WorkbenchController.open").build()
+        val veilRoot = SurfaceControl.Builder().setName(VEIL_TITLE).setContainerLayer()
+            .setCallsite("WorkbenchController.open").build()
         val host = SurfaceControlViewHost(context, display,
             WindowlessWindowManager(context.resources.configuration, root, null), TITLE)
-        val s = Session(settings, shell, infos.map { it.taskId }, root, host,
+        val veilHost = SurfaceControlViewHost(context, display,
+            WindowlessWindowManager(context.resources.configuration, veilRoot, null), VEIL_TITLE)
+        val s = Session(settings, shell, infos.map { it.taskId }, root, host, veilRoot, veilHost,
             infos.associate { it.taskId to item(it) }.toMutableMap())
         session = s
         host.setView(s.view, params(s.frame()))
+        veilHost.setView(s.veil, params(s.frame(), false))
         s.render(null, false)
         s.listen()
-        shell.open(main.taskId, s.frame().place, root, s, mainExecutor)
+        shell.open(main.taskId, s.frame().place, root, veilRoot, s, mainExecutor)
         load(s, infos)
         return null
     }
@@ -116,12 +122,14 @@ constructor(
         val s = session ?: return
         session = null
         s.unlisten()
+        s.cancel()
         s.shell.close { mainExecutor.execute { s.release() } }
     }
 
     fun swap(slot: Int) {
         val s = session ?: return
         if (slot !in 1 until s.tasks.size) return
+        s.view.dismissMenu()
         s.view.absorb()
         s.releaseHolds()
         val leaving = s.tasks[0]
@@ -219,11 +227,12 @@ constructor(
         return if (Color.alpha(color) == 0) WorkbenchView.PLACEHOLDER else color or Color.BLACK
     }
 
-    private fun params(frame: Frame) = WindowManager.LayoutParams(
+    private fun params(frame: Frame, touchable: Boolean = true) = WindowManager.LayoutParams(
         frame.width, frame.height,
         WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
         WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
-            WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED,
+            WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED or
+            if (touchable) 0 else WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE,
         PixelFormat.TRANSLUCENT,
     ).apply {
         title = TITLE
@@ -246,10 +255,22 @@ constructor(
         var tasks: List<Int>,
         val root: SurfaceControl,
         val host: SurfaceControlViewHost,
+        val veilRoot: SurfaceControl,
+        val veilHost: SurfaceControlViewHost,
         val items: MutableMap<Int, WorkbenchView.Item>,
     ) : WorkbenchShell.Listener {
         val focus = WorkbenchFocus()
         var pinnedId = INVALID_TASK_ID
+        private var menuOpen = false
+        val veil = WorkbenchVeil(context, object : WorkbenchVeil.Host {
+            override fun onPin(slot: Int) {
+                pinAt(slot)
+            }
+
+            override fun onRemove(slot: Int) {
+                removeAt(slot, false)
+            }
+        })
         val view = WorkbenchView(context, object : WorkbenchView.Host {
             override fun onSwap(slot: Int) {
                 if (session !== this@Session) return
@@ -268,15 +289,21 @@ constructor(
                 return removeAt(slot, slid)
             }
 
-            override fun onMenu(slot: Int, open: Boolean) {
+            override fun onMenu(slot: Int, key: Int, bounds: RectF, open: Boolean) {
                 if (session !== this@Session) return
                 if (!open) {
+                    menuOpen = false
+                    veil.hideMenu()
+                    veilHost.relayout(params(frame(), false))
                     if (focus.release(WorkbenchHold.POP_MENU)) {
                         render(WorkbenchMotion.MAIN_SIZE, false)
                     }
                     return
                 }
-                if (slot !in 1 until tasks.size) return
+                if (slot !in 1 until tasks.size || tasks[slot] != key) return
+                menuOpen = true
+                veil.showMenu(slot, bounds, pinnedId == key)
+                veilHost.relayout(params(frame(), true))
                 if (focus.hold(WorkbenchHold.POP_MENU, slot)) {
                     render(WorkbenchMotion.MAIN_SIZE, false)
                 }
@@ -288,6 +315,10 @@ constructor(
 
             override fun onAdd() {
                 addNext()
+            }
+
+            override fun onLayout() {
+                switchLayout()
             }
 
             override fun pinned(): Int {
@@ -303,6 +334,19 @@ constructor(
             override fun onPose(want: Int, poses: List<Pair<Int, WorkbenchPlace>>) {
                 if (session !== this@Session) return
                 shell.aim(want, poses)
+            }
+
+            override fun onVeil(
+                icon: Drawable?,
+                left: Float,
+                top: Float,
+                right: Float,
+                bottom: Float,
+                radius: Float,
+                alpha: Float,
+            ) {
+                if (session !== this@Session) return
+                veil.show(icon, left, top, right, bottom, radius, alpha)
             }
 
             override fun onSettled() {}
@@ -378,21 +422,24 @@ constructor(
             return Frame(bounds.width(), bounds.height(), density, layout, place)
         }
 
-        fun render(spec: WorkbenchSpring?, stagger: Boolean) {
+        fun render(spec: WorkbenchSpring?, stagger: Boolean, veil: Boolean = false) {
             val frame = frame()
             host.relayout(params(frame))
+            veilHost.relayout(params(frame, menuOpen))
             view.render(frame.layout, settings.windows, frame.density, frame.width, frame.height,
-                tasks, items, spec, stagger, frame.place.hideBars)
+                tasks, items, spec, stagger, frame.place.hideBars, veil)
             if (spec == null) shell.place(frame.place)
         }
 
         fun refresh() {
+            view.dismissMenu()
             view.absorb()
             render(null, false)
         }
 
         fun removeAt(slot: Int, slid: Boolean): Boolean {
             if (slot !in 1 until tasks.size) return false
+            view.dismissMenu()
             val id = tasks[slot]
             if (locked(id)) return false
             if (pinnedId == id) pinnedId = INVALID_TASK_ID
@@ -415,6 +462,7 @@ constructor(
         fun pinAt(slot: Int) {
             if (session !== this) return
             val id = tasks.getOrNull(slot) ?: return
+            view.dismissMenu()
             pinnedId = if (pinnedId == id) INVALID_TASK_ID else id
             view.redraw()
         }
@@ -432,6 +480,22 @@ constructor(
             load(this, listOf(info))
         }
 
+        fun switchLayout() {
+            if (session !== this) return
+            view.absorb()
+            view.dismissMenu()
+            releaseHolds()
+            val layout = if (settings.layout == WorkbenchSettings.LAYOUT_LEFT) {
+                WorkbenchSettings.LAYOUT_TOP
+            } else {
+                WorkbenchSettings.LAYOUT_LEFT
+            }
+            Settings.System.putIntForUser(context.contentResolver, WorkbenchSettings.KEY_LAYOUT,
+                layout, UserHandle.USER_CURRENT)
+            settings.read()
+            render(WorkbenchMotion.RELAYOUT, true, true)
+        }
+
         fun refreshShot(taskId: Int) {
             bgExecutor.execute {
                 val bitmap = shot(taskId)
@@ -445,6 +509,7 @@ constructor(
 
         fun drop(taskId: Int) {
             if (tasks.isEmpty() || taskId == tasks[0] || taskId !in tasks) return
+            view.dismissMenu()
             if (pinnedId == taskId) pinnedId = INVALID_TASK_ID
             releaseHolds()
             tasks = tasks - taskId
@@ -468,9 +533,18 @@ constructor(
         }
 
         fun release() {
-            view.cancel()
+            cancel()
             host.release()
+            veilHost.release()
             root.release()
+            veilRoot.release()
+        }
+
+        fun cancel() {
+            menuOpen = false
+            view.cancel()
+            veil.cancel()
+            veilHost.relayout(params(frame(), false))
         }
 
         override fun onLeft() {
@@ -523,6 +597,7 @@ constructor(
     companion object {
         private const val TAG = "RrWorkbench"
         private const val TITLE = "RRWorkbench"
+        private const val VEIL_TITLE = "RRWorkbenchVeil"
         private const val MAX_RECENTS = 20
         private const val DEFAULT_APPS = 4
         private const val RECENTS_LOCKED_TASKS = "recents_locked_tasks"

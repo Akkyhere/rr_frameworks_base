@@ -59,6 +59,7 @@ class WorkbenchShell private constructor(
     private var displayId = 0
     private var leash: SurfaceControl? = null
     private var backdrop: SurfaceControl? = null
+    private var veil: SurfaceControl? = null
     private var place: WorkbenchPlace? = null
     private var width = 0
     private var height = 0
@@ -82,9 +83,10 @@ class WorkbenchShell private constructor(
         taskId: Int,
         place: WorkbenchPlace,
         backdrop: SurfaceControl,
+        veil: SurfaceControl,
         listener: Listener,
         callbacks: Executor,
-    ) = executor.execute { start(taskId, place, backdrop, listener, callbacks) }
+    ) = executor.execute { start(taskId, place, backdrop, veil, listener, callbacks) }
 
     fun place(place: WorkbenchPlace) = executor.execute { move(place) }
 
@@ -108,6 +110,7 @@ class WorkbenchShell private constructor(
         id: Int,
         place: WorkbenchPlace,
         surface: SurfaceControl,
+        veilSurface: SurfaceControl,
         listener: Listener,
         callbacks: Executor,
     ) {
@@ -126,12 +129,14 @@ class WorkbenchShell private constructor(
         displayId = info.displayId
         leash = found.second
         backdrop = surface
+        veil = veilSurface
         this.place = place
         adopt(info, info.configuration.windowConfiguration.bounds.width(),
             info.configuration.windowConfiguration.bounds.height())
         val t = SurfaceControl.Transaction()
         try {
             taskAreas.reparentToDisplayArea(displayId, surface, t)
+            taskAreas.reparentToDisplayArea(displayId, veilSurface, t)
         } catch (e: RuntimeException) {
             Log.w(TAG, "No task display area for display $displayId", e)
             stop(t, true)
@@ -139,6 +144,7 @@ class WorkbenchShell private constructor(
             return
         }
         t.setRelativeLayer(surface, found.second, -1).show(surface)
+            .setRelativeLayer(veilSurface, found.second, 1).show(veilSurface)
         put(t, found.second, place)
         t.apply()
         bars(place.hideBars)
@@ -204,10 +210,15 @@ class WorkbenchShell private constructor(
             t.reparent(surface, null)
             pending.values.forEach { it.reparent(surface, null) }
         }
+        veil?.let { surface ->
+            t.reparent(surface, null)
+            pending.values.forEach { it.reparent(surface, null) }
+        }
         if (apply) t.apply()
         bars(false)
         leash = null
         backdrop = null
+        veil = null
         place = null
         places.clear()
         taskId = INVALID_TASK_ID
@@ -335,6 +346,7 @@ class WorkbenchShell private constructor(
         hidden.remove(old)
         if (old.isValid) hidden.add(old)
         backdrop?.let { startTransaction.setRelativeLayer(it, sc, -1) }
+        veil?.let { startTransaction.setRelativeLayer(it, sc, 1) }
         startTransaction.apply()
         taskId = swapTo
         showing = swapTo
