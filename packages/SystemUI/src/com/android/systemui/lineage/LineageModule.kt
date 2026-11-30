@@ -412,7 +412,7 @@ interface LineageModule {
                 tileSpec = TileSpec.create(RrWorkbenchTile.TILE_SPEC),
                 uiConfig =
                     QSTileUIConfig.Resource(
-                        iconRes = R.drawable.ic_device_window,
+                        iconRes = R.drawable.ic_device_window_on,
                         labelRes = R.string.qs_workbench_tile_label
                     ),
                 instanceId = uiEventLogger.getNewInstanceId(),

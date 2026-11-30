@@ -82,7 +82,7 @@ constructor(
     override fun handleUpdateState(state: QSTile.State?, arg: Any?) {
         state?.apply {
             label = getTileLabel()
-            icon = maybeLoadResourceIcon(R.drawable.ic_device_window)
+            icon = maybeLoadResourceIcon(R.drawable.ic_device_window_on)
             this.state =
                 if (controller.canOpenCurrent()) Tile.STATE_INACTIVE else Tile.STATE_UNAVAILABLE
             contentDescription = label
