@@ -2,11 +2,12 @@
  * SPDX-FileCopyrightText: The Resurrected Remix Project
  * SPDX-License-Identifier: Apache-2.0
  */
-package com.android.systemui.rr.workbench
+package com.android.systemui.rr.workbench.screen
 
 import android.content.Context
 import android.os.UserHandle
 import android.provider.Settings
+import com.android.systemui.rr.workbench.WorkbenchSide
 
 class WorkbenchSettings(private val context: Context) {
     var enabled = false

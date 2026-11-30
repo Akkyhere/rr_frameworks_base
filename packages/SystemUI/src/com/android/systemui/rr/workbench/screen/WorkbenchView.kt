@@ -2,7 +2,7 @@
  * SPDX-FileCopyrightText: The Resurrected Remix Project
  * SPDX-License-Identifier: Apache-2.0
  */
-package com.android.systemui.rr.workbench
+package com.android.systemui.rr.workbench.screen
 
 import android.content.Context
 import android.graphics.Bitmap
@@ -21,6 +21,10 @@ import android.view.View
 import android.view.ViewConfiguration
 import com.android.internal.graphics.ColorUtils
 import com.android.settingslib.Utils
+import com.android.systemui.rr.workbench.WorkbenchLayout
+import com.android.systemui.rr.workbench.WorkbenchRect
+import com.android.systemui.rr.workbench.WorkbenchSide
+import com.android.systemui.rr.workbench.WorkbenchWindow
 import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min

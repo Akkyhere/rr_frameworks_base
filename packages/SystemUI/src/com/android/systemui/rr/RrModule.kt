@@ -17,7 +17,7 @@ import com.android.systemui.rr.nowbar.NowBarRepository
 import com.android.systemui.rr.pie.PieController
 import com.android.systemui.rr.quicklaunch.QuickLaunchController
 import com.android.systemui.rr.wallpaper.AccentWallpaperController
-import com.android.systemui.rr.workbench.WorkbenchController
+import com.android.systemui.rr.workbench.screen.WorkbenchController
 import dagger.Binds
 import dagger.Module
 import dagger.multibindings.ClassKey

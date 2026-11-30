@@ -2,7 +2,7 @@
  * SPDX-FileCopyrightText: The Resurrected Remix Project
  * SPDX-License-Identifier: Apache-2.0
  */
-package com.android.systemui.rr.workbench
+package com.android.systemui.rr.workbench.screen
 
 import android.app.ActivityManager
 import android.app.ActivityTaskManager
@@ -34,6 +34,10 @@ import com.android.systemui.CoreStartable
 import com.android.systemui.dagger.SysUISingleton
 import com.android.systemui.dagger.qualifiers.Background
 import com.android.systemui.dagger.qualifiers.Main
+import com.android.systemui.rr.workbench.WorkbenchFocus
+import com.android.systemui.rr.workbench.WorkbenchInsets
+import com.android.systemui.rr.workbench.WorkbenchLayout
+import com.android.systemui.rr.workbench.WorkbenchSide
 import com.android.systemui.shared.system.ActivityManagerWrapper
 import com.android.systemui.shared.system.TaskStackChangeListener
 import com.android.systemui.shared.system.TaskStackChangeListeners
@@ -79,7 +83,8 @@ constructor(
         }
         if (keyguardStateController.isShowing) return "Not over the lock screen"
         val shell = WorkbenchShell.get() ?: return "The shell is not ready"
-        val main = activityManagerWrapper.runningTask
+        val main = activityManagerWrapper.getRunningTasks(false, Display.DEFAULT_DISPLAY)
+            .firstOrNull()
         if (main == null || !WorkbenchShell.fits(main) ||
             (mainTaskId != INVALID_TASK_ID && mainTaskId != main.taskId)) {
             return "The app on screen can't be the main app"
@@ -132,6 +137,9 @@ constructor(
         return list.asSequence()
             .filter { it.taskId != main && it.taskId != INVALID_TASK_ID }
             .filter { it.activityType == ACTIVITY_TYPE_STANDARD }
+            .filter {
+                it.displayId == Display.DEFAULT_DISPLAY || it.displayId == Display.INVALID_DISPLAY
+            }
             .filter {
                 val mode = it.configuration.windowConfiguration.windowingMode
                 mode == WINDOWING_MODE_FULLSCREEN || mode == WINDOWING_MODE_UNDEFINED

@@ -2,7 +2,7 @@
  * SPDX-FileCopyrightText: The Resurrected Remix Project
  * SPDX-License-Identifier: Apache-2.0
  */
-package com.android.systemui.rr.workbench
+package com.android.systemui.rr.workbench.screen
 
 import android.app.ActivityManager.RunningTaskInfo
 import android.app.ActivityOptions
@@ -182,6 +182,9 @@ class WorkbenchShell private constructor(
         backdrop = null
         place = null
         taskId = INVALID_TASK_ID
+        listener = null
+        callbacks = null
+        swapping = null
         pending.clear()
         merged.clear()
         executor.execute {
@@ -212,7 +215,7 @@ class WorkbenchShell private constructor(
         var turned = false
         for (change in info.changes) {
             if (change.hasFlags(TransitionInfo.FLAG_IS_DISPLAY)) {
-                turned = true
+                turned = turned || change.endDisplayId == displayId
                 continue
             }
             val task = change.taskInfo ?: continue
