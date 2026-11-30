@@ -58,6 +58,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
@@ -385,7 +386,8 @@ fun ContentScope.Tile(
             TileExpandable(
                 expandable = expandable,
                 color = { animatedColor },
-                shape = tileShape,
+                // An Origin tile is a bare chip and label; rounding would shave the label
+                shape = if (originChip) RectangleShape else tileShape,
                 squishiness = squishiness,
                 squishGaps = { squishGaps },
                 hapticsViewModel = hapticsViewModel,

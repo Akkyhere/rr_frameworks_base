@@ -30,6 +30,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -244,6 +245,8 @@ private val OriginGlassVeil = Color(0x8CEBEBEB)
 private val OriginChip = 56.dp
 private val OriginGap = 4.dp
 private val OriginLine = 14.sp
+private val OriginLabelSizes =
+    TextAutoSize.StepBased(minFontSize = 10.sp, maxFontSize = 12.sp, stepSize = .5.sp)
 
 @Composable
 @ReadOnlyComposable
@@ -776,15 +779,24 @@ internal fun Modifier.remixFill(active: Boolean, opacity: Float = 1f, tone: Colo
 }
 
 @Composable
-private fun StyledLabel(text: String, color: Color, style: TextStyle, modifier: Modifier = Modifier) {
+private fun StyledLabel(
+    text: String,
+    color: Color,
+    style: TextStyle,
+    modifier: Modifier = Modifier,
+    lines: Int = 1,
+    autoSize: TextAutoSize? = null,
+) {
     val animated by animateColorAsState(color, label = "QSTileStyledLabelColor")
     val font = LocalQsTweaks.current.font
     BasicText(
         text = if (font == QsTileFont.CAPS) text.uppercase() else text,
         style = if (font == QsTileFont.MONO) style.copy(fontFamily = MonoFont) else style,
         color = { animated },
-        maxLines = 1,
+        maxLines = lines,
+        minLines = lines,
         overflow = TextOverflow.Ellipsis,
+        autoSize = autoSize,
         modifier = modifier.clearAndSetSemantics {},
     )
 }
@@ -870,7 +882,10 @@ internal fun OriginTileContent(
 ) {
     val chip by animateColorAsState(colors.iconBackground, label = "QSTileOriginChip")
     val line = with(LocalDensity.current) { OriginLine.toDp() }
-    val size = minOf(OriginChip, if (label == null) room - 8.dp else room - OriginGap - line)
+    // A second label line only where the full chip still fits above it.
+    val lines = if (room - OriginGap - line * 2 >= OriginChip) 2 else 1
+    val size =
+        minOf(OriginChip, if (label == null) room - 8.dp else room - OriginGap - line * lines)
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(OriginGap, Alignment.CenterVertically),
@@ -900,6 +915,8 @@ internal fun OriginTileContent(
                         textAlign = TextAlign.Center,
                     ),
                 modifier = Modifier.padding(horizontal = 4.dp),
+                lines = lines,
+                autoSize = OriginLabelSizes,
             )
         }
     }
