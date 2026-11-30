@@ -899,6 +899,7 @@ internal fun OriginTileContent(
                         fontWeight = FontWeight.Medium,
                         textAlign = TextAlign.Center,
                     ),
+                modifier = Modifier.padding(horizontal = 4.dp),
             )
         }
     }
