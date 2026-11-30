@@ -39,6 +39,7 @@ import com.android.systemui.qs.tiles.RrNetworkTile
 import com.android.systemui.qs.tiles.RrSoundTile
 import com.android.systemui.qs.tiles.RrUsbTile
 import com.android.systemui.qs.tiles.RrVolumeTile
+import com.android.systemui.qs.tiles.RrWorkbenchTile
 import com.android.systemui.qs.tiles.SyncTile
 import com.android.systemui.qs.tiles.UsbTetherTile
 import com.android.systemui.qs.tiles.VpnTile
@@ -120,6 +121,11 @@ interface LineageModule {
     @IntoMap
     @StringKey(RrFocusTile.TILE_SPEC)
     fun bindRrFocusTile(rrFocusTile: RrFocusTile): QSTileImpl<*>
+
+    @Binds
+    @IntoMap
+    @StringKey(RrWorkbenchTile.TILE_SPEC)
+    fun bindRrWorkbenchTile(rrWorkbenchTile: RrWorkbenchTile): QSTileImpl<*>
 
     /** Inject RrUsbTile into tileMap in QSModule */
     @Binds
@@ -393,6 +399,21 @@ interface LineageModule {
                     QSTileUIConfig.Resource(
                         iconRes = ModesTile.ICON_RES_ID,
                         labelRes = R.string.qs_focus_tile_label
+                    ),
+                instanceId = uiEventLogger.getNewInstanceId(),
+                category = TileCategory.UTILITIES,
+            )
+
+        @Provides
+        @IntoMap
+        @StringKey(RrWorkbenchTile.TILE_SPEC)
+        fun provideRrWorkbenchTileConfig(uiEventLogger: QsEventLogger): QSTileConfig =
+            QSTileConfig(
+                tileSpec = TileSpec.create(RrWorkbenchTile.TILE_SPEC),
+                uiConfig =
+                    QSTileUIConfig.Resource(
+                        iconRes = R.drawable.ic_device_window,
+                        labelRes = R.string.qs_workbench_tile_label
                     ),
                 instanceId = uiEventLogger.getNewInstanceId(),
                 category = TileCategory.UTILITIES,
