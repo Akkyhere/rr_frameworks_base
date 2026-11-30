@@ -756,7 +756,7 @@ constructor(
         private const val MAX_RECENTS = 20
         const val DEFAULT_APPS = 4
         private const val OPEN_RETRY_DELAY_MS = 25L
-        private const val MAX_OPEN_ATTEMPTS = 24
+        private const val MAX_OPEN_ATTEMPTS = 80
         private const val RECENTS_LOCKED_TASKS = "recents_locked_tasks"
     }
 }
