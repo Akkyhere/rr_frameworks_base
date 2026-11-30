@@ -74,6 +74,35 @@ internal class WorkbenchStage(private val kick: () -> Unit) {
         }
     }
 
+    fun enter(targets: List<Target>, widthPx: Int, heightPx: Int) {
+        screenW = widthPx.coerceAtLeast(1)
+        val keep = HashSet<Int>(targets.size)
+        for (t in targets) keep.add(t.key)
+        shown = keep
+        actors.keys.filter { it !in keep }.toList().forEach { actors.remove(it)?.cancel() }
+        for (t in targets) {
+            val a = actor(t.key)
+            if (t.slot == 0) {
+                a.snap(full(t.key, screenW, heightPx.coerceAtLeast(1)))
+            } else {
+                a.snap(t)
+                a.alpha.snap(0f)
+                if (t.key != ADD) a.scale.snap(WorkbenchMotion.REMOVE_SCALE)
+            }
+            val delay = WorkbenchMotion.STAGGER[t.slot.coerceIn(0, 4)]
+            a.go(t, if (t.key == ADD) ADD_FADE else WorkbenchMotion.ENTER, delay)
+        }
+    }
+
+    fun exit(main: Int, widthPx: Int, heightPx: Int) {
+        screenW = widthPx.coerceAtLeast(1)
+        shown = setOf(main)
+        actors.values.filter { it.key != main }.forEach { it.fade() }
+        val a = actor(main)
+        val target = full(main, screenW, heightPx.coerceAtLeast(1))
+        a.go(target, WorkbenchMotion.EXIT, 0)
+    }
+
     fun reap() {
         val it = actors.iterator()
         while (it.hasNext()) {
@@ -185,6 +214,17 @@ internal class WorkbenchStage(private val kick: () -> Unit) {
     private fun actor(key: Int) = actors.getOrPut(key) {
         Actor(key).also { created -> view?.let { created.bind(it) } }
     }
+
+    private fun full(key: Int, width: Int, height: Int) = Target(
+        key, 0, 0,
+        floatArrayOf(
+            0f, 0f,
+            width.toFloat(), 0f,
+            width.toFloat(), height.toFloat(),
+            0f, height.toFloat(),
+        ),
+        0f, 0f,
+    )
 
     private inner class Actor(val key: Int) {
         val x = Array(8) { channel(DynamicAnimation.MIN_VISIBLE_CHANGE_PIXELS) }

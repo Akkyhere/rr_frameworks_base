@@ -107,6 +107,7 @@ class WorkbenchView(context: Context, private val host: Host) : View(context) {
     private val stage = WorkbenchStage { publish() }
     private var wasBusy = false
     private var wasStageBusy = false
+    private var closing = false
     private var publishPending = false
     private val publishTask = Runnable {
         publishPending = false
@@ -211,6 +212,28 @@ class WorkbenchView(context: Context, private val host: Host) : View(context) {
     private val menuRect = RectF()
     private val layoutButton = RectF()
     private val holdTask = Runnable { openHeldMenu() }
+    private var backdrop = 1f
+    private val backdropHolder = FloatValueHolder(1f)
+    private val backdropAnim = SpringAnimation(backdropHolder)
+        .setMinimumVisibleChange(DynamicAnimation.MIN_VISIBLE_CHANGE_ALPHA).apply {
+            spring = SpringForce(1f)
+            addUpdateListener { _, value, _ ->
+                backdrop = value
+                publish()
+            }
+            addEndListener { _, canceled, _, _ -> if (!canceled) publish() }
+        }
+    private var controls = 1f
+    private val controlsHolder = FloatValueHolder(1f)
+    private val controlsAnim = SpringAnimation(controlsHolder)
+        .setMinimumVisibleChange(DynamicAnimation.MIN_VISIBLE_CHANGE_ALPHA).apply {
+            spring = SpringForce(1f)
+            addUpdateListener { _, value, _ ->
+                controls = value
+                publish()
+            }
+            addEndListener { _, canceled, _, _ -> if (!canceled) publish() }
+        }
     private var veil = 0f
     private var veilWait = false
     private val veilHolder = FloatValueHolder(0f)
@@ -246,7 +269,9 @@ class WorkbenchView(context: Context, private val host: Host) : View(context) {
         stagger: Boolean,
         hideBars: Boolean,
         blur: Boolean = false,
+        entering: Boolean = false,
     ) {
+        closing = false
         this.layout = layout
         this.windows = windows
         this.density = density
@@ -260,11 +285,20 @@ class WorkbenchView(context: Context, private val host: Host) : View(context) {
         glassLine.strokeWidth = GLASS_LINE_WIDTH * density
         plus.strokeWidth = PLUS_STROKE * density
         val targets = targets(layout, tasks)
-        if (spec == null) clearVeil() else if (blur) showVeil()
-        if (spec == null) {
+        if (entering) {
+            clearVeil()
+            controlsSnap(1f)
+            backdropTo(1f, WorkbenchMotion.BACKDROP_IN, 0f)
+            stage.enter(targets, screenW, heightPx)
+        } else if (spec == null) {
+            clearVeil()
+            controlsSnap(1f)
+            backdropSnap(1f)
             stage.snap(targets, screenW)
             wasBusy = false
+            wasStageBusy = false
         } else {
+            if (blur) showVeil()
             stage.move(targets, spec, stagger, screenW)
         }
         pending?.let { (id, delta) ->
@@ -285,6 +319,29 @@ class WorkbenchView(context: Context, private val host: Host) : View(context) {
 
     fun dismissMenu() {
         if (menuKey != NONE) closeMenu(true)
+    }
+
+    fun exit() {
+        if (closing) return
+        closing = true
+        absorb()
+        pending = null
+        pressAnim.cancel()
+        press = 0f
+        pressTo = 0f
+        pressKey = NONE
+        pointer = -1
+        held = false
+        menuKey = NONE
+        menuSlot = NONE
+        removeCallbacks(holdTask)
+        clearVeil()
+        val main = tasks.firstOrNull()
+        if (main != null) stage.exit(main, screenW, height)
+        controlsTo(0f, UI_OUT)
+        backdropTo(0f, WorkbenchMotion.BACKDROP_OUT)
+        a11y.invalidateRoot()
+        publish()
     }
 
     fun slide(taskId: Int, slid: Boolean) {
@@ -318,6 +375,12 @@ class WorkbenchView(context: Context, private val host: Host) : View(context) {
         menuKey = NONE
         menuSlot = NONE
         removeCallbacks(holdTask)
+        backdropAnim.cancel()
+        backdrop = 1f
+        backdropHolder.value = 1f
+        controlsAnim.cancel()
+        controls = 1f
+        controlsHolder.value = 1f
         removeCallbacks(veilOut)
         veilWait = false
         veilAnim.cancel()
@@ -354,7 +417,8 @@ class WorkbenchView(context: Context, private val host: Host) : View(context) {
 
     private fun publishNow() {
         val stageBusy = stage.busy()
-        val busy = stageBusy || veilWait || veilAnim.isRunning
+        val busy = stageBusy || backdropAnim.isRunning || controlsAnim.isRunning ||
+            veilWait || veilAnim.isRunning
         if (!stageBusy) stage.reap()
         val want = tasks.firstOrNull()
         if (want != null && (stageBusy || wasStageBusy)) {
@@ -409,6 +473,33 @@ class WorkbenchView(context: Context, private val host: Host) : View(context) {
         veilAnim.animateToFinalPosition(to)
     }
 
+    private fun backdropSnap(value: Float) {
+        backdropAnim.cancel()
+        backdrop = value
+        backdropHolder.value = value
+    }
+
+    private fun backdropTo(to: Float, spec: WorkbenchSpring, from: Float? = null) {
+        if (from != null) backdropSnap(from)
+        val force = backdropAnim.spring ?: SpringForce(to).also { backdropAnim.spring = it }
+        force.dampingRatio = spec.dampingRatio
+        force.stiffness = spec.stiffness
+        backdropAnim.animateToFinalPosition(to)
+    }
+
+    private fun controlsSnap(value: Float) {
+        controlsAnim.cancel()
+        controls = value
+        controlsHolder.value = value
+    }
+
+    private fun controlsTo(to: Float, spec: WorkbenchSpring) {
+        val force = controlsAnim.spring ?: SpringForce(to).also { controlsAnim.spring = it }
+        force.dampingRatio = spec.dampingRatio
+        force.stiffness = spec.stiffness
+        controlsAnim.animateToFinalPosition(to)
+    }
+
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
         if (w <= 0 || h <= 0) return
         val tone = Utils.getColorAttrDefaultColor(context, android.R.attr.colorAccent)
@@ -447,11 +538,15 @@ class WorkbenchView(context: Context, private val host: Host) : View(context) {
     }
 
     override fun onDraw(canvas: Canvas) {
-        if (base.shader != null) {
+        if (base.shader != null && backdrop > .01f) {
+            val layer = backdrop < 1f
+            val count = if (layer) canvas.saveLayerAlpha(0f, 0f, width.toFloat(), height.toFloat(),
+                (backdrop * 255f).toInt().coerceIn(0, 255)) else 0
             canvas.drawPaint(base)
             canvas.drawPaint(glow)
             canvas.drawPaint(accent)
             canvas.drawPaint(scrim)
+            if (layer) canvas.restoreToCount(count)
         }
         val layout = layout ?: return
         val live = host.covered()
@@ -465,7 +560,14 @@ class WorkbenchView(context: Context, private val host: Host) : View(context) {
             if (key == ADD) drawAdd(canvas) else drawSmall(canvas, layout, key)
             if (layer) canvas.restoreToCount(count)
         }
-        drawLayout(canvas, layout)
+        val controlAlpha = backdrop * controls
+        if (controlAlpha > .01f) {
+            val layer = controlAlpha < 1f
+            val count = if (layer) canvas.saveLayerAlpha(0f, 0f, width.toFloat(), height.toFloat(),
+                (controlAlpha * 255f).toInt().coerceIn(0, 255)) else 0
+            drawLayout(canvas, layout)
+            if (layer) canvas.restoreToCount(count)
+        }
     }
 
     private fun drawSmall(canvas: Canvas, layout: WorkbenchLayout, key: Int) {
@@ -626,6 +728,7 @@ class WorkbenchView(context: Context, private val host: Host) : View(context) {
     }
 
     private fun hit(x: Float, y: Float): Int {
+        if (closing) return NONE
         layout?.let {
             placeLayout(it)
             if (layoutButton.contains(x, y)) return HIT_LAYOUT
@@ -808,6 +911,7 @@ class WorkbenchView(context: Context, private val host: Host) : View(context) {
     }
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
+        if (closing) return true
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 if (menuKey != NONE) {
@@ -927,6 +1031,7 @@ class WorkbenchView(context: Context, private val host: Host) : View(context) {
         }
 
         override fun getVisibleVirtualViews(ids: MutableList<Int>) {
+            if (closing) return
             ids += LAYOUT
             for (slot in 1 until tasks.size) ids += slot
             if (tasks.size < WorkbenchLayout.MAX_APPS) ids += PLUS
@@ -986,6 +1091,7 @@ class WorkbenchView(context: Context, private val host: Host) : View(context) {
             action: Int,
             arguments: Bundle?,
         ): Boolean {
+            if (closing) return false
             if (id == PLUS) {
                 if (action != AccessibilityNodeInfoCompat.ACTION_CLICK) return false
                 host.onAdd()
@@ -1091,6 +1197,7 @@ class WorkbenchView(context: Context, private val host: Host) : View(context) {
         private const val LAYOUT = 11
         private const val LAYOUT_SIZE = 30f
         private const val VEIL_HOLD_MS = 300L
+        private val UI_OUT = WorkbenchSpring(.15f, 0f)
 
         private fun thresholdDp(column: Boolean, landscape: Boolean) = when {
             column && landscape -> 78f

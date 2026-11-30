@@ -130,9 +130,11 @@ class WorkbenchShell private constructor(
         leash = found.second
         backdrop = surface
         veil = veilSurface
-        this.place = place
         adopt(info, info.configuration.windowConfiguration.bounds.width(),
             info.configuration.windowConfiguration.bounds.height())
+        val initial = WorkbenchPlace(position.x.toFloat(), position.y.toFloat(), 1f, 0f,
+            place.hideBars)
+        this.place = initial
         val t = SurfaceControl.Transaction()
         try {
             taskAreas.reparentToDisplayArea(displayId, surface, t)
@@ -145,9 +147,9 @@ class WorkbenchShell private constructor(
         }
         t.setRelativeLayer(surface, found.second, -1).show(surface)
             .setRelativeLayer(veilSurface, found.second, 1).show(veilSurface)
-        put(t, found.second, place)
+        put(t, found.second, initial)
         t.apply()
-        bars(place.hideBars)
+        bars(initial.hideBars)
         if (!registered) {
             registered = true
             transitions.registerObserver(this)

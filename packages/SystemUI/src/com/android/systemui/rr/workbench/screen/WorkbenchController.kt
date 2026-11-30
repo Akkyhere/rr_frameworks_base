@@ -80,7 +80,7 @@ constructor(
     }
 
     fun open(apps: Int, mainTaskId: Int = INVALID_TASK_ID): String? {
-        close()
+        session?.let { closeNow(it) }
         val settings = WorkbenchSettings(context)
         if (!settings.enabled) {
             return "The workbench is off: adb shell settings put system rr_workbench 1"
@@ -111,7 +111,7 @@ constructor(
         session = s
         host.setView(s.view, params(s.frame()))
         veilHost.setView(s.veil, params(s.frame(), false))
-        s.render(null, false)
+        s.render(WorkbenchMotion.ENTER, true, entering = true)
         s.listen()
         shell.open(main.taskId, s.frame().place, root, veilRoot, s, mainExecutor)
         load(s, infos)
@@ -119,8 +119,20 @@ constructor(
     }
 
     fun close() {
+        close(true)
+    }
+
+    private fun close(animated: Boolean) {
         val s = session ?: return
-        session = null
+        if (animated) {
+            s.startExit()
+        } else {
+            closeNow(s)
+        }
+    }
+
+    private fun closeNow(s: Session) {
+        if (session === s) session = null
         s.unlisten()
         s.cancel()
         s.shell.close { mainExecutor.execute { s.release() } }
@@ -128,6 +140,7 @@ constructor(
 
     fun swap(slot: Int) {
         val s = session ?: return
+        if (s.closing) return
         if (slot !in 1 until s.tasks.size) return
         s.view.dismissMenu()
         s.view.absorb()
@@ -261,7 +274,11 @@ constructor(
     ) : WorkbenchShell.Listener {
         val focus = WorkbenchFocus()
         var pinnedId = INVALID_TASK_ID
+        var closing = false
+            private set
         private var menuOpen = false
+        private var listening = false
+        private var released = false
         val veil = WorkbenchVeil(context, object : WorkbenchVeil.Host {
             override fun onPin(slot: Int) {
                 pinAt(slot)
@@ -278,19 +295,19 @@ constructor(
             }
 
             override fun onDrag(slot: Int, active: Boolean) {
-                if (session !== this@Session || slot !in 1 until tasks.size) return
+                if (session !== this@Session || closing || slot !in 1 until tasks.size) return
                 val changed = if (active) focus.hold(WorkbenchHold.SLIDE_REMOVE, slot)
                     else focus.release(WorkbenchHold.SLIDE_REMOVE)
                 if (changed) render(WorkbenchMotion.MAIN_SIZE, false)
             }
 
             override fun onRemove(slot: Int, slid: Boolean): Boolean {
-                if (session !== this@Session) return false
+                if (session !== this@Session || closing) return false
                 return removeAt(slot, slid)
             }
 
             override fun onMenu(slot: Int, key: Int, bounds: RectF, open: Boolean) {
-                if (session !== this@Session) return
+                if (session !== this@Session || closing) return
                 if (!open) {
                     menuOpen = false
                     veil.hideMenu()
@@ -318,7 +335,7 @@ constructor(
             }
 
             override fun onLayout() {
-                switchLayout()
+                if (!closing) switchLayout()
             }
 
             override fun pinned(): Int {
@@ -327,6 +344,7 @@ constructor(
             }
 
             override fun removable(slot: Int): Boolean {
+                if (closing) return false
                 val id = tasks.getOrNull(slot) ?: return false
                 return !locked(id)
             }
@@ -349,7 +367,9 @@ constructor(
                 veil.show(icon, left, top, right, bottom, radius, alpha)
             }
 
-            override fun onSettled() {}
+            override fun onSettled() {
+                if (session === this@Session && closing) closeNow(this@Session)
+            }
 
             override fun covered(): Int {
                 val live = shell.showing
@@ -359,26 +379,26 @@ constructor(
 
         private val keyguardCallback = object : KeyguardStateController.Callback {
             override fun onKeyguardShowingChanged() {
-                if (keyguardStateController.isShowing) close()
+                if (keyguardStateController.isShowing) close(false)
             }
         }
 
         private val configListener = object : ConfigurationController.ConfigurationListener {
             override fun onConfigChanged(newConfig: Configuration) {
-                if (session === this@Session) refresh()
+                if (session === this@Session && !closing) refresh()
             }
         }
 
         private val taskListener = object : TaskStackChangeListener {
             override fun onTaskRemoved(taskId: Int) {
-                if (session === this@Session) drop(taskId)
+                if (session === this@Session && !closing) drop(taskId)
             }
         }
 
         private val switchObserver = object : ContentObserver(mainHandler) {
             override fun onChange(selfChange: Boolean) {
                 settings.read()
-                if (!settings.enabled && session === this@Session) close()
+                if (!settings.enabled && session === this@Session) close(false)
             }
         }
 
@@ -422,23 +442,29 @@ constructor(
             return Frame(bounds.width(), bounds.height(), density, layout, place)
         }
 
-        fun render(spec: WorkbenchSpring?, stagger: Boolean, veil: Boolean = false) {
+        fun render(
+            spec: WorkbenchSpring?,
+            stagger: Boolean,
+            veil: Boolean = false,
+            entering: Boolean = false,
+        ) {
             val frame = frame()
             host.relayout(params(frame))
             veilHost.relayout(params(frame, menuOpen))
             view.render(frame.layout, settings.windows, frame.density, frame.width, frame.height,
-                tasks, items, spec, stagger, frame.place.hideBars, veil)
+                tasks, items, spec, stagger, frame.place.hideBars, veil, entering)
             if (spec == null) shell.place(frame.place)
         }
 
         fun refresh() {
+            if (closing) return
             view.dismissMenu()
             view.absorb()
             render(null, false)
         }
 
         fun removeAt(slot: Int, slid: Boolean): Boolean {
-            if (slot !in 1 until tasks.size) return false
+            if (closing || slot !in 1 until tasks.size) return false
             view.dismissMenu()
             val id = tasks[slot]
             if (locked(id)) return false
@@ -460,7 +486,7 @@ constructor(
         }
 
         fun pinAt(slot: Int) {
-            if (session !== this) return
+            if (session !== this || closing) return
             val id = tasks.getOrNull(slot) ?: return
             view.dismissMenu()
             pinnedId = if (pinnedId == id) INVALID_TASK_ID else id
@@ -468,7 +494,7 @@ constructor(
         }
 
         fun addNext() {
-            if (session !== this || tasks.size >= WorkbenchLayout.MAX_APPS) return
+            if (session !== this || closing || tasks.size >= WorkbenchLayout.MAX_APPS) return
             val main = tasks.firstOrNull() ?: return
             val info = recents(main).firstOrNull { it.taskId !in tasks } ?: return
             view.absorb()
@@ -481,7 +507,7 @@ constructor(
         }
 
         fun switchLayout() {
-            if (session !== this) return
+            if (session !== this || closing) return
             view.absorb()
             view.dismissMenu()
             releaseHolds()
@@ -500,7 +526,7 @@ constructor(
             bgExecutor.execute {
                 val bitmap = shot(taskId)
                 mainExecutor.execute {
-                    if (session !== this@Session || bitmap == null) return@execute
+                    if (session !== this@Session || closing || bitmap == null) return@execute
                     items[taskId]?.snapshot = bitmap
                     view.redraw()
                 }
@@ -508,7 +534,7 @@ constructor(
         }
 
         fun drop(taskId: Int) {
-            if (tasks.isEmpty() || taskId == tasks[0] || taskId !in tasks) return
+            if (closing || tasks.isEmpty() || taskId == tasks[0] || taskId !in tasks) return
             view.dismissMenu()
             if (pinnedId == taskId) pinnedId = INVALID_TASK_ID
             releaseHolds()
@@ -516,7 +542,19 @@ constructor(
             if (tasks.size < WorkbenchLayout.MIN_APPS) close() else refresh()
         }
 
+        fun startExit() {
+            if (closing) return
+            view.absorb()
+            view.dismissMenu()
+            releaseHolds()
+            closing = true
+            unlisten()
+            view.exit()
+        }
+
         fun listen() {
+            if (listening) return
+            listening = true
             keyguardStateController.addCallback(keyguardCallback)
             configurationController.addCallback(configListener)
             taskStackChangeListeners.registerTaskStackListener(taskListener)
@@ -526,6 +564,8 @@ constructor(
         }
 
         fun unlisten() {
+            if (!listening) return
+            listening = false
             keyguardStateController.removeCallback(keyguardCallback)
             configurationController.removeCallback(configListener)
             taskStackChangeListeners.unregisterTaskStackListener(taskListener)
@@ -533,6 +573,8 @@ constructor(
         }
 
         fun release() {
+            if (released) return
+            released = true
             cancel()
             host.release()
             veilHost.release()
@@ -555,17 +597,17 @@ constructor(
         }
 
         override fun onTurned() {
-            if (session === this) refresh()
+            if (session === this && !closing) refresh()
         }
 
         override fun onMain(arrived: Int) {
-            if (session !== this || arrived !in tasks) return
+            if (session !== this || closing || arrived !in tasks) return
             val strip = tasks.filter { it != shell.showing }
             if (strip.isEmpty()) return
             bgExecutor.execute {
                 val shots = strip.associateWith { shot(it) }
                 mainExecutor.execute {
-                    if (session !== this@Session) return@execute
+                    if (session !== this@Session || closing) return@execute
                     shots.forEach { (id, bitmap) ->
                         if (bitmap != null) items[id]?.snapshot = bitmap
                     }
