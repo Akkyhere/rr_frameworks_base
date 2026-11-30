@@ -62,8 +62,8 @@ import org.lineageos.internal.statusbar.NetworkTraffic
 /**
  * RR Island in the status bar: one drawn view over the whole bar for the pill around the camera
  * and the bubble beside it. A tap on either opens its activity's card and a hold its app, grown
- * out of it; a sideways swipe tucks the pill away, or swaps the bubble in. Draws nothing, and
- * asks for no frames, while nothing changes.
+ * out of it; a sideways swipe tucks the touched pill or bubble away. Draws nothing, and asks for
+ * no frames, while nothing changes.
  */
 class IslandView @JvmOverloads constructor(
     context: Context,
@@ -853,8 +853,8 @@ class IslandView @JvmOverloads constructor(
                 if (!moved && (abs(dx) > touchSlop || abs(dy) > touchSlop)) {
                     moved = true
                     removeCallbacks(longPress)
-                    // Sideways tucks the pill or swaps the bubble in, and up folds the island into
-                    // the camera; down still pulls the shade, which intercepts.
+                    // Sideways tucks the touched activity, and up folds the island into the camera;
+                    // down still pulls the shade, which intercepts.
                     if (!held && abs(dx) > abs(dy)) {
                         swiping = true
                         parent?.requestDisallowInterceptTouchEvent(true)
@@ -879,8 +879,8 @@ class IslandView @JvmOverloads constructor(
                     val dx = e.x - downX
                     when {
                         abs(dx) <= TUCK_DP * density -> Unit
-                        hit == IslandScene.HIT_BUBBLE -> if (pressed(bubble = true) != null) swap()
-                        else -> pressed(bubble = false)?.let { repository?.tuck(it.key) }
+                        else -> pressed(bubble = hit == IslandScene.HIT_BUBBLE)
+                            ?.let { repository?.tuck(it.key) }
                     }
                     scene.releaseDrag(SystemClock.uptimeMillis())
                 } else if (pinching) {
@@ -1055,9 +1055,9 @@ class IslandView @JvmOverloads constructor(
                 node.addAction(AccessibilityActionCompat(AccessibilityNodeInfoCompat.ACTION_LONG_CLICK,
                     context.getString(hold)))
             }
+            node.addAction(AccessibilityActionCompat(R.id.rr_island_hide,
+                context.getString(R.string.rr_island_hide)))
             if (pill) {
-                node.addAction(AccessibilityActionCompat(R.id.rr_island_hide,
-                    context.getString(R.string.rr_island_hide)))
                 if (repository?.canMinimize() == true) {
                     node.addAction(AccessibilityActionCompat(R.id.rr_island_minimize,
                         context.getString(R.string.rr_island_minimize)))
@@ -1079,7 +1079,9 @@ class IslandView @JvmOverloads constructor(
                     val item = (if (pill) state.primary else state.secondary) ?: return false
                     openApp(item, bubble = !pill)
                 }
-                R.id.rr_island_hide -> state.primary?.let { repository?.tuck(it.key) } ?: return false
+                R.id.rr_island_hide ->
+                    (if (pill) state.primary else state.secondary)
+                        ?.let { repository?.tuck(it.key) } ?: return false
                 R.id.rr_island_minimize ->
                     if (state.primary?.let { repository?.minimize(it.key) } != true) return false
                 R.id.rr_island_swap -> swap()
@@ -1100,7 +1102,7 @@ class IslandView @JvmOverloads constructor(
     companion object {
         private const val ID_PILL = 1
         private const val ID_BUBBLE = 2
-        /** A swipe this long tucks the pill away, or swaps the bubble in. */
+        /** A swipe this long tucks the touched pill or bubble away. */
         private const val TUCK_DP = 40f
         /** A swipe up this long takes the pill to its smallest before it folds into the camera. */
         private const val PINCH_DP = 12f
