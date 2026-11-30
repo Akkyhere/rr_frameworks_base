@@ -92,10 +92,7 @@ constructor(
         cancelPendingOpen()
         session?.let { closeNow(it) }
         entryReason()?.let { return it }
-        if (taskId == INVALID_TASK_ID ||
-            recents(INVALID_TASK_ID).none { it.taskId == taskId }) {
-            return "That recent app is no longer available"
-        }
+        if (taskId == INVALID_TASK_ID) return "That recent app is no longer available"
         val main = currentTask()
         if (main?.taskId != taskId || !WorkbenchShell.fits(main)) {
             if (!activityManagerWrapper.startActivityFromRecents(
