@@ -490,12 +490,7 @@ class ClockStyle @JvmOverloads constructor(
         val view = currentClockView ?: return
         view.animate().cancel()
         faceSpring?.cancel()
-        if (giveWayEnabled) {
-            springFace(view, if (aodAnimEnabled) AOD_SCALE_DOWN else null, 0f) {
-                if (shownFace() != faceStyle) updateClockView() else applyClockAlpha()
-            }
-            return
-        }
+        // The face is replaced when this ends, so a spring's long tail would only hold the swap back.
         val fade = view.animate().alpha(0f)
         if (aodAnimEnabled) fade.scaleX(AOD_SCALE_DOWN).scaleY(AOD_SCALE_DOWN)
         fade.setDuration(AOD_ANIM_OUT_MS)
@@ -505,17 +500,11 @@ class ClockStyle @JvmOverloads constructor(
     }
 
     private fun fadeInFace() {
+        currentClockView?.animate()?.cancel()
+        faceSpring?.cancel()
         updateClockView()
         val view = currentClockView ?: return
         view.alpha = 0f
-        if (giveWayEnabled) {
-            if (aodAnimEnabled) {
-                view.scaleX = AOD_SCALE_DOWN
-                view.scaleY = AOD_SCALE_DOWN
-            }
-            springFace(view, if (aodAnimEnabled) getScaleFactor() else null, clockOpacity / 100f)
-            return
-        }
         val fade = view.animate().alpha(clockOpacity / 100f).setDuration(AOD_ANIM_IN_MS)
         if (aodAnimEnabled) {
             view.scaleX = AOD_SCALE_DOWN
