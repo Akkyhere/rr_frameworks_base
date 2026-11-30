@@ -93,7 +93,7 @@ constructor(
             return "The app on screen can't be the main app"
         }
         val count = apps.coerceIn(WorkbenchLayout.MIN_APPS, WorkbenchLayout.MAX_APPS)
-        val strip = recents(main.taskId, count - 1)
+        val strip = recents(main.taskId).take(count - 1)
         if (strip.isEmpty()) return "The workbench needs a second recent app"
         val display = displayManager.getDisplay(Display.DEFAULT_DISPLAY) ?: return "No display"
         val infos = listOf<TaskInfo>(main) + strip
@@ -130,7 +130,7 @@ constructor(
         s.render(WorkbenchMotion.SWITCH, true)
     }
 
-    private fun recents(main: Int, wanted: Int): List<ActivityManager.RecentTaskInfo> {
+    private fun recents(main: Int): List<ActivityManager.RecentTaskInfo> {
         val list = try {
             ActivityTaskManager.getService().getRecentTasks(MAX_RECENTS,
                 ActivityManager.RECENT_IGNORE_UNAVAILABLE, ActivityManager.getCurrentUser())?.list
@@ -149,7 +149,6 @@ constructor(
                 mode == WINDOWING_MODE_FULLSCREEN || mode == WINDOWING_MODE_UNDEFINED
             }
             .filter { it.baseIntent?.hasCategory(Intent.CATEGORY_HOME) != true }
-            .take(wanted)
             .toList()
     }
 
@@ -287,6 +286,10 @@ constructor(
                 pinAt(slot)
             }
 
+            override fun onAdd() {
+                addNext()
+            }
+
             override fun pinned(): Int {
                 if (session !== this@Session) return INVALID_TASK_ID
                 return pinnedId
@@ -414,6 +417,19 @@ constructor(
             val id = tasks.getOrNull(slot) ?: return
             pinnedId = if (pinnedId == id) INVALID_TASK_ID else id
             view.redraw()
+        }
+
+        fun addNext() {
+            if (session !== this || tasks.size >= WorkbenchLayout.MAX_APPS) return
+            val main = tasks.firstOrNull() ?: return
+            val info = recents(main).firstOrNull { it.taskId !in tasks } ?: return
+            view.absorb()
+            releaseHolds()
+            view.dismissMenu()
+            tasks = tasks + info.taskId
+            items[info.taskId] = item(info)
+            render(WorkbenchMotion.ENTER, true)
+            load(this, listOf(info))
         }
 
         fun refreshShot(taskId: Int) {

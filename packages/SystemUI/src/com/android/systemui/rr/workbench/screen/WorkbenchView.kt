@@ -58,6 +58,8 @@ class WorkbenchView(context: Context, private val host: Host) : View(context) {
 
         fun onPin(slot: Int)
 
+        fun onAdd()
+
         fun pinned(): Int
 
         fun removable(slot: Int): Boolean
@@ -265,6 +267,10 @@ class WorkbenchView(context: Context, private val host: Host) : View(context) {
         dragX = 0f
         dragY = 0f
         dragKey = NONE
+    }
+
+    fun dismissMenu() {
+        if (menuKey != NONE) closeMenu(true)
     }
 
     fun slide(taskId: Int, slid: Boolean) {
@@ -533,12 +539,12 @@ class WorkbenchView(context: Context, private val host: Host) : View(context) {
         var best = NONE
         var bestZ = Int.MIN_VALUE
         for (key in stage.keys()) {
-            if (key == ADD || key == main || key == live) continue
+            if (key == main || key == live) continue
             if (!stage.contains(key, x, y)) continue
             val z = stage.z(key)
             if (z >= bestZ) {
                 bestZ = z
-                best = stage.slot(key)
+                best = if (key == ADD) HIT_ADD else stage.slot(key)
             }
         }
         return best
@@ -746,8 +752,15 @@ class WorkbenchView(context: Context, private val host: Host) : View(context) {
     }
 
     private fun slotBounds(slot: Int, out: Rect) {
-        val key = tasks.getOrNull(slot)
-        if (key == null || pose(key) <= 0f) {
+        val key = tasks.getOrNull(slot) ?: run {
+            out.set(0, 0, 1, 1)
+            return
+        }
+        keyBounds(key, out)
+    }
+
+    private fun keyBounds(key: Int, out: Rect) {
+        if (pose(key) <= 0f) {
             out.set(0, 0, 1, 1)
             return
         }
@@ -786,6 +799,7 @@ class WorkbenchView(context: Context, private val host: Host) : View(context) {
                 lastAlong = 0f
                 lastTime = event.eventTime
                 absorb()
+                if (slot == HIT_ADD) return true
                 dragKey = tasks.getOrNull(slot) ?: NONE
                 pressKey = dragKey
                 pressToward(1f)
@@ -801,6 +815,10 @@ class WorkbenchView(context: Context, private val host: Host) : View(context) {
                 val dx = x - downX
                 val dy = y - downY
                 val slop = SLOP_DP * density
+                if (downSlot == HIT_ADD) {
+                    if (!moved && hypot(dx, dy) > slop) moved = true
+                    return true
+                }
                 if (!moved && hypot(dx, dy) > slop) {
                     moved = true
                     removeCallbacks(holdTask)
@@ -852,9 +870,12 @@ class WorkbenchView(context: Context, private val host: Host) : View(context) {
                 if (slot == NONE) return true
                 if (!moved) {
                     dragKey = NONE
-                    if (!cancel && hit(event.x, event.y) == slot) host.onSwap(slot)
+                    if (!cancel && hit(event.x, event.y) == slot) {
+                        if (slot == HIT_ADD) host.onAdd() else host.onSwap(slot)
+                    }
                     return true
                 }
+                if (slot == HIT_ADD) return true
                 val column = layout?.side == WorkbenchSide.LEFT
                 val along = if (column) dragX else dragY
                 val out = -along
@@ -872,16 +893,30 @@ class WorkbenchView(context: Context, private val host: Host) : View(context) {
 
     private inner class Accessibility : ExploreByTouchHelper(this@WorkbenchView) {
         override fun getVirtualViewAt(x: Float, y: Float): Int {
-            val slot = hit(x, y)
-            return if (slot == NONE) INVALID_ID else slot
+            return when (val slot = hit(x, y)) {
+                NONE -> INVALID_ID
+                HIT_ADD -> PLUS
+                else -> slot
+            }
         }
 
         override fun getVisibleVirtualViews(ids: MutableList<Int>) {
             for (slot in 1 until tasks.size) ids += slot
+            if (tasks.size < WorkbenchLayout.MAX_APPS) ids += PLUS
         }
 
         @Suppress("DEPRECATION")
         override fun onPopulateNodeForVirtualView(id: Int, node: AccessibilityNodeInfoCompat) {
+            if (id == PLUS) {
+                node.contentDescription = context.getString(R.string.rr_workbench_add)
+                node.className = Button::class.java.name
+                keyBounds(ADD, nodeBounds)
+                node.setBoundsInParent(nodeBounds)
+                node.isClickable = true
+                node.isFocusable = true
+                node.addAction(AccessibilityActionCompat.ACTION_CLICK)
+                return
+            }
             val key = tasks.getOrNull(id)
             val name = key?.let { items[it]?.label }?.takeIf { it.isNotEmpty() }
                 ?: context.getString(R.string.rr_workbench_app)
@@ -909,6 +944,11 @@ class WorkbenchView(context: Context, private val host: Host) : View(context) {
             action: Int,
             arguments: Bundle?,
         ): Boolean {
+            if (id == PLUS) {
+                if (action != AccessibilityNodeInfoCompat.ACTION_CLICK) return false
+                host.onAdd()
+                return true
+            }
             if (id !in 1 until tasks.size) return false
             when (action) {
                 AccessibilityNodeInfoCompat.ACTION_CLICK, R.id.rr_workbench_swap -> host.onSwap(id)
@@ -1009,6 +1049,8 @@ class WorkbenchView(context: Context, private val host: Host) : View(context) {
         private const val MENU_PIN = 1
         private const val MENU_CLOSE = 2
         private const val MENU_BOX = 3
+        private const val HIT_ADD = -3
+        private const val PLUS = 10
 
         private fun thresholdDp(column: Boolean, landscape: Boolean) = when {
             column && landscape -> 78f

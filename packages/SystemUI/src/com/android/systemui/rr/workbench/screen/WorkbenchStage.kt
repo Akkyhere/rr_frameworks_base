@@ -11,6 +11,7 @@ import androidx.dynamicanimation.animation.SpringAnimation
 import androidx.dynamicanimation.animation.SpringForce
 import com.android.systemui.rr.workbench.WorkbenchMotion
 import com.android.systemui.rr.workbench.WorkbenchSpring
+import com.android.systemui.rr.workbench.screen.WorkbenchView.Companion.ADD
 import kotlin.math.abs
 import kotlin.math.min
 
@@ -57,15 +58,19 @@ internal class WorkbenchStage(private val kick: () -> Unit) {
         screenW = widthPx.coerceAtLeast(1)
         val keep = HashSet<Int>(targets.size)
         for (t in targets) keep.add(t.key)
+        val previous = shown
         shown = keep
-        actors.keys.filter { it !in keep }.toList().forEach {
-            actors[it]?.fade(WorkbenchMotion.REMOVE)
-        }
+        actors.keys.filter { it !in keep }.toList().forEach { actors[it]?.fade() }
         for (t in targets) {
             val delay = if (stagger) WorkbenchMotion.STAGGER[t.slot.coerceIn(0, 4)] else 0L
             val existing = actors[t.key]
-            val a = existing ?: actor(t.key).also { it.snap(t) }
-            if (existing != null) a.go(t, spec, delay)
+            val a = existing ?: actor(t.key).also {
+                it.snap(t)
+                it.alpha.snap(0f)
+                if (t.key != ADD) it.scale.snap(WorkbenchMotion.REMOVE_SCALE)
+            }
+            val motion = if (t.key == ADD && t.key !in previous) ADD_FADE else spec
+            a.go(t, motion, delay)
         }
     }
 
@@ -206,9 +211,14 @@ internal class WorkbenchStage(private val kick: () -> Unit) {
             leash.go(spec, t.leashRadius, delay)
         }
 
-        fun fade(spec: WorkbenchSpring) {
-            alpha.go(spec, 0f, 0)
-            scale.go(spec, WorkbenchMotion.REMOVE_SCALE, 0)
+        fun fade() {
+            if (key == ADD) {
+                alpha.go(ADD_FADE, 0f, 0)
+                scale.go(ADD_FADE, 1f, 0)
+            } else {
+                alpha.go(WorkbenchMotion.REMOVE, 0f, 0)
+                scale.go(WorkbenchMotion.REMOVE, WorkbenchMotion.REMOVE_SCALE, 0)
+            }
         }
 
         fun bake(dx: Float, dy: Float) {
@@ -283,5 +293,6 @@ internal class WorkbenchStage(private val kick: () -> Unit) {
 
     private companion object {
         const val GONE = .02f
+        val ADD_FADE = WorkbenchSpring(.2f, 0f)
     }
 }
