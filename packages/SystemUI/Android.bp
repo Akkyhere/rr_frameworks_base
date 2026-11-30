@@ -1174,3 +1174,8 @@ filegroup {
     name: "RRQsMotion-srcs",
     srcs: ["src/com/android/systemui/rr/qsmotion/*.kt"],
 }
+
+filegroup {
+    name: "RRWorkbench-srcs",
+    srcs: ["src/com/android/systemui/rr/workbench/*.kt"],
+}

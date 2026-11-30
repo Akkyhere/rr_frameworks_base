@@ -28,6 +28,7 @@ import com.android.systemui.locationbutton.LocationButtonRenderService;
 import com.android.systemui.recordissue.IssueRecordingService;
 import com.android.systemui.recordissue.IssueRecordingServiceLegacy;
 import com.android.systemui.rr.workbench.screen.WorkbenchShortcutService;
+import com.android.systemui.rr.workbench.screen.WorkbenchTileAddService;
 import com.android.systemui.screenrecord.RecordingService;
 import com.android.systemui.statusbar.phone.NotificationListenerWithPlugins;
 import com.android.systemui.wallpapers.ImageWallpaper;
@@ -89,6 +90,11 @@ public abstract class DefaultServiceBinder {
     @IntoMap
     @ClassKey(WorkbenchShortcutService.class)
     public abstract Service bindWorkbenchShortcutService(WorkbenchShortcutService service);
+
+    @Binds
+    @IntoMap
+    @ClassKey(WorkbenchTileAddService.class)
+    public abstract Service bindWorkbenchTileAddService(WorkbenchTileAddService service);
 
     /** Inject into RecordingService */
     @Binds
