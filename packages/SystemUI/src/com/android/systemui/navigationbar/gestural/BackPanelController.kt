@@ -28,12 +28,14 @@ import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.VelocityTracker
 import android.view.ViewConfiguration
+import android.view.WindowInsets
 import android.view.WindowManager
 import androidx.annotation.VisibleForTesting
 import androidx.core.os.postDelayed
 import androidx.core.view.isVisible
 import androidx.dynamicanimation.animation.DynamicAnimation
 import com.android.internal.jank.Cuj
+import com.android.internal.rr.RemixMotion
 import com.android.internal.jank.InteractionJankMonitor
 import com.android.internal.util.LatencyTracker
 import com.android.systemui.plugins.NavigationEdgeBackPlugin
@@ -156,6 +158,7 @@ constructor(
 
     // Distance in pixels a drag can be considered for a fling event
     private var minFlingDistance = 0
+    private var originBack = false
 
     internal val failsafeRunnable = Runnable { onFailsafe() }
 
@@ -287,6 +290,7 @@ constructor(
                 hasPassedDragSlop = false
                 mView.resetStretch()
                 mView.triggerLongSwipe = false
+                originBack = RemixMotion.originTransitions(mView.context)
             }
             MotionEvent.ACTION_MOVE -> {
                 if (dragSlopExceeded(event.x, startX)) {
@@ -296,11 +300,20 @@ constructor(
             }
             MotionEvent.ACTION_UP -> {
                 mView.triggerLongSwipe = triggerLongSwipe
+                if (originBack) {
+                    if (originShouldTrigger(event.x)) {
+                        updateArrowState(GestureState.COMMITTED)
+                    } else {
+                        updateArrowState(GestureState.CANCELLED)
+                    }
+                    velocityTracker = null
+                    return
+                }
                 when (currentState) {
                     GestureState.ENTRY -> {
                         if (
                             isFlungAwayFromEdge(endX = event.x) ||
-                                previousXTranslation > params.staticTriggerThreshold
+                                previousXTranslation > backTriggerDistance()
                         ) {
                             updateArrowState(GestureState.FLUNG)
                         } else {
@@ -396,7 +409,7 @@ constructor(
 
     private fun updateArrowStateOnMove(yTranslation: Float, xTranslation: Float) {
         val isWithinYActivationThreshold = xTranslation * 2 >= yTranslation
-        val isPastStaticThreshold = xTranslation > params.staticTriggerThreshold
+        val isPastStaticThreshold = xTranslation > backTriggerDistance()
         when (currentState) {
             GestureState.ENTRY -> {
                 if (
@@ -681,6 +694,27 @@ constructor(
         }
     }
 
+    private fun backTriggerDistance(): Float {
+        return if (originBack) 45f * mView.resources.displayMetrics.density
+        else params.staticTriggerThreshold
+    }
+
+    private fun originShouldTrigger(endX: Float): Boolean {
+        val density = mView.resources.displayMetrics.density
+        val travel = if (mView.isLeftPanel) endX - startX else startX - endX
+        if (travel >= 45f * density) {
+            return true
+        }
+        val ime = mView.rootWindowInsets?.isVisible(WindowInsets.Type.ime()) == true
+        if (ime && travel < 14f * density) {
+            return false
+        }
+        val tracker = velocityTracker ?: return false
+        tracker.computeCurrentVelocity(PX_PER_SEC)
+        val toward = if (mView.isLeftPanel) tracker.xVelocity else -tracker.xVelocity
+        return toward > 100f * density
+    }
+
     private fun isFlungAwayFromEdge(endX: Float, startX: Float = touchDeltaStartX): Boolean {
         val flingDistance = if (mView.isLeftPanel) endX - startX else startX - endX
         val flingVelocity =
@@ -946,7 +980,7 @@ constructor(
             GestureState.ACTIVE -> {
                 previousXTranslationOnActiveOffset = previousXTranslation
                 updateRestingArrowDimens()
-                performActivatedHapticFeedback()
+                if (!originBack) performActivatedHapticFeedback()
                 val popVelocity =
                     if (previousState == GestureState.INACTIVE) {
                         POP_ON_INACTIVE_TO_ACTIVE_VELOCITY
@@ -987,6 +1021,9 @@ constructor(
                 updateRestingArrowDimens()
             }
             GestureState.COMMITTED -> {
+                if (originBack && previousState != GestureState.FLUNG) {
+                    performActivatedHapticFeedback()
+                }
                 // In most cases, animating between states is handled via `updateRestingArrowDimens`
                 // which plays an animation immediately upon state change. Some animations however
                 // occur after a delay upon state change and these animations may be independent
