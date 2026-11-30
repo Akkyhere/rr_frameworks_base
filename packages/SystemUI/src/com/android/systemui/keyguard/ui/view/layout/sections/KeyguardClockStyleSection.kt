@@ -43,7 +43,6 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
@@ -88,9 +87,8 @@ constructor(
             media || rows && !bypass
         }
             .combine(keyguardInteractor.statusBarState) { crowded, state ->
-                crowded.takeIf { state == StatusBarState.KEYGUARD }
+                crowded && state == StatusBarState.KEYGUARD
             }
-            .filterNotNull()
             .distinctUntilChanged()
 
     override fun addViews(constraintLayout: ConstraintLayout) {

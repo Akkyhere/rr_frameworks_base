@@ -103,7 +103,11 @@ constructor(
         nextEdge.cancel()
         read()
         if (mode != SCHEDULED) {
-            if (active) forget()
+            if (active) {
+                // Nightstand saved the schedule's forced value; let it finish before restoring.
+                if (nightstand && mode == MODE_SETTINGS) return
+                forget(mode == MODE_SETTINGS)
+            }
             return
         }
         if (nightstand || batteryController.isAodPowerSave) return
@@ -136,15 +140,22 @@ constructor(
         if (on) {
             Settings.System.putIntForUser(resolver, KEY_PREV, alwaysOn(), UserHandle.USER_CURRENT)
             flip(1)
-        } else if (Settings.System.getIntForUser(resolver, KEY_PREV, 1, UserHandle.USER_CURRENT) == 0) {
-            flip(0)
+        } else {
+            restore()
         }
         Settings.System.putIntForUser(resolver, KEY_ACTIVE, if (on) 1 else 0, UserHandle.USER_CURRENT)
     }
 
-    private fun forget() {
+    private fun forget(restorePrevious: Boolean) {
         active = false
+        if (restorePrevious) restore()
         Settings.System.putIntForUser(resolver, KEY_ACTIVE, 0, UserHandle.USER_CURRENT)
+    }
+
+    private fun restore() {
+        if (Settings.System.getIntForUser(resolver, KEY_PREV, 1, UserHandle.USER_CURRENT) == 0) {
+            flip(0)
+        }
     }
 
     private fun alwaysOn() = Settings.Secure.getIntForUser(
@@ -168,6 +179,7 @@ constructor(
         private const val FROM_KEY = "system:" + KEY_FROM
         private const val TO_KEY = "system:" + KEY_TO
         private const val NIGHTSTAND_KEY = "system:" + NightstandController.KEY_ACTIVE
+        private const val MODE_SETTINGS = 0
         private const val SCHEDULED = 2
         private const val DEFAULT_FROM = 7 * 60
         private const val DEFAULT_TO = 23 * 60
