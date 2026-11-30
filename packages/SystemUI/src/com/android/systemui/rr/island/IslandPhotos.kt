@@ -41,35 +41,41 @@ class IslandPhotos(
     private val pills = LruCache<String, Bitmap>(PILL_ENTRIES)
     private val cards = LruCache<String, Bitmap>(CARD_ENTRIES)
     private val waiting = HashMap<String, LinkedHashSet<(Bitmap?) -> Unit>>()
+    private var generation = 0
 
     /**
      * The image cached as [id], else null after starting [load] on the background executor;
      * [onLoaded] runs on the main thread once it is in. A load that finds nothing is cached too.
      */
     fun get(id: String, size: Int, load: () -> Bitmap?, onLoaded: (Bitmap?) -> Unit): Bitmap? {
+        val key = "$size:$id"
         val cache = if (size > PILL) cards else pills
-        cache.get(id)?.let { return it.takeIf { it !== NONE } }
-        waiting[id]?.let {
+        cache.get(key)?.let { return it.takeIf { it !== NONE } }
+        waiting[key]?.let {
             it += onLoaded
             return null
         }
-        waiting[id] = linkedSetOf(onLoaded)
+        waiting[key] = linkedSetOf(onLoaded)
+        val loadGeneration = generation
         bgExecutor.execute {
             val bitmap = try {
                 load()
             } catch (e: Exception) {
-                Log.w(TAG, "No image for $id", e)
+                Log.w(TAG, "Unable to load island image", e)
                 null
             }
             handler.post {
-                cache.put(id, bitmap ?: NONE)
-                waiting.remove(id)?.forEach { it(bitmap) }
+                if (generation != loadGeneration) return@post
+                cache.put(key, bitmap ?: NONE)
+                waiting.remove(key)?.forEach { it(bitmap) }
             }
         }
         return null
     }
 
     fun clear() {
+        generation++
+        waiting.clear()
         pills.evictAll()
         cards.evictAll()
     }

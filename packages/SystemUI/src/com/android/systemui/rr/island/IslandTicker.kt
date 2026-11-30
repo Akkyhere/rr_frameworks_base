@@ -25,7 +25,7 @@ class IslandTicker(private val handler: Handler) {
     private val tick = object : Runnable {
         override fun run() {
             listeners.toList().forEach { it.run() }
-            schedule()
+            update()
         }
     }
 

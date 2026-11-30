@@ -165,11 +165,11 @@ class QsMotionHost {
             val now = withFrameNanos { it }
             val dt = if (last == 0L) 1f / 120f else (now - last) / 1e9f
             last = now
-            val before = signature()
             tick(dt)
             if (!engine.awake) {
                 last = 0L
-                snapshotFlow { signature() }.first { it != before }
+                val settled = signature()
+                snapshotFlow { signature() }.first { it != settled }
             }
         }
     }
