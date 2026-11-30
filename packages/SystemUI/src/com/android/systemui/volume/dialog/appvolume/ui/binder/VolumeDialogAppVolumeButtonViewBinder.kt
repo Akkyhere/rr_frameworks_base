@@ -22,7 +22,9 @@ constructor(
     private val dialogViewModel: VolumeDialogViewModel,
 ) : ViewBinder {
     override fun CoroutineScope.bind(view: View) {
-        val appVolumeButton = view.requireViewById<android.widget.ImageButton>(R.id.app_volume_icon)
+        // The horizontal dialog has no app volume button.
+        val appVolumeButton =
+            view.findViewById<android.widget.ImageButton>(R.id.app_volume_icon) ?: return
 
         launchTraced("VDAVBVB#addTouchableBounds") {
             dialogViewModel.addTouchableBounds(appVolumeButton)
