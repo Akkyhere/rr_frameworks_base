@@ -277,6 +277,12 @@
     <string name="qs_custom_font_sans">Sans</string>
     <string name="qs_custom_free_placement">Free placement</string>
     <string name="qs_custom_glow">Glow when on</string>
+    <string name="qs_custom_group_apps">App shortcuts</string>
+    <string name="qs_custom_group_connection">Connection status</string>
+    <string name="qs_custom_group_display">Display &amp; brightness</string>
+    <string name="qs_custom_group_modules">Modules</string>
+    <string name="qs_custom_group_permissions">Permissions</string>
+    <string name="qs_custom_group_tools">Tools</string>
     <string name="qs_custom_hide">Hide</string>
     <string name="qs_custom_hint">Tap a tile for its options · Hold to move · Drag the corner to resize</string>
     <string name="qs_custom_icon_size">Icon size</string>

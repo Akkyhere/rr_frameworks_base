@@ -132,8 +132,8 @@ import com.android.systemui.qs.panels.shared.model.cellsOf
 import com.android.systemui.qs.panels.shared.model.resized
 import com.android.systemui.qs.panels.ui.viewmodel.EditTileViewModel
 import com.android.systemui.qs.pipeline.shared.TileSpec
+import com.android.systemui.qs.shared.model.TileCategory
 import com.android.systemui.qs.shared.model.groupAndSort
-import com.android.systemui.common.ui.compose.load
 import com.android.systemui.res.R
 import java.text.Normalizer
 import kotlin.math.roundToInt
@@ -310,7 +310,7 @@ internal fun QsCustomizerDock(
     }
 }
 
-/** The tiles not on the panel, by category; a tap adds one at the end. */
+/** The tiles not on the panel, by group; a tap adds one at the end. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun AddTab(
@@ -330,7 +330,7 @@ private fun AddTab(
     val search = remember { TextFieldState() }
     TraySearch(search, onTyping)
     val query = search.text.toString().searchFolded().filter { it.isLetterOrDigit() }
-    val grouped = remember(available) { groupAndSort(available) }
+    val grouped = remember(available) { trayGroups(available) }
     val shown =
         if (query.isEmpty()) {
             grouped
@@ -346,9 +346,9 @@ private fun AddTab(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
-    shown.forEach { (category, tiles) ->
+    shown.forEach { (group, tiles) ->
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            RowTitle(category.label.load() ?: "")
+            RowTitle(stringResource(group))
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -359,6 +359,29 @@ private fun AddTab(
             }
         }
     }
+}
+
+@get:StringRes
+private val TileCategory.trayGroup: Int
+    get() =
+        when (this) {
+            TileCategory.CONNECTIVITY -> R.string.qs_custom_group_connection
+            TileCategory.UTILITIES -> R.string.qs_custom_group_tools
+            TileCategory.DISPLAY -> R.string.qs_custom_group_display
+            TileCategory.PRIVACY -> R.string.qs_custom_group_permissions
+            TileCategory.ACCESSIBILITY -> R.string.qs_edit_mode_category_accessibility
+            TileCategory.PROVIDED_BY_SYSTEM_APP,
+            TileCategory.PROVIDED_BY_APP -> R.string.qs_custom_group_apps
+            TileCategory.UNKNOWN -> R.string.qs_edit_mode_category_unknown
+        }
+
+private fun trayGroups(tiles: List<EditTileViewModel>): Map<Int, List<EditTileViewModel>> {
+    val (modules, others) = tiles.partition { QsModules[it.tileSpec.spec] != null }
+    val groups = mutableMapOf(R.string.qs_custom_group_modules to modules.sortedBy { it.name })
+    groupAndSort(others).forEach { (category, list) ->
+        groups[category.trayGroup] = groups[category.trayGroup].orEmpty() + list
+    }
+    return groups.filterValues { it.isNotEmpty() }
 }
 
 private val SearchMarks = Regex("\\p{Mn}+")
