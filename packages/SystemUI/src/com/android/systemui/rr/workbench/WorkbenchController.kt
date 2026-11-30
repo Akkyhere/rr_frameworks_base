@@ -13,12 +13,16 @@ import android.app.WindowConfiguration.WINDOWING_MODE_FULLSCREEN
 import android.app.WindowConfiguration.WINDOWING_MODE_UNDEFINED
 import android.content.Context
 import android.content.Intent
+import android.content.res.Configuration
+import android.database.ContentObserver
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.PixelFormat
 import android.graphics.drawable.Drawable
 import android.hardware.display.DisplayManager
+import android.os.Handler
 import android.os.UserHandle
+import android.provider.Settings
 import android.util.Log
 import android.view.Display
 import android.view.SurfaceControl
@@ -31,8 +35,12 @@ import com.android.systemui.dagger.SysUISingleton
 import com.android.systemui.dagger.qualifiers.Background
 import com.android.systemui.dagger.qualifiers.Main
 import com.android.systemui.shared.system.ActivityManagerWrapper
+import com.android.systemui.shared.system.TaskStackChangeListener
+import com.android.systemui.shared.system.TaskStackChangeListeners
 import com.android.systemui.statusbar.commandline.Command
 import com.android.systemui.statusbar.commandline.CommandRegistry
+import com.android.systemui.statusbar.policy.ConfigurationController
+import com.android.systemui.statusbar.policy.KeyguardStateController
 import java.io.PrintWriter
 import java.util.concurrent.Executor
 import javax.inject.Inject
@@ -46,6 +54,10 @@ constructor(
     private val activityManagerWrapper: ActivityManagerWrapper,
     private val windowManager: WindowManager,
     private val displayManager: DisplayManager,
+    private val keyguardStateController: KeyguardStateController,
+    @Main private val configurationController: ConfigurationController,
+    private val taskStackChangeListeners: TaskStackChangeListeners,
+    @Main private val mainHandler: Handler,
     @Main private val mainExecutor: Executor,
     @Background private val bgExecutor: Executor,
 ) : CoreStartable {
@@ -62,7 +74,10 @@ constructor(
     fun open(apps: Int, mainTaskId: Int = INVALID_TASK_ID): String? {
         close()
         val settings = WorkbenchSettings(context)
-        if (!settings.enabled) return "The workbench is off: adb shell settings put system rr_workbench 1"
+        if (!settings.enabled) {
+            return "The workbench is off: adb shell settings put system rr_workbench 1"
+        }
+        if (keyguardStateController.isShowing) return "Not over the lock screen"
         val shell = WorkbenchShell.get() ?: return "The shell is not ready"
         val main = activityManagerWrapper.runningTask
         if (main == null || !WorkbenchShell.fits(main) ||
@@ -84,6 +99,7 @@ constructor(
         val frame = s.frame()
         host.setView(s.view, params(frame))
         s.show(frame)
+        s.listen()
         shell.open(main.taskId, frame.place, root, s, mainExecutor)
         load(s, infos)
         return null
@@ -92,6 +108,7 @@ constructor(
     fun close() {
         val s = session ?: return
         session = null
+        s.unlisten()
         s.shell.close { mainExecutor.execute { s.release() } }
     }
 
@@ -200,6 +217,31 @@ constructor(
     ) : WorkbenchShell.Listener {
         val view = WorkbenchView(context) { swap(it) }
 
+        private val keyguardCallback = object : KeyguardStateController.Callback {
+            override fun onKeyguardShowingChanged() {
+                if (keyguardStateController.isShowing) close()
+            }
+        }
+
+        private val configListener = object : ConfigurationController.ConfigurationListener {
+            override fun onConfigChanged(newConfig: Configuration) {
+                if (session === this@Session) refresh()
+            }
+        }
+
+        private val taskListener = object : TaskStackChangeListener {
+            override fun onTaskRemoved(taskId: Int) {
+                if (session === this@Session) drop(taskId)
+            }
+        }
+
+        private val switchObserver = object : ContentObserver(mainHandler) {
+            override fun onChange(selfChange: Boolean) {
+                settings.read()
+                if (!settings.enabled && session === this@Session) close()
+            }
+        }
+
         fun frame(): Frame {
             val metrics = windowManager.currentWindowMetrics
             val bounds = metrics.bounds
@@ -232,6 +274,35 @@ constructor(
                 tasks.drop(1).mapNotNull { items[it] })
         }
 
+        fun refresh() {
+            val frame = frame()
+            host.relayout(params(frame))
+            show(frame)
+            shell.place(frame.place)
+        }
+
+        fun drop(taskId: Int) {
+            if (taskId == tasks[0] || taskId !in tasks) return
+            tasks = tasks - taskId
+            if (tasks.size < WorkbenchLayout.MIN_APPS) close() else refresh()
+        }
+
+        fun listen() {
+            keyguardStateController.addCallback(keyguardCallback)
+            configurationController.addCallback(configListener)
+            taskStackChangeListeners.registerTaskStackListener(taskListener)
+            context.contentResolver.registerContentObserver(
+                Settings.System.getUriFor(WorkbenchSettings.KEY_ENABLED), false, switchObserver,
+                UserHandle.USER_ALL)
+        }
+
+        fun unlisten() {
+            keyguardStateController.removeCallback(keyguardCallback)
+            configurationController.removeCallback(configListener)
+            taskStackChangeListeners.unregisterTaskStackListener(taskListener)
+            context.contentResolver.unregisterContentObserver(switchObserver)
+        }
+
         fun release() {
             host.release()
             root.release()
@@ -240,11 +311,12 @@ constructor(
         override fun onLeft() {
             if (session !== this) return
             session = null
+            unlisten()
             release()
         }
 
         override fun onTurned() {
-            if (session === this) shell.place(frame().place)
+            if (session === this) refresh()
         }
 
         override fun onMain(taskId: Int) {
