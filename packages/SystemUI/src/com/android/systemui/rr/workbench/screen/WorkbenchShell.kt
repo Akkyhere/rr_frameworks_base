@@ -64,11 +64,11 @@ class WorkbenchShell private constructor(
     private var width = 0
     private var height = 0
     private val position = Point()
-    private var registered = false
     private var barsHidden = false
     private val barsCaller = Binder()
     private val pending = HashMap<IBinder, SurfaceControl.Transaction>()
     private val merged = HashMap<IBinder, IBinder>()
+    private val flying = HashMap<IBinder, SurfaceControl.Transaction>()
     private var swapping: IBinder? = null
     private var swapTo = INVALID_TASK_ID
     private var swapPlace: WorkbenchPlace? = null
@@ -150,10 +150,9 @@ class WorkbenchShell private constructor(
         put(t, found.second, initial)
         t.apply()
         bars(initial.hideBars)
-        if (!registered) {
-            registered = true
-            transitions.registerObserver(this)
-        }
+        // The transition that brought the app up would put it back at full screen when it ends.
+        pending.putAll(flying)
+        pending.values.forEach { put(it, found.second, initial) }
     }
 
     private fun move(next: WorkbenchPlace) {
@@ -231,13 +230,6 @@ class WorkbenchShell private constructor(
         callbacks = null
         swapping = null
         pending.clear()
-        merged.clear()
-        executor.execute {
-            if (registered && taskId == INVALID_TASK_ID) {
-                registered = false
-                transitions.unregisterObserver(this)
-            }
-        }
     }
 
     private fun leave(t: SurfaceControl.Transaction) {
@@ -253,6 +245,7 @@ class WorkbenchShell private constructor(
         startTransaction: SurfaceControl.Transaction,
         finishTransaction: SurfaceControl.Transaction,
     ) {
+        flying[transition] = finishTransaction
         val sc = leash ?: return
         if (transition == swapping) return
         var mine: TransitionInfo.Change? = null
@@ -299,13 +292,19 @@ class WorkbenchShell private constructor(
     }
 
     override fun onTransitionMerged(merged: IBinder, playing: IBinder) {
-        if (pending.containsKey(merged)) this.merged[merged] = playing
+        if (flying.containsKey(merged)) this.merged[merged] = playing
     }
 
     override fun onTransitionFinished(transition: IBinder, aborted: Boolean) {
         pending.remove(transition)
+        flying.remove(transition)
         merged.entries.removeAll { (from, into) ->
-            (into == transition).also { if (it) pending.remove(from) }
+            (into == transition).also {
+                if (it) {
+                    pending.remove(from)
+                    flying.remove(from)
+                }
+            }
         }
     }
 
@@ -425,8 +424,10 @@ class WorkbenchShell private constructor(
             val tasks = RemixShell.part(ShellTaskOrganizer::class.java) ?: return null
             val taskAreas = RemixShell.part(RootTaskDisplayAreaOrganizer::class.java) ?: return null
             val displayAreas = RemixShell.part(RootDisplayAreaOrganizer::class.java) ?: return null
-            return WorkbenchShell(executor, transitions, tasks, taskAreas, displayAreas)
-                .also { instance = it }
+            return WorkbenchShell(executor, transitions, tasks, taskAreas, displayAreas).also {
+                instance = it
+                executor.execute { transitions.registerObserver(it) }
+            }
         }
     }
 }
