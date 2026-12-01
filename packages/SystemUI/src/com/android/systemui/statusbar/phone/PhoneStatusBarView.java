@@ -48,6 +48,7 @@ import com.android.systemui.rr.statusbar.DualRowLayout;
 import com.android.systemui.rr.statusbar.DualRowOptions;
 import com.android.systemui.statusbar.gesture.StatusBarLongPressGestureDetector;
 import com.android.systemui.statusbar.phone.userswitcher.StatusBarUserSwitcherContainer;
+import com.android.systemui.statusbar.policy.Clock;
 import com.android.systemui.user.ui.binder.StatusBarUserChipViewBinder;
 import com.android.systemui.user.ui.viewmodel.StatusBarUserChipViewModel;
 import com.android.systemui.util.leak.RotationUtils;
@@ -85,6 +86,7 @@ public class PhoneStatusBarView extends FrameLayout {
 
     private DualRowLayout mStartRows;
     private DualRowLayout mEndRows;
+    private Clock mClock;
     private DualRowOptions mDualRows = new DualRowOptions();
 
     /**
@@ -136,6 +138,7 @@ public class PhoneStatusBarView extends FrameLayout {
         mCutoutSpace = findViewById(R.id.cutout_space_view);
         mStartRows = findViewById(R.id.status_bar_start_side_except_heads_up);
         mEndRows = findViewById(R.id.system_icons);
+        mClock = findViewById(R.id.clock);
         mStartRows.setRows(R.id.status_bar_weather_start, false);
         mEndRows.setRows(R.id.statusIcons, true);
 
@@ -360,8 +363,12 @@ public class PhoneStatusBarView extends FrameLayout {
                 == Configuration.ORIENTATION_PORTRAIT;
         boolean endRows = mDualRows.right(portrait);
         final int gap = mDualRows.gap(getResources().getDisplayMetrics().density);
-        mStartRows.setDualRows(mDualRows.left(portrait), mDualRows.notifsTop(),
+        final boolean startRows = mDualRows.left(portrait);
+        final boolean tallClock = startRows && rowsFit()
+                && mDualRows.leftLayout() == DualRowOptions.STACK;
+        mStartRows.setDualRows(startRows && !tallClock, mDualRows.notifsTop(),
                 mDualRows.corners(), gap);
+        mClock.setDual(tallClock ? Clock.DUAL_STACK : 0, gap);
         mEndRows.setDualRows(endRows, mDualRows.iconsTop(), mDualRows.corners(), gap);
         moveEndExtras(endRows);
         if (endRows) {
@@ -371,6 +378,13 @@ public class PhoneStatusBarView extends FrameLayout {
             layoutParams.height = newSystemIconsHeight;
             systemIconsContainer.setLayoutParams(layoutParams);
         }
+    }
+
+    private boolean rowsFit() {
+        return mStatusBarHeight - mStatusBarPaddingTop
+                - getResources().getDimensionPixelSize(R.dimen.status_bar_padding_top)
+                >= 2 * getResources().getDimensionPixelSize(
+                        com.android.internal.R.dimen.status_bar_system_icon_size);
     }
 
     private void moveEndExtras(boolean intoRows) {

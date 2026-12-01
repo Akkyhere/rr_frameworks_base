@@ -122,6 +122,7 @@ public class Clock extends TextView implements
     private static final int RR_STYLE_STACKED = 6;
     private static final int RR_STYLE_EMBER = 7;
     private static final int RR_STYLE_GLITCH = 8;
+    public static final int DUAL_STACK = 1;
 
     private final UserTracker mUserTracker;
     private int mCurrentUserId;
@@ -184,6 +185,8 @@ public class Clock extends TextView implements
      */
     private int mNonAdaptedColor;
     private int mRrStyle;
+    private int mDual;
+    private int mDualGap;
     private float mDarkIntensity;
     private boolean mPulseOn = true;
     private float mGlitch = 1f;
@@ -534,20 +537,36 @@ public class Clock extends TextView implements
             setTypeface(Typeface.DEFAULT);
             applyBoldClockStyle();
         }
-        final boolean stacked = mRrStyle == RR_STYLE_STACKED && !mIsQsHeader;
-        setSingleLine(!stacked);
-        if (stacked) {
-            setMaxLines(2);
-            setLineSpacing(0, 0.82f);
-        } else {
-            setLineSpacing(0, 1f);
-        }
+        applyStack();
         removeCallbacks(mPulseTick);
         mPulseOn = true;
         if (mRrStyle == RR_STYLE_PULSE && mAttached) postDelayed(mPulseTick, 1000);
         updateEmberShader();
         updateClock(true);
         invalidate();
+    }
+
+    public void setDual(int dual, int gap) {
+        if (mDual == dual && mDualGap == gap) return;
+        mDual = dual;
+        mDualGap = gap;
+        applyStack();
+        updateClock(true);
+    }
+
+    private boolean stacked() {
+        return !mIsQsHeader && (mRrStyle == RR_STYLE_STACKED || mDual == DUAL_STACK);
+    }
+
+    private void applyStack() {
+        final boolean stacked = stacked();
+        setSingleLine(!stacked);
+        if (stacked) {
+            setMaxLines(2);
+            setLineSpacing(mDual == DUAL_STACK ? mDualGap : 0, 0.82f);
+        } else {
+            setLineSpacing(0, 1f);
+        }
     }
 
     private void updateEmberShader() {
@@ -567,7 +586,9 @@ public class Clock extends TextView implements
 
     /** Text side of the RR looks. */
     private CharSequence rrStyled(CharSequence time) {
-        if (mRrStyle == 0 || time == null || time.length() == 0) return time;
+        if ((mRrStyle == 0 && mDual != DUAL_STACK) || time == null || time.length() == 0) {
+            return time;
+        }
         final int accent = rrAccent();
         final SpannableStringBuilder text = new SpannableStringBuilder(time);
         int colon = TextUtils.indexOf(time, ':');
@@ -597,14 +618,13 @@ public class Clock extends TextView implements
                             Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
                 }
                 break;
-            case RR_STYLE_STACKED:
-                if (mIsQsHeader) break;
-                final CharSequence date = DateFormat.format("EEE d", mCalendar);
-                final int start = text.length() + 1;
-                text.append('\n').append(date);
-                text.setSpan(new RelativeSizeSpan(0.62f), start, text.length(),
-                        Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
-                break;
+        }
+        if (stacked()) {
+            final CharSequence date = DateFormat.format("EEE d", mCalendar);
+            final int start = text.length() + 1;
+            text.append('\n').append(date);
+            text.setSpan(new RelativeSizeSpan(0.62f), start, text.length(),
+                    Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
         }
         return text;
     }
@@ -820,7 +840,7 @@ public class Clock extends TextView implements
                 mClockFormat.format(mCalendar.getTime()));
         String dateResult = "";
 
-        if (mIsStatusBar && mClockDateDisplay != CLOCK_DATE_DISPLAY_GONE) {
+        if (mIsStatusBar && mClockDateDisplay != CLOCK_DATE_DISPLAY_GONE && mDual == 0) {
             Date now = new Date();
 
             if (mClockDateFormat == null || mClockDateFormat.isEmpty()) {

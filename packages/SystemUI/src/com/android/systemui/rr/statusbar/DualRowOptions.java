@@ -19,6 +19,8 @@ public final class DualRowOptions {
     public static final String GAP = "dual_statusbar_gap";
     public static final int LEFT_ONLY = 1;
     public static final int RIGHT_ONLY = 2;
+    public static final int ICONS_TOP = 1;
+    public static final int STACK = 2;
 
     private static final String ON_KEY = "system:" + Settings.System.USE_DUAL_STATUSBAR_MOD;
     private static final String SIDES_KEY = "system:" + SIDES;
@@ -33,7 +35,7 @@ public final class DualRowOptions {
 
     private boolean mOn;
     private int mSides;
-    private boolean mNotifsTop;
+    private int mLeft;
     private boolean mIconsTop;
     private boolean mCorners = true;
     private boolean mLockscreen = true;
@@ -44,7 +46,7 @@ public final class DualRowOptions {
         switch (key) {
             case ON_KEY -> mOn = TunerService.parseIntegerSwitch(value, false);
             case SIDES_KEY -> mSides = TunerService.parseInteger(value, 0);
-            case LEFT_TOP_KEY -> mNotifsTop = TunerService.parseIntegerSwitch(value, false);
+            case LEFT_TOP_KEY -> mLeft = TunerService.parseInteger(value, 0);
             case RIGHT_TOP_KEY -> mIconsTop = TunerService.parseIntegerSwitch(value, false);
             case CORNERS_KEY -> mCorners = TunerService.parseIntegerSwitch(value, true);
             case LOCKSCREEN_KEY -> mLockscreen = TunerService.parseIntegerSwitch(value, true);
@@ -69,8 +71,12 @@ public final class DualRowOptions {
         return mLockscreen && right(portrait);
     }
 
+    public int leftLayout() {
+        return mLeft;
+    }
+
     public boolean notifsTop() {
-        return mNotifsTop;
+        return mLeft == ICONS_TOP;
     }
 
     public boolean iconsTop() {
