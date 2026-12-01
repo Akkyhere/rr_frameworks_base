@@ -21,6 +21,7 @@ public final class DualRowOptions {
     public static final int RIGHT_ONLY = 2;
     public static final int ICONS_TOP = 1;
     public static final int STACK = 2;
+    public static final int NETWORK_TOP = 3;
 
     private static final String ON_KEY = "system:" + Settings.System.USE_DUAL_STATUSBAR_MOD;
     private static final String SIDES_KEY = "system:" + SIDES;
@@ -36,7 +37,7 @@ public final class DualRowOptions {
     private boolean mOn;
     private int mSides;
     private int mLeft;
-    private boolean mIconsTop;
+    private int mRight;
     private boolean mCorners = true;
     private boolean mLockscreen = true;
     private boolean mLandscape;
@@ -47,7 +48,7 @@ public final class DualRowOptions {
             case ON_KEY -> mOn = TunerService.parseIntegerSwitch(value, false);
             case SIDES_KEY -> mSides = TunerService.parseInteger(value, 0);
             case LEFT_TOP_KEY -> mLeft = TunerService.parseInteger(value, 0);
-            case RIGHT_TOP_KEY -> mIconsTop = TunerService.parseIntegerSwitch(value, false);
+            case RIGHT_TOP_KEY -> mRight = TunerService.parseInteger(value, 0);
             case CORNERS_KEY -> mCorners = TunerService.parseIntegerSwitch(value, true);
             case LOCKSCREEN_KEY -> mLockscreen = TunerService.parseIntegerSwitch(value, true);
             case LANDSCAPE_KEY -> mLandscape = TunerService.parseIntegerSwitch(value, false);
@@ -80,7 +81,11 @@ public final class DualRowOptions {
     }
 
     public boolean iconsTop() {
-        return mIconsTop;
+        return mRight == ICONS_TOP;
+    }
+
+    public boolean networkTop() {
+        return mRight == NETWORK_TOP;
     }
 
     public boolean corners() {

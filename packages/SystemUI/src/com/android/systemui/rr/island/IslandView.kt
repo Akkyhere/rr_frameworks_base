@@ -829,7 +829,8 @@ class IslandView @JvmOverloads constructor(
     }
 
     private fun View.showsIcon(): Boolean =
-        this is StatusIconDisplayable && isIconVisible && !isIconBlocked
+        this is StatusIconDisplayable && isIconVisible && !isIconBlocked &&
+            (parent as? StatusIconContainer)?.isSlotIgnored(slot) != true
 
     private fun textWidth(v: TextView): Float {
         var text: CharSequence = v.text

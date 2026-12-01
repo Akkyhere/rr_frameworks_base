@@ -89,6 +89,7 @@ import com.android.systemui.lifecycle.repeatWhenAttached
 import com.android.systemui.lifecycle.viewModel
 import com.android.systemui.plugins.DarkIconDispatcher
 import com.android.systemui.res.R
+import com.android.systemui.rr.statusbar.NetworkIconContainer
 import com.android.systemui.scene.ui.view.WindowRootView
 import com.android.systemui.shade.ui.composable.VariableDayDate
 import com.android.systemui.statusbar.StatusBarAlwaysUseRegionSampling
@@ -309,12 +310,26 @@ fun StatusBarRoot(
                         statusBarViewModel.iconBlockList,
                         iconController,
                     )
+                    val networkIcons =
+                        phoneStatusBarView.requireViewById<NetworkIconContainer>(
+                            R.id.statusIconsNetwork
+                        )
+                    networkIcons.bind(statusIconContainer, iconController) {
+                        darkIconManagerFactory.create(
+                            networkIcons,
+                            StatusBarLocation.HOME,
+                            darkIconDispatcher,
+                        )
+                    }
 
                     if (NewStatusBarIcons.isEnabled) {
                         addBatteryComposable(phoneStatusBarView, statusBarViewModel)
                         // Also adjust the paddings :)
                         SystemStatusIconsLayoutHelper.configurePaddingForNewStatusBarIcons(
                             phoneStatusBarView.requireViewById(R.id.statusIcons)
+                        )
+                        SystemStatusIconsLayoutHelper.configurePaddingForNewStatusBarIcons(
+                            networkIcons
                         )
                     }
                 }

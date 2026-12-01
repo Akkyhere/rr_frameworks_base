@@ -67,6 +67,7 @@ import com.android.systemui.log.core.LogLevel;
 import com.android.systemui.plugins.statusbar.StatusBarStateController;
 import com.android.systemui.res.R;
 import com.android.systemui.rr.statusbar.DualRowOptions;
+import com.android.systemui.rr.statusbar.NetworkIconContainer;
 import com.android.systemui.scene.shared.flag.SceneContainerFlag;
 import com.android.systemui.shade.ShadeDisplayAware;
 import com.android.systemui.shade.ShadeViewStateProvider;
@@ -320,6 +321,7 @@ public class KeyguardStatusBarViewController extends ViewController<KeyguardStat
     private final int mNotificationsHeaderCollideDistance;
 
     private TintedIconManager mTintedIconManager;
+    private NetworkIconContainer mNetworkIcons;
     private final Runnable mIconColorListener = this::onThemeChanged;
 
     private float mKeyguardStatusBarAnimateAlpha = 1f;
@@ -506,6 +508,16 @@ public class KeyguardStatusBarViewController extends ViewController<KeyguardStat
                 mStatusBarIconController.addIconGroup(mTintedIconManager);
             }
         }
+        if (mNetworkIcons == null) {
+            final NetworkIconContainer network = mView.findViewById(R.id.statusIconsNetwork);
+            mNetworkIcons = network;
+            network.bind(mView.findViewById(R.id.statusIcons), mStatusBarIconController, () -> {
+                final TintedIconManager manager =
+                        mTintedIconManagerFactory.create(network, StatusBarLocation.KEYGUARD);
+                mView.onThemeChanged(manager);
+                return manager;
+            });
+        }
 
         mSystemIconsContainer = mView.findViewById(R.id.system_icons);
         StatusOverlayHoverListener hoverListener = mStatusOverlayHoverListenerFactory
@@ -552,6 +564,7 @@ public class KeyguardStatusBarViewController extends ViewController<KeyguardStat
             AlphaOptimizedLinearLayout systemIcons =
                     mSystemIconsContainer.findViewById(R.id.statusIcons);
             SystemStatusIconsLayoutHelper.configurePaddingForNewStatusBarIcons(systemIcons);
+            SystemStatusIconsLayoutHelper.configurePaddingForNewStatusBarIcons(mNetworkIcons);
             mSecureSettings.registerContentObserverForUserSync(
                     StatusBarIconController.ICON_HIDE_LIST,
                     false, mIconHideListObserver, UserHandle.USER_ALL);
@@ -617,6 +630,10 @@ public class KeyguardStatusBarViewController extends ViewController<KeyguardStat
     /** Should be called when the theme changes. */
     public void onThemeChanged() {
         mView.onThemeChanged(mTintedIconManager);
+        if (mNetworkIcons != null
+                && mNetworkIcons.getIconManager() instanceof TintedIconManager network) {
+            mView.onThemeChanged(network);
+        }
     }
 
     /** Sets whether user switcher is enabled. */

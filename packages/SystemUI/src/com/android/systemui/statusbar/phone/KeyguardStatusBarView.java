@@ -50,6 +50,7 @@ import com.android.systemui.plugins.DarkIconDispatcher.DarkReceiver;
 import com.android.systemui.res.R;
 import com.android.systemui.rr.statusbar.DualRowLayout;
 import com.android.systemui.rr.statusbar.DualRowOptions;
+import com.android.systemui.rr.statusbar.NetworkIconContainer;
 import com.android.systemui.statusbar.layout.StatusBarContentInsetsProvider;
 import com.android.systemui.statusbar.phone.SysuiDarkIconDispatcher.DarkChange;
 import com.android.systemui.statusbar.phone.ui.TintedIconManager;
@@ -92,6 +93,7 @@ public class KeyguardStatusBarView extends RelativeLayout {
     private int mMinDotWidth;
     private View mSystemIconsContainer;
     private View mSystemIcons;
+    private NetworkIconContainer mNetworkIcons;
     private DualRowOptions mDualRows = new DualRowOptions();
     private final MutableStateFlow<DarkChange> mDarkChange = StateFlowKt.MutableStateFlow(
             DarkChange.EMPTY);
@@ -139,6 +141,7 @@ public class KeyguardStatusBarView extends RelativeLayout {
         mCutoutSpace = findViewById(R.id.cutout_space_view);
         mStatusIconArea = findViewById(R.id.status_icon_area);
         mStatusIconContainer = findViewById(R.id.statusIcons);
+        mNetworkIcons = findViewById(R.id.statusIconsNetwork);
         mUserSwitcherContainer = findViewById(R.id.user_switcher_container);
         mIsPrivacyDotEnabled = mContext.getResources().getBoolean(R.bool.config_enablePrivacyDot);
         loadDimens();
@@ -199,11 +202,11 @@ public class KeyguardStatusBarView extends RelativeLayout {
     }
 
     private void updateDualRows() {
-        ((DualRowLayout) mSystemIcons).setDualRows(mDualRows.lockscreen(
-                getResources().getConfiguration().orientation
-                        == Configuration.ORIENTATION_PORTRAIT),
-                mDualRows.iconsTop(), mDualRows.corners(),
-                mDualRows.gap(getResources().getDisplayMetrics().density));
+        final boolean rows = mDualRows.lockscreen(getResources().getConfiguration().orientation
+                == Configuration.ORIENTATION_PORTRAIT);
+        ((DualRowLayout) mSystemIcons).setDualRows(rows, mDualRows.iconsTop(),
+                mDualRows.corners(), mDualRows.gap(getResources().getDisplayMetrics().density));
+        mNetworkIcons.setShown(rows && mDualRows.networkTop());
     }
 
     public void setUserSwitcherEnabled(boolean enabled) {

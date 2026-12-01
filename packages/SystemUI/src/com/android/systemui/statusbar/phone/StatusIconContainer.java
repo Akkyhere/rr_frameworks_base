@@ -310,6 +310,10 @@ public class StatusIconContainer extends AlphaOptimizedLinearLayout {
         }
     }
 
+    public boolean isSlotIgnored(String slotName) {
+        return mIgnoredSlots.contains(slotName);
+    }
+
     /**
      * Calculates the X translation for each icon view.
      *

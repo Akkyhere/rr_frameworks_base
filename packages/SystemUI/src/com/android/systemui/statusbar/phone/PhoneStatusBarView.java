@@ -46,6 +46,7 @@ import com.android.systemui.Gefingerpoken;
 import com.android.systemui.res.R;
 import com.android.systemui.rr.statusbar.DualRowLayout;
 import com.android.systemui.rr.statusbar.DualRowOptions;
+import com.android.systemui.rr.statusbar.NetworkIconContainer;
 import com.android.systemui.statusbar.gesture.StatusBarLongPressGestureDetector;
 import com.android.systemui.statusbar.phone.userswitcher.StatusBarUserSwitcherContainer;
 import com.android.systemui.statusbar.policy.Clock;
@@ -87,6 +88,7 @@ public class PhoneStatusBarView extends FrameLayout {
     private DualRowLayout mStartRows;
     private DualRowLayout mEndRows;
     private Clock mClock;
+    private NetworkIconContainer mNetworkIcons;
     private DualRowOptions mDualRows = new DualRowOptions();
 
     /**
@@ -139,6 +141,7 @@ public class PhoneStatusBarView extends FrameLayout {
         mStartRows = findViewById(R.id.status_bar_start_side_except_heads_up);
         mEndRows = findViewById(R.id.system_icons);
         mClock = findViewById(R.id.clock);
+        mNetworkIcons = findViewById(R.id.statusIconsNetwork);
         mStartRows.setRows(R.id.status_bar_weather_start, false);
         mEndRows.setRows(R.id.statusIcons, true);
 
@@ -369,8 +372,10 @@ public class PhoneStatusBarView extends FrameLayout {
         mStartRows.setDualRows(startRows && !tallClock, mDualRows.notifsTop(),
                 mDualRows.corners(), gap);
         mClock.setDual(tallClock ? Clock.DUAL_STACK : 0, gap);
+        final boolean networkTop = endRows && mDualRows.networkTop();
         mEndRows.setDualRows(endRows, mDualRows.iconsTop(), mDualRows.corners(), gap);
-        moveEndExtras(endRows);
+        moveEndExtras(endRows, networkTop);
+        mNetworkIcons.setShown(networkTop);
         if (endRows) {
             newSystemIconsHeight = ViewGroup.LayoutParams.MATCH_PARENT;
         }
@@ -387,22 +392,20 @@ public class PhoneStatusBarView extends FrameLayout {
                         com.android.internal.R.dimen.status_bar_system_icon_size);
     }
 
-    private void moveEndExtras(boolean intoRows) {
-        final ViewGroup content = findViewById(R.id.status_bar_end_side_content);
-        for (int id : new int[] {R.id.network_traffic_holder_end, R.id.status_bar_weather_end}) {
-            final View extra = findViewById(id);
-            final ViewGroup parent = (ViewGroup) extra.getParent();
-            if (parent == (intoRows ? mEndRows : content)) {
-                continue;
-            }
-            parent.removeView(extra);
-            if (intoRows) {
-                mEndRows.addView(extra,
-                        mEndRows.indexOfChild(mEndRows.findViewById(R.id.statusIcons)) + 1);
-            } else {
-                content.addView(extra, 0);
-            }
+    private void moveEndExtras(boolean intoRows, boolean beforeIcons) {
+        final ViewGroup to = intoRows ? mEndRows : findViewById(R.id.status_bar_end_side_content);
+        final View weather = findViewById(R.id.status_bar_weather_end);
+        final View traffic = findViewById(R.id.network_traffic_holder_end);
+        final View icons = mEndRows.findViewById(R.id.statusIcons);
+        if (weather.getParent() == to && traffic.getParent() == to && (!intoRows
+                || (to.indexOfChild(traffic) < to.indexOfChild(icons)) == beforeIcons)) {
+            return;
         }
+        ((ViewGroup) weather.getParent()).removeView(weather);
+        ((ViewGroup) traffic.getParent()).removeView(traffic);
+        final int at = intoRows ? to.indexOfChild(icons) + (beforeIcons ? 0 : 1) : 0;
+        to.addView(traffic, at);
+        to.addView(weather, at);
     }
 
     private void updatePaddings() {
