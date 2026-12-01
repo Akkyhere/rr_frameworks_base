@@ -159,6 +159,20 @@ class HdrBrightnessModifierTest {
     }
 
     @Test
+    fun testNoHdrMode_largeHdrUiWithoutVideoFlag() {
+        initHdrModifier()
+        setupDisplay(width = 100, height = 100, hdrBrightnessData = createHdrBrightnessData(
+            minimumHdrPercentOfScreenForNbm = 0.5f,
+            minimumHdrPercentOfScreenForHbm = 0.7f,
+            sdrToHdrRatioSpline = mockSpline
+        ))
+
+        setupHdrLayer(width = 100, height = 100, flags = 0)
+
+        assertModifierState()
+    }
+
+    @Test
     fun testNbmHdrMode() {
         initHdrModifier()
         // screen size = 10_000
@@ -615,10 +629,11 @@ class HdrBrightnessModifierTest {
 
     // Helper functions
     private fun setupHdrLayer(width: Int = 100, height: Int = 100,
-        maxHdrRatio: Float = MAX_HDR_RATIO
+        maxHdrRatio: Float = MAX_HDR_RATIO,
+        flags: Int = HdrBrightnessModifier.HDR_INFO_FLAG_FULLSCREEN_VIDEO
     ) {
         testInjector.registeredHdrListener!!.onHdrInfoChanged(
-            mockDisplayBinder, 1, width, height, 0, maxHdrRatio
+            mockDisplayBinder, 1, width, height, flags, maxHdrRatio
         )
         testHandler.flush()
     }

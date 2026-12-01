@@ -56,16 +56,27 @@ public class HdrBrightnessModifier implements BrightnessStateModifier,
     static final float DEFAULT_MAX_HDR_SDR_RATIO = 1.0f;
     private static final float DEFAULT_HDR_LAYER_SIZE = -1.0f;
 
+    /**
+     * Mirror of {@code HdrLayerInfoReporter::HDR_INFO_FLAG_FULLSCREEN_VIDEO}
+     * (frameworks/native). SurfaceFlinger sets it when a video-buffer layer
+     * (decoder or camera) covers at least half of the display.
+     */
+    @VisibleForTesting
+    static final int HDR_INFO_FLAG_FULLSCREEN_VIDEO = 1 << 30;
+
     private final SurfaceControlHdrLayerInfoListener mHdrListener =
             new SurfaceControlHdrLayerInfoListener() {
                 @Override
                 public void onHdrInfoChanged(IBinder displayToken, int numberOfHdrLayers, int maxW,
                         int maxH, int flags, float maxDesiredHdrSdrRatio) {
                     boolean hdrLayerPresent = numberOfHdrLayers > 0;
+                    boolean videoFullscreen = hdrLayerPresent
+                            && (flags & HDR_INFO_FLAG_FULLSCREEN_VIDEO) != 0;
                     mHandler.post(() -> HdrBrightnessModifier.this.onHdrInfoChanged(
                             hdrLayerPresent ? (float) (maxW * maxH) : DEFAULT_HDR_LAYER_SIZE,
                             hdrLayerPresent ? Math.max(maxDesiredHdrSdrRatio,
-                                    DEFAULT_MAX_HDR_SDR_RATIO) : DEFAULT_MAX_HDR_SDR_RATIO));
+                                    DEFAULT_MAX_HDR_SDR_RATIO) : DEFAULT_MAX_HDR_SDR_RATIO,
+                            videoFullscreen));
                 }
             };
     private final PluginManager.PluginChangeListener<HdrBoostOverride> mHdrOverrideListener =
@@ -94,6 +105,8 @@ public class HdrBrightnessModifier implements BrightnessStateModifier,
 
     private float mMaxDesiredHdrRatio = DEFAULT_MAX_HDR_SDR_RATIO;
     private float mHdrLayerSize = DEFAULT_HDR_LAYER_SIZE;
+    /** SF reports a fullscreen video-buffer layer (decoder or camera). */
+    private boolean mVideoFullscreen;
 
     private float mAmbientLux = INVALID_LUX;
 
@@ -181,6 +194,7 @@ public class HdrBrightnessModifier implements BrightnessStateModifier,
         pw.println("  mScreenSize=" + mScreenSize);
         pw.println("  mMaxDesiredHdrRatio=" + mMaxDesiredHdrRatio);
         pw.println("  mHdrLayerSize=" + mHdrLayerSize);
+        pw.println("  mVideoFullscreen=" + mVideoFullscreen);
         pw.println("  mAmbientLux=" + mAmbientLux);
         pw.println("  mLowPowerMode=" + mLowPowerMode);
         pw.println("  mMode=" + mMode);
@@ -336,6 +350,10 @@ public class HdrBrightnessModifier implements BrightnessStateModifier,
         if (mHdrLayerSize == DEFAULT_HDR_LAYER_SIZE) {
             return Mode.NO_HDR;
         }
+        // HDR/P3 UI (Facebook, Chrome, light-theme apps) must not take the HDR boost.
+        if (!mVideoFullscreen) {
+            return Mode.NO_HDR;
+        }
         // low power mode and not allowed in low power mode
         if (!data.allowInLowPowerMode && mLowPowerMode) {
             return Mode.NO_HDR;
@@ -397,8 +415,10 @@ public class HdrBrightnessModifier implements BrightnessStateModifier,
     }
 
     // Called in DisplayControllerHandler
-    private void onHdrInfoChanged(float hdrLayerSize, float maxDesiredHdrSdrRatio) {
+    private void onHdrInfoChanged(float hdrLayerSize, float maxDesiredHdrSdrRatio,
+            boolean videoFullscreen) {
         mHdrLayerSize = hdrLayerSize;
+        mVideoFullscreen = videoFullscreen;
         Mode newMode = recalculateMode(mHdrBrightnessData, mHdrBoostOverride);
         // mode changed, or mode was HDR  and maxDesiredHdrRatio changed
         boolean needToNotifyChange = mMode != newMode
@@ -430,6 +450,7 @@ public class HdrBrightnessModifier implements BrightnessStateModifier,
             mInjector.unregisterHdrListener(mHdrListener, mRegisteredDisplayToken);
             mRegisteredDisplayToken = null;
             mHdrLayerSize = DEFAULT_HDR_LAYER_SIZE;
+            mVideoFullscreen = false;
         }
     }
 
