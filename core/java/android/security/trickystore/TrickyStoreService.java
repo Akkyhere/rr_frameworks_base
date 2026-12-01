@@ -123,11 +123,11 @@ public class TrickyStoreService {
             "com.topjohnwu.lsplant.manager",
             "me.weishu.exposed"
     );
-    // Apps that don't run integrity checks against the bootloader, so targeting them only
-    // adds work: root managers and tools, and a few general Google and utility apps. Taken
-    // from Tricky Addon's "unnecessary apps" list as shipped in Duck-ToolBox. Not applied
-    // to an existing target list, only offered by Remixer's picker and skipped when
-    // RrSpoofManager auto-targets a new install. Xposed managers are in XPOSED_PACKAGES.
+    // Apps that should not be auto-targeted because they add no value or cannot safely use
+    // synthetic attestation. Taken from Tricky Addon's "unnecessary apps" list as shipped in
+    // Duck-ToolBox, plus GMS/IMS exceptions required for Google RCS. Not applied to an existing
+    // target list, only offered by Remixer's picker and skipped when RrSpoofManager
+    // auto-targets a new install. Xposed managers are in XPOSED_PACKAGES.
     public static final java.util.Set<String> UNNECESSARY_PACKAGES = java.util.Set.of(
             // Root managers
             "com.topjohnwu.magisk",
@@ -156,6 +156,9 @@ public class TrickyStoreService {
             "com.google.android.apps.maps",
             "com.google.earth",
             "com.google.android.apps.translate",
+            // Synthetic attestation breaks Google RCS/Tachyon registration.
+            "com.google.android.gms",
+            "com.google.android.ims",
             "com.android.chrome",
             "com.google.android.youtube",
             "com.google.android.apps.youtube.music",
@@ -168,12 +171,11 @@ public class TrickyStoreService {
     // Remixer's reset and app picker read the same list rather than keeping a copy.
     public static final String DEFAULT_TARGET_LIST = String.join("\n",
             "android",
-            // GMS and friends, AUTO mode
+            // GMS and friends, AUTO mode. GMS/IMS intentionally use their native
+            // attestation because TrickyStore breaks Tachyon/RCS registration.
             "com.android.vending",
             "com.google.android.gsf",
-            "com.google.android.gms",
             "com.google.android.contactkeys",
-            "com.google.android.ims",
             "com.google.android.safetycore",
             "com.google.android.apps.walletnfcrel",
             "com.google.android.apps.nbu.paisa.user",
