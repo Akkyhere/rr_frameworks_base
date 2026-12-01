@@ -202,7 +202,8 @@ public class KeyguardStatusBarView extends RelativeLayout {
         ((DualRowLayout) mSystemIcons).setDualRows(mDualRows.lockscreen(
                 getResources().getConfiguration().orientation
                         == Configuration.ORIENTATION_PORTRAIT),
-                mDualRows.iconsTop(), mDualRows.corners());
+                mDualRows.iconsTop(), mDualRows.corners(),
+                mDualRows.gap(getResources().getDisplayMetrics().density));
     }
 
     public void setUserSwitcherEnabled(boolean enabled) {

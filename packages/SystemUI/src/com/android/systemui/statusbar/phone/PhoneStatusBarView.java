@@ -359,9 +359,10 @@ public class PhoneStatusBarView extends FrameLayout {
         boolean portrait = getResources().getConfiguration().orientation
                 == Configuration.ORIENTATION_PORTRAIT;
         boolean endRows = mDualRows.right(portrait);
+        final int gap = mDualRows.gap(getResources().getDisplayMetrics().density);
         mStartRows.setDualRows(mDualRows.left(portrait), mDualRows.notifsTop(),
-                mDualRows.corners());
-        mEndRows.setDualRows(endRows, mDualRows.iconsTop(), mDualRows.corners());
+                mDualRows.corners(), gap);
+        mEndRows.setDualRows(endRows, mDualRows.iconsTop(), mDualRows.corners(), gap);
         moveEndExtras(endRows);
         if (endRows) {
             newSystemIconsHeight = ViewGroup.LayoutParams.MATCH_PARENT;

@@ -26,6 +26,7 @@ public class DualRowLayout extends LinearLayout {
     private boolean mCorners;
     private int mIconSize;
     private int mInset;
+    private int mGap;
     private int mSplit = -1;
 
     public DualRowLayout(Context context, AttributeSet attrs) {
@@ -42,13 +43,14 @@ public class DualRowLayout extends LinearLayout {
         mFirstBelow = endSide;
     }
 
-    public void setDualRows(boolean dualRows, boolean swap, boolean corners) {
+    public void setDualRows(boolean dualRows, boolean swap, boolean corners, int gap) {
         final int iconSize = dualRows ? getResources().getDimensionPixelSize(
                 com.android.internal.R.dimen.status_bar_system_icon_size) : 0;
         final boolean firstBelow = mEndSide != swap;
         if (mDualRows != dualRows || mIconSize != iconSize || mFirstBelow != firstBelow
-                || mCorners != corners) {
+                || mCorners != corners || mGap != gap) {
             mDualRows = dualRows;
+            mGap = gap;
             mIconSize = iconSize;
             mFirstBelow = firstBelow;
             mCorners = corners;
@@ -74,9 +76,11 @@ public class DualRowLayout extends LinearLayout {
         mSplit = -1;
         final int padH = getPaddingLeft() + getPaddingRight();
         final int padV = getPaddingTop() + getPaddingBottom();
-        final int rowHeight = (MeasureSpec.getSize(heightMeasureSpec) - padV) / 2;
+        final int avail = MeasureSpec.getSize(heightMeasureSpec) - padV;
+        final int gap = gap(avail);
+        final int rowHeight = (avail - gap) / 2;
         final int count = getChildCount();
-        if (mDualRows && rowHeight >= mIconSize) {
+        if (mDualRows && avail >= 2 * mIconSize) {
             for (int i = 0; i < count; i++) {
                 if (getChildAt(i).getId() == mBreakId) {
                     mSplit = i;
@@ -108,7 +112,12 @@ public class DualRowLayout extends LinearLayout {
         }
         setMeasuredDimension(
                 resolveSize(Math.max(mRowWidth[0], mRowWidth[1]) + padH, widthMeasureSpec),
-                resolveSize(rowHeight * 2 + padV, heightMeasureSpec));
+                resolveSize(rowHeight * 2 + gap + padV, heightMeasureSpec));
+    }
+
+    private int gap(int avail) {
+        final int slack = Math.max(0, avail - 2 * mIconSize);
+        return Math.max(-slack, Math.min(mGap, slack));
     }
 
     @Override
@@ -119,10 +128,12 @@ public class DualRowLayout extends LinearLayout {
         }
         final boolean rtl = isLayoutRtl();
         final boolean fromRight = mEndSide != rtl;
-        final int rowHeight = (b - t - getPaddingTop() - getPaddingBottom()) / 2;
+        final int avail = b - t - getPaddingTop() - getPaddingBottom();
+        final int gap = gap(avail);
+        final int rowHeight = (avail - gap) / 2;
         for (int row = 0; row < 2; row++) {
             final boolean top = (row == 0) != mFirstBelow;
-            final int rowTop = getPaddingTop() + (top ? 0 : rowHeight);
+            final int rowTop = getPaddingTop() + (top ? 0 : rowHeight + gap);
             final int first = row == 0 ? 0 : mSplit + 1;
             final int last = row == 0 ? mSplit : getChildCount() - 1;
             int x = fromRight
