@@ -189,8 +189,13 @@ class IslandNotifications(
 
     fun ringing() = calls.values.any { it.ringing }
 
-    /** The call that just began ringing, once. */
-    fun takeRinging(): String? = ringingKey.also { ringingKey = null }
+    /** A call that began ringing and has not been shown yet. Kept until the island can show it. */
+    fun pendingRing(): String? = ringingKey
+
+    /** [key]'s ring was shown, or it is no longer an incoming call. */
+    fun consumeRinging(key: String) {
+        if (ringingKey == key) ringingKey = null
+    }
 
     /**
      * [key]'s card is on screen: its heads-up goes. Only a call with a full-screen intent, whose
@@ -292,6 +297,7 @@ class IslandNotifications(
         if (held == key) held = null
         taken -= key
         returning -= key
+        if (ringingKey == key) ringingKey = null
     }
 
     /** The card opened: its count starts again. */

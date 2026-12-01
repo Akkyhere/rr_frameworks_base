@@ -27,6 +27,7 @@ import com.android.systemui.dagger.qualifiers.Main
 import com.android.systemui.media.controls.shared.MediaLogger
 import com.android.systemui.media.controls.shared.model.MediaData
 import com.android.systemui.media.remedia.data.repository.MediaPipelineRepository
+import com.android.systemui.rr.media.MediaTaskGate
 import com.android.systemui.settings.UserTracker
 import com.android.systemui.statusbar.NotificationLockscreenUserManager
 import java.util.concurrent.Executor
@@ -51,6 +52,7 @@ constructor(
     @Main private val executor: Executor,
     private val mediaPipelineRepository: MediaPipelineRepository,
     private val mediaLogger: MediaLogger,
+    private val players: MediaTaskGate,
 ) : MediaDataManager.Listener {
     /** Non-UI listeners to media changes. */
     private val _listeners: MutableSet<MediaDataProcessor.Listener> = mutableSetOf()
@@ -74,6 +76,7 @@ constructor(
 
     init {
         userTracker.addCallback(userTrackerCallback, executor)
+        players.addListener { executor.execute { refilter() } }
     }
 
     override fun onMediaDataLoaded(
@@ -87,10 +90,15 @@ constructor(
         }
         mediaPipelineRepository.addMediaEntry(key, data)
 
-        if (
-            !lockscreenUserManager.isCurrentProfile(data.userId) ||
-                !lockscreenUserManager.isProfileAvailable(data.userId)
-        ) {
+        if (!currentProfile(data)) {
+            return
+        }
+
+        // Paused, and swiped out of recents or dismissed from the island: not a player anymore.
+        if (!players.shows(data.packageName, packagePlaying(data.packageName))) {
+            if (mediaPipelineRepository.removeCurrentUserMediaEntry(data.instanceId) != null) {
+                listeners.forEach { it.onMediaDataRemoved(key, false) }
+            }
             return
         }
 
@@ -142,7 +150,7 @@ constructor(
         }
 
         mediaPipelineRepository.allMediaEntries.value.forEach { (key, data) ->
-            if (lockscreenUserManager.isCurrentProfile(data.userId)) {
+            if (currentProfile(data) && players.shows(data.packageName, packagePlaying(data.packageName))) {
                 mediaPipelineRepository.addCurrentUserMediaEntry(data)
                 mediaLogger.logMediaLoaded(
                     data.instanceId,
@@ -171,6 +179,41 @@ constructor(
 
     /** Remove a listener that was registered with addListener */
     fun removeListener(listener: MediaDataProcessor.Listener) = _listeners.remove(listener)
+
+    /** Drops players that left recents, and brings back ones whose task or playback returned. */
+    private fun refilter() {
+        val all = mediaPipelineRepository.allMediaEntries.value
+        val show = HashMap<String, Boolean>()
+        mediaPipelineRepository.currentUserEntries.value.forEach { (instanceId, data) ->
+            val visible = currentProfile(data) && show.getOrPut(data.packageName) {
+                players.shows(data.packageName, packagePlaying(data.packageName))
+            }
+            if (visible) return@forEach
+            val key = getKey(instanceId) ?: return@forEach
+            if (mediaPipelineRepository.removeCurrentUserMediaEntry(instanceId) != null) {
+                listeners.forEach { it.onMediaDataRemoved(key, false) }
+            }
+        }
+        all.forEach { (key, data) ->
+            if (!currentProfile(data)) return@forEach
+            if (mediaPipelineRepository.currentUserEntries.value.containsKey(data.instanceId)) return@forEach
+            val visible = show.getOrPut(data.packageName) {
+                players.shows(data.packageName, packagePlaying(data.packageName))
+            }
+            if (!visible) return@forEach
+            mediaPipelineRepository.addCurrentUserMediaEntry(data)
+            listeners.forEach { it.onMediaDataLoaded(key, null, data) }
+        }
+    }
+
+    private fun currentProfile(data: MediaData) =
+        lockscreenUserManager.isCurrentProfile(data.userId) &&
+            lockscreenUserManager.isProfileAvailable(data.userId)
+
+    private fun packagePlaying(packageName: String) =
+        mediaPipelineRepository.allMediaEntries.value.any {
+            it.value.packageName == packageName && it.value.isPlaying == true
+        }
 
     private fun getKey(instanceId: InstanceId): String? {
         val allEntries = mediaPipelineRepository.allMediaEntries.value

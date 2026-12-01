@@ -24,6 +24,7 @@ import android.graphics.drawable.Icon
 import android.hardware.biometrics.BiometricSourceType
 import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraManager
+import android.media.session.PlaybackState
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -49,6 +50,7 @@ import com.android.systemui.plugins.ActivityStarter
 import com.android.systemui.plugins.statusbar.StatusBarStateController
 import com.android.systemui.power.domain.interactor.PowerInteractor
 import com.android.systemui.res.R
+import com.android.systemui.rr.media.MediaTaskGate
 import com.android.systemui.rr.nowbar.NowBarAction
 import com.android.systemui.rr.nowbar.NowBarItem
 import com.android.systemui.rr.nowbar.NowBarRepository
@@ -117,6 +119,7 @@ constructor(
     private val activityStarter: ActivityStarter,
     private val commandQueue: CommandQueue,
     @Background private val bgExecutor: Executor,
+    private val players: MediaTaskGate,
 ) : CoreStartable {
 
     fun interface Listener {
@@ -525,6 +528,35 @@ constructor(
     // Gestures and cards
 
     /**
+     * Sends [key] away. Music leaves the island and Quick Settings until it plays again, and pauses
+     * if it was playing so it doesn't keep going with no controls. A ringing call stays hidden
+     * until it's answered. Anything else stays hidden until what it shows changes or it ends.
+     */
+    fun dismiss(key: String): Boolean {
+        val item = state.items.firstOrNull { it.key == key } ?: return false
+        if (item.kind == IslandKind.MUSIC) {
+            val playback = item.controller?.playbackState?.state
+            if (item.playing || playback == PlaybackState.STATE_PLAYING) {
+                try {
+                    item.controller?.transportControls?.pause()
+                } catch (e: RuntimeException) {
+                    Log.w(TAG, "Couldn't pause ${item.packageName}", e)
+                }
+            }
+            item.packageName?.let(players::dismiss)
+            nowBar.hide(item.key)
+            return true
+        }
+        if (item.kind == IslandKind.INCOMING_CALL) {
+            tuck(key)
+            return true
+        }
+        tucked[key] = Tuck(tuckSig(item), Long.MAX_VALUE)
+        recompute()
+        return true
+    }
+
+    /**
      * Hides [key] for [TUCK_MS], or until what it shows changes or it ends. A ringing call stays
      * hidden until it's answered: its own heads-up is back by then, and both would offer answer.
      */
@@ -894,9 +926,18 @@ constructor(
         if (canShowNow && primary?.kind == IslandKind.MESSAGE && notifications.tookPill(primary.key, now)) {
             handler.post(recomputeNow)
         }
-        notifications.takeRinging()?.let { key ->
-            val item = ranked.firstOrNull { it.key == key }
-            if (item != null && canShowNow) listeners.toList().forEach { it.onRinging(item) }
+        // Don't consume the ring while the island can't show: a call at the ear would otherwise
+        // never open its card. An answered call is no longer incoming, so it doesn't open later.
+        notifications.pendingRing()?.let { key ->
+            val item = ranked.firstOrNull { it.key == key } ?: return@let
+            if (item.kind != IslandKind.INCOMING_CALL) {
+                notifications.consumeRinging(key)
+                return@let
+            }
+            if (canShowNow) {
+                notifications.consumeRinging(key)
+                listeners.toList().forEach { it.onRinging(item) }
+            }
         }
         // A call parked in the pill gets its heads-up back once the pill can't answer it.
         notifications.settle()

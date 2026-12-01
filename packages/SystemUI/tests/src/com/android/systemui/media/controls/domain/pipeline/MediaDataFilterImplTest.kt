@@ -28,6 +28,7 @@ import com.android.systemui.media.controls.shared.model.MediaData
 import com.android.systemui.media.controls.ui.controller.MediaPlayerData
 import com.android.systemui.media.remedia.data.repository.MediaPipelineRepository
 import com.android.systemui.media.remedia.data.repository.mediaPipelineRepository
+import com.android.systemui.rr.media.MediaTaskGate
 import com.android.systemui.settings.UserTracker
 import com.android.systemui.statusbar.NotificationLockscreenUserManager
 import com.android.systemui.testKosmos
@@ -92,6 +93,7 @@ class MediaDataFilterImplTest : SysuiTestCase() {
                 executor,
                 repository,
                 mediaLogger,
+                MediaTaskGate { _, _ -> true },
             )
         mediaDataFilter.mediaDataProcessor = mediaDataProcessor
         mediaDataFilter.addListener(listener)

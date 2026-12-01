@@ -5,12 +5,15 @@
 package com.android.systemui.rr
 
 import com.android.systemui.CoreStartable
+import com.android.systemui.dagger.SysUISingleton
 import com.android.systemui.edgelight.EdgeLightMomentsController
 import com.android.systemui.rr.aod.AodScheduleController
 import com.android.systemui.rr.chargereport.ChargeReportController
 import com.android.systemui.rr.island.IslandRepository
 import com.android.systemui.rr.looks.LookRouletteController
+import com.android.systemui.rr.media.MediaRecents
 import com.android.systemui.rr.media.MediaSessionFeeder
+import com.android.systemui.rr.media.MediaTaskGate
 import com.android.systemui.rr.modes.RemixModesController
 import com.android.systemui.rr.nightstand.NightstandController
 import com.android.systemui.rr.nowbar.NowBarRepository
@@ -65,6 +68,15 @@ abstract class RrModule {
     @IntoMap
     @ClassKey(MediaSessionFeeder::class)
     abstract fun bindMediaSessionFeeder(impl: MediaSessionFeeder): CoreStartable
+
+    @Binds
+    @IntoMap
+    @ClassKey(MediaRecents::class)
+    abstract fun bindMediaRecents(impl: MediaRecents): CoreStartable
+
+    @Binds
+    @SysUISingleton
+    abstract fun bindMediaTaskGate(impl: MediaRecents): MediaTaskGate
 
     @Binds
     @IntoMap

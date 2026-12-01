@@ -24,6 +24,7 @@ import com.android.internal.annotations.VisibleForTesting
 import com.android.systemui.dagger.qualifiers.Main
 import com.android.systemui.media.controls.shared.MediaLogger
 import com.android.systemui.media.controls.shared.model.MediaData
+import com.android.systemui.rr.media.MediaTaskGate
 import com.android.systemui.settings.UserTracker
 import com.android.systemui.statusbar.NotificationLockscreenUserManager
 import java.util.concurrent.Executor
@@ -47,6 +48,7 @@ constructor(
     private val lockscreenUserManager: NotificationLockscreenUserManager,
     @Main private val executor: Executor,
     private val mediaLogger: MediaLogger,
+    private val players: MediaTaskGate,
 ) : MediaDataManager.Listener {
     private val _listeners: MutableSet<MediaDataManager.Listener> = mutableSetOf()
     val listeners: Set<MediaDataManager.Listener>
@@ -73,6 +75,7 @@ constructor(
 
     init {
         userTracker.addCallback(userTrackerCallback, executor)
+        players.addListener { executor.execute { refilter() } }
     }
 
     override fun onMediaDataLoaded(
@@ -86,10 +89,14 @@ constructor(
         }
         allEntries.put(key, data)
 
-        if (
-            !lockscreenUserManager.isCurrentProfile(data.userId) ||
-                !lockscreenUserManager.isProfileAvailable(data.userId)
-        ) {
+        if (!currentProfile(data)) {
+            return
+        }
+
+        // Paused, and swiped out of recents or dismissed from the island: not a player anymore.
+        if (!players.shows(data.packageName, packagePlaying(data.packageName))) {
+            if (oldKey != null && oldKey != key) userEntries.remove(oldKey)?.let { removed(oldKey) }
+            if (userEntries.remove(key) != null) removed(key)
             return
         }
 
@@ -138,12 +145,46 @@ constructor(
         }
 
         allEntries.forEach { (key, data) ->
-            if (lockscreenUserManager.isCurrentProfile(data.userId)) {
+            if (currentProfile(data) && players.shows(data.packageName, packagePlaying(data.packageName))) {
                 if (DEBUG) Log.d(TAG, "Re-adding $key after user change")
                 userEntries.put(key, data)
                 listenersCopy.forEach { listener -> listener.onMediaDataLoaded(key, null, data) }
             }
         }
+    }
+
+    /** Drops players that left recents, and brings back ones whose task or playback returned. */
+    private fun refilter() {
+        val show = HashMap<String, Boolean>()
+        val hide = userEntries.filter { (_, data) ->
+            !currentProfile(data) || !show.getOrPut(data.packageName) {
+                players.shows(data.packageName, packagePlaying(data.packageName))
+            }
+        }.keys.toList()
+        hide.forEach { key ->
+            userEntries.remove(key)
+            removed(key)
+        }
+        allEntries.forEach { (key, data) ->
+            if (key in userEntries || !currentProfile(data)) return@forEach
+            val visible = show.getOrPut(data.packageName) {
+                players.shows(data.packageName, packagePlaying(data.packageName))
+            }
+            if (!visible) return@forEach
+            userEntries.put(key, data)
+            listeners.forEach { it.onMediaDataLoaded(key, null, data) }
+        }
+    }
+
+    private fun currentProfile(data: MediaData) =
+        lockscreenUserManager.isCurrentProfile(data.userId) &&
+            lockscreenUserManager.isProfileAvailable(data.userId)
+
+    private fun packagePlaying(packageName: String) =
+        allEntries.values.any { it.packageName == packageName && it.isPlaying == true }
+
+    private fun removed(key: String) {
+        listeners.forEach { it.onMediaDataRemoved(key, false) }
     }
 
     /** Invoked when the user has dismissed the media carousel */

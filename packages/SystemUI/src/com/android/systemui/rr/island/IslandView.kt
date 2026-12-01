@@ -853,7 +853,7 @@ class IslandView @JvmOverloads constructor(
                 if (!moved && (abs(dx) > touchSlop || abs(dy) > touchSlop)) {
                     moved = true
                     removeCallbacks(longPress)
-                    // Sideways tucks the touched activity, and up folds the island into the camera;
+                    // Sideways dismisses the touched activity, and up folds the island into the camera;
                     // down still pulls the shade, which intercepts.
                     if (!held && abs(dx) > abs(dy)) {
                         swiping = true
@@ -879,8 +879,11 @@ class IslandView @JvmOverloads constructor(
                     val dx = e.x - downX
                     when {
                         abs(dx) <= TUCK_DP * density -> Unit
-                        else -> pressed(bubble = hit == IslandScene.HIT_BUBBLE)
-                            ?.let { repository?.tuck(it.key) }
+                        else -> {
+                            val gone = pressed(bubble = hit == IslandScene.HIT_BUBBLE)
+                                ?.let { repository?.dismiss(it.key) } == true
+                            if (gone) performHapticFeedback(HapticFeedbackConstants.GESTURE_END)
+                        }
                     }
                     scene.releaseDrag(SystemClock.uptimeMillis())
                 } else if (pinching) {
@@ -1079,9 +1082,10 @@ class IslandView @JvmOverloads constructor(
                     val item = (if (pill) state.primary else state.secondary) ?: return false
                     openApp(item, bubble = !pill)
                 }
-                R.id.rr_island_hide ->
-                    (if (pill) state.primary else state.secondary)
-                        ?.let { repository?.tuck(it.key) } ?: return false
+                R.id.rr_island_hide -> {
+                    val item = (if (pill) state.primary else state.secondary) ?: return false
+                    if (repository?.dismiss(item.key) != true) return false
+                }
                 R.id.rr_island_minimize ->
                     if (state.primary?.let { repository?.minimize(it.key) } != true) return false
                 R.id.rr_island_swap -> swap()
@@ -1102,7 +1106,7 @@ class IslandView @JvmOverloads constructor(
     companion object {
         private const val ID_PILL = 1
         private const val ID_BUBBLE = 2
-        /** A swipe this long tucks the touched pill or bubble away. */
+        /** A swipe this long dismisses the touched pill or bubble. */
         private const val TUCK_DP = 40f
         /** A swipe up this long takes the pill to its smallest before it folds into the camera. */
         private const val PINCH_DP = 12f

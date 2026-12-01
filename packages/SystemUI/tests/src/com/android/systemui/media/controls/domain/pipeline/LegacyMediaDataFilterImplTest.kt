@@ -24,6 +24,7 @@ import com.android.systemui.SysuiTestCase
 import com.android.systemui.media.controls.MediaTestUtils
 import com.android.systemui.media.controls.shared.mockMediaLogger
 import com.android.systemui.media.controls.shared.model.MediaData
+import com.android.systemui.rr.media.MediaTaskGate
 import com.android.systemui.media.controls.ui.controller.MediaPlayerData
 import com.android.systemui.settings.UserTracker
 import com.android.systemui.statusbar.NotificationLockscreenUserManager
@@ -76,7 +77,13 @@ class LegacyMediaDataFilterImplTest : SysuiTestCase() {
         MockitoAnnotations.initMocks(this)
         MediaPlayerData.clear()
         mediaDataFilter =
-            LegacyMediaDataFilterImpl(userTracker, lockscreenUserManager, executor, mediaLogger)
+            LegacyMediaDataFilterImpl(
+                userTracker,
+                lockscreenUserManager,
+                executor,
+                mediaLogger,
+                MediaTaskGate { _, _ -> true },
+            )
         mediaDataFilter.mediaDataManager = mediaDataManager
         mediaDataFilter.addListener(listener)
 

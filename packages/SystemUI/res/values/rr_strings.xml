@@ -401,7 +401,7 @@
     <!-- RR Island: what TalkBack offers on the pill and the bubble -->
     <string name="rr_island_details">Show details</string>
     <string name="rr_island_open">Open app</string>
-    <string name="rr_island_hide">Hide for 30 seconds</string>
+    <string name="rr_island_hide">Dismiss</string>
     <string name="rr_island_swap">Swap with the island</string>
     <string name="rr_island_minimize">Minimize</string>
     <string name="rr_island_expand">Expand</string>

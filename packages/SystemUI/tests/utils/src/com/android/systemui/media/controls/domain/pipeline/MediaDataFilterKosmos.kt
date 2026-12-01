@@ -20,6 +20,7 @@ import com.android.systemui.concurrency.fakeExecutor
 import com.android.systemui.kosmos.Kosmos
 import com.android.systemui.media.controls.shared.mediaLogger
 import com.android.systemui.media.remedia.data.repository.mediaPipelineRepository
+import com.android.systemui.rr.media.MediaTaskGate
 import com.android.systemui.settings.userTracker
 import com.android.systemui.statusbar.notificationLockscreenUserManager
 
@@ -31,5 +32,6 @@ val Kosmos.mediaDataFilter by
             executor = fakeExecutor,
             mediaPipelineRepository = mediaPipelineRepository,
             mediaLogger = mediaLogger,
+            players = MediaTaskGate { _, _ -> true },
         )
     }

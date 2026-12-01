@@ -44,6 +44,7 @@ import com.android.systemui.plugins.ActivityStarter
 import com.android.systemui.res.R
 import com.android.systemui.rr.island.IslandSettings
 import com.android.systemui.rr.media.MediaArt
+import com.android.systemui.rr.media.MediaTaskGate
 import com.android.systemui.statusbar.NotificationListener
 import com.android.systemui.statusbar.NotificationLockscreenUserManager
 import android.bluetooth.BluetoothDevice
@@ -86,7 +87,13 @@ constructor(
     val activityStarter: ActivityStarter,
     private val commandRegistry: CommandRegistry,
     private val users: NotificationLockscreenUserManager,
+    private val players: MediaTaskGate,
 ) : CoreStartable, NotificationListener.NotificationHandler {
+
+    init {
+        // Registered before start(), so the first recents read is not missed.
+        players.addListener { updateMedia() }
+    }
 
     fun interface Listener {
         fun onNowBarChanged(items: List<NowBarItem>)
@@ -477,8 +484,15 @@ constructor(
         }
         // Metadata once per session: a second fetch can come back empty when the session ends.
         val sessions = controllers.mapNotNull { c -> c.metadata?.let { c to it } }
-        val session = sessions.firstOrNull { (c, _) -> c.isPlaying() }
-            ?: sessions.firstOrNull { (c, _) -> c.playbackState?.state == PlaybackState.STATE_PAUSED }
+        val playing = HashMap<String, Boolean>()
+        for ((controller, _) in sessions) {
+            if (controller.isPlaying()) playing[controller.packageName] = true
+            else playing.putIfAbsent(controller.packageName, false)
+        }
+        val shown = playing.filter { (pkg, on) -> players.shows(pkg, on) }.keys
+        val visible = sessions.filter { it.first.packageName in shown }
+        val session = visible.firstOrNull { (c, _) -> c.isPlaying() }
+            ?: visible.firstOrNull { (c, _) -> c.playbackState?.state == PlaybackState.STATE_PAUSED }
         val item = session?.let { (c, metadata) -> mediaItem(c, metadata) }
         // A song swiped away while paused comes back when it plays again.
         if (item?.playing == true && mediaItem?.playing != true) hidden -= item.key
