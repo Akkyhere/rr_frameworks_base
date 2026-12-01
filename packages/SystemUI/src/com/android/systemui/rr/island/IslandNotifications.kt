@@ -434,6 +434,14 @@ class IslandNotifications(
                 !n.extras.getBoolean(Notification.EXTRA_SHOW_CHRONOMETER)
         }
 
+    /** Connected, not a ringing call shown quietly for a moment. */
+    private fun isUnderWay(n: Notification): Boolean =
+        if (n.isStyle(Notification.CallStyle::class.java)) {
+            n.extras.getInt(Notification.EXTRA_CALL_TYPE) == Notification.CallStyle.CALL_TYPE_ONGOING
+        } else {
+            n.extras.getBoolean(Notification.EXTRA_SHOW_CHRONOMETER)
+        }
+
     private fun isConversation(entry: NotificationEntry): Boolean {
         val sbn = entry.sbn
         val n = sbn.notification
@@ -484,6 +492,9 @@ class IslandNotifications(
             call.since = now
             drop(entry.key)
         }
+        // A dialer keeps one notification for every call it has: once this one is under way, a
+        // ring is another call waiting.
+        if (!ringing && isUnderWay(entry.sbn.notification)) call.rang = false
         if (ringing && !call.rang) {
             call.rang = true
             ringingKey = entry.key
