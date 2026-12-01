@@ -173,6 +173,32 @@ class HdrBrightnessModifierTest {
     }
 
     @Test
+    fun testLargeHdrUiUsesLegacyBehaviorWhenVideoOnlyGateDisabled() {
+        testInjector.fullscreenHdrVideoOnly = false
+        initHdrModifier()
+        setupDisplay(width = 100, height = 100, hdrBrightnessData = createHdrBrightnessData(
+            minimumHdrPercentOfScreenForNbm = 0.5f,
+            minimumHdrPercentOfScreenForHbm = 0.7f,
+            transitionPoint = 0.55f,
+            sdrToHdrRatioSpline = mockSpline
+        ))
+
+        setupHdrLayer(width = 100, height = 100, flags = 0)
+
+        whenever(
+            mockDisplayDeviceConfig.getHdrBrightnessFromSdr(
+                /* brightness= */ 0f, MAX_HDR_RATIO, /* ratioScaleFactor= */ 1f, mockSpline
+            )
+        ).thenReturn(0.92f)
+
+        assertModifierState(
+            hdrRatio = MAX_HDR_RATIO,
+            hdrBrightness = 0.92f,
+            spline = mockSpline
+        )
+    }
+
+    @Test
     fun testNbmHdrMode() {
         initHdrModifier()
         // screen size = 10_000
@@ -719,6 +745,7 @@ class HdrBrightnessModifierTest {
         var isLowPower = false
         var hdrBrightnessEnabled = true
         var hdrBrBoostLevel = 1f
+        var fullscreenHdrVideoOnly = true
 
         override fun registerHdrBoostOverrideListener(
             uniqueDisplayId: String,
@@ -776,6 +803,10 @@ class HdrBrightnessModifierTest {
 
         override fun getHdrBrightnessBoostLevel(): Float {
             return hdrBrBoostLevel
+        }
+
+        override fun isFullscreenHdrVideoOnlyEnabled(): Boolean {
+            return fullscreenHdrVideoOnly
         }
     }
 

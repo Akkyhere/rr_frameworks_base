@@ -28,6 +28,7 @@ import android.net.Uri;
 import android.os.Handler;
 import android.os.IBinder;
 import android.os.PowerManager;
+import android.os.SystemProperties;
 import android.os.UserHandle;
 import android.provider.Settings;
 import android.util.MathUtils;
@@ -114,6 +115,7 @@ public class HdrBrightnessModifier implements BrightnessStateModifier,
     private final LowPowerModeSettingObserver mLowPowerModeSettingObserver;
 
     private @Nullable HdrBoostOverride mHdrBoostOverride = null;
+    private final boolean mFullscreenHdrVideoOnly;
     private Mode mMode = Mode.NO_HDR;
     // The maximum brightness allowed for current lux
     private float mMaxBrightness = PowerManager.BRIGHTNESS_MAX;
@@ -142,6 +144,7 @@ public class HdrBrightnessModifier implements BrightnessStateModifier,
         mHandler = handler;
         mClamperChangeListener = clamperChangeListener;
         mInjector = injector;
+        mFullscreenHdrVideoOnly = mInjector.isFullscreenHdrVideoOnlyEnabled();
         mDebouncer = () -> {
             mTransitionRate = mPendingTransitionRate;
             mMaxBrightness = mPendingMaxBrightness;
@@ -350,8 +353,8 @@ public class HdrBrightnessModifier implements BrightnessStateModifier,
         if (mHdrLayerSize == DEFAULT_HDR_LAYER_SIZE) {
             return Mode.NO_HDR;
         }
-        // HDR/P3 UI (Facebook, Chrome, light-theme apps) must not take the HDR boost.
-        if (!mVideoFullscreen) {
+        // When opted in, HDR/P3 UI must not take the HDR boost.
+        if (mFullscreenHdrVideoOnly && !mVideoFullscreen) {
             return Mode.NO_HDR;
         }
         // low power mode and not allowed in low power mode
@@ -661,6 +664,11 @@ public class HdrBrightnessModifier implements BrightnessStateModifier,
             return Settings.Secure.getFloatForUser(mContext.getContentResolver(),
                     Settings.Secure.HDR_BRIGHTNESS_BOOST_LEVEL, /* def= */ 1,
                     UserHandle.USER_CURRENT);
+        }
+
+        boolean isFullscreenHdrVideoOnlyEnabled() {
+            return SystemProperties.getBoolean(
+                    "ro.rr.hdr_brightness_fullscreen_video_only", false);
         }
     }
 }

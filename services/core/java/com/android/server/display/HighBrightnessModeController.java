@@ -25,6 +25,7 @@ import android.os.Handler;
 import android.os.IBinder;
 import android.os.PowerManager;
 import android.os.SystemClock;
+import android.os.SystemProperties;
 import android.os.Trace;
 import android.os.UserHandle;
 import android.provider.Settings;
@@ -65,6 +66,8 @@ class HighBrightnessModeController {
     static final float HBM_TRANSITION_POINT_INVALID = Float.POSITIVE_INFINITY;
 
     private static final float DEFAULT_MAX_DESIRED_HDR_SDR_RATIO = 1.0f;
+    @VisibleForTesting
+    static final int HDR_INFO_FLAG_FULLSCREEN_VIDEO = 1 << 30;
 
     public interface HdrBrightnessDeviceConfig {
         // maxDesiredHdrSdrRatio will restrict the HDR brightness if the ratio is less than
@@ -116,6 +119,7 @@ class HighBrightnessModeController {
     private int mDisplayStatsId;
     private int mHbmStatsState = FrameworkStatsLog.DISPLAY_HBM_STATE_CHANGED__STATE__HBM_OFF;
     private final boolean mHbmControllerIsEnabled;
+    private final boolean mFullscreenHdrVideoOnly;
 
     /**
      * If HBM is currently running, this is the start time and set of all events,
@@ -147,6 +151,7 @@ class HighBrightnessModeController {
             Runnable hbmChangeCallback, HighBrightnessModeMetadata hbmMetadata, Context context) {
         mInjector = injector;
         mContext = context;
+        mFullscreenHdrVideoOnly = mInjector.isFullscreenHdrVideoOnlyEnabled();
         mClock = injector.getClock();
         mHandler = handler;
         mBrightness = brightnessMin;
@@ -673,6 +678,8 @@ class HighBrightnessModeController {
             mHandler.post(() -> {
                 Trace.traceBegin(Trace.TRACE_TAG_POWER, "HBMController#onHdrInfoChanged");
                 mIsHdrLayerPresent = numberOfHdrLayers > 0
+                        && (!mFullscreenHdrVideoOnly
+                                || (flags & HDR_INFO_FLAG_FULLSCREEN_VIDEO) != 0)
                         && (float) (maxW * maxH) >= ((float) (mWidth * mHeight)
                                    * mHbmData.minimumHdrPercentOfScreen);
 
@@ -763,6 +770,11 @@ class HighBrightnessModeController {
 
         public boolean isMaxBrightnessCapOverridePluginTypeEnabled() {
             return Flags.enableMaxBrightnessCapOverridePluginType();
+        }
+
+        public boolean isFullscreenHdrVideoOnlyEnabled() {
+            return SystemProperties.getBoolean(
+                    "ro.rr.hdr_brightness_fullscreen_video_only", false);
         }
     }
 }
