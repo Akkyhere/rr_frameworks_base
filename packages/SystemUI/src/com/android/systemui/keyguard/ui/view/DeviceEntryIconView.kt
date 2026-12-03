@@ -78,7 +78,7 @@ constructor(
     private val fingerprintDrawable: UdfpsIconDrawable = UdfpsFpIconDrawable(context)
 
     private val packageInstalled = Utils.isPackageInstalled(
-        context, "org.evolution.udfps.icons"
+        context, "com.resurrection.udfps.icons"
     )
 
     init {

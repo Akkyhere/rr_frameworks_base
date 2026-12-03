@@ -6929,13 +6929,13 @@ public final class Settings {
         public static final String VOLUME_KEY_CURSOR_CONTROL = "volume_key_cursor_control";
 
         /**
-         * UDFPS animation style, an index into org.evolution.udfps.animations
+         * UDFPS animation style, an index into com.resurrection.udfps.animations
          * @hide
          */
         public static final String UDFPS_ANIM_STYLE = "udfps_anim_style";
 
         /**
-         * UDFPS icon, an index into org.evolution.udfps.icons
+         * UDFPS icon, an index into com.resurrection.udfps.icons
          * @hide
          */
         public static final String UDFPS_ICON = "udfps_icon";

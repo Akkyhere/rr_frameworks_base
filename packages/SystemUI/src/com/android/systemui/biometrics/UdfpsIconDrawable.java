@@ -41,7 +41,7 @@ import com.android.systemui.tuner.TunerService;
 public abstract class UdfpsIconDrawable extends Drawable {
 
     private static final String UDFPS_ICON = "system:" + Settings.System.UDFPS_ICON;
-    private final String udfpsResourcesPackage = "org.evolution.udfps.icons";
+    private final String udfpsResourcesPackage = "com.resurrection.udfps.icons";
 
     @NonNull private final Context mContext;
     private Drawable mUdfpsDrawable;

@@ -883,7 +883,7 @@ public class UdfpsController implements DozeReceiver, Dumpable {
         }
 
         if (com.android.internal.util.rr.Utils.isPackageInstalled(mContext,
-                "org.evolution.udfps.animations")) {
+                "com.resurrection.udfps.animations")) {
             updateUdfpsAnimation();
             mConfigurationController.addCallback(mConfigurationListener);
         }
