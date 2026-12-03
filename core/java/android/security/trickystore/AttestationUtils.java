@@ -1006,7 +1006,7 @@ public final class AttestationUtils {
             Integer parsed = parsePatchLevel(level.system, isLong);
             if (parsed != null) return parsed;
         }
-        return convertPatchLevel(Build.VERSION.SECURITY_PATCH, isLong);
+        return getFallbackPatchLevel(isLong);
     }
 
     private static int getVendorPatchLevelFromConfig(
@@ -1015,12 +1015,7 @@ public final class AttestationUtils {
             Integer parsed = parsePatchLevel(level.vendor, isLong);
             if (parsed != null) return parsed;
         }
-        String vendor = SystemProperties.get("ro.vendor.build.security_patch", "");
-        if (!vendor.isEmpty()) {
-            Integer parsed = parsePatchLevel(vendor, isLong);
-            if (parsed != null) return parsed;
-        }
-        return convertPatchLevel(Build.VERSION.SECURITY_PATCH, isLong);
+        return getFallbackPatchLevel(isLong);
     }
 
     private static int getBootPatchLevelFromConfig(
@@ -1029,7 +1024,7 @@ public final class AttestationUtils {
             Integer parsed = parsePatchLevel(level.boot, isLong);
             if (parsed != null) return parsed;
         }
-        return convertPatchLevel(Build.VERSION.SECURITY_PATCH, isLong);
+        return getFallbackPatchLevel(isLong);
     }
 
     public static int getPatchLevel(boolean isLong) {
@@ -1096,6 +1091,13 @@ public final class AttestationUtils {
                 && day <= java.time.YearMonth.of(year, month).lengthOfMonth();
     }
 
+    private static int getFallbackPatchLevel(boolean isLong) {
+        java.time.YearMonth now = java.time.YearMonth.now(java.time.ZoneOffset.UTC);
+        int year = now.getYear();
+        int month = now.getMonthValue();
+        return isLong ? year * 10000 + month * 100 + 5 : year * 100 + month;
+    }
+
     public static int convertPatchLevel(String patchString, boolean isLong) {
         try {
             String[] parts = patchString.split("-");
@@ -1110,12 +1112,10 @@ public final class AttestationUtils {
         } catch (Exception e) {
             // Falls through to the current date below.
         }
+        // An unparseable patch string must not silently attest a stale 202404 date; fall
+        // back to the current month so a blank/absent value still passes STRONG integrity.
         Log.e(TAG, "Invalid patch level format: " + patchString);
-        java.util.Calendar now = java.util.Calendar.getInstance(
-                java.util.TimeZone.getTimeZone("UTC"));
-        int year = now.get(java.util.Calendar.YEAR);
-        int month = now.get(java.util.Calendar.MONTH) + 1;
-        return isLong ? year * 10000 + month * 100 + 1 : year * 100 + month;
+        return getFallbackPatchLevel(isLong);
     }
 
     public static byte[] computeModuleHash() {
