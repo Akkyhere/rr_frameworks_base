@@ -921,7 +921,7 @@ constructor(
             state = IslandState(primary, secondary, more, ranked, lead, minimized)
             listeners.toList().forEach { it.onIslandChanged(state) }
         }
-        claimChips(primary, secondary, minimized)
+        claimChips()
         // A message's photo leads from when it first shows in the pill.
         if (canShowNow && primary?.kind == IslandKind.MESSAGE && notifications.tookPill(primary.key, now)) {
             handler.post(recomputeNow)
@@ -963,16 +963,21 @@ constructor(
         if (record.keys.any { it !in previous }) fold = record.filterKeys { it in previous }
     }
 
-    /** AOSP's call chip steps aside while the pill or a bubble shows that call with its timer. */
-    private fun claimChips(primary: IslandItem?, secondary: IslandItem?, minimized: Boolean) {
-        val claimed = if (!canShowNow || settings.look == IslandSettings.LOOK_GHOST || minimized) {
-            emptySet()
+    /**
+     * The status bar call chip, and that call's icon, step aside while the island has the call.
+     * A folded island is only the ring, and Ghost is only the ring: both still stand in for the
+     * call, so the chip does not come back beside them.
+     */
+    private fun claimChips() {
+        val keys = if (!canShowNow || !settings.shows(IslandSettings.ID_CALLS)) {
+            emptySet<String>()
         } else {
-            listOfNotNull(primary, secondary?.takeIf { bubbleRoom })
-                .filter { it.kind == IslandKind.CALL || it.kind == IslandKind.INCOMING_CALL }
-                .mapTo(HashSet()) { CallChipViewModel.KEY_PREFIX + it.key }
+            state.items.filter { it.kind == IslandKind.CALL || it.kind == IslandKind.INCOMING_CALL }
+                .mapTo(HashSet()) { it.key }
         }
-        if (claimed != chips.value) chips.value = claimed
+        val chipKeys = keys.mapTo(HashSet()) { CallChipViewModel.KEY_PREFIX + it }
+        if (chipKeys != chips.value) chips.value = chipKeys
+        if (keys != notifKeys.value) notifKeys.value = keys
     }
 
     private fun shows(item: IslandItem, aside: Boolean = true): Boolean {
@@ -1548,10 +1553,15 @@ constructor(
             private set
 
         private val chips = MutableStateFlow<Set<String>>(emptySet())
+        private val notifKeys = MutableStateFlow<Set<String>>(emptySet())
 
         /** Keys of AOSP status bar chips the island shows instead; HomeStatusBarViewModel drops them. */
         @JvmStatic
         val claimedChips: StateFlow<Set<String>> = chips
+
+        /** Notification keys of those calls. The status bar drops their icons too. */
+        @JvmStatic
+        val claimedNotificationKeys: StateFlow<Set<String>> = notifKeys
 
         private const val TAG = "RRIsland"
         private const val KEY_UNLOCK = "unlock"

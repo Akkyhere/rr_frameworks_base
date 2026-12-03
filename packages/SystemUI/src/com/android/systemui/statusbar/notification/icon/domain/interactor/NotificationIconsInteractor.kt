@@ -20,6 +20,7 @@ import android.graphics.drawable.Icon
 import com.android.systemui.dagger.qualifiers.Application
 import com.android.systemui.dagger.qualifiers.Background
 import com.android.systemui.deviceentry.domain.interactor.DeviceEntryBypassInteractor
+import com.android.systemui.rr.island.IslandRepository
 import com.android.systemui.kairos.util.Either
 import com.android.systemui.kairos.util.mergeSecond
 import com.android.systemui.statusbar.data.repository.NotificationListenerSettingsRepository
@@ -239,12 +240,18 @@ constructor(
     val statusBarNotifs: Flow<Set<ActiveNotificationIconModel>> =
         settingsRepository.showSilentStatusIcons
             .flatMapLatest { showSilentIcons ->
-                iconsInteractor.filteredNotifSet(
-                    showAmbient = false,
-                    showLowPriority = showSilentIcons,
-                    showDismissed = false,
-                    showRepliedMessages = false,
-                )
+                combine(
+                    iconsInteractor.filteredNotifSet(
+                        showAmbient = false,
+                        showLowPriority = showSilentIcons,
+                        showDismissed = false,
+                        showRepliedMessages = false,
+                    ),
+                    IslandRepository.claimedNotificationKeys,
+                ) { icons, claimed ->
+                    if (claimed.isEmpty()) icons
+                    else icons.filterTo(HashSet()) { it.notifKey !in claimed }
+                }
             }
             .flowOn(bgContext)
 
