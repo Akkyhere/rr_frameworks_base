@@ -17,4 +17,6 @@
     <item type="id" name="rr_workbench_swap" />
     <item type="id" name="rr_workbench_remove" />
     <item type="id" name="rr_workbench_pin" />
+    <!-- Lock screen subject overlay for depth wallpaper -->
+    <item type="id" name="rr_depth_subject" />
 </resources>
