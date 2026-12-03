@@ -225,7 +225,11 @@ public class RrSpoofManager implements IRrSpoofManager {
         if (mActivated) {
             seedDefaultTargetsIfUnset();
             stagePifPropOverrides(getCached(Settings.Secure.SPOOF_PIF_CONFIG));
-            syncTrickyStoreBootState();
+            // Pixel still reads the TEE boot hash here. Qualcomm RKP can block
+            // that read, so it runs on the spoof thread instead of this one.
+            if (PixelPropsUtils.isMainlinePixelDevice()) {
+                syncTrickyStoreBootState();
+            }
         } else {
             Log.i(TAG, "Spoofing off until Settings is opened for the first time");
             registerSettingsWatcher();
@@ -248,7 +252,18 @@ public class RrSpoofManager implements IRrSpoofManager {
         filter.addDataScheme("package");
         mContext.registerReceiverAsUser(mPackageAddedReceiver, UserHandle.ALL, filter, null, mHandler);
 
-        if (mActivated) scheduleFirstRefresh();
+        if (mActivated) {
+            // systemReady still holds the activity-manager lock. Scheduling the
+            // job from here deadlocks against AlarmManagerService.
+            if (PixelPropsUtils.isMainlinePixelDevice()) {
+                mHandler.post(this::scheduleFirstRefresh);
+            } else {
+                mHandler.post(() -> {
+                    syncTrickyStoreBootState();
+                    scheduleFirstRefresh();
+                });
+            }
+        }
 
         mReady = true;
         Log.i(TAG, "RrSpoofManager ready");

@@ -10,6 +10,7 @@ import org.xmlpull.v1.XmlPullParser;
 import java.io.File;
 import java.io.FileInputStream;
 import android.os.Build;
+import android.os.Looper;
 import android.os.Process;
 import android.security.KeyStore2;
 import android.security.KeyStoreException;
@@ -20,6 +21,8 @@ import android.os.SystemProperties;
 import android.security.keystore.KeyGenParameterSpec;
 import android.security.keystore.KeyProperties;
 import android.util.Log;
+
+import com.android.internal.util.rr.PixelPropsUtils;
 
 import com.android.internal.org.bouncycastle.asn1.ASN1Enumerated;
 import com.android.internal.org.bouncycastle.asn1.ASN1InputStream;
@@ -62,6 +65,7 @@ public final class AttestationUtils {
     private static volatile boolean sTeeBootProbed;
     private static volatile byte[] sModuleHash;
     private static volatile boolean sTeeBroken = false;
+    private static boolean sBackgroundProbeStarted;
     // True while the cached boot key/hash was derived from the keybox, so it must be
     // re-derived when the keybox changes. Persisted random values are not affected.
     private static volatile boolean sBootKeyFallback;
@@ -556,8 +560,39 @@ public final class AttestationUtils {
         sTeeBootProbed = true;
     }
 
+    /**
+     * Qualcomm KeyMint with no RKP attestation key blocks the caller for about
+     * 10 seconds inside get_rkpd_attestation_key. Real Pixels keep the
+     * synchronous probe. On any other device the system_server main thread
+     * only starts one background probe and returns.
+     */
+    private static boolean deferQualcommMainThreadProbe() {
+        if (PixelPropsUtils.isMainlinePixelDevice()) return false;
+        if (Process.myUid() != Process.SYSTEM_UID) return false;
+        return Looper.myLooper() == Looper.getMainLooper();
+    }
+
+    private static void startBackgroundProbe() {
+        if (sBackgroundProbeStarted) return;
+        sBackgroundProbeStarted = true;
+        Thread probe = new Thread(() -> {
+            try {
+                extractBootHashFromTee();
+            } catch (Throwable t) {
+                Log.w(TAG, "Background TEE boot-hash probe failed", t);
+            }
+        }, "tee-boot-probe");
+        probe.setDaemon(true);
+        probe.start();
+    }
+
     private static synchronized byte[] extractBootHashFromTee() {
         if (sTeeBootProbed) return sTeeBootHash;
+        if (sTeeBroken && !PixelPropsUtils.isMainlinePixelDevice()) return null;
+        if (deferQualcommMainThreadProbe()) {
+            startBackgroundProbe();
+            return null;
+        }
         final String alias = "trickystore_attestation_key";
         KeyStore ks = null;
         try {
@@ -653,6 +688,12 @@ public final class AttestationUtils {
             return null;
         } catch (Exception e) {
             Log.w(TAG, "TEE boot hash probe failed; RKP provisioning may be unavailable", e);
+            // One failed RKP wait is enough. A Pixel keeps the old retry
+            // behaviour; Qualcomm must not pay for it again on the next caller.
+            if (!PixelPropsUtils.isMainlinePixelDevice()) {
+                sTeeBroken = true;
+                finishTeeProbe();
+            }
             return null;
         } finally {
             if (ks != null) {
