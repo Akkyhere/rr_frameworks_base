@@ -645,18 +645,19 @@ class WorkbenchView(context: Context, private val host: Host) : View(context) {
 
     private fun drawAdd(canvas: Canvas, alpha: Float) {
         val a = (alpha * 255f).toInt().coerceIn(0, 255)
-        glass.alpha = a
-        glassLine.alpha = a
+        fade(glass, GLASS, a)
+        fade(glassLine, GLASS_LINE, a)
         round(quad, stage.radius(ADD))
         canvas.drawPath(path, glass)
         canvas.drawPath(path, glassLine)
-        glass.alpha = 255
-        glassLine.alpha = 255
         val mark = plusBitmap()
         val x = (quad[0] + quad[2] + quad[4] + quad[6]) / 4f
         val y = (quad[1] + quad[3] + quad[5] + quad[7]) / 4f
         plusBlit.alpha = a
         canvas.drawBitmap(mark, x - mark.width / 2f, y - mark.height / 2f, plusBlit)
+        glass.color = GLASS
+        glassLine.color = GLASS_LINE
+        plusBlit.alpha = 255
     }
 
     /** One upright plus. The stroke is baked so it does not crawl while the tile moves. */
@@ -686,10 +687,10 @@ class WorkbenchView(context: Context, private val host: Host) : View(context) {
     private fun drawLayout(canvas: Canvas, layout: WorkbenchLayout, alpha: Float) {
         placeLayout(layout)
         val a = (alpha * 255f).toInt().coerceIn(0, 255)
-        glass.alpha = a
-        glassLine.alpha = a
-        layoutInk.alpha = a
-        plus.alpha = a
+        fade(glass, GLASS, a)
+        fade(glassLine, GLASS_LINE, a)
+        fade(layoutInk, GLASS_INK, a)
+        fade(plus, GLASS_INK, a)
         try {
             canvas.drawCircle(layoutButton.centerX(), layoutButton.centerY(),
                 layoutButton.width() / 2f, glass)
@@ -706,11 +707,17 @@ class WorkbenchView(context: Context, private val host: Host) : View(context) {
             canvas.drawLine(exitX - arm, exitY - arm, exitX + arm, exitY + arm, plus)
             canvas.drawLine(exitX - arm, exitY + arm, exitX + arm, exitY - arm, plus)
         } finally {
-            glass.alpha = 255
-            glassLine.alpha = 255
-            layoutInk.alpha = 255
-            plus.alpha = 255
+            glass.color = GLASS
+            glassLine.color = GLASS_LINE
+            layoutInk.color = GLASS_INK
+            plus.color = GLASS_INK
         }
+    }
+
+    /** Scale a color's own alpha. Paint.setAlpha would replace it and turn glass solid white. */
+    private fun fade(paint: Paint, base: Int, coverage: Int) {
+        val mixed = (base ushr 24) * coverage / 255
+        paint.color = (base and 0x00FFFFFF) or (mixed shl 24)
     }
 
     /** Column glyph when the strip will move to the left, row glyph when it will move to the top. */
