@@ -1526,7 +1526,8 @@ constructor(
 
     override fun dump(pw: PrintWriter, args: Array<out String>) {
         pw.println("RRIsland: enabled=${settings.enabled} hidden=${settings.hidden} duo=${settings.duo} " +
-            "look=${settings.look} canShowNow=$canShowNow top=$topPackage")
+            "look=${settings.look} pill=${settings.pill} lens=${settings.lens} " +
+            "canShowNow=$canShowNow top=$topPackage")
         pw.println("  primary=${state.primary} secondary=${state.secondary} more=${state.more} " +
             "lead=${state.lead} fullscreen=$fullscreen interactive=$interactive")
         pw.println("  items=${state.items} all=${previous.keys}")

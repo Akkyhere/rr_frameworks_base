@@ -28,6 +28,7 @@ import android.util.LruCache
 import android.util.TypedValue
 import java.util.WeakHashMap
 import kotlin.math.cos
+import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 
@@ -55,16 +56,23 @@ class IslandRenderer(context: Context) {
     /** Music bars hold still. */
     var calmBars = false
 
-    val pillHeight = dp(30f)
+    /** The capsule at a scale of 1, before a camera hole asks for more. */
+    val designPillHeight = dp(30f)
+    /** Set from the cutout and the pill slider. */
+    var pillHeight = designPillHeight
+    /** 1 matches the sliders' 100. Widens the capsule and its bubble. */
+    var pillScale = 1f
+    /** 1 draws the circle on the camera. Larger grows it; smaller stays on the camera. */
+    var lensScale = 1f
     val dotSize = dp(20f)
-    val minWidth = dp(84f)
-    val maxWidth = dp(200f)
-    val maxCornerWidth = dp(168f)
+    val minWidth: Float get() = dp(84f) * pillScale
+    val maxWidth: Float get() = dp(200f) * pillScale
+    val maxCornerWidth: Float get() = dp(168f) * pillScale
     /** A corner pill starts this far before the hole. */
     val cornerInset = dp(4f)
     /** Without a hole the pill sits this far from the top. */
     val topInset = dp(4f)
-    val bubbleSize = dp(30f)
+    val bubbleSize: Float get() = dp(30f) * pillScale
     val bubbleGap = dp(6f)
     val moonWidth = dp(4f)
     val moonHeight = dp(20f)
@@ -75,9 +83,9 @@ class IslandRenderer(context: Context) {
     val leadInset = dp(7f)
     val trailInset = dp(10f)
     /** Between the lens and the content on either side. */
-    val lensGap = dp(12f)
+    val lensGap: Float get() = dp(12f) * pillScale
     /** Between a corner lens and the content after it. */
-    val cornerGap = dp(6f)
+    val cornerGap: Float get() = dp(6f) * pillScale
     val ghostDot = dp(12f)
 
     private val slot = dp(20f)
@@ -147,6 +155,7 @@ class IslandRenderer(context: Context) {
     private var tintColor = 0
     private var tint: BlendModeColorFilter? = null
     private var highlightShader: LinearGradient? = null
+    private var highlightH = 0f
     private var lensShader: RadialGradient? = null
     private var lensKey = 0f
 
@@ -156,12 +165,20 @@ class IslandRenderer(context: Context) {
 
     // Sizes
 
-    /** The camera ring's radius around a hole of [lensR], or around the pill's middle. */
-    fun ringRadius(lensR: Float): Float =
-        if (lensR > 0f) min(lensR + dp(3f), pillHeight / 2f - ringStroke / 2f - dp(1f)) else dp(9.5f)
+    /**
+     * The camera ring's radius around a hole of [lensR], or around the pill's middle.
+     * The circle stays at least the hole, and grows with [lensScale] while the pill has room.
+     */
+    fun ringRadius(lensR: Float): Float {
+        if (lensR <= 0f) return dp(9.5f) * lensScale
+        // 100 keeps the old 3 dp margin. Higher grows the circle. Lower only tightens that margin.
+        val grown = lensR * max(lensScale, 1f) + dp(3f) * min(lensScale, 1f)
+        val cap = pillHeight / 2f - ringStroke / 2f - dp(1f)
+        return min(max(grown, lensR), cap)
+    }
 
     /** Half the width the lens and its ring keep clear in the middle of the pill. */
-    fun lensHalf(lensR: Float) = ringRadius(lensR) + ringStroke / 2f + dp(1f)
+    fun lensHalf(lensR: Float) = max(ringRadius(lensR), lensR) + ringStroke / 2f + dp(1f)
 
     fun leadSlotWidth(f: IslandFace): Float = when (f.lead) {
         IslandFace.LEAD_NONE -> 0f
@@ -268,8 +285,12 @@ class IslandRenderer(context: Context) {
         }
         if (tinted) {
             // Light catching the top edge: white at 35% fading out by the middle.
-            val shader = highlightShader ?: LinearGradient(0f, 0f, 0f, pillHeight / 2f,
-                0x59FFFFFF, 0, Shader.TileMode.CLAMP).also { highlightShader = it }
+            if (highlightShader == null || highlightH != pillHeight) {
+                highlightH = pillHeight
+                highlightShader = LinearGradient(0f, 0f, 0f, pillHeight / 2f,
+                    0x59FFFFFF, 0, Shader.TileMode.CLAMP)
+            }
+            val shader = highlightShader!!
             matrix.setTranslate(0f, r.top)
             shader.setLocalMatrix(matrix)
             highlight.shader = shader
@@ -362,18 +383,28 @@ class IslandRenderer(context: Context) {
      * than [maxR], so it never sticks out of a pill that is still growing. Glass only, and only
      * around a hole of [lensR].
      */
-    fun drawWell(c: Canvas, cx: Float, cy: Float, lensR: Float, dx: Float, maxR: Float) {
+    fun drawWell(c: Canvas, cx: Float, cy: Float, lensR: Float, dx: Float, maxR: Float, dy: Float = 0f) {
         if (look != LOOK_GLASS || glass == GLASS_OFF || lensR <= 0f || maxR <= 0f) return
-        val r = min(lensHalf(lensR), maxR)
+        val r = min(max(lensHalf(lensR), lensR), maxR)
+        val halfW = r + dx
+        val halfH = min(r + dy, maxR)
+        val rad = min(halfW, halfH)
         fill.shader = null
         fill.color = Color.BLACK
-        c.drawRoundRect(cx - dx - r, cy - r, cx + dx + r, cy + r, r, r, fill)
+        c.drawRoundRect(cx - halfW, cy - halfH, cx + halfW, cy + halfH, rad, rad, fill)
     }
 
     /** The camera ring: a track at 25% and an arc from 12 o'clock, clockwise, to [value]. */
     @JvmOverloads
-    fun drawRing(c: Canvas, cx: Float, cy: Float, radius: Float, color: Int, value: Float, alpha: Float, dx: Float = 0f) {
+    fun drawRing(
+        c: Canvas, cx: Float, cy: Float, radius: Float, color: Int, value: Float, alpha: Float,
+        dx: Float = 0f, dy: Float = 0f,
+    ) {
         if (alpha <= 0f) return
+        if (dy > 0f) {
+            drawRoundRing(c, cx, cy, radius, dx, dy, color, value, alpha)
+            return
+        }
         if (dx > 0f) {
             drawStadiumRing(c, cx, cy, radius, dx, color, value, alpha)
             return
@@ -404,17 +435,48 @@ class IslandRenderer(context: Context) {
         c.drawPath(arc, ring)
     }
 
+    /** A ring around a tall hole, or one that is both tall and wide. Starts wherever the path does. */
+    private fun drawRoundRing(
+        c: Canvas, cx: Float, cy: Float, radius: Float, dx: Float, dy: Float,
+        color: Int, value: Float, alpha: Float,
+    ) {
+        val halfW = radius + dx
+        val halfH = radius + dy
+        val rad = min(halfW, halfH)
+        track.rewind()
+        box.set(cx - halfW, cy - halfH, cx + halfW, cy + halfH)
+        track.addRoundRect(box, rad, rad, Path.Direction.CW)
+        ring.color = withAlpha(color, 0.25f * alpha)
+        c.drawPath(track, ring)
+        if (value <= 0f) return
+        measure.setPath(track, false)
+        arc.rewind()
+        measure.getSegment(0f, measure.length * value.coerceAtMost(1f), arc, true)
+        ring.color = withAlpha(color, alpha)
+        c.drawPath(arc, ring)
+    }
+
     /** Ghost: no pill, only the ring around the lens and a dot for who or what, scaled by [p]. */
-    fun drawGhost(c: Canvas, lensX: Float, lensY: Float, lensR: Float, lensDx: Float, f: IslandFace, ringValue: Float, p: Float, alpha: Float, toLeft: Boolean) {
+    fun drawGhost(
+        c: Canvas, lensX: Float, lensY: Float, lensR: Float, lensDx: Float, f: IslandFace,
+        ringValue: Float, p: Float, alpha: Float, toLeft: Boolean, lensDy: Float = 0f,
+    ) {
         if (p <= 0f || alpha <= 0f) return
         val r = ringRadius(lensR) * p.coerceAtMost(1.1f)
         val dx = lensDx * p.coerceAtMost(1.1f)
+        val dy = lensDy * p.coerceAtMost(1.1f)
         if (ringValue >= 0f) {
-            drawRing(c, lensX, lensY, r, f.color, ringValue, alpha, dx)
+            drawRing(c, lensX, lensY, r, f.color, ringValue, alpha, dx, dy)
         } else {
             ring.color = withAlpha(f.color, 0.7f * alpha)
-            if (dx > 0f) c.drawRoundRect(lensX - dx - r, lensY - r, lensX + dx + r, lensY + r, r, r, ring)
-            else c.drawCircle(lensX, lensY, r, ring)
+            if (dx > 0f || dy > 0f) {
+                val halfW = r + dx
+                val halfH = r + dy
+                val rad = min(halfW, halfH)
+                c.drawRoundRect(lensX - halfW, lensY - halfH, lensX + halfW, lensY + halfH, rad, rad, ring)
+            } else {
+                c.drawCircle(lensX, lensY, r, ring)
+            }
         }
         val size = ghostDot * p.coerceAtMost(1.1f)
         val cx = ghostDotX(lensX, lensR, lensDx, toLeft)
@@ -436,17 +498,22 @@ class IslandRenderer(context: Context) {
 
     /** A stand-in camera for previews, where there is no hole to frame. */
     @JvmOverloads
-    fun drawLens(c: Canvas, cx: Float, cy: Float, r: Float, dx: Float = 0f) {
-        if (dx > 0f) {
+    fun drawLens(c: Canvas, cx: Float, cy: Float, r: Float, dx: Float = 0f, dy: Float = 0f) {
+        if (dx > 0f || dy > 0f) {
+            val halfW = r + dx
+            val halfH = r + dy
+            val rad = min(halfW, halfH)
             fill.shader = null
             fill.color = Color.BLACK
-            c.drawRoundRect(cx - dx - r, cy - r, cx + dx + r, cy + r, r, r, fill)
-            c.save()
-            c.translate(-dx, 0f)
-            drawLens(c, cx, cy, r)
-            c.translate(2f * dx, 0f)
-            drawLens(c, cx, cy, r)
-            c.restore()
+            c.drawRoundRect(cx - halfW, cy - halfH, cx + halfW, cy + halfH, rad, rad, fill)
+            if (dy == 0f) {
+                c.save()
+                c.translate(-dx, 0f)
+                drawLens(c, cx, cy, r)
+                c.translate(2f * dx, 0f)
+                drawLens(c, cx, cy, r)
+                c.restore()
+            }
             return
         }
         val key = cx * 31f + cy * 17f + r

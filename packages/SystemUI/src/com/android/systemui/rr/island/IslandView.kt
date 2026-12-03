@@ -311,6 +311,7 @@ class IslandView @JvmOverloads constructor(
 
     override fun onConditionsChanged() {
         applyStyle()
+        updateGeometry()
         update()
     }
 
@@ -459,16 +460,22 @@ class IslandView @JvmOverloads constructor(
         val winY = other[1] - loc[1]
         var lensX = width / 2f
         var lensY = 0f
-        var lensR = 0f
-        var lensDx = 0f
         mode = IslandScene.MODE_CENTER
+        var cutout: RectF? = null
         if (IslandLens.hole(rootWindowInsets?.displayCutout, winX, winY, hole)) {
             lensX = hole.centerX() - loc[0]
             lensY = hole.centerY() - loc[1]
-            lensR = IslandLens.radius(hole)
-            lensDx = IslandLens.stretch(hole)
             mode = IslandLens.mode(lensX, width.toFloat())
+            cutout = hole
         }
+        renderer.pillScale = settings.pillScale
+        renderer.lensScale = settings.lensScale
+        val fit = IslandLens.fit(cutout, settings.lensScale, settings.pillScale,
+            renderer.designPillHeight, renderer.dp(6f))
+        renderer.pillHeight = fit.pillHeight
+        val lensR = fit.lensR
+        val lensDx = fit.lensDx
+        val lensDy = fit.lensDy
         // The clock's half and the icons' half, by where their containers are. The pill grows
         // its text into the room they leave with all they hold (minX to maxX). What it can't do
         // without takes more (hardMin to hardMax): the notification and status icons nearest it
@@ -512,7 +519,8 @@ class IslandView @JvmOverloads constructor(
             }
         }
         lensCy = if (lensR > 0f) lensY else NO_LENS_CY * resources.displayMetrics.density
-        scene.setGeometry(lensX, lensY, lensR, lensDx, mode, minX, maxX, height.toFloat(), hardMin, hardMax)
+        scene.setGeometry(lensX, lensY, lensR, lensDx, lensDy, mode, minX, maxX, height.toFloat(),
+            hardMin, hardMax)
         updateOwner()
         publishRoom()
         makeRoom()

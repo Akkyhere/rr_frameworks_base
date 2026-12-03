@@ -109,6 +109,17 @@ class IslandPreviewView @JvmOverloads constructor(
         invalidate()
     }
 
+    /** [pill] and [lens] are the slider percents, 100 for the cutout. */
+    fun setSize(pill: Int, lens: Int) {
+        val nextPill = (pill / 100f).coerceIn(0.7f, 1.4f)
+        val nextLens = (lens / 100f).coerceIn(0.7f, 1.4f)
+        if (renderer.pillScale == nextPill && renderer.lensScale == nextLens) return
+        renderer.pillScale = nextPill
+        renderer.lensScale = nextLens
+        updateGeometry()
+        invalidate()
+    }
+
     fun setPhotoFirst(photoFirst: Boolean) {
         if (this.photoFirst == photoFirst) return
         this.photoFirst = photoFirst
@@ -183,17 +194,21 @@ class IslandPreviewView @JvmOverloads constructor(
         val w = width.toFloat()
         val barCy = paddingTop + BAR_HEIGHT * density / 2f
         var lensX = w / 2f
-        var lensR = dp(LENS_RADIUS)
-        var lensDx = 0f
         mode = IslandScene.MODE_CENTER
+        var cutout: RectF? = null
         val screen = context.getSystemService(WindowManager::class.java)?.maximumWindowMetrics?.bounds
         if (screen != null && screen.width() > 0 && IslandLens.hole(display?.cutout, 0, 0, hole)) {
             val x = hole.centerX() - screen.left
             lensX = paddingLeft + x / screen.width() * (w - paddingLeft - paddingRight)
-            lensR = IslandLens.radius(hole)
-            lensDx = IslandLens.stretch(hole)
             mode = IslandLens.mode(x, screen.width().toFloat())
+            cutout = hole
         }
+        val fit = IslandLens.fit(cutout, renderer.lensScale, renderer.pillScale,
+            renderer.designPillHeight, renderer.dp(6f), if (cutout == null) dp(LENS_RADIUS) else 0f)
+        renderer.pillHeight = fit.pillHeight
+        val lensR = fit.lensR
+        val lensDx = fit.lensDx
+        val lensDy = fit.lensDy
         // At rest they stay clear of a corner hole, as the status bar's cutout insets keep them.
         val clear = lensDx + lensR + renderer.clearance
         clockLeft = paddingLeft + dp(24f)
@@ -205,7 +220,7 @@ class IslandPreviewView @JvmOverloads constructor(
         var maxX = if (statusBar) batteryLeft - renderer.clearance else w - paddingRight - renderer.clearance
         if (statusBar && mode == IslandScene.MODE_LEFT) maxX -= clockRight - clockLeft + renderer.clearance
         if (statusBar && mode == IslandScene.MODE_RIGHT) minX += dp(BATTERY_WIDTH) + renderer.clearance
-        scene.setGeometry(lensX, barCy, lensR, lensDx, mode, minX, maxX, height.toFloat())
+        scene.setGeometry(lensX, barCy, lensR, lensDx, lensDy, mode, minX, maxX, height.toFloat())
     }
 
     override fun onDraw(canvas: Canvas) {

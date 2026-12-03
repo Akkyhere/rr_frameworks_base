@@ -40,6 +40,15 @@ class IslandSettings(private val context: Context) {
         private set
     var hideLandscape = true
         private set
+    /** Pill size, 70 to 140. 100 fills the camera. */
+    var pill = SCALE_DEFAULT
+        private set
+    /** Round part, 70 to 140. 100 matches the camera, and it never shrinks inside the hole. */
+    var lens = SCALE_DEFAULT
+        private set
+
+    val pillScale: Float get() = pill / 100f
+    val lensScale: Float get() = lens / 100f
 
     init {
         read()
@@ -60,6 +69,8 @@ class IslandSettings(private val context: Context) {
         calmBars = int(KEY_CALM_BARS, 0) == 1
         hideFullscreen = int(KEY_HIDE_FULLSCREEN, 1) == 1
         hideLandscape = int(KEY_HIDE_LANDSCAPE, 1) == 1
+        pill = int(KEY_PILL, SCALE_DEFAULT).coerceIn(SCALE_MIN, SCALE_MAX)
+        lens = int(KEY_LENS, SCALE_DEFAULT).coerceIn(SCALE_MIN, SCALE_MAX)
     }
 
     /** The island is on and [id] isn't hidden. */
@@ -81,6 +92,11 @@ class IslandSettings(private val context: Context) {
         const val KEY_CALM_BARS = "rr_island_calm_bars"
         const val KEY_HIDE_FULLSCREEN = "rr_island_hide_fullscreen"
         const val KEY_HIDE_LANDSCAPE = "rr_island_hide_landscape"
+        const val KEY_PILL = "rr_island_pill"
+        const val KEY_LENS = "rr_island_lens"
+        const val SCALE_MIN = 70
+        const val SCALE_MAX = 140
+        const val SCALE_DEFAULT = 100
         /** Written by System UI: the package behind the pill's item, or "". */
         const val KEY_OWNER = "rr_island_owner"
         /** Written by System UI with [KEY_OWNER]: "left,top,right,bottom" in portrait pixels. */
@@ -90,7 +106,7 @@ class IslandSettings(private val context: Context) {
         val KEYS = arrayOf(
             KEY_ENABLED, KEY_LOOK, KEY_RIM, KEY_MOTION, KEY_DUO, KEY_HIDDEN, KEY_PHOTO_FIRST,
             KEY_MESSAGES_POPUP, KEY_MESSAGE_PREVIEW, KEY_CALM_BARS, KEY_HIDE_FULLSCREEN,
-            KEY_HIDE_LANDSCAPE,
+            KEY_HIDE_LANDSCAPE, KEY_PILL, KEY_LENS,
         )
 
         const val ID_MUSIC = "music"
