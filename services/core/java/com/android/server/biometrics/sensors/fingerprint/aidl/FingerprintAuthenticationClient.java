@@ -43,6 +43,8 @@ import android.hardware.biometrics.fingerprint.PointerContext;
 import android.hardware.fingerprint.FingerprintAuthenticateOptions;
 import android.hardware.fingerprint.FingerprintManager;
 import android.hardware.fingerprint.FingerprintSensorPropertiesInternal;
+import android.os.SystemProperties;
+import android.os.VibrationEffect;
 import android.hardware.fingerprint.IUdfpsOverlayController;
 import android.os.IBinder;
 import android.os.RemoteException;
@@ -177,6 +179,11 @@ public class FingerprintAuthenticationClient
             boolean authenticated,
             ArrayList<Byte> token) {
         super.onAuthenticated(identifier, authenticated, token);
+        if (SystemProperties.getBoolean("persist.sys.fingerprint_vibration", true)) {
+            vibrate(authenticated ? VibrationEffect.get(VibrationEffect.EFFECT_CLICK)
+                    : VibrationEffect.get(VibrationEffect.EFFECT_DOUBLE_CLICK),
+                    authenticated ? "::fingerprint" : "::fingerprint_reject");
+        }
         handleLockout(authenticated);
         if (authenticated) {
             mState = STATE_STOPPED;

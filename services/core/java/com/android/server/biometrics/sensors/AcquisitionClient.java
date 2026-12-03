@@ -196,12 +196,18 @@ public abstract class AcquisitionClient<T> extends HalClientMonitor<T> implement
     }
 
     protected final void vibrateSuccess() {
+        if (mShouldVibrate) {
+            vibrate(SUCCESS_VIBRATION_EFFECT, "::success");
+        }
+    }
+
+    protected final void vibrate(VibrationEffect effect, String reason) {
         Vibrator vibrator = getContext().getSystemService(Vibrator.class);
-        if (vibrator != null && mShouldVibrate) {
+        if (vibrator != null) {
             vibrator.vibrate(Process.myUid(),
                     getContext().getOpPackageName(),
-                    SUCCESS_VIBRATION_EFFECT,
-                    getClass().getSimpleName() + "::success",
+                    effect,
+                    getClass().getSimpleName() + reason,
                     HARDWARE_FEEDBACK_VIBRATION_ATTRIBUTES);
         }
     }
