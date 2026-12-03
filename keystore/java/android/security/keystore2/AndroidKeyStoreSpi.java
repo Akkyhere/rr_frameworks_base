@@ -333,10 +333,6 @@ public class AndroidKeyStoreSpi extends KeyStoreSpi {
         sInHack.set(Boolean.TRUE);
         try {
             TrickyStoreService service = TrickyStoreService.getInstance();
-            if (!service.hasKeyboxes()) {
-                return chain;
-            }
-
             // The SPI executes inside the requesting app process. Binder's
             // calling UID can refer to an unrelated nested Binder transaction.
             int callingUid = android.os.Process.myUid();
@@ -346,7 +342,19 @@ public class AndroidKeyStoreSpi extends KeyStoreSpi {
             String[] packages = android.app.ActivityThread.getPackageManager()
                     .getPackagesForUid(callingUid);
 
-            if (service.needHack(callingUid, packages)) {
+            // Real Pixels only. A TEE leaf that still says unlocked, or boot
+            // patch 20000000, is re-signed with the keybox. Qualcomm keeps
+            // needHack() and is not refreshed here.
+            boolean pixelBoot = CertificateHacker.pixelBootStateNeedsHack(chain)
+                    && service.isAttestationTarget(callingUid, packages);
+            if (pixelBoot && !service.hasKeyboxes()) {
+                service.refreshKeyBox();
+            }
+            if (!service.hasKeyboxes()) {
+                return chain;
+            }
+
+            if (service.needHack(callingUid, packages) || pixelBoot) {
                 Certificate[] hackedChain = CertificateHacker.hackCertificateChain(chain, packages);
                 if (hackedChain != null) {
                     if (hackedChain != chain) {

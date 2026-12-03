@@ -5,7 +5,10 @@ import android.security.pif.PlayIntegritySpoofService;
 import android.text.TextUtils;
 import android.util.Log;
 
+import com.android.internal.util.rr.PixelPropsUtils;
+
 import com.android.internal.org.bouncycastle.asn1.ASN1Boolean;
+import com.android.internal.org.bouncycastle.asn1.ASN1InputStream;
 import com.android.internal.org.bouncycastle.asn1.ASN1Encodable;
 import com.android.internal.org.bouncycastle.asn1.ASN1EncodableVector;
 import com.android.internal.org.bouncycastle.asn1.ASN1Enumerated;
@@ -68,6 +71,51 @@ public final class CertificateHacker {
 
     public static void clearLeafAlgorithms() {
         sLeafAlgorithms.clear();
+    }
+
+    /**
+     * A real Pixel's TEE leaf can still say the bootloader is unlocked, verified
+     * boot is not Verified, or the boot patch is the year-2000 sentinel. That
+     * chain only passes basic integrity. Qualcomm returns false here.
+     */
+    public static boolean pixelBootStateNeedsHack(Certificate[] chain) {
+        if (!PixelPropsUtils.isMainlinePixelDevice()) return false;
+        if (chain == null || chain.length == 0 || !(chain[0] instanceof X509Certificate)) {
+            return false;
+        }
+        byte[] ext = ((X509Certificate) chain[0]).getExtensionValue(
+                CertificateGenerator.ATTESTATION_OID.getId());
+        if (ext == null) return false;
+        try (ASN1InputStream outer = new ASN1InputStream(ext)) {
+            ASN1OctetString wrapped = ASN1OctetString.getInstance(outer.readObject());
+            try (ASN1InputStream descriptionStream = new ASN1InputStream(wrapped.getOctets())) {
+                ASN1Sequence description = ASN1Sequence.getInstance(descriptionStream.readObject());
+                if (description.size() < 8) return false;
+                ASN1Sequence tee = ASN1Sequence.getInstance(description.getObjectAt(7));
+                for (int i = 0; i < tee.size(); i++) {
+                    ASN1TaggedObject tagged = ASN1TaggedObject.getInstance(tee.getObjectAt(i));
+                    if (tagged.getTagNo() == 719) {
+                        int patch = ASN1Integer.getInstance(tagged.getBaseObject())
+                                .getValue().intValue();
+                        if (patch < 20100101) return true;
+                    } else if (tagged.getTagNo() == 704) {
+                        ASN1Sequence root = ASN1Sequence.getInstance(tagged.getBaseObject());
+                        if (root.size() >= 2
+                                && !ASN1Boolean.getInstance(root.getObjectAt(1)).isTrue()) {
+                            return true;
+                        }
+                        if (root.size() >= 3
+                                && ASN1Enumerated.getInstance(root.getObjectAt(2))
+                                        .getValue().intValue() != 0) {
+                            return true;
+                        }
+                    }
+                }
+                return false;
+            }
+        } catch (Exception e) {
+            return false;
+        }
     }
 
     public static Certificate[] hackCertificateChain(Certificate[] chain) {
