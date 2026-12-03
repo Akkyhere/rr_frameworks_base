@@ -18,10 +18,14 @@ import android.graphics.RectF
 import android.graphics.Shader
 import android.graphics.drawable.Drawable
 import android.graphics.Rect
+import android.hardware.display.DisplayManager
 import android.os.Bundle
+import android.view.Display
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
+import android.view.WindowInsets
+import android.view.WindowManager
 import android.widget.Button
 import androidx.core.view.ViewCompat
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
@@ -155,6 +159,21 @@ class WorkbenchView(context: Context, private val host: Host) : View(context) {
         rLineTo(3f, -3.3f)
         close()
     }
+    // Preview glyphs, 24-unit box. The button shows the layout you switch to.
+    private val columnGlyph = Path().apply {
+        addRoundRect(RectF(4f, 5f, 8f, 19f), 1.6f, 1.6f, Path.Direction.CW)
+        addRoundRect(RectF(10f, 4f, 20f, 20f), 2.4f, 2.4f, Path.Direction.CW)
+    }
+    private val rowGlyph = Path().apply {
+        addRoundRect(RectF(5f, 4f, 19f, 8f), 1.6f, 1.6f, Path.Direction.CW)
+        addRoundRect(RectF(4f, 10f, 20f, 20f), 2.4f, 2.4f, Path.Direction.CW)
+    }
+    private var plusBitmap: Bitmap? = null
+    private var plusBitmapDensity = -1f
+    private val plusBlit = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+    private var cornerLeft = 0
+    private var cornerRight = 0
+    private var cornersRead = false
     private val path = Path()
     private val matrix = Matrix()
     private val quad = FloatArray(8)
@@ -276,6 +295,7 @@ class WorkbenchView(context: Context, private val host: Host) : View(context) {
         this.layout = layout
         this.windows = windows
         this.density = density
+        readCorners()
         this.screenW = widthPx.coerceAtLeast(1)
         this.tasks = tasks
         this.items = items
@@ -391,6 +411,9 @@ class WorkbenchView(context: Context, private val host: Host) : View(context) {
         stage.cancel()
         wasBusy = false
         wasStageBusy = false
+        plusBitmap?.recycle()
+        plusBitmap = null
+        plusBitmapDensity = -1f
     }
 
     private fun targets(layout: WorkbenchLayout, tasks: List<Int>): List<WorkbenchStage.Target> {
@@ -509,6 +532,8 @@ class WorkbenchView(context: Context, private val host: Host) : View(context) {
     }
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+        cornersRead = false
+        readCorners()
         if (w <= 0 || h <= 0) return
         val tone = Utils.getColorAttrDefaultColor(context, android.R.attr.colorAccent)
         this.tone = tone
@@ -562,20 +587,20 @@ class WorkbenchView(context: Context, private val host: Host) : View(context) {
             if (key == live) continue
             val alpha = pose(key)
             if (alpha <= 0f) continue
-            val layer = alpha < 1f
-            val count = if (layer) canvas.saveLayerAlpha(0f, 0f, width.toFloat(), height.toFloat(),
-                (alpha * 255f).toInt().coerceIn(0, 255)) else 0
-            if (key == ADD) drawAdd(canvas) else drawSmall(canvas, layout, key)
-            if (layer) canvas.restoreToCount(count)
+            if (key == ADD) {
+                drawAdd(canvas, alpha)
+                continue
+            }
+            if (alpha >= 1f) {
+                drawSmall(canvas, layout, key)
+                continue
+            }
+            val count = saveTile(canvas, alpha)
+            drawSmall(canvas, layout, key)
+            canvas.restoreToCount(count)
         }
         val controlAlpha = backdrop * controls
-        if (controlAlpha > .01f) {
-            val layer = controlAlpha < 1f
-            val count = if (layer) canvas.saveLayerAlpha(0f, 0f, width.toFloat(), height.toFloat(),
-                (controlAlpha * 255f).toInt().coerceIn(0, 255)) else 0
-            drawLayout(canvas, layout)
-            if (layer) canvas.restoreToCount(count)
-        }
+        if (controlAlpha > .01f) drawLayout(canvas, layout, controlAlpha)
     }
 
     private fun drawSmall(canvas: Canvas, layout: WorkbenchLayout, key: Int) {
@@ -618,49 +643,155 @@ class WorkbenchView(context: Context, private val host: Host) : View(context) {
         if (host.pinned() == key) drawPin(canvas)
     }
 
-    private fun drawAdd(canvas: Canvas) {
+    private fun drawAdd(canvas: Canvas, alpha: Float) {
+        val a = (alpha * 255f).toInt().coerceIn(0, 255)
+        glass.alpha = a
+        glassLine.alpha = a
         round(quad, stage.radius(ADD))
         canvas.drawPath(path, glass)
         canvas.drawPath(path, glassLine)
+        glass.alpha = 255
+        glassLine.alpha = 255
+        val mark = plusBitmap()
         val x = (quad[0] + quad[2] + quad[4] + quad[6]) / 4f
         val y = (quad[1] + quad[3] + quad[5] + quad[7]) / 4f
-        val arm = PLUS_ARM * density
-        canvas.drawLine(x - arm, y, x + arm, y, plus)
-        canvas.drawLine(x, y - arm, x, y + arm, plus)
+        plusBlit.alpha = a
+        canvas.drawBitmap(mark, x - mark.width / 2f, y - mark.height / 2f, plusBlit)
     }
 
-    private fun drawLayout(canvas: Canvas, layout: WorkbenchLayout) {
+    /** One upright plus. The stroke is baked so it does not crawl while the tile moves. */
+    private fun plusBitmap(): Bitmap {
+        val existing = plusBitmap
+        if (existing != null && plusBitmapDensity == density && !existing.isRecycled) {
+            return existing
+        }
+        existing?.recycle()
+        val size = (PLUS_BOX * density).toInt().coerceAtLeast(1)
+        val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        bitmap.density = Bitmap.DENSITY_NONE
+        val c = Canvas(bitmap)
+        val mid = size / 2f
+        val arm = PLUS_ARM * density
+        plus.strokeWidth = PLUS_STROKE * density
+        val saved = plus.alpha
+        plus.alpha = 255
+        c.drawLine(mid - arm, mid, mid + arm, mid, plus)
+        c.drawLine(mid, mid - arm, mid, mid + arm, plus)
+        plus.alpha = saved
+        plusBitmap = bitmap
+        plusBitmapDensity = density
+        return bitmap
+    }
+
+    private fun drawLayout(canvas: Canvas, layout: WorkbenchLayout, alpha: Float) {
         placeLayout(layout)
-        canvas.drawCircle(layoutButton.centerX(), layoutButton.centerY(),
-            layoutButton.width() / 2f, glass)
-        canvas.drawCircle(layoutButton.centerX(), layoutButton.centerY(),
-            layoutButton.width() / 2f, glassLine)
-        val x = layoutButton.centerX()
-        val y = layoutButton.centerY()
-        val long = 10f * density
-        val short = 4f * density
-        val gap = 2f * density
-        val radius = 1.5f * density
-        if (layout.side == WorkbenchSide.LEFT) {
-            for (i in -1..1) {
-                canvas.drawRoundRect(x + i * (short + gap) - short / 2f, y - long / 2f,
-                    x + i * (short + gap) + short / 2f, y + long / 2f, radius, radius,
-                    layoutInk)
-            }
-        } else {
-            for (i in -1..1) {
-                canvas.drawRoundRect(x - long / 2f, y + i * (short + gap) - short / 2f,
-                    x + long / 2f, y + i * (short + gap) + short / 2f, radius, radius,
-                    layoutInk)
-            }
+        val a = (alpha * 255f).toInt().coerceIn(0, 255)
+        glass.alpha = a
+        glassLine.alpha = a
+        layoutInk.alpha = a
+        plus.alpha = a
+        try {
+            canvas.drawCircle(layoutButton.centerX(), layoutButton.centerY(),
+                layoutButton.width() / 2f, glass)
+            canvas.drawCircle(layoutButton.centerX(), layoutButton.centerY(),
+                layoutButton.width() / 2f, glassLine)
+            // Left strip offers the top layout, and the top strip offers the left one.
+            drawStripGlyph(canvas, layoutButton.centerX(), layoutButton.centerY(),
+                layout.side != WorkbenchSide.LEFT)
+            val exitX = exitButton.centerX()
+            val exitY = exitButton.centerY()
+            canvas.drawCircle(exitX, exitY, exitButton.width() / 2f, glass)
+            canvas.drawCircle(exitX, exitY, exitButton.width() / 2f, glassLine)
+            val arm = EXIT_ARM * density
+            canvas.drawLine(exitX - arm, exitY - arm, exitX + arm, exitY + arm, plus)
+            canvas.drawLine(exitX - arm, exitY + arm, exitX + arm, exitY - arm, plus)
+        } finally {
+            glass.alpha = 255
+            glassLine.alpha = 255
+            layoutInk.alpha = 255
+            plus.alpha = 255
         }
     }
 
+    /** Column glyph when the strip will move to the left, row glyph when it will move to the top. */
+    private fun drawStripGlyph(canvas: Canvas, x: Float, y: Float, column: Boolean) {
+        val scale = LAYOUT_GLYPH * density / GLYPH
+        canvas.save()
+        canvas.translate(x, y)
+        canvas.scale(scale, scale)
+        canvas.translate(-GLYPH / 2f, -GLYPH / 2f)
+        canvas.drawPath(if (column) columnGlyph else rowGlyph, layoutInk)
+        canvas.restore()
+    }
+
     private fun placeLayout(layout: WorkbenchLayout) {
-        val left = (if (layout.landscape) 10f else 12f) * density
-        val top = height - (if (layout.landscape) 48f else 36f) * density
+        if (!cornersRead) readCorners()
         val size = LAYOUT_SIZE * density
+        val top = height - (if (layout.landscape) 48f else 36f) * density
+        val edge = (if (layout.landscape) 10f else 12f) * density
+        val gap = height - top - size
+        val left = cornerInset(cornerLeft, edge, gap, size)
         layoutButton.set(left, top, left + size, top + size)
+        val right = width - cornerInset(cornerRight, edge, gap, size)
+        exitButton.set(right - size, top, right, top + size)
+    }
+
+    /**
+     * Side margin that keeps a round button off the display corner.
+     * The workbench view is a windowless overlay, so its own insets never carry a corner.
+     */
+    private fun cornerInset(radiusPx: Int, edge: Float, gap: Float, size: Float): Float {
+        val radius = radiusPx.toFloat()
+        val half = size / 2f
+        val down = radius - gap - half
+        if (radius <= 0f || down <= 0f) return edge
+        val reach = radius - half - CORNER_GAP * density
+        val across = if (reach > down) sqrt(reach * reach - down * down) else 0f
+        return max(edge, radius - across - half)
+>>>>>>> 029250e59e04 (SystemUI: Read the real corner for the Workbench buttons)
+    }
+
+    private fun readCorners() {
+        val metrics = try {
+            context.getSystemService(WindowManager::class.java)
+                ?.currentWindowMetrics?.windowInsets
+        } catch (_: RuntimeException) {
+            null
+        }
+        val screen = context.getSystemService(DisplayManager::class.java)
+            ?.getDisplay(Display.DEFAULT_DISPLAY)
+            ?: display
+        if (metrics == null && screen == null) return
+        cornersRead = true
+        cornerLeft = cornerRadius(RoundedCorner.POSITION_BOTTOM_LEFT, screen, metrics)
+        cornerRight = cornerRadius(RoundedCorner.POSITION_BOTTOM_RIGHT, screen, metrics)
+    }
+
+    private fun cornerRadius(position: Int, screen: Display?, metrics: WindowInsets?): Int {
+        val fromView = rootWindowInsets?.getRoundedCorner(position)?.radius ?: 0
+        if (fromView > 0) return fromView
+        val fromMetrics = metrics?.getRoundedCorner(position)?.radius ?: 0
+        if (fromMetrics > 0) return fromMetrics
+        return screen?.getRoundedCorner(position)?.radius ?: 0
+    }
+
+    /** Fade a small window in its own bounds. A full-screen layer here drops frames. */
+    private fun saveTile(canvas: Canvas, alpha: Float): Int {
+        var left = quad[0]
+        var top = quad[1]
+        var right = quad[0]
+        var bottom = quad[1]
+        for (i in 2 until 8 step 2) {
+            if (quad[i] < left) left = quad[i]
+            if (quad[i] > right) right = quad[i]
+            if (quad[i + 1] < top) top = quad[i + 1]
+            if (quad[i + 1] > bottom) bottom = quad[i + 1]
+        }
+        val pad = (SHADOW_BLUR * 2f + SHADOW_Y) * density
+        return canvas.saveLayerAlpha(
+            left - pad, top - pad, right + pad, bottom + pad,
+            (alpha * 255f).toInt().coerceIn(0, 255),
+        )
     }
 
     private fun visibleBottom(layout: WorkbenchLayout): Float {
@@ -1186,6 +1317,7 @@ class WorkbenchView(context: Context, private val host: Host) : View(context) {
         private const val BADGE_INSET = 5f
         private const val PLUS_ARM = 6.42f
         private const val PLUS_STROKE = 2.02f
+        private const val PLUS_BOX = 22f
 
         private const val SLOP_DP = 8f
         private const val FLING_DP = -430f
@@ -1208,6 +1340,11 @@ class WorkbenchView(context: Context, private val host: Host) : View(context) {
         private const val PLUS = 10
         private const val LAYOUT = 11
         private const val LAYOUT_SIZE = 30f
+<<<<<<< HEAD
+=======
+        private const val LAYOUT_GLYPH = 17f
+        private const val CORNER_GAP = 4f
+>>>>>>> 029250e59e04 (SystemUI: Read the real corner for the Workbench buttons)
         private const val VEIL_HOLD_MS = 300L
         private val UI_OUT = WorkbenchSpring(.15f, 0f)
 
