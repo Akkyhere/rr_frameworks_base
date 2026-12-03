@@ -783,7 +783,10 @@ class IslandScene(context: Context, private val invalidate: () -> Unit) {
      */
     private fun endGrow(): Float {
         val holeH = 2f * (lensR + lensDy)
-        return max(0f, renderer.pillHeight - holeH) / 2f
+        // A round hole is covered by the circle. Extra height from that circle must not
+        // stretch the island; only the pill slider does.
+        val from = if (lensDx <= 0f && lensDy <= 0f) renderer.spanHeight else renderer.pillHeight
+        return max(0f, from - holeH) / 2f
     }
 
     private fun fullRect(w: Float, out: RectF) {
@@ -827,11 +830,13 @@ class IslandScene(context: Context, private val invalidate: () -> Unit) {
     /** The pill's width for a leading slot of [lead] and a trailing one of [trail] around the lens. */
     private fun around(lead: Float, trail: Float): Float {
         val r = renderer
+        val ps = r.pillScale
         return if (mode == MODE_CENTER) {
-            2f * (r.lensHalf(lensR) + lensDx + r.lensGap + max(r.leadInset + lead, trail + r.trailInset))
+            val side = max(r.leadInset + lead, trail + r.trailInset)
+            2f * (r.lensHalf(lensR) + lensDx + r.lensGap + side * ps)
         } else {
-            r.cornerInset + lensR + r.lensHalf(lensR) + 2f * lensDx + r.cornerGap + lead +
-                (if (lead > 0f && trail > 0f) r.lensGap else 0f) + trail + r.trailInset
+            r.cornerInset + lensR + r.lensHalf(lensR) + 2f * lensDx + r.cornerGap + lead * ps +
+                (if (lead > 0f && trail > 0f) r.lensGap else 0f) + trail * ps + r.trailInset
         }
     }
 

@@ -203,9 +203,11 @@ class IslandPreviewView @JvmOverloads constructor(
             mode = IslandLens.mode(x, screen.width().toFloat())
             cutout = hole
         }
-        val fit = IslandLens.fit(cutout, renderer.lensScale, renderer.pillScale,
+        val fit = IslandLens.fit(cutout, renderer.pillScale,
             renderer.designPillHeight, renderer.dp(6f), if (cutout == null) dp(LENS_RADIUS) else 0f)
+        renderer.spanHeight = fit.pillHeight
         renderer.pillHeight = fit.pillHeight
+        renderer.holdLens(fit.lensR)
         val lensR = fit.lensR
         val lensDx = fit.lensDx
         val lensDy = fit.lensDy

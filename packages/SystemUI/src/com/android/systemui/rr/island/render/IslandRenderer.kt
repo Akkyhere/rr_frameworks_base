@@ -58,7 +58,12 @@ class IslandRenderer(context: Context) {
 
     /** The capsule at a scale of 1, before a camera hole asks for more. */
     val designPillHeight = dp(30f)
-    /** Set from the cutout and the pill slider. */
+    /**
+     * Capsule height from the pill slider and the hole. The circle does not change this, so a
+     * taller circle does not stretch the island longer.
+     */
+    var spanHeight = designPillHeight
+    /** Drawn height: [spanHeight], or taller when the circle needs the room. */
     var pillHeight = designPillHeight
     /** 1 matches the sliders' 100. Widens the capsule and its bubble. */
     var pillScale = 1f
@@ -167,14 +172,20 @@ class IslandRenderer(context: Context) {
 
     /**
      * The camera ring's radius around a hole of [lensR], or around the pill's middle.
-     * The circle stays at least the hole, and grows with [lensScale] while the pill has room.
+     * 100 keeps a 3 dp margin on the hole. Higher grows the circle. Lower only tightens that
+     * margin, and the circle never shrinks inside the hole.
      */
     fun ringRadius(lensR: Float): Float {
         if (lensR <= 0f) return dp(9.5f) * lensScale
-        // 100 keeps the old 3 dp margin. Higher grows the circle. Lower only tightens that margin.
         val grown = lensR * max(lensScale, 1f) + dp(3f) * min(lensScale, 1f)
-        val cap = pillHeight / 2f - ringStroke / 2f - dp(1f)
-        return min(max(grown, lensR), cap)
+        return max(grown, lensR)
+    }
+
+    /** Raises the drawn pill so [ringRadius] of a hole of [lensR] stays inside it. */
+    fun holdLens(lensR: Float) {
+        if (lensR <= 0f) return
+        val need = 2f * (ringRadius(lensR) + ringStroke / 2f + dp(1f))
+        if (pillHeight < need) pillHeight = need
     }
 
     /** Half the width the lens and its ring keep clear in the middle of the pill. */

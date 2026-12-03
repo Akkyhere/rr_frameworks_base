@@ -50,33 +50,27 @@ object IslandLens {
     }
 
     /**
-     * The lens and the pill that cover [hole]. A missing hole uses [fallbackR] (0 in the status
-     * bar, a stand-in circle in the preview). [lensScale] and [pillScale] are 1 for the real
-     * cutout; the pill never shrinks inside the hole, so a round, wide, tall, or corner camera
-     * stays covered. The circle itself may grow past the hole.
+     * The pill that covers [hole]. A missing hole uses [fallbackR] (0 in the status bar, a
+     * stand-in circle in the preview). [pillScale] is 1 for the real cutout. The pill never
+     * shrinks inside the hole, so a round, wide, tall, or corner camera stays covered. The
+     * circle on the camera is sized on its own, in [IslandRenderer.ringRadius].
      */
     fun fit(
         hole: RectF?,
-        lensScale: Float,
         pillScale: Float,
         designHeight: Float,
         pad: Float,
         fallbackR: Float = 0f,
     ): Fitted {
-        val ls = lensScale.coerceIn(SCALE_MIN, SCALE_MAX)
         val ps = pillScale.coerceIn(SCALE_MIN, SCALE_MAX)
         val has = hole != null && hole.width() > 0f && hole.height() > 0f
         val r = if (has) radius(hole!!) else fallbackR
         val dx = if (has) stretch(hole!!) else 0f
         val dy = if (has) rise(hole!!) else 0f
         val ringExtra = if (r > 0f) pad else 0f
-        val physicalH = 2f * (r + dy)
-        // The round slider grows the circle, including a tall hole's flat middle.
-        // Below 1 the circle stays on the camera.
-        val grownH = 2f * (r * ls + dy) + ringExtra
-        val cover = max(physicalH + ringExtra, grownH)
-        val base = if (r > 0f) max(designHeight, physicalH + ringExtra) else designHeight
-        return Fitted(r, dx, dy, max(cover, base * ps))
+        val holeCover = if (r > 0f) 2f * (r + dy) + ringExtra else 0f
+        val base = if (r > 0f) max(designHeight, holeCover) else designHeight
+        return Fitted(r, dx, dy, max(holeCover, base * ps))
     }
 
     /** [lensR] is the round radius, [lensDx] and [lensDy] the flat extra of a wide or tall hole. */

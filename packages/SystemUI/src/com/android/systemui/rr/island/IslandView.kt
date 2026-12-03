@@ -470,9 +470,11 @@ class IslandView @JvmOverloads constructor(
         }
         renderer.pillScale = settings.pillScale
         renderer.lensScale = settings.lensScale
-        val fit = IslandLens.fit(cutout, settings.lensScale, settings.pillScale,
+        val fit = IslandLens.fit(cutout, settings.pillScale,
             renderer.designPillHeight, renderer.dp(6f))
+        renderer.spanHeight = fit.pillHeight
         renderer.pillHeight = fit.pillHeight
+        renderer.holdLens(fit.lensR)
         val lensR = fit.lensR
         val lensDx = fit.lensDx
         val lensDy = fit.lensDy
