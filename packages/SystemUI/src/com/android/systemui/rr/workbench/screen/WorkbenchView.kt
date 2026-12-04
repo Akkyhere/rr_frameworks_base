@@ -755,7 +755,6 @@ class WorkbenchView(context: Context, private val host: Host) : View(context) {
         val reach = radius - half - CORNER_GAP * density
         val across = if (reach > down) sqrt(reach * reach - down * down) else 0f
         return max(edge, radius - across - half)
->>>>>>> 029250e59e04 (SystemUI: Read the real corner for the Workbench buttons)
     }
 
     private fun readCorners() {
@@ -1347,11 +1346,8 @@ class WorkbenchView(context: Context, private val host: Host) : View(context) {
         private const val PLUS = 10
         private const val LAYOUT = 11
         private const val LAYOUT_SIZE = 30f
-<<<<<<< HEAD
-=======
         private const val LAYOUT_GLYPH = 17f
         private const val CORNER_GAP = 4f
->>>>>>> 029250e59e04 (SystemUI: Read the real corner for the Workbench buttons)
         private const val VEIL_HOLD_MS = 300L
         private val UI_OUT = WorkbenchSpring(.15f, 0f)
 
