@@ -42,6 +42,179 @@ public final class DepthCutter {
         int n = dw * dh;
         int[] pix = new int[n];
         small.getPixels(pix, 0, dw, 0, 0, dw, dh);
+        boolean[] mask = foreground(pix, dw, dh);
+        if (mask == null) {
+            mask = saliency(pix, dw, dh);
+        }
+        close(mask, dw, dh);
+        int[] label = new int[n];
+        int best = largest(mask, dw, dh, label);
+        if (best <= 0) {
+            recycle(small, src);
+            return null;
+        }
+        int count = 0;
+        for (int i = 0; i < n; i++) {
+            if (label[i] == best) {
+                mask[i] = true;
+                count++;
+            } else {
+                mask[i] = false;
+            }
+        }
+        float area = count / (float) n;
+        if (area < 0.05f || area > 0.78f) {
+            recycle(small, src);
+            return null;
+        }
+        float[] alpha = feather(mask, dw, dh, 3);
+        Bitmap full = src.copy(Bitmap.Config.ARGB_8888, true);
+        if (full == null) {
+            recycle(small, src);
+            return null;
+        }
+        // A JPEG copy reports no alpha. setPixels then ignores the alpha byte,
+        // and the PNG encoder writes RGB. The lock overlay becomes a solid band.
+        boolean wasOpaque = !full.hasAlpha();
+        full.setHasAlpha(true);
+        int[] fp = new int[sw * sh];
+        full.getPixels(fp, 0, sw, 0, 0, sw, sh);
+        int fminx = sw;
+        int fminy = sh;
+        int fmaxx = 0;
+        int fmaxy = 0;
+        for (int y = 0; y < sh; y++) {
+            float fy = (y + 0.5f) * dh / sh;
+            int y0 = clamp((int) fy, 0, dh - 1);
+            int y1 = Math.min(dh - 1, y0 + 1);
+            float ty = fy - y0;
+            for (int x = 0; x < sw; x++) {
+                float fx = (x + 0.5f) * dw / sw;
+                int x0 = clamp((int) fx, 0, dw - 1);
+                int x1 = Math.min(dw - 1, x0 + 1);
+                float tx = fx - x0;
+                float v = alpha[y0 * dw + x0] * (1f - tx) * (1f - ty)
+                        + alpha[y0 * dw + x1] * tx * (1f - ty)
+                        + alpha[y1 * dw + x0] * (1f - tx) * ty
+                        + alpha[y1 * dw + x1] * tx * ty;
+                int i = y * sw + x;
+                int p = fp[i];
+                int srcA = (p >>> 24) & 255;
+                if (wasOpaque || srcA == 0) srcA = 255;
+                int al = Math.round(v * srcA);
+                fp[i] = (al << 24) | (p & 0x00ffffff);
+                if (al > 12) {
+                    if (x < fminx) fminx = x;
+                    if (y < fminy) fminy = y;
+                    if (x > fmaxx) fmaxx = x;
+                    if (y > fmaxy) fmaxy = y;
+                }
+            }
+        }
+        recycle(small, src);
+        if (fmaxx <= fminx || fmaxy <= fminy) {
+            recycle(full, src);
+            return null;
+        }
+        int pad = Math.max(4, Math.min(sw, sh) / 80);
+        fminx = Math.max(0, fminx - pad);
+        fminy = Math.max(0, fminy - pad);
+        fmaxx = Math.min(sw - 1, fmaxx + pad);
+        fmaxy = Math.min(sh - 1, fmaxy + pad);
+        full.setPixels(fp, 0, sw, 0, 0, sw, sh);
+        Bitmap crop = Bitmap.createBitmap(full, fminx, fminy, fmaxx - fminx + 1, fmaxy - fminy + 1);
+        crop.setHasAlpha(true);
+        recycle(full, src);
+        return new Result(crop, fminx / (float) sw, fminy / (float) sh,
+                (fmaxx - fminx + 1) / (float) sw, (fmaxy - fminy + 1) / (float) sh);
+    }
+
+    /** Foreground is whatever a walk from the top edge cannot reach. */
+    private static boolean[] foreground(int[] pix, int dw, int dh) {
+        boolean[] best = null;
+        float bestThr = -1f;
+        float[] thresholds = {10f, 12f, 14f, 16f, 20f, 26f, 34f};
+        int topRows = Math.max(1, dh * 12 / 100);
+        int yBottom = dh * 82 / 100;
+        int x0 = dw * 30 / 100;
+        int x1 = dw * 70 / 100;
+        for (int t = 0; t < thresholds.length; t++) {
+            float thr = thresholds[t];
+            boolean[] reached = floodTop(pix, dw, dh, thr);
+            boolean[] mask = new boolean[pix.length];
+            for (int i = 0; i < pix.length; i++) {
+                mask[i] = !reached[i];
+            }
+            int[] label = new int[pix.length];
+            int id = largest(mask, dw, dh, label);
+            if (id <= 0) continue;
+            int count = 0;
+            int top = 0;
+            boolean bottom = false;
+            for (int i = 0; i < mask.length; i++) {
+                boolean on = label[i] == id;
+                mask[i] = on;
+                if (!on) continue;
+                count++;
+                int x = i % dw;
+                int y = i / dw;
+                if (y < topRows) top++;
+                if (y >= yBottom && x >= x0 && x < x1) bottom = true;
+            }
+            float area = count / (float) mask.length;
+            float topCov = top / (float) (topRows * dw);
+            if (area < 0.10f || area > 0.72f || !bottom || topCov > 0.25f) continue;
+            if (thr >= bestThr) {
+                bestThr = thr;
+                best = mask;
+            }
+        }
+        return best;
+    }
+
+    private static boolean[] floodTop(int[] pix, int dw, int dh, float thr) {
+        int n = dw * dh;
+        boolean[] seen = new boolean[n];
+        int[] stack = new int[n];
+        int sp = 0;
+        for (int x = 0; x < dw; x++) {
+            seen[x] = true;
+            stack[sp++] = x;
+        }
+        float thr2 = thr * thr;
+        while (sp > 0) {
+            int p = stack[--sp];
+            int x = p % dw;
+            int y = p / dw;
+            int c = pix[p];
+            int r = (c >> 16) & 255;
+            int g = (c >> 8) & 255;
+            int b = c & 255;
+            sp = push(pix, seen, stack, sp, dw, dh, x - 1, y, r, g, b, thr2);
+            sp = push(pix, seen, stack, sp, dw, dh, x + 1, y, r, g, b, thr2);
+            sp = push(pix, seen, stack, sp, dw, dh, x, y - 1, r, g, b, thr2);
+            sp = push(pix, seen, stack, sp, dw, dh, x, y + 1, r, g, b, thr2);
+        }
+        return seen;
+    }
+
+    private static int push(int[] pix, boolean[] seen, int[] stack, int sp, int dw, int dh,
+            int x, int y, int r, int g, int b, float thr2) {
+        if (x < 0 || y < 0 || x >= dw || y >= dh) return sp;
+        int j = y * dw + x;
+        if (seen[j]) return sp;
+        int c = pix[j];
+        int dr = r - ((c >> 16) & 255);
+        int dg = g - ((c >> 8) & 255);
+        int db = b - (c & 255);
+        if (dr * dr + dg * dg + db * db >= thr2) return sp;
+        seen[j] = true;
+        stack[sp++] = j;
+        return sp;
+    }
+
+    private static boolean[] saliency(int[] pix, int dw, int dh) {
+        int n = dw * dh;
         float[] l = new float[n];
         float[] a = new float[n];
         float[] b = new float[n];
@@ -82,78 +255,7 @@ public final class DepthCutter {
         for (int i = 0; i < n; i++) {
             mask[i] = sal[i] >= thr;
         }
-        close(mask, dw, dh);
-        int[] label = new int[n];
-        int best = largest(mask, dw, dh, label);
-        if (best <= 0) {
-            recycle(small, src);
-            return null;
-        }
-        int count = 0;
-        for (int i = 0; i < n; i++) {
-            if (label[i] == best) {
-                mask[i] = true;
-                count++;
-            } else {
-                mask[i] = false;
-            }
-        }
-        float area = count / (float) n;
-        if (area < 0.05f || area > 0.78f) {
-            recycle(small, src);
-            return null;
-        }
-        float[] alpha = feather(mask, dw, dh, 3);
-        Bitmap full = src.getConfig() == Bitmap.Config.ARGB_8888
-                ? src.copy(Bitmap.Config.ARGB_8888, true)
-                : src.copy(Bitmap.Config.ARGB_8888, true);
-        int[] fp = new int[sw * sh];
-        full.getPixels(fp, 0, sw, 0, 0, sw, sh);
-        int fminx = sw;
-        int fminy = sh;
-        int fmaxx = 0;
-        int fmaxy = 0;
-        for (int y = 0; y < sh; y++) {
-            float fy = (y + 0.5f) * dh / sh;
-            int y0 = clamp((int) fy, 0, dh - 1);
-            int y1 = Math.min(dh - 1, y0 + 1);
-            float ty = fy - y0;
-            for (int x = 0; x < sw; x++) {
-                float fx = (x + 0.5f) * dw / sw;
-                int x0 = clamp((int) fx, 0, dw - 1);
-                int x1 = Math.min(dw - 1, x0 + 1);
-                float tx = fx - x0;
-                float v = alpha[y0 * dw + x0] * (1f - tx) * (1f - ty)
-                        + alpha[y0 * dw + x1] * tx * (1f - ty)
-                        + alpha[y1 * dw + x0] * (1f - tx) * ty
-                        + alpha[y1 * dw + x1] * tx * ty;
-                int i = y * sw + x;
-                int p = fp[i];
-                int al = Math.round(v * ((p >>> 24) & 255));
-                fp[i] = (al << 24) | (p & 0x00ffffff);
-                if (al > 12) {
-                    if (x < fminx) fminx = x;
-                    if (y < fminy) fminy = y;
-                    if (x > fmaxx) fmaxx = x;
-                    if (y > fmaxy) fmaxy = y;
-                }
-            }
-        }
-        recycle(small, src);
-        if (fmaxx <= fminx || fmaxy <= fminy) {
-            recycle(full, src);
-            return null;
-        }
-        int pad = Math.max(4, Math.min(sw, sh) / 80);
-        fminx = Math.max(0, fminx - pad);
-        fminy = Math.max(0, fminy - pad);
-        fmaxx = Math.min(sw - 1, fmaxx + pad);
-        fmaxy = Math.min(sh - 1, fmaxy + pad);
-        full.setPixels(fp, 0, sw, 0, 0, sw, sh);
-        Bitmap crop = Bitmap.createBitmap(full, fminx, fminy, fmaxx - fminx + 1, fmaxy - fminy + 1);
-        recycle(full, src);
-        return new Result(crop, fminx / (float) sw, fminy / (float) sh,
-                (fmaxx - fminx + 1) / (float) sw, (fmaxy - fminy + 1) / (float) sh);
+        return mask;
     }
 
     private static void recycle(Bitmap b, Bitmap src) {
