@@ -111,6 +111,7 @@ import android.app.WindowConfiguration.WindowingMode;
 import android.app.compat.CompatChanges;
 import android.compat.annotation.ChangeId;
 import android.compat.annotation.Overridable;
+import android.content.ComponentName;
 import android.content.Context;
 import android.content.IIntentSender;
 import android.content.Intent;
@@ -147,6 +148,7 @@ import com.android.server.UiThread;
 import com.android.server.am.ActivityManagerService.IntentCreatorToken;
 import com.android.server.am.PendingIntentRecord;
 import com.android.server.pm.InstantAppResolver;
+import com.android.server.pm.KnownPackages;
 import com.android.server.pm.PackageArchiver;
 import com.android.server.pm.UserActivitiesAllowlist;
 import com.android.server.power.ShutdownCheckPoints;
@@ -638,6 +640,16 @@ class ActivityStarter {
             ephemeralIntent = new Intent(intent);
             // Don't modify the client's object!
             intent = new Intent(intent);
+            // Play Store opens Google's permission controller by name; ours is AOSP's, same classes.
+            final ComponentName cmp = intent.getComponent();
+            if (cmp != null && "com.google.android.permissioncontroller".equals(
+                    cmp.getPackageName())) {
+                final String[] pc = supervisor.mService.getPackageManagerInternalLocked()
+                        .getKnownPackageNames(KnownPackages.PACKAGE_PERMISSION_CONTROLLER, userId);
+                if (pc.length > 0 && !cmp.getPackageName().equals(pc[0])) {
+                    intent.setComponent(new ComponentName(pc[0], cmp.getClassName()));
+                }
+            }
             if (intent.getComponent() != null
                     && !(Intent.ACTION_VIEW.equals(intent.getAction()) && intent.getData() == null)
                     && !Intent.ACTION_INSTALL_INSTANT_APP_PACKAGE.equals(intent.getAction())
