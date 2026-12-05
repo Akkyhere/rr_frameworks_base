@@ -71,7 +71,7 @@ constructor(
     @Background private val bgExecutor: Executor,
 ) : CoreStartable {
 
-    private var session: Session? = null
+    @Volatile private var session: Session? = null
     private var pendingOpen = 0
     private var pendingKeyguardCallback: KeyguardStateController.Callback? = null
     private var pendingSwitchObserver: ContentObserver? = null

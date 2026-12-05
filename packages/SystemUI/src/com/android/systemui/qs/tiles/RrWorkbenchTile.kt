@@ -68,6 +68,12 @@ constructor(
 
     override fun handleClick(expandable: Expandable?) {
         mainHandler.post {
+            if (controller.isOpen) {
+                panelInteractor.collapsePanels()
+                controller.close()
+                refreshState()
+                return@post
+            }
             if (!controller.canOpenCurrent()) {
                 refreshState()
                 return@post
@@ -86,8 +92,11 @@ constructor(
         state?.apply {
             label = getTileLabel()
             icon = maybeLoadResourceIcon(R.drawable.ic_device_window_on)
-            this.state =
-                if (controller.canOpenCurrent()) Tile.STATE_INACTIVE else Tile.STATE_UNAVAILABLE
+            this.state = when {
+                controller.isOpen -> Tile.STATE_ACTIVE
+                controller.canOpenCurrent() -> Tile.STATE_INACTIVE
+                else -> Tile.STATE_UNAVAILABLE
+            }
             contentDescription = label
             expandedAccessibilityClassName = Button::class.java.name
         }
