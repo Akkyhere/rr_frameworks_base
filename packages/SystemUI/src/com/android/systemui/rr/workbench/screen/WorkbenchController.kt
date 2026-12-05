@@ -102,16 +102,18 @@ constructor(
         entryReason()?.let { return it }
         if (taskId == INVALID_TASK_ID) return "That recent app is no longer available"
         val main = currentTask()
-        if (main?.taskId != taskId || !WorkbenchShell.fits(main)) {
-            if (!activityManagerWrapper.startActivityFromRecents(
-                    taskId, ActivityOptions.makeBasic())) {
-                return "The selected app could not be opened"
+        if (main?.taskId == taskId) {
+            if (main.windowingMode != WINDOWING_MODE_FULLSCREEN) {
+                return "The app on screen can't be the main app"
             }
-            listenForPendingOpen(pendingOpen)
-            waitForTask(apps, taskId, pendingOpen, MAX_OPEN_ATTEMPTS)
-            return null
+            if (WorkbenchShell.fits(main)) return openNow(apps, taskId)
+        } else if (!activityManagerWrapper.startActivityFromRecents(
+                taskId, ActivityOptions.makeBasic())) {
+            return "The selected app could not be opened"
         }
-        return openNow(apps, taskId)
+        listenForPendingOpen(pendingOpen)
+        waitForTask(apps, taskId, pendingOpen, MAX_OPEN_ATTEMPTS)
+        return null
     }
 
     fun openRecent(apps: Int = DEFAULT_APPS): String? {
