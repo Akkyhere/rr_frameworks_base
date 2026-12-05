@@ -7,6 +7,7 @@ package com.android.systemui.rr.workbench.screen
 import android.app.Service
 import android.content.Intent
 import android.os.IBinder
+import android.os.Process
 import android.os.UserHandle
 import android.provider.Settings
 import com.android.systemui.application.SystemUIApplication
@@ -22,7 +23,9 @@ constructor(
 ) : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (intent?.action == ACTION_ADD && enabled()) {
+        if (intent?.action == ACTION_ADD && !Process.myUserHandle().isSystem) {
+            startServiceAsUser(Intent(intent), UserHandle.SYSTEM)
+        } else if (intent?.action == ACTION_ADD && enabled()) {
             (application as SystemUIApplication).startSystemUserServicesIfNeeded()
             qsHost.get().addTile(RrWorkbenchTile.TILE_SPEC)
         }
