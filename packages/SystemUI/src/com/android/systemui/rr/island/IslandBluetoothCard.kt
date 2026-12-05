@@ -121,7 +121,7 @@ class BluetoothCard : IslandCard() {
             strokeWidth = stroke
         }
         private val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = TEXT
+            color = IslandCard.TEXT
             textAlign = Paint.Align.CENTER
             typeface = Typeface.create(Typeface.DEFAULT, 700, false)
             fontFeatureSettings = "tnum"
@@ -147,7 +147,7 @@ class BluetoothCard : IslandCard() {
             val cx = width / 2f
             val cy = height / 2f
             box.set(cx - r, cy - r, cx + r, cy + r)
-            arcPaint.color = TRACK
+            arcPaint.color = IslandCard.TRACK
             canvas.drawOval(box, arcPaint)
             arcPaint.color = ringColor
             canvas.drawArc(box, -90f, 360f * (level / 100f), false, arcPaint)

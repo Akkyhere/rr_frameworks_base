@@ -281,7 +281,7 @@ class CallCard : IslandCard() {
     private companion object {
         val audioExecutor = Executors.newSingleThreadExecutor()
         const val ON_CALL = 0xFF6EE7B7.toInt()
-        const val SPEAKER_ACTIVE = GREEN
+        const val SPEAKER_ACTIVE = IslandCard.GREEN
         const val MUTE_ACTIVE = 0xFFD97706.toInt()
         const val PILL = 52f
         const val BUTTON_HEIGHT = 44f
