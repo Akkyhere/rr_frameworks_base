@@ -62,7 +62,6 @@ import com.android.systemui.plugins.statusbar.StatusBarStateController
 import com.android.systemui.res.R
 import com.android.systemui.rr.gridclock.GridClock
 import com.android.systemui.rr.nightstand.NightstandController
-import com.android.systemui.rr.qsmotion.QsMotionSpring
 import com.android.systemui.tuner.TunerService
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -579,7 +578,7 @@ class ClockStyle @JvmOverloads constructor(
         }
     }
 
-    private fun updateGiveWay(animate: Boolean, spring: QsMotionSpring = GIVE_WAY_SPRING) {
+    private fun updateGiveWay(animate: Boolean, spring: ClockSpring = GIVE_WAY_SPRING) {
         val givingWay = giveWayEnabled && crowded && !isDozing
         val moving = animate && isAttachedToWindow && !isPreview
         for (i in gridClocks.indices) {
@@ -1597,9 +1596,9 @@ class ClockStyle @JvmOverloads constructor(
         private const val AOD_SCALE_DOWN = 0.85f
         private const val AOD_ANIM_OUT_MS = 300L
         private const val AOD_ANIM_IN_MS = 400L
-        private val AOD_SPRING = QsMotionSpring.of(0.7f, 0f)
+        private val AOD_SPRING = ClockSpring.of(0.7f, 0f)
 
-        private val GIVE_WAY_SPRING = QsMotionSpring.of(0.5f, 0f)
+        private val GIVE_WAY_SPRING = ClockSpring.of(0.5f, 0f)
         private val GIVE_WAY = object : FloatPropertyCompat<ClockStyle>("giveWay") {
             override fun getValue(clock: ClockStyle) = clock.giveWay
 
