@@ -86,6 +86,36 @@ class IslandFaces(context: Context) {
                 glyph = IslandGlyphs.DOWNLOAD, drawable = item.appIcon, trail = text(item.shortText),
                 text = item.shortText, textColor = DOWNLOAD_TEXT, ring = item.ring(now),
                 bubbleRing = true, description = description, tile = DOWNLOAD_TILE)
+            IslandKind.SCREEN_RECORD -> if (item.screenRecordCountdown > 0) {
+                IslandFace(key, color, lead = IslandFace.LEAD_GLYPH, glyph = IslandGlyphs.SCREEN_RECORD,
+                    trail = text(item.shortText), text = item.shortText, textColor = RECORDING_TEXT,
+                    ring = item.ring(now), bubbleRing = true, description = description)
+            } else {
+                IslandFace(key, color, lead = IslandFace.LEAD_DOT, trail = text(clock), text = clock,
+                    textColor = RECORDING_TEXT, description = description)
+            }
+            IslandKind.STOPWATCH -> {
+                val readout = clock ?: item.shortText
+                IslandFace(key, color, lead = IslandFace.LEAD_GLYPH, glyph = IslandGlyphs.STOPWATCH,
+                    trail = text(readout), text = readout, description = description)
+            }
+            IslandKind.BUDS -> IslandFace(key, color,
+                lead = if (item.art != null) IslandFace.LEAD_ART else IslandFace.LEAD_GLYPH,
+                glyph = IslandGlyphs.BUDS, image = item.art, trail = text(item.shortText),
+                text = item.shortText, textColor = BUDS_TEXT, ring = item.ring(now),
+                description = description)
+            IslandKind.HOTSPOT -> IslandFace(key, color, lead = IslandFace.LEAD_GLYPH,
+                glyph = IslandGlyphs.HOTSPOT, trail = text(item.shortText), text = item.shortText,
+                textColor = HOTSPOT_TEXT, description = description)
+            IslandKind.VPN -> IslandFace(key, color, lead = IslandFace.LEAD_GLYPH,
+                glyph = IslandGlyphs.VPN, trail = text(item.shortText), text = item.shortText,
+                textColor = VPN_TEXT, description = description)
+            IslandKind.NOW_PLAYING -> {
+                val label = item.shortText ?: item.title
+                IslandFace(key, color, lead = IslandFace.LEAD_GLYPH, glyph = IslandGlyphs.NOW_PLAYING,
+                    trail = text(label), text = label, textColor = NOW_PLAYING_TEXT,
+                    description = description)
+            }
         }
     }
 
@@ -147,5 +177,9 @@ class IslandFaces(context: Context) {
         private const val RECORDING_TEXT = 0xFFFF8A80.toInt()
         private const val DOWNLOAD_TEXT = 0xFF5EEAD4.toInt()
         private const val DOWNLOAD_TILE = 0xFF0F766E.toInt()
+        private const val BUDS_TEXT = 0xFF93C5FD.toInt()
+        private const val HOTSPOT_TEXT = 0xFF6EE7B7.toInt()
+        private const val VPN_TEXT = 0xFF93C5FD.toInt()
+        private const val NOW_PLAYING_TEXT = 0xFFC4B5FD.toInt()
     }
 }

@@ -11,6 +11,7 @@ import android.graphics.Color
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.Icon
 import android.media.session.MediaController
+import android.media.session.PlaybackState
 import com.android.systemui.rr.nowbar.NowBarGoal
 import com.android.systemui.rr.nowbar.NowBarItem
 import com.android.systemui.rr.nowbar.NowBarLive
@@ -27,23 +28,29 @@ enum class IslandKind(val id: String, val color: Int) {
     UNLOCK(IslandSettings.ID_UNLOCK, Color.WHITE),
     SLIDER(IslandSettings.ID_SLIDER, Color.WHITE),
     CHARGING(IslandSettings.ID_CHARGING, 0xFFFF003F.toInt()),
+    NOW_PLAYING(IslandSettings.ID_NOW_PLAYING, 0xFFA78BFA.toInt()),
     MESSAGE(IslandSettings.ID_MESSAGES, 0xFF60A5FA.toInt()),
+    SCREEN_RECORD(IslandSettings.ID_SCREENRECORD, 0xFFFF453A.toInt()),
     NAVIGATION(IslandSettings.ID_NAVIGATION, 0xFF60A5FA.toInt()),
     TIMER(IslandSettings.ID_TIMERS, 0xFFF5A524.toInt()),
+    STOPWATCH(IslandSettings.ID_STOPWATCH, 0xFFF5A524.toInt()),
     RECORDING(IslandSettings.ID_RECORDING, 0xFFFF453A.toInt()),
     LIVE(IslandSettings.ID_LIVE, Color.WHITE),
     SCORE(IslandSettings.ID_SCORES, Color.WHITE),
     MUSIC(IslandSettings.ID_MUSIC, 0xFFFF5C8A.toInt()),
     DOWNLOAD(IslandSettings.ID_DOWNLOADS, 0xFF2DD4BF.toInt()),
-    FLASHLIGHT(IslandSettings.ID_FLASHLIGHT, 0xFFFDE68A.toInt());
+    BUDS(IslandSettings.ID_BUDS, 0xFF60A5FA.toInt()),
+    FLASHLIGHT(IslandSettings.ID_FLASHLIGHT, 0xFFFDE68A.toInt()),
+    HOTSPOT(IslandSettings.ID_HOTSPOT, 0xFF34D399.toInt()),
+    VPN(IslandSettings.ID_VPN, 0xFF60A5FA.toInt());
 
-    /** Unlock, slider and charging rank alike; the newest of them leads. */
+    /** Transient events rank alike; the newest of them leads. */
     val rank: Int
         get() = if (transient) UNLOCK.ordinal else ordinal
 
     /** Shown for a moment after an event, then folded away. */
     val transient: Boolean
-        get() = this == UNLOCK || this == SLIDER || this == CHARGING
+        get() = this == UNLOCK || this == SLIDER || this == CHARGING || this == NOW_PLAYING
 }
 
 /** A button: a notification action, or one of System UI's own. Run it with [IslandRepository.perform]. */
@@ -148,9 +155,33 @@ class IslandItem(
     val torchMax: Int = 0,
     /** [SLIDER_RING], [SLIDER_VIBRATE], [SLIDER_SILENT] or [SLIDER_OTHER]. */
     val sliderMode: Int = SLIDER_OTHER,
+    /** Whether the ringer card offers Ring / Vibrate / Silent buttons. */
+    val ringerInteractive: Boolean = false,
+    /** Screen recording 3-2-1 countdown seconds, or 0 while recording. */
+    val screenRecordCountdown: Int = 0,
+    /** Stopwatch paused flag when chronometerBase is 0. */
+    val stopwatchPaused: Boolean = false,
+    /** Connected hotspot client count. */
+    val hotspotClients: Int = 0,
+    /** Per-bud Fast Pair battery metadata for Bluetooth devices. */
+    val budBattery: IslandBudBattery? = null,
+    /** Bluetooth MAC address for disconnect actions. */
+    val deviceAddress: String? = null,
+    /** Expanded BigPictureStyle preview bitmap. */
+    val bigPicture: Bitmap? = null,
+    /** Media session custom actions (heart, shuffle, etc.). */
+    val customActions: List<PlaybackState.CustomAction> = emptyList(),
+    /** Whether this item behaves as a brief toast (persistent charging/buds clear this). */
+    val transient: Boolean = kind.transient,
     /** elapsedRealtime of the event behind it: a message, a plug-in, an unlock. */
     val at: Long = 0L,
 ) {
+    val rank: Int
+        get() = when {
+            transient -> IslandKind.UNLOCK.ordinal
+            kind == IslandKind.CHARGING -> IslandKind.FLASHLIGHT.ordinal
+            else -> kind.rank
+        }
     val smartReplies: List<CharSequence> get() = reply?.choices ?: emptyList()
 
     /** Up to two initials of [title], for a call or message without a photo. */
@@ -169,7 +200,9 @@ class IslandItem(
     fun ring(now: Long = System.currentTimeMillis()): Float = when (kind) {
         IslandKind.TIMER ->
             if (countDown && duration > 0L) chronometer(now).toFloat() / duration else -1f
-        IslandKind.CHARGING, IslandKind.DOWNLOAD -> progress
+        IslandKind.SCREEN_RECORD ->
+            if (screenRecordCountdown > 0) screenRecordCountdown / 3f else -1f
+        IslandKind.CHARGING, IslandKind.DOWNLOAD, IslandKind.BUDS -> progress
         IslandKind.FLASHLIGHT -> if (torchMax > 1) torchLevel.toFloat() / torchMax else -1f
         else -> -1f
     }.let { if (it < 0f) -1f else it.coerceIn(0f, 1f) }
