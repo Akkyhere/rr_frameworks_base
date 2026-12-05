@@ -186,20 +186,28 @@ constructor(
     private fun waitForTask(apps: Int, taskId: Int, token: Int, attempts: Int) {
         mainHandler.postDelayed({
             if (token != pendingOpen) return@postDelayed
-            val main = currentTask()
-            if (main?.taskId == taskId && WorkbenchShell.fits(main)) {
-                finishPendingOpen(token)
-                val reason = openNow(apps, taskId)
-                if (reason != null) Log.w(TAG, "Unable to open the requested app: $reason")
-                return@postDelayed
-            }
-            if (attempts > 1) {
-                waitForTask(apps, taskId, token, attempts - 1)
-            } else {
-                finishPendingOpen(token)
-                Log.w(TAG, "The requested app did not reach the foreground")
+            bgExecutor.execute {
+                val main = currentTask()
+                val ready = main?.taskId == taskId && WorkbenchShell.fits(main)
+                mainExecutor.execute { tryPendingOpen(apps, taskId, token, attempts, ready) }
             }
         }, OPEN_RETRY_DELAY_MS)
+    }
+
+    private fun tryPendingOpen(apps: Int, taskId: Int, token: Int, attempts: Int, ready: Boolean) {
+        if (token != pendingOpen) return
+        if (ready) {
+            finishPendingOpen(token)
+            val reason = openNow(apps, taskId)
+            if (reason != null) Log.w(TAG, "Unable to open the requested app: $reason")
+            return
+        }
+        if (attempts > 1) {
+            waitForTask(apps, taskId, token, attempts - 1)
+        } else {
+            finishPendingOpen(token)
+            Log.w(TAG, "The requested app did not reach the foreground")
+        }
     }
 
     private fun listenForPendingOpen(token: Int) {
