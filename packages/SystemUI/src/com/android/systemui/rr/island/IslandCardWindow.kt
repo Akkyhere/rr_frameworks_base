@@ -4,7 +4,10 @@
  */
 package com.android.systemui.rr.island
 
+import android.animation.Animator
+import android.animation.AnimatorListenerAdapter
 import android.animation.ObjectAnimator
+import android.animation.ValueAnimator
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color
@@ -27,6 +30,7 @@ import android.widget.FrameLayout
 import android.window.OnBackInvokedCallback
 import android.window.OnBackInvokedDispatcher
 import com.android.internal.graphics.drawable.BackgroundBlurDrawable
+import com.android.systemui.rr.island.render.EdgeSweep
 import com.android.systemui.rr.island.render.IslandSpring
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -147,7 +151,10 @@ class IslandCardWindow private constructor(
             reveal.snap(0f)
             reveal.animateTo(1f, SystemClock.uptimeMillis())
             step()
-            if (!focusable && !removed) root.viewTreeObserver.registerFrameCommitCallback(drawn)
+            if (!focusable && !removed) {
+                root.viewTreeObserver.registerFrameCommitCallback(drawn)
+                if (repository.settings.sweepGlow) card.triggerSweep()
+            }
         }
         return true
     }
@@ -160,9 +167,11 @@ class IslandCardWindow private constructor(
             return
         }
         if (now === item) return
+        val sweepChange = shouldSweepUpdate(item, now)
         item = now
         content.update(now)
         setTicking(content.ticks(now))
+        if (sweepChange && repository.settings.sweepGlow) card.triggerSweep()
     }
 
     /** Asks [Content.ticks] again, for content whose clock moves on its own: music's position. */
@@ -195,9 +204,19 @@ class IslandCardWindow private constructor(
     }
 
     /** Folds back into the pill, then goes. */
+    private fun shouldSweepUpdate(old: IslandItem, now: IslandItem): Boolean = when (now.kind) {
+        IslandKind.MUSIC, IslandKind.NOW_PLAYING ->
+            old.title.toString() != now.title.toString() ||
+                old.text?.toString() != now.text?.toString()
+        IslandKind.MESSAGE -> old.at != now.at
+        IslandKind.SCORE -> now.goal != null && now.goal !== old.goal
+        else -> false
+    }
+
     fun close() {
         if (closing || removed) return
         closing = true
+        card.cancelSweep()
         hideIme()
         reveal.animateTo(0f, SystemClock.uptimeMillis())
         if (card.translationY != 0f) settle()
@@ -218,6 +237,7 @@ class IslandCardWindow private constructor(
     fun dismissNow() {
         if (removed) return
         closing = true
+        card.cancelSweep()
         hideIme()
         remove()
     }
@@ -312,6 +332,9 @@ class IslandCardWindow private constructor(
         private var downY = 0f
         private var dragging = false
         private var velocity: VelocityTracker? = null
+        private var sweep: EdgeSweep? = null
+        private var sweepProgress = 1f
+        private var sweepAnimator: ValueAnimator? = null
 
         var reveal = 0f
             set(value) {
@@ -350,8 +373,53 @@ class IslandCardWindow private constructor(
 
         override fun onDetachedFromWindow() {
             super.onDetachedFromWindow()
+            cancelSweep()
             blur?.setVisible(false, false)
             blur = null
+        }
+
+        fun triggerSweep() {
+            if (!isAttachedToWindow || closing || !repository.settings.sweepGlow) return
+            val oldAnim = sweepAnimator
+            sweepAnimator = null
+            oldAnim?.cancel()
+            if (sweep == null) sweep = EdgeSweep()
+            sweepProgress = 0f
+            sweepAnimator = ValueAnimator.ofFloat(0f, 1f).apply {
+                duration = EdgeSweep.DURATION_MS
+                interpolator = null
+                addUpdateListener {
+                    sweepProgress = it.animatedValue as Float
+                    invalidate()
+                }
+                addListener(object : AnimatorListenerAdapter() {
+                    override fun onAnimationEnd(animation: Animator) {
+                        if (sweepAnimator === animation) {
+                            sweepAnimator = null
+                            sweepProgress = 1f
+                            invalidate()
+                        }
+                    }
+
+                    override fun onAnimationCancel(animation: Animator) {
+                        if (sweepAnimator === animation) {
+                            sweepAnimator = null
+                            sweepProgress = 1f
+                        }
+                    }
+                })
+                start()
+            }
+            invalidate()
+        }
+
+        fun cancelSweep() {
+            val anim = sweepAnimator
+            val wasSweeping = sweepProgress >= 0f && sweepProgress < 1f
+            sweepAnimator = null
+            sweepProgress = 1f
+            anim?.cancel()
+            if (wasSweeping) invalidate()
         }
 
         /** The glass shows from the grow's first frame. */
@@ -416,6 +484,18 @@ class IslandCardWindow private constructor(
                 val inset = stroke.strokeWidth / 2f
                 canvas.drawRoundRect(shape.left + inset, shape.top + inset, shape.right - inset,
                     shape.bottom - inset, radius - inset, radius - inset, stroke)
+            }
+        }
+
+        override fun dispatchDraw(canvas: Canvas) {
+            super.dispatchDraw(canvas)
+            if (sweepProgress >= 0f && sweepProgress < 1f && canvas.isHardwareAccelerated) {
+                val s = sweep ?: return
+                val alpha = ((reveal - 0.35f) / 0.65f).coerceIn(0f, 1f)
+                if (alpha > 0f) {
+                    s.setProgress(sweepProgress, alpha)
+                    s.draw(canvas, shape, radius, capsule = false)
+                }
             }
         }
 

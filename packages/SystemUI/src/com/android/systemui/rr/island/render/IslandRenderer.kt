@@ -163,6 +163,7 @@ class IslandRenderer(context: Context) {
     private var highlightH = 0f
     private var lensShader: RadialGradient? = null
     private var lensKey = 0f
+    private val edgeSweep by lazy { EdgeSweep() }
 
     fun dp(v: Float) = v * density
 
@@ -310,6 +311,23 @@ class IslandRenderer(context: Context) {
             box.inset(dp(0.5f), dp(0.5f))
             c.drawRoundRect(box, radius - dp(0.5f), radius - dp(0.5f), highlight)
         }
+    }
+
+    /** Sweeps a 1.2 s perimeter light around [r] while [progress] is between 0 and 1. */
+    @JvmOverloads
+    fun drawSweep(
+        c: Canvas,
+        r: RectF,
+        progress: Float,
+        radius: Float = min(r.width(), r.height()) / 2f,
+        alpha: Float = 1f,
+    ) {
+        if (look == LOOK_GHOST || progress < 0f || progress >= 1f || alpha <= 0f ||
+            !c.isHardwareAccelerated) {
+            return
+        }
+        edgeSweep.setProgress(progress, alpha)
+        edgeSweep.draw(c, r, radius, capsule = false)
     }
 
     /**

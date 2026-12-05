@@ -23,6 +23,7 @@ import android.util.TypedValue
 import android.view.View
 import android.view.WindowInsets
 import android.view.WindowManager
+import java.lang.ref.WeakReference
 import java.util.Locale
 import kotlin.math.max
 import kotlin.math.min
@@ -50,6 +51,7 @@ class IslandPreviewView @JvmOverloads constructor(
     private var duo = true
     private var photoFirst = true
     private var statusBar = true
+    private var sweepGlow = true
     private var running = false
     private var listener: OnSampleChangeListener? = null
     private val next = Runnable { advance() }
@@ -107,6 +109,18 @@ class IslandPreviewView @JvmOverloads constructor(
     fun setCalmBars(calm: Boolean) {
         renderer.calmBars = calm
         invalidate()
+    }
+
+    fun setSweepGlow(enabled: Boolean) {
+        sweepGlow = enabled
+        if (!enabled) scene.cancelSweep()
+    }
+
+    /** Plays a single 1.2 s edge light sweep on the stage pill. */
+    fun triggerSweep() {
+        if (!running || renderer.look == IslandRenderer.LOOK_GHOST) return
+        if (face == null) restartSample()
+        scene.triggerSweep()
     }
 
     /** [pill] and [lens] are the slider percents, 100 for the cutout. */
@@ -174,8 +188,11 @@ class IslandPreviewView @JvmOverloads constructor(
         removeCallbacks(barFrame)
         scene.setVisible(run)
         if (run) {
+            activePreview = WeakReference(this)
             sampleStart = SystemClock.uptimeMillis()
             advance()
+        } else if (activePreview?.get() === this) {
+            activePreview = null
         }
     }
 
@@ -449,6 +466,15 @@ class IslandPreviewView @JvmOverloads constructor(
     private fun dp(v: Float) = v * density
 
     companion object {
+        private var activePreview: WeakReference<IslandPreviewView>? = null
+
+        @JvmStatic
+        fun triggerActiveSweep(): Boolean {
+            val view = activePreview?.get()?.takeIf { it.running } ?: return false
+            view.triggerSweep()
+            return true
+        }
+
         /** Loop through every sample. */
         const val SAMPLE_LOOP = -1
         const val SAMPLE_MUSIC = 0

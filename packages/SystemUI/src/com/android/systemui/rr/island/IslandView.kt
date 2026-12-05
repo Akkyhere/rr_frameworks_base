@@ -102,6 +102,8 @@ class IslandView @JvmOverloads constructor(
     private var endSide: View? = null
     private var ownerKey: String? = null
     private var mode = IslandScene.MODE_CENTER
+    private val sweepSigs = HashMap<String, Any>()
+    private var sweepPrimed = false
 
     // The bar's two halves, start side first. The pill takes the room it needs from them on its
     // side, and what no longer fits there folds into the bar's own overflow dots.
@@ -220,6 +222,7 @@ class IslandView @JvmOverloads constructor(
         startSide?.addOnLayoutChangeListener(sideListener)
         endSide?.addOnLayoutChangeListener(sideListener)
         repo.addListener(this)
+        sweepPrimed = true
         updateGeometry()
     }
 
@@ -251,6 +254,9 @@ class IslandView @JvmOverloads constructor(
         removeCallbacks(barFrame)
         removeCallbacks(longPress)
         removeCallbacks(endLaunch)
+        scene.cancelSweep()
+        sweepSigs.clear()
+        sweepPrimed = false
         scene.launching = false
         if (current === this) {
             current = null
@@ -275,6 +281,7 @@ class IslandView @JvmOverloads constructor(
         fontScale = resources.configuration.fontScale
         touchSlop = ViewConfiguration.get(context).scaledTouchSlop
         val launching = scene.launching
+        scene.cancelSweep()
         scene = IslandScene(context) { postInvalidateOnAnimation() }
         scene.launching = launching
         faces = IslandFaces(context)
@@ -298,15 +305,50 @@ class IslandView @JvmOverloads constructor(
         val old = this.state
         this.state = state
         val p = state.primary
+        val prevSig = p?.let { sweepSigs[it.key] }
+        val nextSig = p?.let { sweepSig(it) }
+        syncSweepSigs(state)
         // Launcher3 flew the app that just went home into the pill: be there as it lands.
         val aside = old.lead?.takeIf { it !== old.primary }?.key
-        if (p != null && p.key == aside && old.primary?.key != p.key && !landscape &&
+        val landing = p != null && p.key == aside && old.primary?.key != p.key && !landscape &&
             (settings.motion == IslandSettings.MOTION_FLY_IN || settings.motion == IslandSettings.MOTION_LIFT) &&
-            SystemClock.elapsedRealtime() - (repository?.recentsEndedAt ?: 0L) < LAND_MS) {
+            SystemClock.elapsedRealtime() - (repository?.recentsEndedAt ?: 0L) < LAND_MS
+        if (landing) {
             scene.land(SystemClock.uptimeMillis(), lift = settings.motion == IslandSettings.MOTION_LIFT)
         }
         update()
+        if (sweepPrimed && settings.sweepGlow && visible && !state.minimized &&
+            renderer.look != IslandRenderer.LOOK_GHOST && p != null && nextSig != prevSig &&
+            !landing && repository?.openCards?.isEmpty() == true) {
+            scene.triggerSweep()
+        }
         a11y.invalidateRoot()
+    }
+
+    private fun syncSweepSigs(state: IslandState) {
+        val lead = state.lead
+        if (state.items.isEmpty() && lead == null) {
+            sweepSigs.clear()
+            return
+        }
+        val keep = HashSet<String>(state.items.size + 1)
+        for (it in state.items) {
+            keep += it.key
+            sweepSigs[it.key] = sweepSig(it)
+        }
+        if (lead != null) {
+            keep += lead.key
+            sweepSigs[lead.key] = sweepSig(lead)
+        }
+        sweepSigs.keys.retainAll(keep)
+    }
+
+    private fun sweepSig(item: IslandItem): Any = when (item.kind) {
+        IslandKind.MUSIC, IslandKind.NOW_PLAYING ->
+            Triple(item.key, item.title.toString(), item.text?.toString())
+        IslandKind.MESSAGE -> Pair(item.key, item.at)
+        IslandKind.SCORE -> Pair(item.key, item.goal)
+        else -> if (item.kind.transient) Pair(item.key, item.at) else item.key
     }
 
     override fun onConditionsChanged() {
@@ -343,6 +385,7 @@ class IslandView @JvmOverloads constructor(
             else -> IslandRenderer.GLASS_FROSTED
         }
         setGlass(glass)
+        if (!settings.sweepGlow) scene.cancelSweep()
         // An open card's glass goes too: nothing turns its blur off but its window.
         if (glass?.live != true) IslandCardWindow.current?.dropGlass()
         if (!glassChanged && renderer.look == settings.look && renderer.rimMode == settings.rim &&
@@ -822,7 +865,7 @@ class IslandView @JvmOverloads constructor(
         // A bubble that isn't drawn starts its next showing clear, not at the alpha it left with:
         // that would reach SurfaceFlinger before the first frame sets its own.
         bubbleGlass?.takeIf { !bubbleGlassDrawn && it.alpha != 0 }?.alpha = 0
-        setBars(delay == IslandScene.BAR_FRAME_MS)
+        setBars(delay == IslandScene.BAR_FRAME_MS && !scene.sweeping)
         // One pending bar frame at most: every extra draw would start another chain.
         removeCallbacks(barFrame)
         // A glass alpha set in this frame ships with the next one, so draw it.
