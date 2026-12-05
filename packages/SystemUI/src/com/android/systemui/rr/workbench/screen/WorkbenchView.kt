@@ -300,7 +300,7 @@ class WorkbenchView(context: Context, private val host: Host) : View(context) {
         this.layout = layout
         this.windows = windows
         this.density = density
-        readCorners()
+        if (!cornersRead || widthPx.coerceAtLeast(1) != screenW) readCorners()
         this.screenW = widthPx.coerceAtLeast(1)
         this.tasks = tasks
         this.items = items
