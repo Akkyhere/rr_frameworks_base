@@ -322,6 +322,7 @@ public class NavigationBarView extends FrameLayout {
 
     public void setEdgeBackGestureHandler(EdgeBackGestureHandler edgeBackGestureHandler) {
         mEdgeBackGestureHandler = edgeBackGestureHandler;
+        getBackButton().setOnTouchListener(edgeBackGestureHandler::onBackButtonTouch);
     }
 
     public void setRotationPolicyWrapper(RotationPolicyWrapper rotationPolicyWrapper) {

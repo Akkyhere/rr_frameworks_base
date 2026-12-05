@@ -63,6 +63,7 @@ import android.util.DisplayMetrics;
 import android.util.Log;
 import android.util.TypedValue;
 import android.view.Display;
+import android.view.HapticFeedbackConstants;
 import android.view.ISystemGestureExclusionListener;
 import android.view.IWindowManager;
 import android.view.InputDevice;
@@ -71,6 +72,7 @@ import android.view.KeyCharacterMap;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.Surface;
+import android.view.View;
 import android.view.ViewConfiguration;
 import android.view.WindowManager;
 import android.view.WindowManagerGlobal;
@@ -102,6 +104,7 @@ import com.android.systemui.topui.TopUiController;
 import com.android.systemui.util.concurrency.BackPanelUiThread;
 import com.android.systemui.util.concurrency.UiThreadContext;
 import com.android.systemui.util.kotlin.JavaAdapter;
+import com.android.systemui.rr.workbench.screen.WorkbenchController;
 import com.android.wm.shell.back.BackAnimation;
 import com.android.wm.shell.desktopmode.api.DesktopMode;
 import com.android.wm.shell.pip.Pip;
@@ -109,6 +112,7 @@ import com.android.wm.shell.shared.desktopmode.DesktopState;
 
 import lineageos.providers.LineageSettings;
 
+import dagger.Lazy;
 import dagger.assisted.Assisted;
 import dagger.assisted.AssistedFactory;
 import dagger.assisted.AssistedInject;
@@ -288,6 +292,9 @@ public class EdgeBackGestureHandler {
             new HashMap<>();
 
     private BackAnimation mBackAnimation;
+    private final Lazy<WorkbenchController> mWorkbenchController;
+    private boolean mWorkbenchBack;
+    private boolean mWorkbenchButton;
 
     private int mLeftInset;
     private int mRightInset;
@@ -329,7 +336,9 @@ public class EdgeBackGestureHandler {
                     // Notify FalsingManager that an intentional gesture has occurred.
                     mFalsingManager.isFalseTouch(BACK_GESTURE);
                     // Only inject back keycodes when ahead-of-time back dispatching is disabled.
-                    if (mBackAnimation == null) {
+                    if (mWorkbenchBack) {
+                        mWorkbenchController.get().back();
+                    } else if (mBackAnimation == null) {
                         boolean sendDown = sendEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_BACK,
                                 isLongPress ? KeyEvent.FLAG_LONG_SWIPE : 0);
                         boolean sendUp = sendEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_BACK,
@@ -354,7 +363,7 @@ public class EdgeBackGestureHandler {
 
                 @Override
                 public void cancelBack() {
-                    if (mBackAnimation != null) {
+                    if (mBackAnimation != null && !mWorkbenchBack) {
                         mBackAnimation.setTriggerBack(false);
                     }
                     logGesture(SysUiStatsLog.BACK_GESTURE__TYPE__INCOMPLETE);
@@ -362,14 +371,14 @@ public class EdgeBackGestureHandler {
 
                 @Override
                 public void setTriggerBack(boolean triggerBack) {
-                    if (mBackAnimation != null) {
+                    if (mBackAnimation != null && !mWorkbenchBack) {
                         mBackAnimation.setTriggerBack(triggerBack);
                     }
                 }
 
                 @Override
                 public void setTriggerLongSwipe(boolean triggerLongSwipe) {
-                    if (mBackAnimation != null) {
+                    if (mBackAnimation != null && !mWorkbenchBack) {
                         mBackAnimation.setTriggerLongSwipe(triggerLongSwipe);
                     }
                 }
@@ -486,7 +495,8 @@ public class EdgeBackGestureHandler {
             JavaAdapter javaAdapter,
             DisplayManager displayManager,
             DisplayBackGestureHandlerImpl.Factory displayBackGestureHandlerFactory,
-            DesktopState desktopState) {
+            DesktopState desktopState,
+            Lazy<WorkbenchController> workbenchController) {
         mContext = context;
         mMainDisplayId = context.getDisplayId();
         mUiThreadContext = uiThreadContext;
@@ -512,6 +522,7 @@ public class EdgeBackGestureHandler {
         mDisplayManager = displayManager;
         mDisplayBackGestureHandlerFactory = displayBackGestureHandlerFactory;
         mDesktopState = desktopState;
+        mWorkbenchController = workbenchController;
 
         ComponentName recentsComponentName = ComponentName.unflattenFromString(
                 com.android.internal.util.rr.Utils.getRecentsComponent(context.getResources()));
@@ -1187,6 +1198,8 @@ public class EdgeBackGestureHandler {
                 mAllowGesture = isBackAllowedCommon && !mUsingThreeButtonNav && isWithinInsets
                         && isWithinTouchRegion(ev) && !isButtonPressFromTrackpadOrMouse(ev);
             }
+            mWorkbenchBack = mAllowGesture && ev.getDisplayId() == Display.DEFAULT_DISPLAY
+                    && mWorkbenchController.get().isOpen();
             if (mAllowGesture) {
                 displayBackGestureHandler.setIsLeftPanel(mIsOnLeftEdge);
                 displayBackGestureHandler.onMotionEvent(ev);
@@ -1268,7 +1281,7 @@ public class EdgeBackGestureHandler {
                         return;
                     } else if (dx > dy && dx > mTouchSlop) {
                         if (mAllowGesture) {
-                            if (mBackAnimation == null) {
+                            if (mBackAnimation == null || mWorkbenchBack) {
                                 pilferPointers(ev.getDisplayId());
                             }
                             mThresholdCrossed = true;
@@ -1283,7 +1296,8 @@ public class EdgeBackGestureHandler {
                 // forward touch
                 displayBackGestureHandler.onMotionEvent(ev);
                 dispatchToBackAnimation(ev);
-                if (mBackAnimation != null && mThresholdCrossed && !mLastFrameThresholdCrossed) {
+                if (mBackAnimation != null && !mWorkbenchBack && mThresholdCrossed
+                        && !mLastFrameThresholdCrossed) {
                     mBackAnimation.onThresholdCrossed();
                 }
             }
@@ -1312,8 +1326,32 @@ public class EdgeBackGestureHandler {
         return isSourceMouseOrTouchpad && isTooltypeMouseOrFinger;
     }
 
+    public boolean onBackButtonTouch(View view, MotionEvent ev) {
+        int action = ev.getActionMasked();
+        if (action == MotionEvent.ACTION_DOWN) {
+            mWorkbenchButton = view.getDisplay() != null
+                    && view.getDisplay().getDisplayId() == Display.DEFAULT_DISPLAY
+                    && mWorkbenchController.get().isOpen();
+            if (mWorkbenchButton) {
+                view.setPressed(true);
+                view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
+            }
+        }
+        if (!mWorkbenchButton) {
+            return false;
+        }
+        if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
+            mWorkbenchButton = false;
+            view.setPressed(false);
+            if (action == MotionEvent.ACTION_UP) {
+                mWorkbenchController.get().back();
+            }
+        }
+        return true;
+    }
+
     private void dispatchToBackAnimation(MotionEvent event) {
-        if (mBackAnimation != null) {
+        if (mBackAnimation != null && !mWorkbenchBack) {
             mBackAnimation.onBackMotion(
                     /* touchX = */ event.getX(),
                     /* touchY = */ event.getY(),

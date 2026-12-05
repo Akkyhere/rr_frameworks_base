@@ -170,6 +170,10 @@ constructor(
         close(true)
     }
 
+    fun back() {
+        mainExecutor.execute { close() }
+    }
+
     private fun entryReason(settings: WorkbenchSettings = WorkbenchSettings(context)): String? {
         if (!settings.enabled) {
             return "The workbench is off: adb shell settings put system rr_workbench 1"
