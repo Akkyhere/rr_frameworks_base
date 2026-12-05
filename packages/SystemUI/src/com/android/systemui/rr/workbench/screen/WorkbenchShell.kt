@@ -51,6 +51,8 @@ class WorkbenchShell private constructor(
         fun onTurned()
 
         fun onMain(taskId: Int)
+
+        fun onRefused(taskId: Int)
     }
 
     private var listener: Listener? = null
@@ -371,9 +373,15 @@ class WorkbenchShell private constructor(
     ) {
         if (transition != swapping) return
         swapping = null
-        if (wanted != taskId && leash != null) {
+        val refused = swapTo
+        if (leash == null || wanted == taskId) return
+        if (wanted != refused) {
             places[wanted]?.let { bringToFront(wanted, it) }
+            return
         }
+        wanted = taskId
+        val listener = listener ?: return
+        callbacks?.execute { listener.onRefused(refused) }
     }
 
     private fun adopt(info: RunningTaskInfo, w: Int, h: Int) {

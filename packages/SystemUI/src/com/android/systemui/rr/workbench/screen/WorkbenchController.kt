@@ -651,12 +651,20 @@ constructor(
         }
 
         fun drop(taskId: Int) {
-            if (closing || tasks.isEmpty() || taskId == tasks[0] || taskId !in tasks) return
+            if (closing || taskId !in tasks || taskId == shell.showing) return
             view.dismissMenu()
             if (pinnedId == taskId) pinnedId = INVALID_TASK_ID
             releaseHolds()
             tasks = tasks - taskId
+            liveFirst()
             if (tasks.size < WorkbenchLayout.MIN_APPS) close() else refresh()
+        }
+
+        private fun liveFirst(): Boolean {
+            val slot = tasks.indexOf(shell.showing)
+            if (slot <= 0) return false
+            tasks = WorkbenchFocus.swap(tasks, slot)
+            return true
         }
 
         fun startExit() {
@@ -715,6 +723,17 @@ constructor(
 
         override fun onTurned() {
             if (session === this && !closing) refresh()
+        }
+
+        override fun onRefused(taskId: Int) {
+            if (session !== this || closing) return
+            if (recents(INVALID_TASK_ID).none { it.taskId == taskId }) {
+                drop(taskId)
+                return
+            }
+            view.absorb()
+            releaseHolds()
+            if (liveFirst()) render(WorkbenchMotion.SWITCH, true)
         }
 
         override fun onMain(arrived: Int) {
