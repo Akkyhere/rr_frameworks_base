@@ -386,8 +386,9 @@ class IslandView @JvmOverloads constructor(
         }
         setGlass(glass)
         if (!settings.sweepGlow) scene.cancelSweep()
-        // An open card's glass goes too: nothing turns its blur off but its window.
-        if (glass?.live != true) IslandCardWindow.current?.dropGlass()
+        // Sync an open card's glass when system blur turns off or comes back.
+        if (glass?.live == true) IslandCardWindow.current?.restoreGlass()
+        else IslandCardWindow.current?.dropGlass()
         if (!glassChanged && renderer.look == settings.look && renderer.rimMode == settings.rim &&
             renderer.calmBars == settings.calmBars && renderer.accent == accent && renderer.glass == mode) {
             return
@@ -1034,6 +1035,19 @@ class IslandView @JvmOverloads constructor(
         IslandCardWindow.open(context, repo, item, from, renderer.rimColor(faces.face(item)), focusable, well)
     }
 
+    /** Screen bounds of the body [item] folds into, and its rim colour in the current look. */
+    internal fun cardAnchor(item: IslandItem, outFrom: RectF): Int {
+        val useBubble = state.secondary != null && !scene.bubble.isEmpty &&
+            (item.key == state.secondary?.key || item.key != state.primary?.key)
+        val src = if (useBubble) scene.bubble else scene.pill
+        if (!src.isEmpty) {
+            outFrom.set(src)
+            getLocationOnScreen(other)
+            outFrom.offset(other[0].toFloat(), other[1].toFloat())
+        }
+        return renderer.rimColor(faces.face(item))
+    }
+
     /**
      * The app grows out of [from], the pill or the bubble, and both hide while it does; Ghost
      * has neither.
@@ -1182,5 +1196,8 @@ class IslandView @JvmOverloads constructor(
 
         /** The island drawing on the built-in display, the one that sets what it can show. */
         private var current: IslandView? = null
+
+        internal fun anchorFor(item: IslandItem, outFrom: RectF): Int? =
+            current?.cardAnchor(item, outFrom)
     }
 }

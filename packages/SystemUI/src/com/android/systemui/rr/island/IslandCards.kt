@@ -344,6 +344,7 @@ class TorchSlider(context: Context, private val onLevel: (Int) -> Unit) : View(c
     override fun onDraw(canvas: Canvas) {
         val w = width.toFloat()
         val h = height.toFloat()
+        body.color = IslandCard.BUTTON
         canvas.save()
         canvas.clipPath(shape)
         canvas.drawRect(0f, 0f, w, h, body)

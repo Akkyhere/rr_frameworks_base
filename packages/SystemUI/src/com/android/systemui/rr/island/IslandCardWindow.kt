@@ -17,6 +17,7 @@ import android.graphics.PixelFormat
 import android.graphics.RectF
 import android.os.SystemClock
 import android.view.Gravity
+import android.view.HapticFeedbackConstants
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.VelocityTracker
@@ -26,29 +27,39 @@ import android.view.ViewGroup
 import android.view.ViewOutlineProvider
 import android.view.WindowManager
 import android.view.inputmethod.InputMethodManager
+import android.widget.AbsSeekBar
+import android.widget.EditText
 import android.widget.FrameLayout
+import android.widget.LinearLayout
 import android.window.OnBackInvokedCallback
 import android.window.OnBackInvokedDispatcher
+import androidx.dynamicanimation.animation.FloatValueHolder
+import androidx.dynamicanimation.animation.SpringAnimation
+import androidx.dynamicanimation.animation.SpringForce
 import com.android.internal.graphics.drawable.BackgroundBlurDrawable
 import com.android.systemui.rr.island.render.EdgeSweep
+import com.android.systemui.rr.island.render.IslandRenderer
 import com.android.systemui.rr.island.render.IslandSpring
+import kotlin.math.abs
+import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
+import kotlin.math.sign
 
 /**
  * The card a tapped pill grows into: a status bar panel window added when it opens and removed
  * when it closes, black with the pill's rim and the camera inside its top edge, or glass when
- * the pill is. It folds back into the pill on a tap outside, a swipe up or Back. What it holds
- * comes from [Content], one per kind ([IslandCards]).
+ * the pill is. Swiping horizontally cycles through all active island items on a spring; a tap
+ * outside, a swipe up or Back folds it back into the island.
  */
 class IslandCardWindow private constructor(
     private val context: Context,
     internal val repository: IslandRepository,
     item: IslandItem,
     /** The pill or bubble it grows out of, in screen pixels. */
-    private val from: RectF,
+    from: RectF,
     /** The rim colour, as the pill draws it. */
-    private val rim: Int,
+    rim: Int,
     /** Takes focus, so Back reaches it; a card that opens by itself leaves focus with the app. */
     private val focusable: Boolean,
     /** The black ring glass keeps around the camera, in screen pixels; empty without a hole. */
@@ -73,22 +84,45 @@ class IslandCardWindow private constructor(
 
         open fun tick() {}
 
+        open fun onGlassChanged(view: View, onGlass: Boolean) {}
+
         open fun onClose() {}
     }
 
-    val key = item.key
-    var item = item
+    var key: String = item.key
+        private set
+    var item: IslandItem = item
         private set
 
+    private val from = RectF(from)
+    private var baseRim = rim
+    private var rim = rim
     private val density = context.resources.displayMetrics.density
     private val windowManager = context.getSystemService(WindowManager::class.java)
-    /** On glass like the pill, kept while the card is open. */
-    private val glass = repository.glass.live
-    /** The glass has its own lit rim, so the card draws none. */
-    private val rimmed = glass && repository.glass.rimmed
+    private val initialGlass = repository.glass.live
+    private var rimmed = initialGlass && repository.glass.rimmed
+    private val sessionKeys = LinkedHashSet<String>().apply { add(item.key) }
+    private var items: List<IslandItem> = buildItemList(repository.state.items, item)
+    private var pageIndex: Int = items.indexOfFirst { it.key == item.key }.coerceAtLeast(0)
+
     private val root = Root()
     private val card = Card()
-    private val content = contentFactory(item).also { it.window = this }
+    private val chrome = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+    private val stage = PagerStage()
+    private val dots = PageDots()
+    private var content: Content = contentFactory(item).also { it.window = this }
+    private lateinit var activeView: View
+
+    private var incomingItem: IslandItem? = null
+    private var incomingContent: Content? = null
+    private var incomingView: View? = null
+    private var incomingDir = 0
+    private var incomingRim = 0
+    private var pageOffsetPx = 0f
+    private val pageHolder = FloatValueHolder(0f)
+    private var pageSpring: SpringAnimation? = null
+    private var springCommitting = false
+
     private val reveal = IslandSpring(REVEAL_STIFFNESS, REVEAL_DAMPING, 0.002f)
     private val second = Runnable { content.tick() }
     private val frame = Runnable { step() }
@@ -124,9 +158,13 @@ class IslandCardWindow private constructor(
     }
 
     private fun show(): Boolean {
-        IslandCard.onGlass = glass
-        val body = content.create(card, item)
-        card.addView(body, FrameLayout.LayoutParams(-1, -2))
+        IslandCard.onGlass = initialGlass
+        activeView = content.create(stage, item)
+        stage.addView(activeView, FrameLayout.LayoutParams(-1, -2))
+        chrome.addView(stage, LinearLayout.LayoutParams(-1, -2))
+        chrome.addView(dots, LinearLayout.LayoutParams(-1, dp(DOTS_HEIGHT)))
+        syncDots()
+        card.addView(chrome, FrameLayout.LayoutParams(-1, -2))
         root.addView(card, FrameLayout.LayoutParams(-1, -2, Gravity.TOP).apply {
             leftMargin = dp(SIDE)
             rightMargin = dp(SIDE)
@@ -144,8 +182,10 @@ class IslandCardWindow private constructor(
         card.alpha = 0f
         // Grow once the card knows its size.
         card.post {
+            if (removed) return@post
             card.alpha = 1f
             card.showGlass()
+            if (card.onGlass != IslandCard.onGlass) propagateGlass(card.onGlass)
             // Glass shows the pill under it: the pill steps out while its card is up.
             if (card.onGlass) repository.coverCard(key, true)
             reveal.snap(0f)
@@ -160,18 +200,91 @@ class IslandCardWindow private constructor(
     }
 
     override fun onIslandChanged(state: IslandState) {
-        if (closing) return
-        val now = state.items.firstOrNull { it.key == key }
-        if (now == null) {
+        if (closing || removed) return
+        val list = state.items
+        if (list.isEmpty()) {
             close()
             return
         }
-        if (now === item) return
-        val sweepChange = shouldSweepUpdate(item, now)
-        item = now
-        content.update(now)
-        setTicking(content.ticks(now))
-        if (sweepChange && repository.settings.sweepGlow) card.triggerSweep()
+        val now = list.firstOrNull { it.key == key }
+        if (now == null) {
+            if (!acted && repository.settings.cardPager && items.size > 1) {
+                items = list
+                val nextIdx = pageIndex.coerceIn(0, list.lastIndex)
+                switchPageImmediate(list[nextIdx], nextIdx)
+            } else {
+                close()
+            }
+            return
+        }
+        items = list
+        pageIndex = items.indexOfFirst { it.key == key }.coerceAtLeast(0)
+        val inc = incomingItem
+        if (inc != null) {
+            val incNow = list.firstOrNull { it.key == inc.key }
+            if (incNow == null) {
+                cancelPageSpring()
+                discardIncomingPage()
+                applyPageOffset(0f)
+            } else if (incNow !== inc) {
+                incomingItem = incNow
+                incomingContent?.update(incNow)
+            }
+        }
+        if (now !== item) {
+            val sweepChange = shouldSweepUpdate(item, now)
+            item = now
+            content.update(now)
+            setTicking(content.ticks(now))
+            refreshAnchor(now)
+            if (sweepChange && repository.settings.sweepGlow) card.triggerSweep()
+        }
+        syncDots()
+    }
+
+    override fun onConditionsChanged() {
+        if (closing || removed) return
+        if (repository.glass.live) restoreGlass() else dropGlass()
+        refreshAnchor(item)
+        if (!repository.settings.cardPager && (incomingView != null || pageOffsetPx != 0f)) {
+            cancelPageSpring()
+            discardIncomingPage()
+            applyPageOffset(0f)
+        }
+        syncDots()
+    }
+
+    private fun shouldSweepUpdate(old: IslandItem, now: IslandItem): Boolean = when (now.kind) {
+        IslandKind.MUSIC, IslandKind.NOW_PLAYING ->
+            old.title.toString() != now.title.toString() ||
+                old.text?.toString() != now.text?.toString()
+        IslandKind.MESSAGE -> old.at != now.at
+        IslandKind.SCORE -> now.goal != null && now.goal !== old.goal
+        else -> false
+    }
+
+    private fun buildItemList(stateItems: List<IslandItem>, seed: IslandItem): List<IslandItem> =
+        if (stateItems.any { it.key == seed.key }) stateItems else listOf(seed) + stateItems
+
+    private fun refreshAnchor(target: IslandItem) {
+        val nextRim = IslandView.anchorFor(target, from)
+        if (nextRim != null) {
+            baseRim = nextRim
+            if (incomingView == null) {
+                rim = nextRim
+                card.invalidate()
+            }
+        }
+    }
+
+    private fun syncDots() {
+        val showDots = repository.settings.cardPager && items.size > 1
+        if (dots.visibility != (if (showDots) View.VISIBLE else View.GONE)) {
+            dots.visibility = if (showDots) View.VISIBLE else View.GONE
+        }
+        if (showDots && incomingView == null) {
+            dots.setActive(pageIndex, items.size, item.color)
+        }
     }
 
     /** Asks [Content.ticks] again, for content whose clock moves on its own: music's position. */
@@ -204,20 +317,15 @@ class IslandCardWindow private constructor(
     }
 
     /** Folds back into the pill, then goes. */
-    private fun shouldSweepUpdate(old: IslandItem, now: IslandItem): Boolean = when (now.kind) {
-        IslandKind.MUSIC, IslandKind.NOW_PLAYING ->
-            old.title.toString() != now.title.toString() ||
-                old.text?.toString() != now.text?.toString()
-        IslandKind.MESSAGE -> old.at != now.at
-        IslandKind.SCORE -> now.goal != null && now.goal !== old.goal
-        else -> false
-    }
-
     fun close() {
         if (closing || removed) return
         closing = true
+        cancelPageSpring()
+        discardIncomingPage()
+        applyPageOffset(0f)
         card.cancelSweep()
         hideIme()
+        refreshAnchor(item)
         reveal.animateTo(0f, SystemClock.uptimeMillis())
         if (card.translationY != 0f) settle()
         step()
@@ -225,7 +333,24 @@ class IslandCardWindow private constructor(
 
     /** Leaves glass for the black card: blur went off (Battery Saver, heat) while it's open. */
     fun dropGlass() {
-        card.dropGlass()
+        val dropped = card.dropGlass()
+        if (dropped || IslandCard.onGlass) propagateGlass(false)
+    }
+
+    /** Restores glass on the open card when system blur becomes available again. */
+    fun restoreGlass() {
+        if (closing || removed || !repository.glass.live) return
+        if (card.restoreGlass() && !IslandCard.onGlass) propagateGlass(true)
+    }
+
+    private fun propagateGlass(onGlass: Boolean) {
+        IslandCard.onGlass = onGlass
+        rimmed = onGlass && repository.glass.rimmed
+        if (shown) repository.coverCard(key, onGlass && !closing)
+        if (::activeView.isInitialized) content.onGlassChanged(activeView, onGlass)
+        val incView = incomingView
+        if (incView != null) incomingContent?.onGlassChanged(incView, onGlass)
+        card.invalidate()
     }
 
     /** The card slides back from a drag, through setTranslationY, which keeps the camera ring still. */
@@ -237,6 +362,7 @@ class IslandCardWindow private constructor(
     fun dismissNow() {
         if (removed) return
         closing = true
+        cancelPageSpring()
         card.cancelSweep()
         hideIme()
         remove()
@@ -245,14 +371,20 @@ class IslandCardWindow private constructor(
     private fun remove() {
         if (removed) return
         removed = true
+        cancelPageSpring()
         card.removeCallbacks(frame)
         repository.coverCard(key, false)
         setTicking(false)
         repository.removeListener(this)
         root.findOnBackInvokedDispatcher()?.unregisterOnBackInvokedCallback(back)
         if (root.isAttachedToWindow) windowManager.removeViewImmediate(root)
+        discardIncomingPage()
         content.onClose()
-        repository.closedCard(key, acted)
+        val closedActive = key
+        for (k in sessionKeys) {
+            repository.closedCard(k, acted && k == closedActive)
+        }
+        sessionKeys.clear()
         if (current === this) current = null
     }
 
@@ -294,7 +426,371 @@ class IslandCardWindow private constructor(
         if (moving) card.postOnAnimation(frame)
     }
 
+    // Horizontal card pager
+
+    private fun pageSpan(): Float = max(1f, stage.width + PAGE_GAP_DP * density)
+
+    private fun rubberBand(dx: Float, limit: Float): Float {
+        if (limit <= 0f || dx == 0f) return 0f
+        val maxPull = limit * 0.22f
+        return sign(dx) * maxPull * (1f - 1f / (1f + abs(dx) / (limit * 0.55f)))
+    }
+
+    private fun prepareIncomingPage(dir: Int) {
+        if (items.size < 2 || dir == 0 || incomingDir == dir && incomingView != null) return
+        discardIncomingPage()
+        val nextIdx = (pageIndex + dir + items.size) % items.size
+        val nextItem = items[nextIdx]
+        IslandCard.onGlass = card.onGlass
+        val nextContent = contentFactory(nextItem).also { it.window = this }
+        val nextView = nextContent.create(stage, nextItem)
+        stage.addView(nextView, FrameLayout.LayoutParams(-1, -2))
+        incomingDir = dir
+        incomingItem = nextItem
+        incomingContent = nextContent
+        incomingView = nextView
+        incomingRim = IslandView.anchorFor(nextItem, RectF()) ?: baseRim
+    }
+
+    private fun discardIncomingPage() {
+        val v = incomingView
+        val c = incomingContent
+        incomingView = null
+        incomingContent = null
+        incomingItem = null
+        incomingDir = 0
+        if (v != null) stage.removeView(v)
+        c?.onClose()
+        rim = baseRim
+    }
+
+    private fun commitIncomingPage() {
+        val nextItem = incomingItem ?: return
+        val nextContent = incomingContent ?: return
+        val nextView = incomingView ?: return
+        hideIme()
+        setImeFocusable(false)
+        setTicking(false)
+        val oldView = activeView
+        val oldContent = content
+        content = nextContent
+        activeView = nextView
+        incomingItem = null
+        incomingContent = null
+        incomingView = null
+        incomingDir = 0
+        pageOffsetPx = 0f
+
+        stage.removeView(oldView)
+        oldContent.onClose()
+
+        activeView.translationX = 0f
+        activeView.alpha = 1f
+        activeView.scaleX = 1f
+        activeView.scaleY = 1f
+
+        item = nextItem
+        key = nextItem.key
+        pageIndex = items.indexOfFirst { it.key == key }.coerceAtLeast(0)
+        sessionKeys += key
+        repository.openedCard(key)
+        if (!focusable) repository.shownCard(key)
+        refreshAnchor(item)
+        if (card.onGlass) repository.coverCard(key, true)
+        setTicking(content.ticks(item))
+        syncDots()
+        stage.requestLayout()
+        card.invalidate()
+    }
+
+    private fun switchPageImmediate(nextItem: IslandItem, nextIdx: Int) {
+        cancelPageSpring()
+        discardIncomingPage()
+        hideIme()
+        setImeFocusable(false)
+        setTicking(false)
+        IslandCard.onGlass = card.onGlass
+        val nextContent = contentFactory(nextItem).also { it.window = this }
+        val nextView = nextContent.create(stage, nextItem)
+        val oldView = activeView
+        val oldContent = content
+        stage.addView(nextView, FrameLayout.LayoutParams(-1, -2))
+        stage.removeView(oldView)
+        oldContent.onClose()
+
+        content = nextContent
+        activeView = nextView
+        item = nextItem
+        key = nextItem.key
+        pageIndex = nextIdx
+        pageOffsetPx = 0f
+        sessionKeys += key
+        repository.openedCard(key)
+        if (!focusable) repository.shownCard(key)
+        refreshAnchor(item)
+        if (card.onGlass) repository.coverCard(key, true)
+        setTicking(content.ticks(item))
+        syncDots()
+        stage.requestLayout()
+        card.invalidate()
+    }
+
+    private fun applyPageOffset(px: Float) {
+        pageOffsetPx = px
+        if (!::activeView.isInitialized) return
+        val span = pageSpan()
+        val progress = (abs(px) / span).coerceIn(0f, 1f)
+        activeView.pivotX = stage.width / 2f
+        activeView.pivotY = 0f
+        activeView.translationX = px
+        val inc = incomingView
+        if (inc != null && incomingDir != 0) {
+            activeView.alpha = 1f - 0.45f * progress
+            val outScale = 1f - 0.04f * progress
+            activeView.scaleX = outScale
+            activeView.scaleY = outScale
+
+            inc.pivotX = stage.width / 2f
+            inc.pivotY = 0f
+            inc.translationX = px + incomingDir * span
+            inc.alpha = 0.55f + 0.45f * progress
+            val inScale = 0.96f + 0.04f * progress
+            inc.scaleX = inScale
+            inc.scaleY = inScale
+
+            rim = IslandRenderer.blend(baseRim, incomingRim, progress)
+            val nextIdx = (pageIndex + incomingDir + items.size) % items.size
+            dots.setTransition(pageIndex, nextIdx, items.size, progress, item.color,
+                incomingItem?.color ?: item.color)
+            if (activeView.measuredHeight != inc.measuredHeight) stage.requestLayout()
+        } else {
+            activeView.alpha = 1f
+            activeView.scaleX = 1f
+            activeView.scaleY = 1f
+            rim = baseRim
+        }
+        card.invalidate()
+    }
+
+    private fun dragPageTo(rawDx: Float) {
+        if (items.size <= 1) {
+            discardIncomingPage()
+            applyPageOffset(rubberBand(rawDx, stage.width.toFloat()))
+            return
+        }
+        val span = pageSpan()
+        val clamped = rawDx.coerceIn(-span, span)
+        val dir = when {
+            clamped < 0f -> 1
+            clamped > 0f -> -1
+            else -> 0
+        }
+        if (dir != 0) prepareIncomingPage(dir) else discardIncomingPage()
+        applyPageOffset(clamped)
+    }
+
+    private fun releasePageDrag(vx: Float, canceled: Boolean) {
+        if (items.size <= 1 || incomingView == null || incomingDir == 0 || canceled) {
+            animatePageSpring(0f, vx, commit = false)
+            return
+        }
+        val span = pageSpan()
+        val flingForward = (incomingDir == 1 && vx < -PAGE_FLING_DP * density) ||
+            (incomingDir == -1 && vx > PAGE_FLING_DP * density)
+        val flingBack = (incomingDir == 1 && vx > PAGE_FLING_DP * density) ||
+            (incomingDir == -1 && vx < -PAGE_FLING_DP * density)
+        val commit = !flingBack && (flingForward || abs(pageOffsetPx) > span * PAGE_COMMIT_FRACTION)
+        if (commit) {
+            card.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+            animatePageSpring(-incomingDir * span, vx, commit = true)
+        } else {
+            animatePageSpring(0f, vx, commit = false)
+        }
+    }
+
+    private fun stepPageByTap(dir: Int) {
+        if (!repository.settings.cardPager || items.size < 2 || closing || removed) return
+        if (pageSpring?.isRunning == true) {
+            val wasCommitting = springCommitting
+            cancelPageSpring()
+            if (wasCommitting) commitIncomingPage() else discardIncomingPage()
+        }
+        prepareIncomingPage(dir)
+        card.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+        animatePageSpring(-dir * pageSpan(), 0f, commit = true)
+    }
+
+    private fun animatePageSpring(targetPx: Float, startVelocity: Float, commit: Boolean) {
+        cancelPageSpring()
+        if (abs(pageOffsetPx - targetPx) < 0.5f && abs(startVelocity) < 10f) {
+            applyPageOffset(targetPx)
+            if (commit) commitIncomingPage() else discardIncomingPage()
+            return
+        }
+        springCommitting = commit
+        pageHolder.value = pageOffsetPx
+        val anim = SpringAnimation(pageHolder)
+            .setSpring(SpringForce(targetPx).apply {
+                stiffness = PAGE_STIFFNESS
+                dampingRatio = PAGE_DAMPING
+            })
+            .setStartVelocity(startVelocity)
+            .setMinimumVisibleChange(0.5f)
+        anim.addUpdateListener { _, value, _ ->
+            applyPageOffset(value)
+        }
+        anim.addEndListener { animation, isCanceled, _, _ ->
+            if (pageSpring === animation) {
+                pageSpring = null
+                val shouldCommit = springCommitting
+                springCommitting = false
+                if (!isCanceled) {
+                    if (shouldCommit) commitIncomingPage() else {
+                        discardIncomingPage()
+                        applyPageOffset(0f)
+                    }
+                }
+            }
+        }
+        pageSpring = anim
+        anim.start()
+    }
+
+    private fun cancelPageSpring() {
+        val anim = pageSpring
+        pageSpring = null
+        springCommitting = false
+        anim?.cancel()
+    }
+
     private fun dp(v: Float) = (v * density).toInt()
+
+    /** Measures both active and incoming pages, morphing card height smoothly across a swipe. */
+    private inner class PagerStage : FrameLayout(context) {
+        init {
+            clipChildren = true
+        }
+
+        override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+            val w = MeasureSpec.getSize(widthMeasureSpec)
+            val childW = MeasureSpec.makeMeasureSpec(w, MeasureSpec.EXACTLY)
+            val childH = MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED)
+            var activeH = 0
+            var incomingH = 0
+            if (::activeView.isInitialized && activeView.parent === this) {
+                activeView.measure(childW, childH)
+                activeH = activeView.measuredHeight
+            }
+            incomingView?.takeIf { it.parent === this }?.let {
+                it.measure(childW, childH)
+                incomingH = it.measuredHeight
+            }
+            val h = if (incomingView != null && incomingH > 0) {
+                val p = (abs(pageOffsetPx) / max(1f, w + PAGE_GAP_DP * density)).coerceIn(0f, 1f)
+                (activeH + (incomingH - activeH) * p).roundToInt()
+            } else {
+                activeH
+            }
+            setMeasuredDimension(resolveSize(w, widthMeasureSpec), resolveSize(h, heightMeasureSpec))
+        }
+
+        override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
+            val w = right - left
+            if (::activeView.isInitialized && activeView.parent === this) {
+                activeView.layout(0, 0, w, activeView.measuredHeight)
+            }
+            incomingView?.takeIf { it.parent === this }?.let {
+                it.layout(0, 0, w, it.measuredHeight)
+            }
+        }
+    }
+
+    /** Compact RR pill-dot indicator strip shown at the card foot when 2+ items are active. */
+    private inner class PageDots : View(context) {
+        private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+        private val dotBox = RectF()
+        private var count = 0
+        private var fromIdx = 0
+        private var toIdx = 0
+        private var progress = 0f
+        private var fromColor = Color.WHITE
+        private var toColor = Color.WHITE
+
+        private var tapX = 0f
+
+        init {
+            isClickable = true
+            setOnTouchListener { _, ev ->
+                if (ev.actionMasked == MotionEvent.ACTION_DOWN) tapX = ev.x
+                false
+            }
+            setOnClickListener {
+                stepPageByTap(if (tapX < width / 2f) -1 else 1)
+            }
+        }
+
+        fun setActive(index: Int, total: Int, color: Int) {
+            count = total
+            fromIdx = index
+            toIdx = index
+            progress = 0f
+            fromColor = bright(color)
+            toColor = fromColor
+            invalidate()
+        }
+
+        fun setTransition(from: Int, to: Int, total: Int, p: Float, cFrom: Int, cTo: Int) {
+            count = total
+            fromIdx = from
+            toIdx = to
+            progress = p.coerceIn(0f, 1f)
+            fromColor = bright(cFrom)
+            toColor = bright(cTo)
+            invalidate()
+        }
+
+        private fun bright(c: Int): Int {
+            val opaque = c or 0xFF000000.toInt()
+            return if (Color.luminance(opaque) < 0.08f) Color.WHITE else opaque
+        }
+
+        override fun onDraw(canvas: Canvas) {
+            if (count <= 1) return
+            val dotD = DOT_DP * density
+            val activeW = DOT_ACTIVE_DP * density
+            val gap = DOT_GAP_DP * density
+            val totalW = (count - 1) * dotD + activeW + (count - 1) * gap
+            var x = (width - totalW) / 2f
+            val cy = (height - DOT_BOTTOM_PAD_DP * density) / 2f
+            val r = dotD / 2f
+            for (i in 0 until count) {
+                val w: Float
+                val color: Int
+                when {
+                    fromIdx == toIdx && i == fromIdx -> {
+                        w = activeW
+                        color = fromColor
+                    }
+                    i == fromIdx -> {
+                        w = activeW + (dotD - activeW) * progress
+                        color = IslandRenderer.blend(fromColor, DOT_INACTIVE, progress)
+                    }
+                    i == toIdx -> {
+                        w = dotD + (activeW - dotD) * progress
+                        color = IslandRenderer.blend(DOT_INACTIVE, toColor, progress)
+                    }
+                    else -> {
+                        w = dotD
+                        color = DOT_INACTIVE
+                    }
+                }
+                paint.color = color
+                dotBox.set(x, cy - r, x + w, cy + r)
+                canvas.drawRoundRect(dotBox, r, r, paint)
+                x += w + gap
+            }
+        }
+    }
 
     /** The full screen behind the card: a tap here closes it, and Back does too. */
     private inner class Root : FrameLayout(context) {
@@ -329,8 +825,13 @@ class IslandCardWindow private constructor(
         private val shape = RectF()
         private var radius = 0f
         private val slop = ViewConfiguration.get(context).scaledTouchSlop
+        private val hitLoc = IntArray(2)
+        private var downX = 0f
         private var downY = 0f
-        private var dragging = false
+        private var originX = 0f
+        private var originY = 0f
+        private var dragAxis = AXIS_NONE
+        private var protectedChild = false
         private var velocity: VelocityTracker? = null
         private var sweep: EdgeSweep? = null
         private var sweepProgress = 1f
@@ -362,20 +863,44 @@ class IslandCardWindow private constructor(
 
         override fun onAttachedToWindow() {
             super.onAttachedToWindow()
-            if (!glass || blur != null) return
-            blur = viewRootImpl?.createBackgroundBlurDrawable()?.also {
-                repository.glass.dressCard(it, reveal)
-                it.setCornerRadius(radius)
-                // Not while the card waits at alpha 0 to learn its size: from the grow on.
-                it.setVisible(false, false)
-            }
+            if (!repository.glass.live || blur != null) return
+            blur = createBlur(visible = false)
         }
 
         override fun onDetachedFromWindow() {
             super.onDetachedFromWindow()
             cancelSweep()
+            recycleVelocity()
             blur?.setVisible(false, false)
             blur = null
+        }
+
+        private fun createBlur(visible: Boolean): BackgroundBlurDrawable? =
+            viewRootImpl?.createBackgroundBlurDrawable()?.also {
+                repository.glass.dressCard(it, reveal)
+                it.setCornerRadius(radius)
+                it.setVisible(visible, false)
+            }
+
+        /** The glass shows from the grow's first frame. */
+        fun showGlass() {
+            blur?.setVisible(true, false)
+        }
+
+        fun dropGlass(): Boolean {
+            val b = blur ?: return false
+            b.setVisible(false, false)
+            blur = null
+            invalidate()
+            return true
+        }
+
+        fun restoreGlass(): Boolean {
+            if (blur != null) return true
+            if (!isAttachedToWindow || !repository.glass.live) return false
+            blur = createBlur(visible = shown && alpha > 0f)
+            if (blur != null) invalidate()
+            return blur != null
         }
 
         fun triggerSweep() {
@@ -420,18 +945,6 @@ class IslandCardWindow private constructor(
             sweepProgress = 1f
             anim?.cancel()
             if (wasSweeping) invalidate()
-        }
-
-        /** The glass shows from the grow's first frame. */
-        fun showGlass() {
-            blur?.setVisible(true, false)
-        }
-
-        fun dropGlass() {
-            val b = blur ?: return
-            b.setVisible(false, false)
-            blur = null
-            invalidate()
         }
 
         override fun setTranslationY(translationY: Float) {
@@ -499,40 +1012,126 @@ class IslandCardWindow private constructor(
             }
         }
 
+        private fun trackMovement(e: MotionEvent) {
+            val v = velocity ?: VelocityTracker.obtain().also { velocity = it }
+            val raw = MotionEvent.obtain(e)
+            raw.setLocation(e.rawX, e.rawY)
+            v.addMovement(raw)
+            raw.recycle()
+        }
+
+        private fun recycleVelocity() {
+            velocity?.recycle()
+            velocity = null
+        }
+
+        private fun hitsProtectedChild(v: View, rawX: Float, rawY: Float): Boolean {
+            if (v.visibility != VISIBLE || v === incomingView) return false
+            val isSlider = v is AbsSeekBar || (v is SeekLine && v.seekable) || v is TorchSlider
+            val isFocusedInput = v is EditText && v.isFocused
+            val isHorizScroll = v.canScrollHorizontally(-1) || v.canScrollHorizontally(1)
+            if (isSlider || isFocusedInput || isHorizScroll) {
+                v.getLocationOnScreen(hitLoc)
+                val vPad = if (v is AbsSeekBar || v is SeekLine) 6f * density else 0f
+                if (rawX >= hitLoc[0] && rawX <= hitLoc[0] + v.width &&
+                    rawY >= hitLoc[1] - vPad && rawY <= hitLoc[1] + v.height + vPad) {
+                    return true
+                }
+            }
+            if (v is ViewGroup) {
+                for (i in 0 until v.childCount) {
+                    if (hitsProtectedChild(v.getChildAt(i), rawX, rawY)) return true
+                }
+            }
+            return false
+        }
+
+        private fun beginTouch(e: MotionEvent) {
+            downX = e.rawX
+            downY = e.rawY
+            originX = e.rawX
+            originY = e.rawY
+            dragAxis = AXIS_NONE
+            protectedChild = ::activeView.isInitialized && hitsProtectedChild(activeView, e.rawX, e.rawY)
+            recycleVelocity()
+            trackMovement(e)
+            if (!protectedChild && pageSpring?.isRunning == true) {
+                val wasCommitting = springCommitting
+                cancelPageSpring()
+                if (wasCommitting && abs(pageOffsetPx) > pageSpan() * 0.45f) {
+                    commitIncomingPage()
+                }
+            }
+        }
+
+        private fun resolveAxis(rawX: Float, rawY: Float): Int {
+            val dx = rawX - downX
+            val dy = rawY - downY
+            val adx = abs(dx)
+            val ady = abs(dy)
+            val canPage = !protectedChild && !closing && repository.settings.cardPager && reveal > 0.85f
+            if (canPage && adx > slop && adx > ady * AXIS_RATIO) {
+                originX = rawX - pageOffsetPx
+                return AXIS_X
+            }
+            if (!protectedChild && dy < -slop && ady > adx * AXIS_RATIO) {
+                originY = rawY - translationY
+                return AXIS_Y
+            }
+            return AXIS_NONE
+        }
+
         override fun onInterceptTouchEvent(e: MotionEvent): Boolean {
             when (e.actionMasked) {
-                MotionEvent.ACTION_DOWN -> {
-                    downY = e.rawY
-                    dragging = false
+                MotionEvent.ACTION_DOWN -> beginTouch(e)
+                MotionEvent.ACTION_MOVE -> {
+                    trackMovement(e)
+                    if (dragAxis == AXIS_NONE) {
+                        dragAxis = resolveAxis(e.rawX, e.rawY)
+                    }
                 }
-                MotionEvent.ACTION_MOVE -> if (downY - e.rawY > slop) dragging = true
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    if (dragAxis == AXIS_NONE) recycleVelocity()
+                }
             }
-            return dragging
+            return dragAxis != AXIS_NONE
         }
 
         override fun onTouchEvent(e: MotionEvent): Boolean {
-            val tracker = velocity ?: VelocityTracker.obtain().also { velocity = it }
-            tracker.addMovement(e)
+            if (e.actionMasked != MotionEvent.ACTION_DOWN) trackMovement(e)
             when (e.actionMasked) {
-                MotionEvent.ACTION_DOWN -> downY = e.rawY
+                MotionEvent.ACTION_DOWN -> if (velocity == null) beginTouch(e)
                 MotionEvent.ACTION_MOVE -> {
-                    if (downY - e.rawY > slop) dragging = true
-                    if (dragging) translationY = min(0f, e.rawY - downY)
+                    if (dragAxis == AXIS_NONE) {
+                        dragAxis = resolveAxis(e.rawX, e.rawY)
+                    }
+                    when (dragAxis) {
+                        AXIS_X -> dragPageTo(e.rawX - originX)
+                        AXIS_Y -> translationY = min(0f, e.rawY - originY)
+                    }
                 }
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                    tracker.computeCurrentVelocity(1000)
-                    val fling = tracker.yVelocity < -FLING_DP * density
-                    tracker.recycle()
-                    velocity = null
-                    if (dragging && e.actionMasked == MotionEvent.ACTION_UP &&
-                        (fling || -translationY > SWIPE_DP * density)) {
-                        close()
-                    } else if (dragging) {
-                        settle()
-                    } else if (e.actionMasked == MotionEvent.ACTION_UP) {
-                        performClick()
+                    val tracker = velocity
+                    tracker?.computeCurrentVelocity(1000)
+                    val vx = tracker?.xVelocity ?: 0f
+                    val vy = tracker?.yVelocity ?: 0f
+                    recycleVelocity()
+                    val canceled = e.actionMasked == MotionEvent.ACTION_CANCEL
+                    when (dragAxis) {
+                        AXIS_X -> releasePageDrag(vx, canceled)
+                        AXIS_Y -> {
+                            if (!canceled && (vy < -FLING_DP * density || -translationY > SWIPE_DP * density)) {
+                                close()
+                            } else {
+                                settle()
+                            }
+                        }
+                        else -> {
+                            if (pageOffsetPx != 0f) releasePageDrag(0f, canceled = true)
+                            if (!canceled) performClick()
+                        }
                     }
-                    dragging = false
+                    dragAxis = AXIS_NONE
                 }
             }
             return true
@@ -588,6 +1187,11 @@ class IslandCardWindow private constructor(
             current?.dismissNow()
         }
 
+        private const val AXIS_NONE = 0
+        private const val AXIS_X = 1
+        private const val AXIS_Y = 2
+        private const val AXIS_RATIO = 1.2f
+
         private const val SIDE = 10f
         private const val TOP = 6f
         private const val CORNER = 34f
@@ -599,5 +1203,18 @@ class IslandCardWindow private constructor(
         /** About a 280 ms grow, barely overshooting. */
         private const val REVEAL_STIFFNESS = 300f
         private const val REVEAL_DAMPING = 0.86f
+
+        private const val PAGE_GAP_DP = 16f
+        private const val PAGE_FLING_DP = 650f
+        private const val PAGE_COMMIT_FRACTION = 0.28f
+        private const val PAGE_STIFFNESS = 420f
+        private const val PAGE_DAMPING = 0.84f
+
+        private const val DOTS_HEIGHT = 18f
+        private const val DOT_DP = 6f
+        private const val DOT_ACTIVE_DP = 16f
+        private const val DOT_GAP_DP = 5f
+        private const val DOT_BOTTOM_PAD_DP = 6f
+        private const val DOT_INACTIVE = 0x42FFFFFF
     }
 }

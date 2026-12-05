@@ -61,6 +61,37 @@ abstract class IslandCard : IslandCardWindow.Content() {
         bind(old, item)
     }
 
+    override fun onGlassChanged(view: View, onGlass: Boolean) {
+        rethemeGlass(view)
+        bind(item, item)
+    }
+
+    private fun rethemeGlass(v: View) {
+        val targetFill = BUTTON
+        if (v is CardButton && (v.fill == BUTTON_GLASS || v.fill == BUTTON_SOLID)) {
+            v.fill = targetFill
+        }
+        rethemeDrawable(v.background, targetFill)
+        v.invalidate()
+        if (v is ViewGroup) {
+            for (i in 0 until v.childCount) rethemeGlass(v.getChildAt(i))
+        }
+    }
+
+    private fun rethemeDrawable(d: Drawable?, targetFill: Int) {
+        when (d) {
+            is GradientDrawable -> {
+                val c = d.color?.defaultColor
+                if (c == BUTTON_GLASS || c == BUTTON_SOLID) d.setColor(targetFill)
+            }
+            is RippleDrawable -> {
+                for (i in 0 until d.numberOfLayers) {
+                    if (d.getId(i) != android.R.id.mask) rethemeDrawable(d.getDrawable(i), targetFill)
+                }
+            }
+        }
+    }
+
     /** Builds the views; [bind] fills them right after. */
     protected abstract fun build(item: IslandItem): View
 
@@ -195,9 +226,12 @@ abstract class IslandCard : IslandCardWindow.Content() {
         @JvmStatic
         var onGlass = false
 
+        const val BUTTON_GLASS = 0x1FFFFFFF
+        const val BUTTON_SOLID = 0xFF1F1A1B.toInt()
+
         /** Buttons, bubbles and icon tiles: dark on the black card, see-through on glass. */
         val BUTTON: Int
-            get() = if (onGlass) 0x1FFFFFFF else 0xFF1F1A1B.toInt()
+            get() = if (onGlass) BUTTON_GLASS else BUTTON_SOLID
 
         /** A bar's empty track. */
         val TRACK: Int
@@ -345,8 +379,13 @@ class CardButton(context: Context) : View(context) {
         val w = width.toFloat()
         val h = height.toFloat()
         val dim = if (isEnabled) 1f else 0.35f
-        if (Color.alpha(fill) > 0) {
-            body.color = fill
+        val resolvedFill = if (fill == IslandCard.BUTTON_GLASS || fill == IslandCard.BUTTON_SOLID) {
+            IslandCard.BUTTON
+        } else {
+            fill
+        }
+        if (Color.alpha(resolvedFill) > 0) {
+            body.color = resolvedFill
             canvas.drawRoundRect(0f, 0f, w, h, h / 2f, h / 2f, body)
         }
         val g = glyphWidth()
