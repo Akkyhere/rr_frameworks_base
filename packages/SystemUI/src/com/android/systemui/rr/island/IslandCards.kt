@@ -47,6 +47,8 @@ object IslandCards {
         IslandKind.STOPWATCH -> StopwatchCard()
         IslandKind.SCREEN_RECORD -> ScreenRecordCard()
         IslandKind.SLIDER -> if (item.ringerInteractive) RingerCard() else GenericCard()
+        IslandKind.CHARGING -> ChargingCard()
+        IslandKind.BUDS -> BluetoothCard()
         IslandKind.SCORE -> if (item.score != null) ScoreCard() else GenericCard()
         IslandKind.FLASHLIGHT -> TorchCard()
         else -> GenericCard()

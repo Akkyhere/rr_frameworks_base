@@ -7,9 +7,12 @@ package com.android.systemui.rr.island
 import android.app.ActivityManager
 import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
+import android.graphics.RenderEffect
+import android.graphics.Shader
 import android.media.MediaMetadata
 import android.media.session.MediaController
 import android.media.session.PlaybackState
@@ -22,6 +25,8 @@ import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.View
 import android.view.accessibility.AccessibilityNodeInfo
+import android.view.Gravity
+import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.SeekBar
@@ -36,6 +41,7 @@ import kotlin.math.max
  * and only while the card is open and the music plays.
  */
 class MusicCard : IslandCard() {
+    private lateinit var backdrop: ImageView
     private lateinit var art: ImageView
     private lateinit var title: TextView
     private lateinit var artist: TextView
@@ -47,6 +53,8 @@ class MusicCard : IslandCard() {
     private lateinit var previous: CardButton
     private lateinit var play: CardButton
     private lateinit var next: CardButton
+    private lateinit var customRow: LinearLayout
+    private var shownCustom: List<Pair<String, Int>>? = null
     private val handler = Handler(Looper.getMainLooper())
     private var controller: MediaController? = null
     private var playback: PlaybackState? = null
@@ -66,6 +74,14 @@ class MusicCard : IslandCard() {
     }
 
     override fun build(item: IslandItem): View {
+        val frame = FrameLayout(context)
+        backdrop = ImageView(context).apply {
+            scaleType = ImageView.ScaleType.CENTER_CROP
+            alpha = 0.24f
+            setRenderEffect(RenderEffect.createBlurEffect(32f, 32f, Shader.TileMode.CLAMP))
+            visibility = View.GONE
+        }
+        frame.addView(backdrop, FrameLayout.LayoutParams(-1, -1))
         val column = column()
         val top = row(12f)
         art = picture(round = false, corner = 14f)
@@ -123,7 +139,14 @@ class MusicCard : IslandCard() {
         controls.addView(View(context), LinearLayout.LayoutParams(0, 0, 1f))
         controls.addView(next, LinearLayout.LayoutParams(dp(56f), dp(44f)))
         column.addView(controls, LinearLayout.LayoutParams(-1, -2))
-        return column
+
+        customRow = row(8f).apply {
+            gravity = Gravity.CENTER_HORIZONTAL
+            visibility = View.GONE
+        }
+        column.addView(customRow, LinearLayout.LayoutParams(-1, -2))
+        frame.addView(column, FrameLayout.LayoutParams(-1, -2))
+        return frame
     }
 
     override fun bind(old: IslandItem?, item: IslandItem) {
@@ -136,12 +159,38 @@ class MusicCard : IslandCard() {
         if (old == null || old.art !== item.art || old.appIcon !== item.appIcon ||
             old.source?.art !== item.source?.art) {
             bindPicture(art, item, person = false)
+            bindBackdrop(item)
+        } else {
+            updateBackdropVisibility(item)
         }
         play.fill = item.color
         play.tint = ink(item.color)
         output.tint = blend(item.color, Color.WHITE, 0.35f)
         seek.color = item.color
         bindPlayback()
+    }
+
+    private fun bindBackdrop(item: IslandItem) {
+        val raw: Bitmap? = item.source?.art ?: item.art
+        if (!window.repository.settings.musicArtBlur || onGlass || raw == null) {
+            backdrop.setImageDrawable(null)
+            backdrop.visibility = View.GONE
+            return
+        }
+        backdrop.setImageBitmap(raw)
+        backdrop.visibility = View.VISIBLE
+    }
+
+    private fun updateBackdropVisibility(item: IslandItem) {
+        val show = window.repository.settings.musicArtBlur && !onGlass &&
+            (item.source?.art != null || item.art != null)
+        if (!show) {
+            backdrop.visibility = View.GONE
+        } else if (backdrop.drawable == null) {
+            bindBackdrop(item)
+        } else {
+            backdrop.visibility = View.VISIBLE
+        }
     }
 
     override fun ticks(item: IslandItem) = playing(item) && duration > 0L
@@ -199,8 +248,38 @@ class MusicCard : IslandCard() {
         previous.isEnabled = actions and PlaybackState.ACTION_SKIP_TO_PREVIOUS != 0L
         next.isEnabled = actions and PlaybackState.ACTION_SKIP_TO_NEXT != 0L
         seek.seekable = actions and PlaybackState.ACTION_SEEK_TO != 0L
+        bindCustomActions()
         tick()
         window.updateTicking()
+    }
+
+    private fun bindCustomActions() {
+        val list = playback?.customActions?.take(MAX_CUSTOM).orEmpty()
+        val sig = list.map { it.action to it.icon }
+        if (sig == shownCustom) return
+        shownCustom = sig
+        customRow.removeAllViews()
+        if (list.isEmpty()) {
+            customRow.visibility = View.GONE
+            return
+        }
+        val pkg = item.packageName ?: controller?.packageName
+        val pkgRes = pkg?.let { runCatching { context.packageManager.getResourcesForApplication(it) }.getOrNull() }
+        for (ca in list) {
+            val iconDrawable = if (ca.icon != 0 && pkgRes != null) {
+                runCatching { pkgRes.getDrawable(ca.icon, null) }.getOrNull()
+            } else {
+                null
+            }
+            val btn = button(ca.name, fill = BUTTON, tint = TEXT, showLabel = iconDrawable == null) {
+                customRow.performHapticFeedback(HapticFeedbackConstants.TEXT_HANDLE_MOVE)
+                controller?.transportControls?.sendCustomAction(ca, ca.extras)
+            }
+            iconDrawable?.let { btn.setIcon(it) }
+            customRow.addView(btn, LinearLayout.LayoutParams(
+                if (iconDrawable != null) dp(44f) else -2, dp(36f)))
+        }
+        customRow.visibility = View.VISIBLE
     }
 
     private fun playPause() {
@@ -230,6 +309,7 @@ class MusicCard : IslandCard() {
     }
 
     private companion object {
+        const val MAX_CUSTOM = 3
         const val ALL = PlaybackState.ACTION_SKIP_TO_PREVIOUS or PlaybackState.ACTION_SKIP_TO_NEXT or
             PlaybackState.ACTION_SEEK_TO
     }

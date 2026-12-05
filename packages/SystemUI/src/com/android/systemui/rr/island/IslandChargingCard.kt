@@ -1,0 +1,146 @@
+/*
+ * SPDX-FileCopyrightText: The Resurrected Remix Project
+ * SPDX-License-Identifier: Apache-2.0
+ */
+package com.android.systemui.rr.island
+
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
+import android.view.Gravity
+import android.view.View
+import android.widget.LinearLayout
+import android.widget.TextView
+import com.android.settingslib.utils.StringUtil
+import com.android.systemui.res.R
+import java.text.NumberFormat
+
+/** Expanded charging card: percentage, progress bar, ETA, and 2x2 telemetry tiles. */
+class ChargingCard : IslandCard() {
+    private lateinit var percent: TextView
+    private lateinit var status: TextView
+    private lateinit var eta: TextView
+    private lateinit var bar: CardBar
+    private lateinit var grid: LinearLayout
+    private var registered = false
+
+    private val receiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            bindTelemetry(IslandChargingTelemetry.read(context, intent))
+        }
+    }
+
+    override fun build(item: IslandItem): View {
+        val column = column(14f)
+        val top = row(12f)
+        val left = stack(2f)
+        status = text(17f, 700)
+        eta = text(13.5f, color = MUTED)
+        left.addView(status)
+        left.addView(eta)
+        top.addView(left, LinearLayout.LayoutParams(0, -2, 1f))
+        percent = text(32f, 800, EMERALD).apply {
+            fontFeatureSettings = "tnum"
+            gravity = Gravity.END
+        }
+        top.addView(percent)
+        column.addView(top)
+
+        bar = CardBar(context)
+        column.addView(bar, LinearLayout.LayoutParams(-1, dp(8f)))
+
+        grid = stack(8f)
+        column.addView(grid, LinearLayout.LayoutParams(-1, -2))
+
+        context.registerReceiver(receiver, IntentFilter(Intent.ACTION_BATTERY_CHANGED),
+            Context.RECEIVER_EXPORTED)
+        registered = true
+        return column
+    }
+
+    override fun bind(old: IslandItem?, item: IslandItem) {
+        val snap = IslandChargingTelemetry.read(context)
+        if (snap != null) {
+            bindTelemetry(snap)
+        } else {
+            status.text = item.title
+            eta.text = item.text
+            eta.visibility = if (item.text.isNullOrEmpty()) View.GONE else View.VISIBLE
+            percent.text = item.shortText ?: ""
+            bar.set(item.progress.coerceAtLeast(0f), EMERALD)
+            grid.visibility = View.GONE
+        }
+    }
+
+    override fun onClose() {
+        if (registered) {
+            registered = false
+            runCatching { context.unregisterReceiver(receiver) }
+        }
+    }
+
+    private fun bindTelemetry(snap: IslandChargingSnapshot?) {
+        snap ?: return
+        val accent = if (snap.level <= 20) RED else EMERALD
+        percent.text = NumberFormat.getPercentInstance().format(snap.level / 100.0)
+        percent.setTextColor(accent)
+        bar.set(snap.level / 100f, accent)
+
+        status.text = when {
+            snap.level >= 100 || !snap.charging -> context.getString(R.string.now_bar_charged)
+            snap.wireless -> context.getString(R.string.rr_island_charging_wireless)
+            else -> context.getString(R.string.now_bar_charging, snap.level)
+        }
+        val etaText = if (snap.etaMs > 0L && snap.charging && snap.level < 100) {
+            context.getString(R.string.now_bar_full_in,
+                StringUtil.formatElapsedTime(context, snap.etaMs.toDouble(), false, true))
+        } else {
+            item.text?.toString()
+        }
+        eta.text = etaText
+        eta.visibility = if (etaText.isNullOrEmpty()) View.GONE else View.VISIBLE
+
+        grid.removeAllViews()
+        val details = snap.details
+        if (details.isEmpty()) {
+            grid.visibility = View.GONE
+            return
+        }
+        grid.visibility = View.VISIBLE
+        for (i in details.indices step 2) {
+            val row = row(8f)
+            row.addView(tile(details[i]), LinearLayout.LayoutParams(0, -2, 1f))
+            if (i + 1 < details.size) {
+                row.addView(tile(details[i + 1]), LinearLayout.LayoutParams(0, -2, 1f))
+            } else {
+                row.addView(View(context), LinearLayout.LayoutParams(0, 0, 1f))
+            }
+            grid.addView(row, LinearLayout.LayoutParams(-1, -2))
+        }
+    }
+
+    private fun tile(detail: IslandChargingDetail): View {
+        val box = stack(2f).apply {
+            setPadding(dp(12f), dp(10f), dp(12f), dp(10f))
+            background = GradientDrawable().apply {
+                cornerRadius = dp(14f).toFloat()
+                setColor(BUTTON)
+            }
+        }
+        val label = text(12f, color = MUTED).apply { text = detail.label }
+        val value = text(16f, 700, TEXT).apply {
+            fontFeatureSettings = "tnum"
+            text = "${detail.value} ${detail.unit}"
+        }
+        box.addView(label)
+        box.addView(value)
+        return box
+    }
+
+    private companion object {
+        const val EMERALD = 0xFF34D399.toInt()
+    }
+}

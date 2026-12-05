@@ -20,4 +20,8 @@
     <string name="rr_island_stopwatch_paused">Paused</string>
     <string name="rr_island_ringer_ring">Ring</string>
     <string name="rr_island_ringer_vibrate">Vibrate</string>
+    <string name="rr_island_charging_wireless">Wireless charging</string>
+    <string name="rr_island_bt_connected">Connected</string>
+    <string name="rr_island_bt_disconnect">Disconnect</string>
+    <string name="rr_island_bt_settings">Settings</string>
 </resources>

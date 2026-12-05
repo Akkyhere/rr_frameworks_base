@@ -7,6 +7,8 @@ package com.android.systemui.rr.island
 import android.app.ActivityOptions
 import android.app.PendingIntent
 import android.app.RemoteInput
+import android.bluetooth.BluetoothAdapter
+import android.bluetooth.BluetoothDevice
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -77,7 +79,9 @@ import com.android.systemui.statusbar.notification.collection.render.Notificatio
 import com.android.systemui.statusbar.notification.headsup.HeadsUpManager
 import com.android.systemui.statusbar.notification.interruption.HeadsUpViewBinder
 import com.android.systemui.statusbar.notification.interruption.VisualInterruptionDecisionProvider
+import com.android.settingslib.bluetooth.CachedBluetoothDevice
 import com.android.systemui.statusbar.policy.BatteryController
+import com.android.systemui.statusbar.policy.BluetoothController
 import com.android.systemui.statusbar.policy.FlashlightController
 import com.android.systemui.statusbar.policy.KeyguardStateController
 import com.android.systemui.statusbar.policy.SensitiveNotificationProtectionController
@@ -116,6 +120,7 @@ constructor(
     private val keyguardUpdateMonitor: KeyguardUpdateMonitor,
     private val keyguardStateController: KeyguardStateController,
     private val batteryController: BatteryController,
+    private val bluetoothController: BluetoothController,
     private val flashlightController: FlashlightController,
     private val cameraManager: CameraManager,
     launcherApps: LauncherApps,
@@ -259,6 +264,9 @@ constructor(
 
     private var plugged: Boolean? = null
     private var plugAt = 0L
+    private val budsSeen = HashMap<String, Long>()
+    private val budsWatched = HashMap<String, CachedBluetoothDevice>()
+    private var budsInitialized = false
     private var unlockPendingAt = 0L
     private var unlockAt = 0L
     private var slider: Slider? = null
@@ -302,7 +310,32 @@ constructor(
             if (was == false && pluggedIn) {
                 plugAt = SystemClock.elapsedRealtime()
                 recompute()
+            } else if (!pluggedIn && was == true) {
+                plugAt = 0L
+                recompute()
             }
+        }
+    }
+
+    private val btMetaListener = BluetoothAdapter.OnMetadataChangedListener { _, key, _ ->
+        when (key) {
+            BluetoothDevice.METADATA_MAIN_ICON,
+            BluetoothDevice.METADATA_UNTETHERED_LEFT_BATTERY,
+            BluetoothDevice.METADATA_UNTETHERED_RIGHT_BATTERY,
+            BluetoothDevice.METADATA_UNTETHERED_CASE_BATTERY,
+            BluetoothDevice.METADATA_UNTETHERED_LEFT_CHARGING,
+            BluetoothDevice.METADATA_UNTETHERED_RIGHT_CHARGING,
+            BluetoothDevice.METADATA_UNTETHERED_CASE_CHARGING -> handler.post(recomputeNow)
+        }
+    }
+
+    private val bluetoothCallback = object : BluetoothController.Callback {
+        override fun onBluetoothStateChange(enabled: Boolean) {
+            handler.post { syncBluetoothDevices(enabled) }
+        }
+
+        override fun onBluetoothDevicesChanged() {
+            handler.post { syncBluetoothDevices(bluetoothController.isBluetoothEnabled) }
         }
     }
 
@@ -554,11 +587,15 @@ constructor(
             }
             context.registerReceiver(ringerReceiver, ringerFilter, null, handler,
                 Context.RECEIVER_EXPORTED)
+            bluetoothController.addCallback(bluetoothCallback)
+            syncBluetoothDevices(bluetoothController.isBluetoothEnabled, initial = true)
         } else {
             taskStackChangeListeners.unregisterTaskStackListener(taskListener)
             bgExecutor.execute { cameraManager.unregisterTorchCallback(torchCallback) }
             if (sliderAction.isNotEmpty()) runCatching { context.unregisterReceiver(sliderReceiver) }
             runCatching { context.unregisterReceiver(ringerReceiver) }
+            bluetoothController.removeCallback(bluetoothCallback)
+            clearBluetoothWatchers()
             topPackage = null
             torchId = null
         }
@@ -714,6 +751,13 @@ constructor(
             return photos.get("card:${item.key}:${System.identityHashCode(raw)}", IslandPhotos.CARD,
                 { photos.scaled(raw, IslandPhotos.CARD) }, onLoaded)
         }
+        if (item.kind == IslandKind.BUDS) {
+            val addr = item.deviceAddress ?: return null
+            val bt = budsWatched[addr]?.device ?: return null
+            val uri = IslandBluetoothMeta.mainIconUri(bt) ?: return null
+            return photos.get("bt_card:$addr:$uri", IslandPhotos.CARD,
+                { IslandBluetoothMeta.decodeArtwork(context, uri) }, onLoaded)
+        }
         return notifications.cardPhoto(item.key, onLoaded)
     }
 
@@ -833,6 +877,57 @@ constructor(
 
     fun stopScreenRecording() {
         screenRecordChipInteractor.stopRecording()
+    }
+
+    fun disconnectBluetooth(address: String) {
+        bluetoothController.connectedDevices.firstOrNull { it.address == address }?.disconnect()
+    }
+
+    fun openBluetoothSettings() {
+        activityStarter.postStartActivityDismissingKeyguard(
+            Intent(Settings.ACTION_BLUETOOTH_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), 0)
+    }
+
+    private fun syncBluetoothDevices(enabled: Boolean, initial: Boolean = false) {
+        if (!listening || !enabled) {
+            clearBluetoothWatchers()
+            recompute()
+            return
+        }
+        val connected = bluetoothController.connectedDevices.filter { it.isConnected }
+        val activeAddrs = connected.mapTo(HashSet()) { it.address }
+        val removed = budsWatched.keys.filter { it !in activeAddrs }
+        for (addr in removed) {
+            budsWatched.remove(addr)?.let {
+                runCatching { bluetoothController.removeOnMetadataChangedListener(it, btMetaListener) }
+            }
+            budsSeen.remove(addr)
+        }
+        val now = SystemClock.elapsedRealtime()
+        for (dev in connected) {
+            val addr = dev.address ?: continue
+            if (addr !in budsWatched) {
+                budsWatched[addr] = dev
+                runCatching {
+                    bluetoothController.addOnMetadataChangedListener(dev, bgExecutor, btMetaListener)
+                }
+            }
+            if (addr !in budsSeen) {
+                // Existing connections on start do not pop a connect toast.
+                budsSeen[addr] = if (initial || !budsInitialized) 0L else now
+            }
+        }
+        budsInitialized = true
+        recompute()
+    }
+
+    private fun clearBluetoothWatchers() {
+        for (dev in budsWatched.values) {
+            runCatching { bluetoothController.removeOnMetadataChangedListener(dev, btMetaListener) }
+        }
+        budsWatched.clear()
+        budsSeen.clear()
+        budsInitialized = false
     }
 
     fun setRingerMode(sliderMode: Int) {
@@ -1175,6 +1270,7 @@ constructor(
                 playing = item.playing,
                 contentIntent = item.contentIntent,
                 controller = item.controller,
+                customActions = item.controller?.playbackState?.customActions.orEmpty(),
                 actions = actions,
                 source = item,
             )
@@ -1261,11 +1357,11 @@ constructor(
                 )
             }
             NowBarType.CHARGING -> {
-                // Only for a moment after it is plugged in.
-                if (plugAt == 0L || (now >= plugAt + CHARGING_MS && item.key !in openCards)) {
+                val toast = plugAt > 0L && now < plugAt + CHARGING_MS
+                if (!toast && !settings.chargingPersistent && item.key !in openCards) {
                     return null
                 }
-                wake(plugAt + CHARGING_MS)
+                if (toast) wake(plugAt + CHARGING_MS)
                 IslandItem(
                     kind = IslandKind.CHARGING,
                     key = item.key,
@@ -1275,6 +1371,7 @@ constructor(
                     text = item.text,
                     shortText = percent(item.progress),
                     progress = item.progress,
+                    transient = toast,
                     at = plugAt,
                     source = item,
                 )
@@ -1364,6 +1461,40 @@ constructor(
                     run = { stopScreenRecording() })),
                 at = screenRecordAt,
             )
+        }
+        if (settings.shows(IslandSettings.ID_BUDS) && budsWatched.isNotEmpty()) {
+            for ((addr, dev) in budsWatched) {
+                if (!dev.isConnected) continue
+                val key = "buds:$addr"
+                val seenAt = budsSeen[addr] ?: 0L
+                val toast = seenAt > 0L && now < seenAt + BUDS_MS
+                if (!toast && !settings.budsPersistent && key !in openCards) continue
+                if (toast) wake(seenAt + BUDS_MS)
+                val bt = dev.device
+                val bud = IslandBluetoothMeta.readBattery(dev)
+                val summary = bud.summaryLevel()
+                val uri = bt?.let(IslandBluetoothMeta::mainIconUri)
+                val pillArt = uri?.let { u ->
+                    photos.get("bt_pill:$addr:$u", IslandPhotos.PILL, {
+                        IslandBluetoothMeta.decodeArtwork(context, u)?.let { photos.scaled(it, IslandPhotos.PILL) }
+                    }, onImage)
+                }
+                out += IslandItem(
+                    kind = IslandKind.BUDS,
+                    key = key,
+                    packageName = null,
+                    icon = glyph(R.drawable.ic_headset),
+                    art = pillArt,
+                    title = dev.name ?: context.getString(R.string.now_bar_buds),
+                    text = context.getString(R.string.rr_island_bt_connected),
+                    shortText = summary?.let { "$it%" },
+                    progress = summary?.let { it / 100f } ?: -1f,
+                    budBattery = bud,
+                    deviceAddress = addr,
+                    transient = toast,
+                    at = seenAt,
+                )
+            }
         }
         if (unlockAt > 0L && (now < unlockAt + UNLOCK_MS || KEY_UNLOCK in openCards)) {
             wake(unlockAt + UNLOCK_MS)
@@ -1708,6 +1839,7 @@ constructor(
         private const val OPAQUE = 0xFF000000.toInt()
         private const val APP_ICONS = 32
         const val CHARGING_MS = 3000L
+        const val BUDS_MS = 4000L
         const val UNLOCK_MS = 1200L
         const val SLIDER_MS = 2000L
         private const val TUCK_MS = 30_000L
