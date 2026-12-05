@@ -451,6 +451,10 @@ constructor(
                 if (!closing) switchLayout()
             }
 
+            override fun onExit() {
+                if (session === this@Session) close()
+            }
+
             override fun pinned(): Int {
                 if (session !== this@Session) return INVALID_TASK_ID
                 return pinnedId

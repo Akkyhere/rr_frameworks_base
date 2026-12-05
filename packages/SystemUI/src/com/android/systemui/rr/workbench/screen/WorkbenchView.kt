@@ -23,6 +23,7 @@ import android.os.Bundle
 import android.view.Display
 import android.view.KeyEvent
 import android.view.MotionEvent
+import android.view.RoundedCorner
 import android.view.View
 import android.view.WindowInsets
 import android.view.WindowManager
@@ -47,6 +48,7 @@ import com.android.systemui.rr.workbench.WorkbenchWindow
 import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.sqrt
 
 class WorkbenchView(context: Context, private val host: Host) : View(context) {
 
@@ -64,6 +66,8 @@ class WorkbenchView(context: Context, private val host: Host) : View(context) {
         fun onAdd()
 
         fun onLayout()
+
+        fun onExit()
 
         fun pinned(): Int
 
@@ -231,6 +235,7 @@ class WorkbenchView(context: Context, private val host: Host) : View(context) {
     private var held = false
     private val menuRect = RectF()
     private val layoutButton = RectF()
+    private val exitButton = RectF()
     private val holdTask = Runnable { openHeldMenu() }
     private var backdrop = 1f
     private val backdropHolder = FloatValueHolder(1f)
@@ -877,6 +882,7 @@ class WorkbenchView(context: Context, private val host: Host) : View(context) {
         layout?.let {
             placeLayout(it)
             if (layoutButton.contains(x, y)) return HIT_LAYOUT
+            if (exitButton.contains(x, y)) return HIT_EXIT
         }
         val main = tasks.firstOrNull()
         val live = host.covered()
@@ -1047,17 +1053,20 @@ class WorkbenchView(context: Context, private val host: Host) : View(context) {
         out.set(l, t, right.toInt().coerceAtLeast(l + 1), bottom.toInt().coerceAtLeast(t + 1))
     }
 
-    private fun layoutBounds(out: Rect) {
+    private fun controlBounds(exit: Boolean, out: Rect) {
         val current = layout ?: run {
             out.set(0, 0, 1, 1)
             return
         }
         placeLayout(current)
-        val l = layoutButton.left.toInt()
-        val t = layoutButton.top.toInt()
-        out.set(l, t, layoutButton.right.toInt().coerceAtLeast(l + 1),
-            layoutButton.bottom.toInt().coerceAtLeast(t + 1))
+        val from = if (exit) exitButton else layoutButton
+        val l = from.left.toInt()
+        val t = from.top.toInt()
+        out.set(l, t, from.right.toInt().coerceAtLeast(l + 1),
+            from.bottom.toInt().coerceAtLeast(t + 1))
     }
+
+    private fun control(slot: Int) = slot == HIT_ADD || slot == HIT_LAYOUT || slot == HIT_EXIT
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
         if (closing) return true
@@ -1079,7 +1088,7 @@ class WorkbenchView(context: Context, private val host: Host) : View(context) {
                 lastAlong = 0f
                 lastTime = event.eventTime
                 absorb()
-                if (slot == HIT_ADD || slot == HIT_LAYOUT) return true
+                if (control(slot)) return true
                 dragKey = tasks.getOrNull(slot) ?: NONE
                 pressKey = dragKey
                 pressToward(1f)
@@ -1095,7 +1104,7 @@ class WorkbenchView(context: Context, private val host: Host) : View(context) {
                 val dx = x - downX
                 val dy = y - downY
                 val slop = SLOP_DP * density
-                if (downSlot == HIT_ADD || downSlot == HIT_LAYOUT) {
+                if (control(downSlot)) {
                     if (!moved && hypot(dx, dy) > slop) moved = true
                     return true
                 }
@@ -1148,12 +1157,13 @@ class WorkbenchView(context: Context, private val host: Host) : View(context) {
                         when (slot) {
                             HIT_ADD -> host.onAdd()
                             HIT_LAYOUT -> host.onLayout()
+                            HIT_EXIT -> host.onExit()
                             else -> host.onSwap(slot)
                         }
                     }
                     return true
                 }
-                if (slot == HIT_ADD || slot == HIT_LAYOUT) return true
+                if (control(slot)) return true
                 val column = layout?.side == WorkbenchSide.LEFT
                 val along = if (column) dragX else dragY
                 val out = -along
@@ -1175,6 +1185,7 @@ class WorkbenchView(context: Context, private val host: Host) : View(context) {
                 NONE -> INVALID_ID
                 HIT_ADD -> PLUS
                 HIT_LAYOUT -> LAYOUT
+                HIT_EXIT -> EXIT
                 else -> slot
             }
         }
@@ -1182,6 +1193,7 @@ class WorkbenchView(context: Context, private val host: Host) : View(context) {
         override fun getVisibleVirtualViews(ids: MutableList<Int>) {
             if (closing) return
             ids += LAYOUT
+            ids += EXIT
             for (slot in 1 until tasks.size) ids += slot
             if (tasks.size < WorkbenchLayout.MAX_APPS) ids += PLUS
         }
@@ -1196,7 +1208,17 @@ class WorkbenchView(context: Context, private val host: Host) : View(context) {
                 }
                 node.contentDescription = context.getString(label)
                 node.className = Button::class.java.name
-                layoutBounds(nodeBounds)
+                controlBounds(false, nodeBounds)
+                node.setBoundsInParent(nodeBounds)
+                node.isClickable = true
+                node.isFocusable = true
+                node.addAction(AccessibilityActionCompat.ACTION_CLICK)
+                return
+            }
+            if (id == EXIT) {
+                node.contentDescription = context.getString(R.string.rr_workbench_exit)
+                node.className = Button::class.java.name
+                controlBounds(true, nodeBounds)
                 node.setBoundsInParent(nodeBounds)
                 node.isClickable = true
                 node.isFocusable = true
@@ -1249,6 +1271,11 @@ class WorkbenchView(context: Context, private val host: Host) : View(context) {
             if (id == LAYOUT) {
                 if (action != AccessibilityNodeInfoCompat.ACTION_CLICK) return false
                 host.onLayout()
+                return true
+            }
+            if (id == EXIT) {
+                if (action != AccessibilityNodeInfoCompat.ACTION_CLICK) return false
+                host.onExit()
                 return true
             }
             if (id !in 1 until tasks.size) return false
@@ -1343,8 +1370,11 @@ class WorkbenchView(context: Context, private val host: Host) : View(context) {
         private const val GLYPH = 24f
         private const val HIT_ADD = -3
         private const val HIT_LAYOUT = -4
+        private const val HIT_EXIT = -5
         private const val PLUS = 10
         private const val LAYOUT = 11
+        private const val EXIT = 12
+        private const val EXIT_ARM = 4.5f
         private const val LAYOUT_SIZE = 30f
         private const val LAYOUT_GLYPH = 17f
         private const val CORNER_GAP = 4f

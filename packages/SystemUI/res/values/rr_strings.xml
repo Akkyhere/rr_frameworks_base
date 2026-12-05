@@ -425,4 +425,5 @@
     <string name="rr_workbench_add">Add an app</string>
     <string name="rr_workbench_strip_top">Move the strip to the top</string>
     <string name="rr_workbench_strip_left">Move the strip to the left</string>
+    <string name="rr_workbench_exit">Close the workbench</string>
 </resources>
