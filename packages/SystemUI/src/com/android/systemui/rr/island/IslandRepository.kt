@@ -83,7 +83,9 @@ import com.android.settingslib.bluetooth.CachedBluetoothDevice
 import com.android.systemui.statusbar.policy.BatteryController
 import com.android.systemui.statusbar.policy.BluetoothController
 import com.android.systemui.statusbar.policy.FlashlightController
+import com.android.systemui.statusbar.policy.HotspotController
 import com.android.systemui.statusbar.policy.KeyguardStateController
+import com.android.systemui.statusbar.policy.SecurityController
 import com.android.systemui.statusbar.policy.SensitiveNotificationProtectionController
 import java.io.PrintWriter
 import java.text.NumberFormat
@@ -121,6 +123,8 @@ constructor(
     private val keyguardStateController: KeyguardStateController,
     private val batteryController: BatteryController,
     private val bluetoothController: BluetoothController,
+    private val hotspotController: HotspotController,
+    private val securityController: SecurityController,
     private val flashlightController: FlashlightController,
     private val cameraManager: CameraManager,
     launcherApps: LauncherApps,
@@ -267,6 +271,15 @@ constructor(
     private val budsSeen = HashMap<String, Long>()
     private val budsWatched = HashMap<String, CachedBluetoothDevice>()
     private var budsInitialized = false
+    private var hotspotEnabled = false
+    private var hotspotClients = 0
+    private var vpnEnabled = false
+    private var vpnName: String? = null
+    private var nowPlayingTitle: String? = null
+    private var nowPlayingArtist: String? = null
+    private var nowPlayingIntent: PendingIntent? = null
+    private var nowPlayingAt = 0L
+    private var lastNowPlayingSig: String? = null
     private var unlockPendingAt = 0L
     private var unlockAt = 0L
     private var slider: Slider? = null
@@ -336,6 +349,49 @@ constructor(
 
         override fun onBluetoothDevicesChanged() {
             handler.post { syncBluetoothDevices(bluetoothController.isBluetoothEnabled) }
+        }
+    }
+
+    private val hotspotCallback = object : HotspotController.Callback {
+        override fun onHotspotChanged(enabled: Boolean, numDevices: Int) {
+            handler.post {
+                if (hotspotEnabled == enabled && hotspotClients == numDevices) return@post
+                hotspotEnabled = enabled
+                hotspotClients = numDevices
+                recompute()
+            }
+        }
+    }
+
+    private val securityCallback = SecurityController.SecurityControllerCallback {
+        handler.post {
+            val on = securityController.isVpnEnabled
+            val name = securityController.primaryVpnName ?: securityController.workProfileVpnName
+            if (vpnEnabled == on && vpnName == name) return@post
+            vpnEnabled = on
+            vpnName = name
+            recompute()
+        }
+    }
+
+    private val ambientReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            when (intent.action) {
+                ACTION_AMBIENT_INDICATION_HIDE -> {
+                    nowPlayingTitle = null
+                    nowPlayingArtist = null
+                    nowPlayingIntent = null
+                    nowPlayingAt = 0L
+                    recompute()
+                }
+                ACTION_AMBIENT_INDICATION_SHOW -> {
+                    val song = intent.getCharSequenceExtra(EXTRA_AMBIENT_SONG_TITLE)?.toString()?.trim()
+                    val artist = intent.getCharSequenceExtra(EXTRA_AMBIENT_ARTIST_NAME)?.toString()?.trim()
+                    val text = intent.getCharSequenceExtra(EXTRA_AMBIENT_TEXT)?.toString()?.trim()
+                    val title = song?.takeIf { it.isNotEmpty() } ?: text?.takeIf { it.isNotEmpty() } ?: return
+                    onNowPlaying(title, artist?.takeIf { it.isNotEmpty() }, null)
+                }
+            }
         }
     }
 
@@ -589,6 +645,18 @@ constructor(
                 Context.RECEIVER_EXPORTED)
             bluetoothController.addCallback(bluetoothCallback)
             syncBluetoothDevices(bluetoothController.isBluetoothEnabled, initial = true)
+            hotspotController.addCallback(hotspotCallback)
+            hotspotEnabled = hotspotController.isHotspotEnabled
+            hotspotClients = hotspotController.numConnectedDevices
+            securityController.addCallback(securityCallback)
+            vpnEnabled = securityController.isVpnEnabled
+            vpnName = securityController.primaryVpnName ?: securityController.workProfileVpnName
+            val ambientFilter = IntentFilter().apply {
+                addAction(ACTION_AMBIENT_INDICATION_SHOW)
+                addAction(ACTION_AMBIENT_INDICATION_HIDE)
+            }
+            context.registerReceiverAsUser(ambientReceiver, UserHandle.ALL, ambientFilter,
+                PERMISSION_AMBIENT_INDICATION, handler, Context.RECEIVER_EXPORTED)
         } else {
             taskStackChangeListeners.unregisterTaskStackListener(taskListener)
             bgExecutor.execute { cameraManager.unregisterTorchCallback(torchCallback) }
@@ -596,6 +664,16 @@ constructor(
             runCatching { context.unregisterReceiver(ringerReceiver) }
             bluetoothController.removeCallback(bluetoothCallback)
             clearBluetoothWatchers()
+            hotspotController.removeCallback(hotspotCallback)
+            securityController.removeCallback(securityCallback)
+            runCatching { context.unregisterReceiver(ambientReceiver) }
+            hotspotEnabled = false
+            hotspotClients = 0
+            vpnEnabled = false
+            vpnName = null
+            nowPlayingTitle = null
+            nowPlayingArtist = null
+            nowPlayingAt = 0L
             topPackage = null
             torchId = null
         }
@@ -886,6 +964,35 @@ constructor(
     fun openBluetoothSettings() {
         activityStarter.postStartActivityDismissingKeyguard(
             Intent(Settings.ACTION_BLUETOOTH_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), 0)
+    }
+
+    fun setHotspotEnabled(enabled: Boolean) {
+        hotspotController.setHotspotEnabled(enabled)
+    }
+
+    fun openHotspotSettings() {
+        activityStarter.postStartActivityDismissingKeyguard(
+            Intent(Settings.ACTION_WIFI_TETHER_SETTING).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), 0)
+    }
+
+    fun disconnectVpn() {
+        securityController.disconnectPrimaryVpn()
+    }
+
+    fun openVpnSettings() {
+        activityStarter.postStartActivityDismissingKeyguard(
+            Intent(Settings.ACTION_VPN_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), 0)
+    }
+
+    internal fun onNowPlaying(title: String, artist: String?, intent: PendingIntent?) {
+        val sig = "$title|$artist"
+        if (sig == lastNowPlayingSig && nowPlayingAt > 0L) return
+        lastNowPlayingSig = sig
+        nowPlayingTitle = title
+        nowPlayingArtist = artist
+        nowPlayingIntent = intent
+        nowPlayingAt = SystemClock.elapsedRealtime()
+        recompute()
     }
 
     private fun syncBluetoothDevices(enabled: Boolean, initial: Boolean = false) {
@@ -1190,7 +1297,8 @@ constructor(
         IslandKind.MUSIC -> listOf(item.title.toString(), item.text?.toString())
         IslandKind.TIMER -> item.chronometerBase
         IslandKind.SCORE -> listOf(item.score?.score1?.toString(), item.score?.score2?.toString())
-        IslandKind.MESSAGE, IslandKind.UNLOCK, IslandKind.SLIDER, IslandKind.CHARGING -> item.at
+        IslandKind.MESSAGE, IslandKind.UNLOCK, IslandKind.SLIDER, IslandKind.CHARGING,
+            IslandKind.NOW_PLAYING -> item.at
         // A call that is answered comes back.
         else -> item.kind
     }
@@ -1496,6 +1604,54 @@ constructor(
                 )
             }
         }
+        if (hotspotEnabled && settings.shows(IslandSettings.ID_HOTSPOT)) {
+            val clients = hotspotClients
+            val subtitle = when (clients) {
+                0 -> context.getString(R.string.rr_island_hotspot_none)
+                1 -> context.getString(R.string.rr_island_hotspot_one)
+                else -> context.getString(R.string.rr_island_hotspot_many, clients)
+            }
+            out += IslandItem(
+                kind = IslandKind.HOTSPOT,
+                key = KEY_HOTSPOT,
+                packageName = null,
+                title = context.getString(R.string.rr_island_hotspot),
+                text = subtitle,
+                shortText = if (clients > 0) clients.toString() else context.getString(R.string.rr_island_hotspot_on),
+                hotspotClients = clients,
+            )
+        }
+        if (vpnEnabled && settings.shows(IslandSettings.ID_VPN)) {
+            out += IslandItem(
+                kind = IslandKind.VPN,
+                key = KEY_VPN,
+                packageName = null,
+                title = vpnName ?: context.getString(R.string.rr_island_vpn),
+                text = context.getString(R.string.rr_island_vpn_active),
+                shortText = context.getString(R.string.rr_island_vpn),
+            )
+        }
+        val npTitle = nowPlayingTitle
+        if (npTitle != null && settings.shows(IslandSettings.ID_NOW_PLAYING)) {
+            if (now < nowPlayingAt + NOW_PLAYING_MS || KEY_NOW_PLAYING in openCards) {
+                if (now < nowPlayingAt + NOW_PLAYING_MS) wake(nowPlayingAt + NOW_PLAYING_MS)
+                out += IslandItem(
+                    kind = IslandKind.NOW_PLAYING,
+                    key = KEY_NOW_PLAYING,
+                    packageName = null,
+                    title = npTitle,
+                    text = nowPlayingArtist ?: context.getString(R.string.rr_island_now_playing),
+                    shortText = npTitle,
+                    contentIntent = nowPlayingIntent,
+                    at = nowPlayingAt,
+                )
+            } else {
+                nowPlayingTitle = null
+                nowPlayingArtist = null
+                nowPlayingIntent = null
+                nowPlayingAt = 0L
+            }
+        }
         if (unlockAt > 0L && (now < unlockAt + UNLOCK_MS || KEY_UNLOCK in openCards)) {
             wake(unlockAt + UNLOCK_MS)
             out += IslandItem(IslandKind.UNLOCK, KEY_UNLOCK, null, at = unlockAt)
@@ -1688,6 +1844,39 @@ constructor(
                     null
                 }
             }
+            "screenrecord" -> { _, _ ->
+                IslandItem(IslandKind.SCREEN_RECORD, key, null,
+                    title = context.getString(R.string.rr_island_screen_recording),
+                    chronometerBase = wall, at = start)
+            }
+            "stopwatch" -> { _, _ ->
+                IslandItem(IslandKind.STOPWATCH, key, null,
+                    title = context.getString(R.string.rr_island_stopwatch),
+                    chronometerBase = wall - 12_000L,
+                    actions = listOf(IslandAction("Pause", run = {}), IslandAction("Lap", run = {})),
+                    at = start)
+            }
+            "buds" -> { _, _ ->
+                val bud = IslandBudBattery(90, 85, 60, false, true, false, 88)
+                IslandItem(IslandKind.BUDS, key, null, icon = glyph(R.drawable.ic_headset),
+                    title = "Pixel Buds", shortText = "87%", progress = 0.87f,
+                    budBattery = bud, transient = false, at = start)
+            }
+            "hotspot" -> { _, _ ->
+                IslandItem(IslandKind.HOTSPOT, key, null,
+                    title = context.getString(R.string.rr_island_hotspot),
+                    text = context.getString(R.string.rr_island_hotspot_many, 2),
+                    shortText = "2", hotspotClients = 2, at = start)
+            }
+            "vpn" -> { _, _ ->
+                IslandItem(IslandKind.VPN, key, null,
+                    title = "WireGuard", text = context.getString(R.string.rr_island_vpn_active),
+                    shortText = context.getString(R.string.rr_island_vpn), at = start)
+            }
+            "nowplaying" -> transientFake(IslandKind.NOW_PLAYING, key, start, NOW_PLAYING_MS) {
+                IslandItem(IslandKind.NOW_PLAYING, key, null,
+                    title = "Midnight City", text = "M83", shortText = "Midnight City", at = start)
+            }
             else -> return false
         }
         fakes[key] = Fake(build)
@@ -1779,7 +1968,7 @@ constructor(
 
         override fun help(pw: PrintWriter) {
             pw.println("Usage: adb shell cmd statusbar island " +
-                "<message|call|incoming|timer|charging|unlock|slider|download|clear>")
+                "<message|call|incoming|timer|stopwatch|screenrecord|charging|buds|hotspot|vpn|nowplaying|unlock|slider|download|clear>")
             pw.println("Shows a made-up item in RR Island; clear takes them away.")
         }
     }
@@ -1789,12 +1978,18 @@ constructor(
             "message" -> IslandSettings.ID_MESSAGES
             "call", "incoming" -> IslandSettings.ID_CALLS
             "timer" -> IslandSettings.ID_TIMERS
+            "stopwatch" -> IslandSettings.ID_STOPWATCH
+            "screenrecord" -> IslandSettings.ID_SCREENRECORD
             "charging" -> IslandSettings.ID_CHARGING
+            "buds" -> IslandSettings.ID_BUDS
+            "hotspot" -> IslandSettings.ID_HOTSPOT
+            "vpn" -> IslandSettings.ID_VPN
+            "nowplaying" -> IslandSettings.ID_NOW_PLAYING
             "unlock" -> IslandSettings.ID_UNLOCK
             "slider" -> IslandSettings.ID_SLIDER
             else -> IslandSettings.ID_DOWNLOADS
         }
-        return id in settings.hidden
+        return !settings.shows(id)
     }
 
     override fun dump(pw: PrintWriter, args: Array<out String>) {
@@ -1835,7 +2030,23 @@ constructor(
         private const val KEY_UNLOCK = "unlock"
         private const val KEY_SLIDER = "slider"
         private const val KEY_SCREEN_RECORD = "screenrecord"
+        private const val KEY_HOTSPOT = "hotspot"
+        private const val KEY_VPN = "vpn"
+        private const val KEY_NOW_PLAYING = "nowplaying"
         private const val SLIDER_PRIORITY_MS = 1000L
+        const val NOW_PLAYING_MS = 4000L
+        private const val ACTION_AMBIENT_INDICATION_SHOW =
+            "com.google.android.ambientindication.action.AMBIENT_INDICATION_SHOW"
+        private const val ACTION_AMBIENT_INDICATION_HIDE =
+            "com.google.android.ambientindication.action.AMBIENT_INDICATION_HIDE"
+        private const val PERMISSION_AMBIENT_INDICATION =
+            "com.google.android.ambientindication.permission.AMBIENT_INDICATION"
+        private const val EXTRA_AMBIENT_TEXT =
+            "com.google.android.ambientindication.extra.TEXT"
+        private const val EXTRA_AMBIENT_SONG_TITLE =
+            "com.google.android.ambientindication.extra.SONG_TITLE"
+        private const val EXTRA_AMBIENT_ARTIST_NAME =
+            "com.google.android.ambientindication.extra.ARTIST_NAME"
         private const val OPAQUE = 0xFF000000.toInt()
         private const val APP_ICONS = 32
         const val CHARGING_MS = 3000L

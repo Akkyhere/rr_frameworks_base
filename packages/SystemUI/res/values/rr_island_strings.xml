@@ -24,4 +24,12 @@
     <string name="rr_island_bt_connected">Connected</string>
     <string name="rr_island_bt_disconnect">Disconnect</string>
     <string name="rr_island_bt_settings">Settings</string>
+    <string name="rr_island_hotspot">Hotspot</string>
+    <string name="rr_island_hotspot_on">On</string>
+    <string name="rr_island_hotspot_none">No devices connected</string>
+    <string name="rr_island_hotspot_one">1 device connected</string>
+    <string name="rr_island_hotspot_many"><xliff:g id="count" example="2">%1$d</xliff:g> devices connected</string>
+    <string name="rr_island_vpn">VPN</string>
+    <string name="rr_island_vpn_active">Connected</string>
+    <string name="rr_island_now_playing">Now Playing</string>
 </resources>

@@ -87,6 +87,34 @@ class IslandPhotos(
     fun fromIcon(icon: Icon?, size: Int): Bitmap? =
         icon?.loadDrawable(context)?.let { square(it, size) }
 
+    /** Decodes an icon or bitmap preserving aspect ratio up to [maxDim] px. */
+    fun fromIconFit(icon: Icon?, maxDim: Int): Bitmap? {
+        val d = icon?.loadDrawable(context) ?: return null
+        if (d is BitmapDrawable) return d.bitmap?.let { fit(it, maxDim) }
+        val w = d.intrinsicWidth.takeIf { it > 0 } ?: maxDim
+        val h = d.intrinsicHeight.takeIf { it > 0 } ?: maxDim
+        val scale = min(1f, maxDim.toFloat() / maxOf(w, h))
+        val outW = (w * scale).roundToInt().coerceAtLeast(1)
+        val outH = (h * scale).roundToInt().coerceAtLeast(1)
+        val out = Bitmap.createBitmap(outW, outH, Bitmap.Config.ARGB_8888)
+        d.setBounds(0, 0, outW, outH)
+        d.draw(Canvas(out))
+        return out
+    }
+
+    fun fit(bitmap: Bitmap, maxDim: Int): Bitmap {
+        val source = if (bitmap.config == Bitmap.Config.HARDWARE) {
+            bitmap.copy(Bitmap.Config.ARGB_8888, false) ?: return bitmap
+        } else {
+            bitmap
+        }
+        val largest = maxOf(source.width, source.height)
+        if (largest <= 0 || largest <= maxDim) return source
+        val f = maxDim.toFloat() / largest
+        return Bitmap.createBitmap(source, 0, 0, source.width, source.height,
+            Matrix().apply { setScale(f, f) }, true)
+    }
+
     fun fromShortcut(shortcut: ShortcutInfo, size: Int): Bitmap? =
         fromIcon(launcherApps.getShortcutIcon(shortcut), size)
 
@@ -172,6 +200,8 @@ class IslandPhotos(
         const val PILL = 72
         /** The cards' 56 dp photos and art. */
         const val CARD = 192
+        /** BigPictureStyle preview max dimension. */
+        const val BIG_PICTURE = 480
         private const val PILL_ENTRIES = 16
         private const val CARD_ENTRIES = 4
         private const val SCHEME_TEL = "tel"

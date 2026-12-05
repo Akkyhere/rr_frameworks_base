@@ -890,6 +890,10 @@ class IslandView @JvmOverloads constructor(
                     val dx = e.x - downX
                     when {
                         abs(dx) <= TUCK_DP * density -> Unit
+                        hit == IslandScene.HIT_BUBBLE &&
+                            settings.bubbleSwipe == IslandSettings.BUBBLE_SWIPE_SWAP -> {
+                            if (pressed(bubble = true) != null) swap()
+                        }
                         else -> {
                             val gone = pressed(bubble = hit == IslandScene.HIT_BUBBLE)
                                 ?.let { repository?.dismiss(it.key) } == true

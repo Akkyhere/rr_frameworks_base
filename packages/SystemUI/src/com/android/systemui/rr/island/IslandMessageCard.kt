@@ -43,6 +43,7 @@ class MessageCard : IslandCard() {
     private lateinit var appIcon: ImageView
     private lateinit var app: TextView
     private lateinit var bubbles: LinearLayout
+    private lateinit var bigPicture: ImageView
     private lateinit var chips: CardFlow
     private lateinit var reply: LinearLayout
     private lateinit var box: ReplyBox
@@ -75,6 +76,13 @@ class MessageCard : IslandCard() {
 
         bubbles = stack(12f)
         column.addView(bubbles, LinearLayout.LayoutParams(-1, -2))
+        bigPicture = picture(round = false, corner = 14f).apply {
+            adjustViewBounds = true
+            maxHeight = dp(160f)
+            visibility = View.GONE
+            setOnClickListener { window.openItem() }
+        }
+        column.addView(bigPicture, LinearLayout.LayoutParams(-1, -2))
         chips = CardFlow(context, dp(8f))
         column.addView(chips, LinearLayout.LayoutParams(-1, -2))
 
@@ -134,6 +142,14 @@ class MessageCard : IslandCard() {
         }
         if (old == null || old.packageName != item.packageName || old.at != item.at) bindApp(item)
         bindBubbles(item)
+        val pic = if (item.sensitive) null else item.bigPicture
+        if (pic != null) {
+            bigPicture.setImageBitmap(pic)
+            bigPicture.visibility = View.VISIBLE
+        } else {
+            bigPicture.setImageDrawable(null)
+            bigPicture.visibility = View.GONE
+        }
         bindChips(item)
         reply.visibility = if (item.reply != null) View.VISIBLE else View.GONE
         box.hint = item.reply?.label ?: context.getString(R.string.rr_island_reply)

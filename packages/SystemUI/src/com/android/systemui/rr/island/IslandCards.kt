@@ -49,6 +49,8 @@ object IslandCards {
         IslandKind.SLIDER -> if (item.ringerInteractive) RingerCard() else GenericCard()
         IslandKind.CHARGING -> ChargingCard()
         IslandKind.BUDS -> BluetoothCard()
+        IslandKind.HOTSPOT -> HotspotCard()
+        IslandKind.VPN -> VpnCard()
         IslandKind.SCORE -> if (item.score != null) ScoreCard() else GenericCard()
         IslandKind.FLASHLIGHT -> TorchCard()
         else -> GenericCard()
@@ -64,6 +66,7 @@ class GenericCard : IslandCard() {
     private lateinit var icon: ImageView
     private lateinit var title: TextView
     private lateinit var text: TextView
+    private lateinit var bigPicture: ImageView
     private lateinit var bar: CardBar
     private lateinit var buttons: LinearLayout
 
@@ -79,6 +82,12 @@ class GenericCard : IslandCard() {
         texts.addView(text)
         top.addView(texts, LinearLayout.LayoutParams(0, -2, 1f))
         column.addView(top)
+        bigPicture = picture(round = false, corner = 14f).apply {
+            adjustViewBounds = true
+            maxHeight = dp(160f)
+            visibility = View.GONE
+        }
+        column.addView(bigPicture, LinearLayout.LayoutParams(-1, -2))
         bar = CardBar(context)
         column.addView(bar, LinearLayout.LayoutParams(-1, dp(6f)))
         buttons = row(10f)
@@ -91,6 +100,14 @@ class GenericCard : IslandCard() {
         bindText(item)
         if (old == null || old.photo !== item.photo || old.art !== item.art || old.appIcon !== item.appIcon) {
             bindPicture(icon, item, person = false)
+        }
+        val pic = if (item.sensitive) null else item.bigPicture
+        if (pic != null) {
+            bigPicture.setImageBitmap(pic)
+            bigPicture.visibility = View.VISIBLE
+        } else {
+            bigPicture.setImageDrawable(null)
+            bigPicture.visibility = View.GONE
         }
         val progress = when (item.kind) {
             IslandKind.LIVE, IslandKind.NAVIGATION -> item.live?.progress ?: item.progress
@@ -558,5 +575,76 @@ class RingerCard : IslandCard() {
     private fun styleMode(btn: CardButton, active: Boolean, accent: Int) {
         btn.fill = if (active) accent else BUTTON
         btn.tint = if (active) ink(accent) else TEXT
+    }
+}
+
+/** Opt-in Hotspot card: connected client count, Turn off, and Settings. */
+class HotspotCard : IslandCard() {
+    private lateinit var title: TextView
+    private lateinit var clients: TextView
+
+    override fun build(item: IslandItem): View {
+        val column = column(14f)
+        val top = stack(2f)
+        title = text(17f, 700, IslandKind.HOTSPOT.color)
+        clients = text(14f, color = MUTED)
+        top.addView(title)
+        top.addView(clients)
+        column.addView(top)
+
+        val actions = row(10f)
+        val off = button(context.getString(R.string.now_bar_turn_off), fill = RED, tint = Color.WHITE) {
+            window.repository.setHotspotEnabled(false)
+            window.close()
+        }
+        val settingsBtn = button(context.getString(R.string.rr_island_bt_settings)) {
+            window.repository.openHotspotSettings()
+            window.dismissNow()
+        }
+        actions.addView(off, LinearLayout.LayoutParams(0, dp(44f), 1f))
+        actions.addView(settingsBtn, LinearLayout.LayoutParams(0, dp(44f), 1f))
+        column.addView(actions, LinearLayout.LayoutParams(-1, -2))
+        return column
+    }
+
+    override fun bind(old: IslandItem?, item: IslandItem) {
+        title.text = item.title
+        clients.text = item.text ?: ""
+    }
+}
+
+/** Opt-in VPN card: active VPN name, Disconnect, and Settings. */
+class VpnCard : IslandCard() {
+    private lateinit var title: TextView
+    private lateinit var status: TextView
+
+    override fun build(item: IslandItem): View {
+        val column = column(14f)
+        val top = stack(2f)
+        title = text(17f, 700, IslandKind.VPN.color)
+        status = text(14f, color = MUTED)
+        top.addView(title)
+        top.addView(status)
+        column.addView(top)
+
+        val actions = row(10f)
+        val disconnect = button(context.getString(R.string.rr_island_bt_disconnect),
+            fill = RED, tint = Color.WHITE) {
+            window.repository.disconnectVpn()
+            window.close()
+        }
+        val settingsBtn = button(context.getString(R.string.rr_island_bt_settings)) {
+            window.repository.openVpnSettings()
+            window.dismissNow()
+        }
+        actions.addView(disconnect, LinearLayout.LayoutParams(0, dp(44f), 1f))
+        actions.addView(settingsBtn, LinearLayout.LayoutParams(0, dp(44f), 1f))
+        column.addView(actions, LinearLayout.LayoutParams(-1, -2))
+        return column
+    }
+
+    override fun bind(old: IslandItem?, item: IslandItem) {
+        title.text = item.title
+        status.text = item.text ?: ""
     }
 }

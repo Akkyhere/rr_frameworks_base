@@ -82,6 +82,12 @@ class IslandNotifications(
         var since: Long,
     )
 
+    private class Popup(var entry: NotificationEntry) {
+        var freshAt = 0L
+        var pillAt = 0L
+        var seenAt = 0L
+    }
+
     private inner class Download(val key: String, var sbn: StatusBarNotification) {
         /** What the island shows: [sbn], at most once a second. */
         var shown = sbn
@@ -110,6 +116,7 @@ class IslandNotifications(
     private val calls = LinkedHashMap<String, Call>()
     private val stopwatches = LinkedHashMap<String, Stopwatch>()
     private val conversations = LinkedHashMap<String, Conversation>()
+    private val popups = LinkedHashMap<String, Popup>()
     private val downloads = LinkedHashMap<String, Download>()
     private var ringingKey: String? = null
     /** The ringing call whose card is on screen. */
@@ -150,6 +157,18 @@ class IslandNotifications(
                 if (replacesHeadsUp(entry)) entry.setInterruption()
                 changed = true
             }
+            if (repo.settings.allPopups) {
+                for (p in popups.values) {
+                    val entry = p.entry
+                    if (p.freshAt >= p.seenAt || now - p.seenAt > RANKING_MS ||
+                        entry.hasInterrupted() || !wouldShowPopup(entry)) {
+                        continue
+                    }
+                    p.freshAt = now
+                    if (replacesPopupHeadsUp(entry)) entry.setInterruption()
+                    changed = true
+                }
+            }
             if (changed) repo.recompute()
         }
     }
@@ -158,7 +177,7 @@ class IslandNotifications(
     private val filter =
         object : VisualInterruptionFilter(setOf(VisualInterruptionType.PEEK), "shown in RR Island") {
             override fun shouldSuppress(entry: NotificationEntry) =
-                !deciding && replacesHeadsUp(entry)
+                !deciding && (replacesHeadsUp(entry) || replacesPopupHeadsUp(entry))
         }
 
     private val headsUpListener = object : OnHeadsUpChangedListener {
@@ -175,11 +194,11 @@ class IslandNotifications(
         interruptions.addFilter(filter)
         headsUpManager.addListener(headsUpListener)
         protection.registerSensitiveStateListener {
-            if (calls.isNotEmpty() || conversations.isNotEmpty()) repo.recompute()
+            if (calls.isNotEmpty() || conversations.isNotEmpty() || popups.isNotEmpty()) repo.recompute()
         }
         // A work profile locking or unlocking redacts its entries or shows them again.
         users.addNotificationStateChangedListener {
-            if (calls.isNotEmpty() || conversations.isNotEmpty()) repo.recompute()
+            if (calls.isNotEmpty() || conversations.isNotEmpty() || popups.isNotEmpty()) repo.recompute()
         }
     }
 
@@ -196,6 +215,7 @@ class IslandNotifications(
         calls.clear()
         stopwatches.clear()
         conversations.clear()
+        popups.clear()
         downloads.clear()
         ringingKey = null
     }
@@ -332,6 +352,9 @@ class IslandNotifications(
         }
         if (settings.shows(IslandSettings.ID_MESSAGES)) {
             conversations.values.mapNotNullTo(out) { message(it, now, wake) }
+            if (settings.allPopups) {
+                popups.values.mapNotNullTo(out) { popup(it, now, wake) }
+            }
         }
         if (settings.shows(IslandSettings.ID_DOWNLOADS) && downloads.isNotEmpty()) {
             // A Live Update says it better, and the Now Bar's own kinds win their keys.
@@ -370,19 +393,39 @@ class IslandNotifications(
         if (System.currentTimeMillis() - entry.sbn.postTime >= FRESH_POST_MS) return false
         if (newestIsFromUser(entry.sbn.notification)) return false
         // Only for a slot it can be read in: the pill, or the bubble behind one call or transient.
-        val above = repo.state.items.count { it.kind.rank < IslandKind.MESSAGE.rank && it.key != entry.key }
+        return hasMessageSlot(entry.key)
+    }
+
+    /** True while the island shows a general pop-up notification instead of its heads-up. */
+    fun replacesPopupHeadsUp(entry: NotificationEntry): Boolean {
+        val settings = repo.settings
+        if (!settings.allPopups || !settings.shows(IslandSettings.ID_MESSAGES) || !repo.canShowNow) {
+            return false
+        }
+        if (!isPopupCandidate(entry) || entry.sbn.packageName == repo.topPackage) return false
+        if (System.currentTimeMillis() - entry.sbn.postTime >= FRESH_POST_MS) return false
+        return hasMessageSlot(entry.key)
+    }
+
+    private fun hasMessageSlot(key: String): Boolean {
+        val above = repo.state.items.count { it.rank < IslandKind.MESSAGE.rank && it.key != key }
         return when (above) {
             0 -> repo.pillRoom
-            1 -> settings.duo && repo.bubbleRoom
+            1 -> repo.settings.duo && repo.bubbleRoom
             else -> false
         }
     }
 
     /** [key] holds the pill where it can be seen: a new message's photo leads from now. */
     fun tookPill(key: String, now: Long): Boolean {
-        val c = conversations[key] ?: return false
-        if (c.freshAt == 0L || c.pillAt >= c.freshAt) return false
-        c.pillAt = now
+        conversations[key]?.let { c ->
+            if (c.freshAt == 0L || c.pillAt >= c.freshAt) return false
+            c.pillAt = now
+            return true
+        }
+        val p = popups[key] ?: return false
+        if (p.freshAt == 0L || p.pillAt >= p.freshAt) return false
+        p.pillAt = now
         return true
     }
 
@@ -410,12 +453,19 @@ class IslandNotifications(
             if (forget(key) && publish) repo.recompute()
             return
         }
+        if (isNowPlayingNotification(entry.sbn)) {
+            if (publish) reportNowPlaying(entry.sbn)
+            if (forget(key) && publish) repo.recompute()
+            return
+        }
         val changed = when {
             isCall(entry) -> forget(key, keep = calls) or updateCall(entry)
             isStopwatch(entry) -> forget(key, keep = stopwatches) or updateStopwatch(entry)
             isConversation(entry) -> forget(key, keep = conversations) or
                 updateConversation(entry, source, added, scan = !publish)
             isDownload(entry) -> forget(key, keep = downloads) or updateDownload(entry)
+            repo.settings.allPopups && isPopupCandidate(entry) ->
+                forget(key, keep = popups) or updatePopup(entry, added, scan = !publish)
             else -> forget(key)
         }
         if (changed && publish) repo.recompute()
@@ -430,6 +480,7 @@ class IslandNotifications(
         }
         if (keep !== stopwatches) changed = stopwatches.remove(key) != null || changed
         if (keep !== conversations) changed = conversations.remove(key) != null || changed
+        if (keep !== popups) changed = popups.remove(key) != null || changed
         if (keep !== downloads) {
             downloads.remove(key)?.let {
                 handler.removeCallbacks(it.refresh)
@@ -919,6 +970,7 @@ class IslandNotifications(
             markAsRead = read?.let(::action),
             messages = if (sensitive) emptyList() else cardMessages(all, user),
             group = group,
+            bigPicture = if (sensitive) null else bigPictureOf(entry),
             actions = if (sensitive) {
                 emptyList()
             } else {
@@ -1003,6 +1055,127 @@ class IslandNotifications(
                 it.text!!, it.timestamp)
         }
 
+    // General pop-up notifications (allPopups opt-in) & BigPicture
+
+    private fun isPopupCandidate(entry: NotificationEntry): Boolean {
+        val sbn = entry.sbn
+        val n = sbn.notification
+        if (n.isGroupSummary || n.isMediaNotification || sbn.packageName == context.packageName) {
+            return false
+        }
+        if (n.flags and Notification.FLAG_ONGOING_EVENT != 0 || n.fullScreenIntent != null) {
+            return false
+        }
+        if (n.category == Notification.CATEGORY_CALL || isConversation(entry) ||
+            isNowPlayingNotification(sbn)) {
+            return false
+        }
+        return true
+    }
+
+    private fun updatePopup(entry: NotificationEntry, added: Boolean, scan: Boolean): Boolean {
+        val n = entry.sbn.notification
+        val fresh = !scan && (added || !entry.hasInterrupted() ||
+            n.flags and Notification.FLAG_ONLY_ALERT_ONCE == 0) && wouldShowPopup(entry)
+        val now = SystemClock.elapsedRealtime()
+        val p = popups[entry.key]
+        if (p == null) {
+            popups[entry.key] = Popup(entry).also {
+                it.seenAt = now
+                if (fresh) it.freshAt = now
+            }
+        } else {
+            p.entry = entry
+            p.seenAt = now
+            if (fresh) p.freshAt = now
+        }
+        if (fresh && replacesPopupHeadsUp(entry)) entry.setInterruption()
+        return true
+    }
+
+    private fun wouldShowPopup(entry: NotificationEntry): Boolean =
+        System.currentTimeMillis() - entry.sbn.postTime < FRESH_POST_MS && wouldPopUp(entry)
+
+    private fun popup(p: Popup, now: Long, wake: (Long) -> Unit): IslandItem? {
+        val key = p.entry.key
+        val shown = p.freshAt > 0L && p.pillAt >= p.freshAt
+        val foldAt = (if (shown) p.pillAt else p.freshAt) + MESSAGE_MS
+        val fresh = p.freshAt > 0L && now < foldAt
+        if (!fresh && key !in repo.openCards) return null
+        if (fresh) wake(foldAt)
+        val entry = p.entry
+        val sbn = entry.sbn
+        val n = sbn.notification
+        val extras = n.extras
+        val settings = repo.settings
+        val sensitive = sensitive(entry)
+        val title = extras.getCharSequence(Notification.EXTRA_TITLE)
+            ?: repo.appLabel(sbn.packageName) ?: ""
+        val text = extras.getCharSequence(Notification.EXTRA_BIG_TEXT)
+            ?: extras.getCharSequence(Notification.EXTRA_TEXT)
+        val photoFirst = settings.photoFirst && !sensitive && fresh
+        val photoUntil = if (photoFirst && shown) p.pillAt + PHOTO_MS else 0L
+        if (photoUntil > now) wake(photoUntil)
+        return IslandItem(
+            kind = IslandKind.MESSAGE,
+            key = key,
+            packageName = sbn.packageName,
+            appIcon = repo.appIcon(sbn.packageName),
+            photo = if (sensitive) null else senderPhoto(entry, null, IslandPhotos.PILL, repo.onImage),
+            title = if (sensitive) repo.appLabel(sbn.packageName) ?: "" else title,
+            text = if (sensitive || !settings.messagePreview) null else text,
+            unread = 1,
+            contentIntent = n.contentIntent,
+            photoPhase = photoFirst && (!shown || now < photoUntil),
+            photoUntil = photoUntil,
+            sensitive = sensitive,
+            bigPicture = if (sensitive) null else bigPictureOf(entry),
+            actions = if (sensitive) {
+                emptyList()
+            } else {
+                n.actions.orEmpty()
+                    .filter { it.actionIntent != null && it.title != null && it.remoteInputs.isNullOrEmpty() }
+                    .take(MAX_ACTIONS).map(::action)
+            },
+            at = p.freshAt,
+        )
+    }
+
+    @Suppress("DEPRECATION")
+    private fun bigPictureOf(entry: NotificationEntry): Bitmap? {
+        val n = entry.sbn.notification
+        if (!n.isStyle(Notification.BigPictureStyle::class.java)) return null
+        val extras = n.extras
+        val icon = extras.getParcelable(Notification.EXTRA_PICTURE_ICON, Icon::class.java)
+        val bmp = extras.getParcelable(Notification.EXTRA_PICTURE, Bitmap::class.java)
+        if (icon == null && bmp == null) return null
+        val id = "bigpic:${entry.key}:${entry.sbn.postTime}:${icon != null}:${bmp != null}"
+        return photos.get(id, IslandPhotos.BIG_PICTURE, {
+            photos.fromIconFit(icon, IslandPhotos.BIG_PICTURE)
+                ?: bmp?.let { photos.fit(it, IslandPhotos.BIG_PICTURE) }
+        }, repo.onImage)
+    }
+
+    // Built-in ambient Now Playing notifications (ASI / Pixel Now Playing)
+
+    private fun isNowPlayingNotification(sbn: StatusBarNotification): Boolean {
+        val pkg = sbn.packageName ?: return false
+        if (pkg == PKG_NOW_PLAYING) return true
+        if (pkg == PKG_ASI) {
+            val ch = sbn.notification.channelId?.lowercase() ?: return false
+            return "ambientmusic" in ch || "musicnotification" in ch || "now_playing" in ch
+        }
+        return false
+    }
+
+    private fun reportNowPlaying(sbn: StatusBarNotification) {
+        val n = sbn.notification
+        val title = n.extras.getCharSequence(Notification.EXTRA_TITLE)?.toString()?.trim()
+        val text = n.extras.getCharSequence(Notification.EXTRA_TEXT)?.toString()?.trim()
+        if (title.isNullOrEmpty()) return
+        repo.onNowPlaying(title, text?.takeIf { it.isNotEmpty() }, n.contentIntent)
+    }
+
     // Downloads
 
     private fun updateDownload(entry: NotificationEntry): Boolean {
@@ -1052,6 +1225,8 @@ class IslandNotifications(
         private const val ONGOING =
             Notification.FLAG_ONGOING_EVENT or Notification.FLAG_FOREGROUND_SERVICE
         private const val TELEGRAM_CALL_RECEIVER = "org.telegram.messenger.voip.VoIPActionsReceiver"
+        private const val PKG_ASI = "com.google.android.as"
+        private const val PKG_NOW_PLAYING = "com.google.android.apps.pixel.nowplaying"
         /** A caller's or sender's photo leads for this long. */
         const val PHOTO_MS = 3000L
         /** A conversation folds away this long after its last new message. */
