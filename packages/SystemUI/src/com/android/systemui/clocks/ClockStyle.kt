@@ -97,6 +97,8 @@ class ClockStyle @JvmOverloads constructor(
     private var faceStyle = DEFAULT_STYLE
     private var aodStyle = DEFAULT_STYLE
     private var nightstandActive = false
+    private var alwaysOn = true
+    private var pulsed = false
     private var nightstandFace = -1
     private var colorMode = COLOR_MODE_DEFAULT
     private var customColor = DEFAULT_CUSTOM_COLOR
@@ -192,6 +194,12 @@ class ClockStyle @JvmOverloads constructor(
             if (isDozing == dozing) return
             applyDozing(dozing)
         }
+
+        override fun onPulsingChanged(pulsing: Boolean) {
+            if (!pulsing || !isDozing || pulsed) return
+            pulsed = true
+            updateShownFace()
+        }
     }
 
     private val mediaDataListener = object : MediaSessionManager.MediaDataListener {
@@ -225,7 +233,9 @@ class ClockStyle @JvmOverloads constructor(
         }
 
         isDozing = statusBarStateController.isDozing
-        tunerService.addTunable(this, CLOCK_AOD_STYLE_KEY, NIGHTSTAND_ACTIVE_KEY, NIGHTSTAND_FACE_KEY)
+        tunerService.addTunable(
+            this, CLOCK_AOD_STYLE_KEY, ALWAYS_ON_KEY, NIGHTSTAND_ACTIVE_KEY, NIGHTSTAND_FACE_KEY
+        )
         for (i in glassClocks.indices) {
             glassClocks[i].setDozing(isDozing)
         }
@@ -283,6 +293,12 @@ class ClockStyle @JvmOverloads constructor(
             }
             CLOCK_AOD_STYLE_KEY -> {
                 aodStyle = TunerService.parseInteger(newValue, DEFAULT_STYLE)
+                updateShownFace()
+            }
+            ALWAYS_ON_KEY -> {
+                val default = context.resources
+                    .getBoolean(com.android.internal.R.bool.config_dozeAlwaysOnEnabled)
+                alwaysOn = TunerService.parseInteger(newValue, if (default) 1 else 0) != 0
                 updateShownFace()
             }
             NIGHTSTAND_ACTIVE_KEY -> {
@@ -440,6 +456,7 @@ class ClockStyle @JvmOverloads constructor(
 
     private fun applyDozing(dozing: Boolean) {
         isDozing = dozing
+        pulsed = false
         currentClockView?.let { setDozingOn(it, dozing) }
         for (i in glassClocks.indices) {
             glassClocks[i].setDozing(dozing)
@@ -477,7 +494,8 @@ class ClockStyle @JvmOverloads constructor(
     }
 
     private fun shownFace(): Int = when {
-        !isDozing || clockStyle == 0 || aodStyle !in 1 until CLOCK_LAYOUTS.size -> clockStyle
+        !isDozing || !(alwaysOn || pulsed) || clockStyle == 0 ||
+            aodStyle !in 1 until CLOCK_LAYOUTS.size -> clockStyle
         nightstandActive && nightstandFace > 0 -> clockStyle
         else -> aodStyle
     }
@@ -1537,6 +1555,7 @@ class ClockStyle @JvmOverloads constructor(
         const val COLOR_MODE_HUE = "hue"
 
         private const val DOZE_PULSE_ACTION = "com.android.systemui.doze.pulse"
+        private const val ALWAYS_ON_KEY = Settings.Secure.DOZE_ALWAYS_ON
         private const val NIGHTSTAND_ACTIVE_KEY = "system:" + NightstandController.KEY_ACTIVE
         private const val NIGHTSTAND_FACE_KEY = "system:" + NightstandController.KEY_FACE
 
