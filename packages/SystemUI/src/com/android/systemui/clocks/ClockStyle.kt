@@ -31,6 +31,7 @@ import android.graphics.text.TextRunShaper
 import android.media.session.PlaybackState
 import android.os.Handler
 import android.os.Looper
+import android.os.PowerManager
 import android.os.UserHandle
 import android.provider.Settings
 import android.util.AttributeSet
@@ -98,6 +99,7 @@ class ClockStyle @JvmOverloads constructor(
     private var nightstandActive = false
     private var alwaysOn = true
     private var pulsed = false
+    private var aodPowerSave = false
     private var nightstandFace = -1
     private var colorMode = COLOR_MODE_DEFAULT
     private var customColor = DEFAULT_CUSTOM_COLOR
@@ -172,6 +174,7 @@ class ClockStyle @JvmOverloads constructor(
                     }
                 }
                 Intent.ACTION_POWER_DISCONNECTED -> cancelWobbleAnimation()
+                PowerManager.ACTION_POWER_SAVE_MODE_CHANGED -> readAodPowerSave()
             }
         }
     }
@@ -232,6 +235,7 @@ class ClockStyle @JvmOverloads constructor(
         }
 
         isDozing = statusBarStateController.isDozing
+        aodPowerSave = aodPowerSaveOn()
         tunerService.addTunable(
             this, CLOCK_AOD_STYLE_KEY, ALWAYS_ON_KEY, NIGHTSTAND_ACTIVE_KEY, NIGHTSTAND_FACE_KEY
         )
@@ -254,6 +258,7 @@ class ClockStyle @JvmOverloads constructor(
             addAction(DOZE_PULSE_ACTION)
             addAction(Intent.ACTION_POWER_CONNECTED)
             addAction(Intent.ACTION_POWER_DISCONNECTED)
+            addAction(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED)
         }
         context.registerReceiver(screenReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
         callbacksRegistered = true
@@ -493,7 +498,7 @@ class ClockStyle @JvmOverloads constructor(
     }
 
     private fun shownFace(): Int = when {
-        !isDozing || !(alwaysOn || pulsed) || clockStyle == 0 ||
+        !isDozing || !(alwaysOn && !aodPowerSave || pulsed) || clockStyle == 0 ||
             aodStyle !in 1 until CLOCK_LAYOUTS.size -> clockStyle
         nightstandActive && nightstandFace > 0 -> clockStyle
         else -> aodStyle
@@ -501,6 +506,16 @@ class ClockStyle @JvmOverloads constructor(
 
     private fun updateShownFace() {
         if (shownFace() != faceStyle) updateClockView()
+    }
+
+    private fun aodPowerSaveOn(): Boolean = context.getSystemService(PowerManager::class.java)
+        ?.getPowerSaveState(PowerManager.ServiceType.AOD)?.batterySaverEnabled == true
+
+    private fun readAodPowerSave() {
+        val saving = aodPowerSaveOn()
+        if (saving == aodPowerSave) return
+        aodPowerSave = saving
+        updateShownFace()
     }
 
     private fun fadeOutFace() {
