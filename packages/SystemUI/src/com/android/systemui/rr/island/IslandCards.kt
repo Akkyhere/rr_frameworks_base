@@ -44,6 +44,9 @@ object IslandCards {
         IslandKind.CALL, IslandKind.INCOMING_CALL -> CallCard()
         IslandKind.MESSAGE -> MessageCard()
         IslandKind.TIMER -> TimerCard()
+        IslandKind.STOPWATCH -> StopwatchCard()
+        IslandKind.SCREEN_RECORD -> ScreenRecordCard()
+        IslandKind.SLIDER -> if (item.ringerInteractive) RingerCard() else GenericCard()
         IslandKind.SCORE -> if (item.score != null) ScoreCard() else GenericCard()
         IslandKind.FLASHLIGHT -> TorchCard()
         else -> GenericCard()
@@ -393,5 +396,165 @@ class TorchSlider(context: Context, private val onLevel: (Int) -> Unit) : View(c
         const val LOW = 0xFFF59E0B.toInt()
         const val HIGH = 0xFFFDE68A.toInt()
         const val INK = 0xFF3A2600.toInt()
+    }
+}
+
+/** Screen recording: pulsing red dot or 3-2-1 countdown ring, live timer, Stop and Hide pill. */
+class ScreenRecordCard : IslandCard() {
+    private lateinit var dot: View
+    private lateinit var title: TextView
+    private lateinit var clock: TextView
+    private lateinit var stop: CardButton
+    private lateinit var hide: CardButton
+    private var pulse: ValueAnimator? = null
+
+    override fun build(item: IslandItem): View {
+        val column = column()
+        val top = row(14f)
+        dot = View(context).apply {
+            background = android.graphics.drawable.GradientDrawable().apply {
+                shape = android.graphics.drawable.GradientDrawable.OVAL
+                setColor(RED)
+            }
+        }
+        top.addView(dot, LinearLayout.LayoutParams(dp(14f), dp(14f)))
+        val texts = stack(2f)
+        title = text(17f, 700)
+        clock = text(26f, 800, IslandKind.SCREEN_RECORD.color).apply {
+            fontFeatureSettings = "tnum"
+        }
+        texts.addView(title)
+        texts.addView(clock)
+        top.addView(texts, LinearLayout.LayoutParams(0, -2, 1f))
+        column.addView(top)
+
+        val actions = row(10f)
+        stop = button(context.getString(R.string.rr_island_stop), fill = RED, tint = Color.WHITE) {
+            window.repository.stopScreenRecording()
+            window.close()
+        }
+        hide = button(context.getString(R.string.rr_island_hide_pill)) {
+            window.repository.dismiss(this.item.key)
+            window.close()
+        }
+        actions.addView(stop, LinearLayout.LayoutParams(0, dp(44f), 1.2f))
+        actions.addView(hide, LinearLayout.LayoutParams(0, dp(44f), 1f))
+        column.addView(actions, LinearLayout.LayoutParams(-1, -2))
+        return column
+    }
+
+    override fun bind(old: IslandItem?, item: IslandItem) {
+        title.text = item.title
+        tick()
+        if (item.screenRecordCountdown > 0) {
+            pulse?.cancel()
+            pulse = null
+            dot.alpha = 1f
+        } else if (pulse == null) {
+            pulse = ValueAnimator.ofFloat(1f, 0.3f).apply {
+                duration = 900L
+                repeatCount = ValueAnimator.INFINITE
+                repeatMode = ValueAnimator.REVERSE
+                addUpdateListener { dot.alpha = it.animatedValue as Float }
+                start()
+            }
+        }
+    }
+
+    override fun tick() {
+        val item = item
+        clock.text = when {
+            item.screenRecordCountdown > 0 -> item.screenRecordCountdown.toString()
+            item.chronometerBase > 0L -> IslandItem.formatDuration(item.chronometer())
+            else -> "0:00"
+        }
+    }
+
+    override fun onClose() {
+        pulse?.cancel()
+        pulse = null
+    }
+}
+
+/** Stopwatch: large tabular elapsed readout with Lap / Pause / Resume / Reset actions. */
+class StopwatchCard : IslandCard() {
+    private lateinit var time: TextView
+    private lateinit var state: TextView
+    private lateinit var buttons: LinearLayout
+
+    override fun build(item: IslandItem): View {
+        val column = column()
+        column.gravity = Gravity.CENTER_HORIZONTAL
+        val top = stack(4f).apply {
+            gravity = Gravity.CENTER_HORIZONTAL
+            setOnClickListener { window.openItem() }
+        }
+        time = text(36f, 800).apply {
+            fontFeatureSettings = "tnum"
+            gravity = Gravity.CENTER
+        }
+        state = text(14f, color = MUTED).apply { gravity = Gravity.CENTER }
+        top.addView(time)
+        top.addView(state)
+        column.addView(top, LinearLayout.LayoutParams(-1, -2))
+        buttons = row(10f)
+        column.addView(buttons, LinearLayout.LayoutParams(-1, dp(44f)))
+        return column
+    }
+
+    override fun bind(old: IslandItem?, item: IslandItem) {
+        time.setTextColor(if (item.stopwatchPaused) SOFT else item.color)
+        tick()
+        bindActions(buttons, old, item, lead = item.color)
+    }
+
+    override fun tick() {
+        val item = item
+        val elapsed = item.chronometer()
+        time.text = if (elapsed >= 0L) IslandItem.formatDuration(elapsed) else item.shortText ?: "0:00"
+        val status = context.getString(
+            if (item.stopwatchPaused) R.string.rr_island_stopwatch_paused
+            else R.string.rr_island_stopwatch_running)
+        val extra = item.text?.takeIf { it.isNotBlank() && it.toString() != time.text.toString() }
+        state.text = listOfNotNull(status, extra).joinToString(" · ")
+    }
+}
+
+/** Universal ringer mode card: interactive Ring, Vibrate, and Silent pills. */
+class RingerCard : IslandCard() {
+    private lateinit var title: TextView
+    private lateinit var ring: CardButton
+    private lateinit var vibrate: CardButton
+    private lateinit var silent: CardButton
+
+    override fun build(item: IslandItem): View {
+        val column = column()
+        title = text(17f, 700)
+        column.addView(title)
+        val row = row(8f)
+        ring = button(context.getString(R.string.rr_island_ringer_ring), CardGlyphs.bell,
+            showLabel = true) { window.repository.setRingerMode(IslandItem.SLIDER_RING) }
+        vibrate = button(context.getString(R.string.rr_island_ringer_vibrate), CardGlyphs.vibrate,
+            showLabel = true) { window.repository.setRingerMode(IslandItem.SLIDER_VIBRATE) }
+        silent = button(context.getString(R.string.rr_island_silent), CardGlyphs.bellOff,
+            showLabel = true) { window.repository.setRingerMode(IslandItem.SLIDER_SILENT) }
+        row.addView(ring, LinearLayout.LayoutParams(0, dp(46f), 1f))
+        row.addView(vibrate, LinearLayout.LayoutParams(0, dp(46f), 1f))
+        row.addView(silent, LinearLayout.LayoutParams(0, dp(46f), 1f))
+        column.addView(row, LinearLayout.LayoutParams(-1, -2))
+        return column
+    }
+
+    override fun bind(old: IslandItem?, item: IslandItem) {
+        title.text = item.title
+        val accent = context.getColor(android.R.color.system_accent1_400)
+        styleMode(ring, item.sliderMode == IslandItem.SLIDER_RING, accent)
+        styleMode(vibrate, item.sliderMode == IslandItem.SLIDER_VIBRATE, accent)
+        styleMode(silent, item.sliderMode == IslandItem.SLIDER_SILENT, accent)
+    }
+
+    private fun styleMode(btn: CardButton, active: Boolean, accent: Int) {
+        btn.fill = if (active) accent else BUTTON
+        btn.tint = if (active) ink(accent) else TEXT
     }
 }

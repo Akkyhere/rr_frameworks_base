@@ -237,6 +237,15 @@ internal object CardGlyphs {
     val hangUp: Path? get() = IslandGlyphs.path(IslandGlyphs.HANG_UP)
     val message: Path? get() = IslandGlyphs.path(IslandGlyphs.MESSAGE)
     val torch: Path? get() = IslandGlyphs.path(IslandGlyphs.TORCH)
+    val bell: Path? get() = IslandGlyphs.path(IslandGlyphs.BELL)
+    val vibrate: Path? get() = IslandGlyphs.path(IslandGlyphs.VIBRATE)
+    val bellOff: Path? get() = IslandGlyphs.path(IslandGlyphs.BELL_OFF)
+    val stopwatch: Path? get() = IslandGlyphs.path(IslandGlyphs.STOPWATCH)
+    val screenRecord: Path? get() = IslandGlyphs.path(IslandGlyphs.SCREEN_RECORD)
+    val bolt: Path? get() = IslandGlyphs.path(IslandGlyphs.BOLT)
+    val buds: Path? get() = IslandGlyphs.path(IslandGlyphs.BUDS)
+    val hotspot: Path? get() = IslandGlyphs.path(IslandGlyphs.HOTSPOT)
+    val vpn: Path? get() = IslandGlyphs.path(IslandGlyphs.VPN)
 
     /** Strokes [path] [size] px wide from ([x], [y]), 2.2 units thick like the pill's. */
     fun draw(canvas: Canvas, path: Path, x: Float, y: Float, size: Float, paint: Paint) {

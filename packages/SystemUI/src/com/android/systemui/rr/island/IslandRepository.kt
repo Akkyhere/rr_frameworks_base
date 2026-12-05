@@ -24,6 +24,7 @@ import android.graphics.drawable.Icon
 import android.hardware.biometrics.BiometricSourceType
 import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraManager
+import android.media.AudioManager
 import android.media.session.PlaybackState
 import android.os.Bundle
 import android.os.Handler
@@ -44,6 +45,7 @@ import com.android.keyguard.KeyguardUpdateMonitorCallback
 import com.android.systemui.CoreStartable
 import com.android.systemui.animation.ActivityTransitionAnimator
 import com.android.systemui.dagger.SysUISingleton
+import com.android.systemui.dagger.qualifiers.Application
 import com.android.systemui.dagger.qualifiers.Background
 import com.android.systemui.keyguard.WakefulnessLifecycle
 import com.android.systemui.plugins.ActivityStarter
@@ -62,8 +64,12 @@ import com.android.systemui.shared.system.TaskStackChangeListeners
 import com.android.systemui.statusbar.CommandQueue
 import com.android.systemui.statusbar.NotificationClickNotifier
 import com.android.systemui.statusbar.NotificationLockscreenUserManager
+import com.android.systemui.screenrecord.data.model.ScreenRecordModel.Starting.Companion.toCountdownSeconds
 import com.android.systemui.statusbar.StatusBarState
 import com.android.systemui.statusbar.chips.call.ui.viewmodel.CallChipViewModel
+import com.android.systemui.statusbar.chips.screenrecord.domain.interactor.ScreenRecordChipInteractor
+import com.android.systemui.statusbar.chips.screenrecord.domain.model.ScreenRecordChipModel
+import com.android.systemui.statusbar.chips.screenrecord.ui.viewmodel.ScreenRecordChipViewModel
 import com.android.systemui.statusbar.commandline.Command
 import com.android.systemui.statusbar.commandline.CommandRegistry
 import com.android.systemui.statusbar.notification.collection.NotifPipeline
@@ -80,8 +86,10 @@ import java.text.NumberFormat
 import java.util.WeakHashMap
 import java.util.concurrent.Executor
 import javax.inject.Inject
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.launch
 
 /**
  * RR Island's brain. Merges the Now Bar's feed with calls, conversations and downloads from the
@@ -120,6 +128,8 @@ constructor(
     private val commandQueue: CommandQueue,
     @Background private val bgExecutor: Executor,
     private val players: MediaTaskGate,
+    private val screenRecordChipInteractor: ScreenRecordChipInteractor,
+    @Application private val appScope: CoroutineScope,
 ) : CoreStartable {
 
     fun interface Listener {
@@ -135,7 +145,13 @@ constructor(
         fun onConditionsChanged() {}
     }
 
-    private class Slider(val mode: Int, val icon: Drawable?, val label: CharSequence, val at: Long)
+    private class Slider(
+        val mode: Int,
+        val icon: Drawable?,
+        val label: CharSequence,
+        val at: Long,
+        val interactive: Boolean = false,
+    )
 
     private class Fake(val build: (now: Long, wake: (Long) -> Unit) -> IslandItem?)
 
@@ -246,6 +262,12 @@ constructor(
     private var unlockPendingAt = 0L
     private var unlockAt = 0L
     private var slider: Slider? = null
+    private var lastSliderAt = 0L
+    private var lastRingerMode = -1
+    private var screenRecordActive = false
+    private var screenRecordCountdown = 0
+    private var screenRecordStartedAt = 0L
+    private var screenRecordAt = 0L
     private var torchOnAt = 0L
     private var torchIgnored = false
     private var torchId: String? = null
@@ -411,7 +433,23 @@ constructor(
 
     private val sliderReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
-            slider = sliderOf(intent) ?: return
+            val s = sliderOf(intent) ?: return
+            lastSliderAt = s.at
+            slider = s
+            recompute()
+        }
+    }
+
+    private val ringerReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            val am = context.getSystemService(AudioManager::class.java) ?: return
+            val mode = am.ringerModeInternal
+            if (mode == lastRingerMode) return
+            lastRingerMode = mode
+            val now = SystemClock.elapsedRealtime()
+            // Hardware alert slider takes priority when it just fired.
+            if (sliderAction.isNotEmpty() && now - lastSliderAt < SLIDER_PRIORITY_MS) return
+            slider = ringerOf(mode, now) ?: return
             recompute()
         }
     }
@@ -436,6 +474,11 @@ constructor(
         wakefulnessLifecycle.addObserver(wakefulnessObserver)
         barStateController.addCallback(barStateListener)
         commandQueue.addCallback(commandCallbacks)
+        appScope.launch {
+            screenRecordChipInteractor.screenRecordState.collect { sr ->
+                handler.post { onScreenRecordState(sr) }
+            }
+        }
         tick.interactive = wakefulnessLifecycle.wakefulness != WakefulnessLifecycle.WAKEFULNESS_ASLEEP
         // A System UI that died with the island up left Launcher3 a stale owner.
         bgExecutor.execute { writeOwner("", "") }
@@ -504,10 +547,18 @@ constructor(
                 context.registerReceiver(sliderReceiver, IntentFilter(sliderAction), null, handler,
                     Context.RECEIVER_NOT_EXPORTED)
             }
+            lastRingerMode = context.getSystemService(AudioManager::class.java)?.ringerModeInternal ?: -1
+            val ringerFilter = IntentFilter().apply {
+                addAction(AudioManager.RINGER_MODE_CHANGED_ACTION)
+                addAction(AudioManager.INTERNAL_RINGER_MODE_CHANGED_ACTION)
+            }
+            context.registerReceiver(ringerReceiver, ringerFilter, null, handler,
+                Context.RECEIVER_EXPORTED)
         } else {
             taskStackChangeListeners.unregisterTaskStackListener(taskListener)
             bgExecutor.execute { cameraManager.unregisterTorchCallback(torchCallback) }
-            if (sliderAction.isNotEmpty()) context.unregisterReceiver(sliderReceiver)
+            if (sliderAction.isNotEmpty()) runCatching { context.unregisterReceiver(sliderReceiver) }
+            runCatching { context.unregisterReceiver(ringerReceiver) }
             topPackage = null
             torchId = null
         }
@@ -585,7 +636,7 @@ constructor(
     /** Whether the island can fold now, around the pill's item. */
     fun canMinimize(): Boolean {
         val item = state.primary ?: return false
-        return fold == null && settings.look != IslandSettings.LOOK_GHOST && !item.kind.transient &&
+        return fold == null && settings.look != IslandSettings.LOOK_GHOST && !item.transient &&
             state.items.none { it.kind == IslandKind.INCOMING_CALL }
     }
 
@@ -597,7 +648,7 @@ constructor(
     }
 
     /** Whether [item] shows folded when it holds the pill: the island is, and it isn't brief. */
-    fun foldsAround(item: IslandItem): Boolean = fold != null && !item.kind.transient
+    fun foldsAround(item: IslandItem): Boolean = fold != null && !item.transient
 
     /** What has to change for a folded island to open: as a tuck, but music keeps it folded. */
     private fun foldSig(item: IslandItem): Any =
@@ -780,6 +831,48 @@ constructor(
         return true
     }
 
+    fun stopScreenRecording() {
+        screenRecordChipInteractor.stopRecording()
+    }
+
+    fun setRingerMode(sliderMode: Int) {
+        val am = context.getSystemService(AudioManager::class.java) ?: return
+        val target = when (sliderMode) {
+            IslandItem.SLIDER_RING -> AudioManager.RINGER_MODE_NORMAL
+            IslandItem.SLIDER_VIBRATE -> AudioManager.RINGER_MODE_VIBRATE
+            IslandItem.SLIDER_SILENT -> AudioManager.RINGER_MODE_SILENT
+            else -> return
+        }
+        am.ringerModeInternal = target
+        lastRingerMode = target
+        slider = ringerOf(target, SystemClock.elapsedRealtime())
+        recompute()
+    }
+
+    private fun onScreenRecordState(sr: ScreenRecordChipModel) {
+        when (sr) {
+            is ScreenRecordChipModel.DoingNothing -> {
+                if (!screenRecordActive) return
+                screenRecordActive = false
+                screenRecordCountdown = 0
+                screenRecordStartedAt = 0L
+            }
+            is ScreenRecordChipModel.Starting -> {
+                screenRecordActive = true
+                screenRecordCountdown = sr.millisUntilStarted.toCountdownSeconds().coerceIn(1, 3)
+                screenRecordStartedAt = 0L
+                screenRecordAt = SystemClock.elapsedRealtime()
+            }
+            is ScreenRecordChipModel.Recording -> {
+                screenRecordActive = true
+                screenRecordCountdown = 0
+                if (screenRecordStartedAt == 0L) screenRecordStartedAt = System.currentTimeMillis()
+                screenRecordAt = SystemClock.elapsedRealtime()
+            }
+        }
+        recompute()
+    }
+
     fun torchOn() = flashlightController.setFlashlight(true)
 
     fun torchOff() = flashlightController.setFlashlight(false)
@@ -911,8 +1004,8 @@ constructor(
         val folded = fold != null
         // Folded, the island is the ring around the camera with no bubble, and a brief item
         // shows over it for its moment, whatever it ranks.
-        val primary = (if (folded) ranked.firstOrNull { it.kind.transient } else null) ?: ranked.firstOrNull()
-        val minimized = primary != null && folded && !primary.kind.transient
+        val primary = (if (folded) ranked.firstOrNull { it.transient } else null) ?: ranked.firstOrNull()
+        val minimized = primary != null && folded && !primary.transient
         val secondary = if (settings.duo && !folded) ranked.getOrNull(1) else null
         val more = if (secondary != null) ranked.size - 2 else 0
         val lead = if (topPackage == null) primary else leadOf(items)
@@ -954,7 +1047,7 @@ constructor(
      */
     private fun settleFold() {
         val record = fold ?: return
-        val lasting = previous.values.filter { !it.kind.transient && settings.shows(it.kind.id) }
+        val lasting = previous.values.filter { !it.transient && settings.shows(it.kind.id) }
         if (lasting.isEmpty() || lasting.any { record[it.key] != foldSig(it) }) {
             fold = null
             return
@@ -976,6 +1069,10 @@ constructor(
                 .mapTo(HashSet()) { it.key }
         }
         val chipKeys = keys.mapTo(HashSet()) { CallChipViewModel.KEY_PREFIX + it }
+        if (canShowNow && settings.shows(IslandSettings.ID_SCREENRECORD) &&
+            state.items.any { it.kind == IslandKind.SCREEN_RECORD }) {
+            chipKeys += ScreenRecordChipViewModel.KEY
+        }
         if (chipKeys != chips.value) chips.value = chipKeys
         if (keys != notifKeys.value) notifKeys.value = keys
     }
@@ -1035,7 +1132,13 @@ constructor(
             a.duration == b.duration && a.progress == b.progress && a.playing == b.playing &&
             a.photoPhase == b.photoPhase && a.photoUntil == b.photoUntil &&
             a.sensitive == b.sensitive && a.torchLevel == b.torchLevel && a.torchMax == b.torchMax &&
-            a.sliderMode == b.sliderMode && a.at == b.at && a.video == b.video &&
+            a.sliderMode == b.sliderMode && a.ringerInteractive == b.ringerInteractive &&
+            a.screenRecordCountdown == b.screenRecordCountdown &&
+            a.stopwatchPaused == b.stopwatchPaused && a.hotspotClients == b.hotspotClients &&
+            a.budBattery == b.budBattery && a.deviceAddress == b.deviceAddress &&
+            a.bigPicture === b.bigPicture && a.transient == b.transient &&
+            a.customActions.map { it.action } == b.customActions.map { it.action } &&
+            a.at == b.at && a.video == b.video &&
             a.group == b.group && a.goal === b.goal && a.controller === b.controller &&
             a.contentIntent == b.contentIntent && sameScore(a.score, b.score) &&
             a.live?.shortText == b.live?.shortText && a.live?.progress == b.live?.progress &&
@@ -1107,7 +1210,10 @@ constructor(
                 actions = actions,
                 source = item,
             )
-            NowBarType.RECORDING -> IslandItem(
+            NowBarType.RECORDING -> if (item.packageName == context.packageName &&
+                settings.shows(IslandSettings.ID_SCREENRECORD)) {
+                null
+            } else IslandItem(
                 kind = IslandKind.RECORDING,
                 key = item.key,
                 packageName = item.packageName,
@@ -1242,18 +1348,48 @@ constructor(
     // Unlock and the alert slider
 
     private fun transients(now: Long, out: MutableList<IslandItem>, wake: (Long) -> Unit) {
+        if (screenRecordActive && settings.shows(IslandSettings.ID_SCREENRECORD)) {
+            val counting = screenRecordCountdown > 0
+            out += IslandItem(
+                kind = IslandKind.SCREEN_RECORD,
+                key = KEY_SCREEN_RECORD,
+                packageName = null,
+                title = context.getString(
+                    if (counting) R.string.rr_island_screen_record_starting
+                    else R.string.rr_island_screen_recording),
+                shortText = if (counting) screenRecordCountdown.toString() else null,
+                chronometerBase = if (counting) 0L else screenRecordStartedAt,
+                screenRecordCountdown = screenRecordCountdown,
+                actions = listOf(IslandAction(context.getString(R.string.rr_island_stop),
+                    run = { stopScreenRecording() })),
+                at = screenRecordAt,
+            )
+        }
         if (unlockAt > 0L && (now < unlockAt + UNLOCK_MS || KEY_UNLOCK in openCards)) {
             wake(unlockAt + UNLOCK_MS)
             out += IslandItem(IslandKind.UNLOCK, KEY_UNLOCK, null, at = unlockAt)
         }
         val s = slider ?: return
-        if (now >= s.at + SLIDER_MS) {
+        if (now >= s.at + SLIDER_MS && KEY_SLIDER !in openCards) {
             slider = null
             return
         }
-        wake(s.at + SLIDER_MS)
+        if (now < s.at + SLIDER_MS) wake(s.at + SLIDER_MS)
         out += IslandItem(IslandKind.SLIDER, KEY_SLIDER, null, icon = s.icon, title = s.label,
-            shortText = s.label, sliderMode = s.mode, at = s.at)
+            shortText = s.label, sliderMode = s.mode, ringerInteractive = s.interactive, at = s.at)
+    }
+
+    private fun ringerOf(mode: Int, now: Long): Slider? = when (mode) {
+        AudioManager.RINGER_MODE_NORMAL -> Slider(IslandItem.SLIDER_RING,
+            glyph(R.drawable.ic_volume_ringer),
+            context.getString(R.string.rr_island_ringer_ring), now, interactive = true)
+        AudioManager.RINGER_MODE_VIBRATE -> Slider(IslandItem.SLIDER_VIBRATE,
+            glyph(R.drawable.ic_volume_ringer_vibrate),
+            context.getString(R.string.rr_island_ringer_vibrate), now, interactive = true)
+        AudioManager.RINGER_MODE_SILENT -> Slider(IslandItem.SLIDER_SILENT,
+            glyph(R.drawable.ic_volume_ringer_mute),
+            context.getString(R.string.rr_island_silent), now, interactive = true)
+        else -> null
     }
 
     /** The device's slider broadcast, read the way TriStateUiControllerImpl reads it. */
@@ -1261,7 +1397,8 @@ constructor(
         val value = intent.getIntExtra(EXTRA_SLIDER_POSITION_VALUE, -1)
         val now = SystemClock.elapsedRealtime()
         fun of(mode: Int, icon: Int, label: Int) =
-            Slider(mode, glyph(icon), context.getString(label), now)
+            Slider(mode, glyph(icon), context.getString(label), now,
+                interactive = mode != IslandItem.SLIDER_OTHER)
         return when (value) {
             MODE_RING, MODE_NONE ->
                 of(IslandItem.SLIDER_RING, R.drawable.ic_volume_ringer, R.string.volume_ringer_status_normal)
@@ -1566,6 +1703,8 @@ constructor(
         private const val TAG = "RRIsland"
         private const val KEY_UNLOCK = "unlock"
         private const val KEY_SLIDER = "slider"
+        private const val KEY_SCREEN_RECORD = "screenrecord"
+        private const val SLIDER_PRIORITY_MS = 1000L
         private const val OPAQUE = 0xFF000000.toInt()
         private const val APP_ICONS = 32
         const val CHARGING_MS = 3000L
@@ -1605,6 +1744,6 @@ constructor(
         private const val MODE_LABEL = 660
 
         /** Rank, then the newest event first; the Now Bar's order breaks ties. */
-        private val ORDER = compareBy<IslandItem>({ it.kind.rank }, { -it.at })
+        private val ORDER = compareBy<IslandItem>({ it.rank }, { -it.at })
     }
 }

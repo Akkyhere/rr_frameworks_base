@@ -75,6 +75,13 @@ class IslandNotifications(
         var reads = 0
     }
 
+    private class Stopwatch(
+        var entry: NotificationEntry,
+        var snapshot: IslandChronometerSnapshot?,
+        var running: Boolean,
+        var since: Long,
+    )
+
     private inner class Download(val key: String, var sbn: StatusBarNotification) {
         /** What the island shows: [sbn], at most once a second. */
         var shown = sbn
@@ -101,6 +108,7 @@ class IslandNotifications(
     )
 
     private val calls = LinkedHashMap<String, Call>()
+    private val stopwatches = LinkedHashMap<String, Stopwatch>()
     private val conversations = LinkedHashMap<String, Conversation>()
     private val downloads = LinkedHashMap<String, Download>()
     private var ringingKey: String? = null
@@ -186,13 +194,14 @@ class IslandNotifications(
     fun clear() {
         downloads.values.forEach { handler.removeCallbacks(it.refresh) }
         calls.clear()
+        stopwatches.clear()
         conversations.clear()
         downloads.clear()
         ringingKey = null
     }
 
-    /** The Now Bar's item for this key steps aside: the island reads calls itself. */
-    fun claims(key: String) = key in calls
+    /** The Now Bar's item for this key steps aside: the island reads calls and stopwatches itself. */
+    fun claims(key: String) = key in calls || key in stopwatches
 
     fun ringing() = calls.values.any { it.ringing }
 
@@ -318,6 +327,9 @@ class IslandNotifications(
     fun collect(now: Long, feed: List<NowBarItem>, out: MutableList<IslandItem>, wake: (Long) -> Unit) {
         val settings = repo.settings
         if (settings.shows(IslandSettings.ID_CALLS)) calls.values.mapTo(out) { call(it, now, wake) }
+        if (settings.shows(IslandSettings.ID_STOPWATCH)) {
+            stopwatches.values.mapTo(out) { stopwatch(it) }
+        }
         if (settings.shows(IslandSettings.ID_MESSAGES)) {
             conversations.values.mapNotNullTo(out) { message(it, now, wake) }
         }
@@ -379,7 +391,7 @@ class IslandNotifications(
         pw.println("  conversations=${conversations.map { (k, c) ->
             "$k unread=${c.unread} freshAt=${c.freshAt} pillAt=${c.pillAt}"
         }}")
-        pw.println("  downloads=${downloads.keys} dialer=$dialer")
+        pw.println("  stopwatches=${stopwatches.keys} downloads=${downloads.keys} dialer=$dialer")
         pw.println("  heldHeadsUp=$held taken=$taken returning=$returning")
     }
 
@@ -400,6 +412,7 @@ class IslandNotifications(
         }
         val changed = when {
             isCall(entry) -> forget(key, keep = calls) or updateCall(entry)
+            isStopwatch(entry) -> forget(key, keep = stopwatches) or updateStopwatch(entry)
             isConversation(entry) -> forget(key, keep = conversations) or
                 updateConversation(entry, source, added, scan = !publish)
             isDownload(entry) -> forget(key, keep = downloads) or updateDownload(entry)
@@ -415,6 +428,7 @@ class IslandNotifications(
             drop(key)
             changed = true
         }
+        if (keep !== stopwatches) changed = stopwatches.remove(key) != null || changed
         if (keep !== conversations) changed = conversations.remove(key) != null || changed
         if (keep !== downloads) {
             downloads.remove(key)?.let {
@@ -489,6 +503,65 @@ class IslandNotifications(
         } else {
             n.extras.getBoolean(Notification.EXTRA_SHOW_CHRONOMETER)
         }
+    }
+
+    private fun isStopwatch(entry: NotificationEntry): Boolean {
+        if (entry.sbn.packageName == context.packageName) return false
+        if (!IslandChronometerParser.isStopwatchCandidate(entry.sbn)) return false
+        val snap = IslandChronometerParser.extractChronometer(context, entry.sbn)
+        if (snap != null && snap.isCountDown) return false
+        return entry.sbn.notification.category == Notification.CATEGORY_STOPWATCH || snap != null
+    }
+
+    private fun updateStopwatch(entry: NotificationEntry): Boolean {
+        val snap = IslandChronometerParser.extractChronometer(context, entry.sbn)
+        val running = IslandChronometerParser.isRunning(entry.sbn.notification)
+        val existing = stopwatches[entry.key]
+        if (existing == null) {
+            stopwatches[entry.key] = Stopwatch(entry, snap, running, SystemClock.elapsedRealtime())
+        } else {
+            existing.entry = entry
+            existing.snapshot = snap
+            existing.running = running
+        }
+        return true
+    }
+
+    private fun stopwatch(sw: Stopwatch): IslandItem {
+        val sbn = sw.entry.sbn
+        val n = sbn.notification
+        val extras = n.extras
+        val snap = sw.snapshot
+        val wallBase = if (sw.running) {
+            snap?.wallBaseMs()?.takeIf { it > 0L }
+                ?: n.`when`.takeIf { it > 0L && extras.getBoolean(Notification.EXTRA_SHOW_CHRONOMETER) }
+                ?: 0L
+        } else {
+            0L
+        }
+        val pausedText = snap?.elapsedText?.takeIf { it.isNotBlank() }
+            ?: extras.getCharSequence(Notification.EXTRA_TEXT)?.toString()?.takeIf { it.isNotBlank() }
+            ?: "0:00"
+        val title = extras.getCharSequence(Notification.EXTRA_TITLE)?.takeIf { it.isNotBlank() }
+            ?: context.getString(R.string.rr_island_stopwatch)
+        val actions = n.actions.orEmpty()
+            .filter { it.actionIntent != null && it.title != null && it.remoteInputs.isNullOrEmpty() }
+            .take(MAX_ACTIONS)
+            .map(::action)
+        return IslandItem(
+            kind = IslandKind.STOPWATCH,
+            key = sw.entry.key,
+            packageName = sbn.packageName,
+            appIcon = repo.appIcon(sbn.packageName),
+            title = title,
+            text = extras.getCharSequence(Notification.EXTRA_TEXT),
+            shortText = if (sw.running && wallBase > 0L) null else pausedText,
+            chronometerBase = wallBase,
+            stopwatchPaused = !sw.running,
+            contentIntent = n.contentIntent,
+            actions = actions,
+            at = sw.since,
+        )
     }
 
     private fun isConversation(entry: NotificationEntry): Boolean {

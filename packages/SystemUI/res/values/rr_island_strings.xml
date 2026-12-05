@@ -11,4 +11,13 @@
     <string name="rr_island_left_earbud">Left</string>
     <string name="rr_island_right_earbud">Right</string>
     <string name="rr_island_earbuds_case">Case</string>
+    <string name="rr_island_screen_recording">Screen recording</string>
+    <string name="rr_island_screen_record_starting">Starting recording</string>
+    <string name="rr_island_stop">Stop</string>
+    <string name="rr_island_hide_pill">Hide pill</string>
+    <string name="rr_island_stopwatch">Stopwatch</string>
+    <string name="rr_island_stopwatch_running">Running</string>
+    <string name="rr_island_stopwatch_paused">Paused</string>
+    <string name="rr_island_ringer_ring">Ring</string>
+    <string name="rr_island_ringer_vibrate">Vibrate</string>
 </resources>

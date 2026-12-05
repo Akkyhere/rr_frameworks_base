@@ -440,6 +440,7 @@ class IslandView @JvmOverloads constructor(
 
     private fun ticks(item: IslandItem?) = item != null && item.chronometerBase > 0L &&
         (item.kind == IslandKind.CALL || item.kind == IslandKind.TIMER ||
+            item.kind == IslandKind.STOPWATCH || item.kind == IslandKind.SCREEN_RECORD ||
             item.kind == IslandKind.RECORDING || item.kind == IslandKind.LIVE)
 
     private fun setTicking(on: Boolean) {
