@@ -25,6 +25,7 @@ import com.android.systemui.qs.pipeline.domain.interactor.PanelInteractor
 import com.android.systemui.qs.tileimpl.QSTileImpl
 import com.android.systemui.res.R
 import com.android.systemui.rr.workbench.screen.WorkbenchController
+import com.android.systemui.rr.workbench.screen.WorkbenchSettings
 import javax.inject.Inject
 
 class RrWorkbenchTile
@@ -53,6 +54,8 @@ constructor(
         activityStarter,
         qsLogger,
     ) {
+
+    override fun isAvailable(): Boolean = WorkbenchSettings(mContext).enabled
 
     override fun newTileState(): QSTile.State? = QSTile.State().apply {
         handlesLongClick = false
