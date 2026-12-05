@@ -23,36 +23,47 @@ import android.content.IntentFilter;
 import android.content.res.Configuration;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
+import android.graphics.PorterDuff;
+import android.graphics.PorterDuffColorFilter;
 import android.graphics.Rect;
 import android.graphics.drawable.BitmapDrawable;
 import android.graphics.drawable.Drawable;
 import android.os.AsyncTask;
-import android.os.Handler;
-import android.os.HandlerExecutor;
-import android.os.Looper;
 import android.os.ParcelFileDescriptor;
-import android.os.RemoteException;
 import android.os.UserHandle;
 import android.util.DisplayMetrics;
 import android.util.Log;
 import android.util.MathUtils;
-import android.view.IWallpaperZoomListener;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.ViewParent;
 import android.view.WindowManager;
-import android.view.WindowManagerGlobal;
 import android.widget.FrameLayout;
 
-import com.android.systemui.Dependency;
+import androidx.annotation.NonNull;
+import androidx.constraintlayout.widget.ConstraintLayout;
+
+import com.android.internal.graphics.ColorUtils;
 import com.android.systemui.broadcast.BroadcastDispatcher;
-import com.android.systemui.media.MediaViewController;
+import com.android.systemui.dagger.SysUISingleton;
+import com.android.systemui.dagger.qualifiers.Main;
+import com.android.systemui.keyguard.domain.interactor.KeyguardTransitionInteractor;
+import com.android.systemui.keyguard.shared.model.KeyguardState;
+import com.android.systemui.power.domain.interactor.PowerInteractor;
+import com.android.systemui.res.R;
+import com.android.systemui.rr.nightstand.NightstandController;
 import com.android.systemui.settings.UserTracker;
-import com.android.systemui.statusbar.phone.ScrimController;
+import com.android.systemui.shade.domain.interactor.ShadeInteractor;
 import com.android.systemui.statusbar.phone.ScrimState;
 import com.android.systemui.tuner.TunerService;
+import com.android.systemui.util.kotlin.JavaAdapterKt;
 
 import java.io.File;
+import java.util.concurrent.Executor;
 
+import javax.inject.Inject;
+
+@SysUISingleton
 public class WallpaperDepthUtils {
 
     private static final String WALLPAPER_DEPTH_KEY = "system:depth_wallpaper_subject_image_uri";
@@ -64,29 +75,32 @@ public class WallpaperDepthUtils {
     private static final String WALLPAPER_DEPTH_FADE_CURVE_KEY = "system:depth_wallpaper_fade_curve";
     private static final String WALLPAPER_DEPTH_BOTTOM_INSET_KEY = "system:depth_wallpaper_bottom_inset";
     private static final String WALLPAPER_DEPTH_SPATIAL_KEY = "system:depth_wallpaper_spatial_effect";
+    private static final String NIGHTSTAND_KEY = "system:" + NightstandController.KEY_ACTIVE;
 
     private static final int DEFAULT_FADE_CURVE_PERCENT = 50;
     private static final int DEFAULT_BOTTOM_FADE_DP = 100;
     private static final int DEFAULT_BOTTOM_INSET_DP = 180;
 
-    private static WallpaperDepthUtils instance;
+    private FrameLayout mSubjectHost;
     private FrameLayout mLockScreenBackground;
     private FrameLayout mLockScreenSubject;
+    private SpatialEffectController mSpatialEffectController;
 
     private final Context mContext;
-    private final ScrimController mScrimController;
     private final TunerService mTunerService;
     private final BroadcastDispatcher mBroadcastDispatcher;
     private final UserTracker mUserTracker;
-    private final SpatialEffectController mSpatialEffectController;
+    private final KeyguardTransitionInteractor mTransitionInteractor;
+    private final ShadeInteractor mShadeInteractor;
+    private final PowerInteractor mPowerInteractor;
+    private final WallpaperController mWallpaperController;
+    private final Executor mMainExecutor;
+    private final float mMinZoomScale;
+    private final float mMaxZoomScale;
+    private float mWallpaperZoomScale;
     private boolean mTunableRegistered;
-    private final Handler mMainHandler = new Handler(Looper.getMainLooper());
-    private IWallpaperZoomListener mWallpaperZoomListener;
-    private int mWallpaperZoomDisplayId;
-    private boolean mHasWallpaperZoom;
-    private float mWallpaperZoomScale = 1f;
-    private float mWallpaperZoomPivotX;
-    private float mWallpaperZoomPivotY;
+    private Runnable mEnabledListener;
+    private final Rect mClip = new Rect();
 
     private boolean mDWallpaperEnabled;
     private boolean mSpatialEffectEnabled;
@@ -94,81 +108,145 @@ public class WallpaperDepthUtils {
     private String mWallpaperSubjectPath;
     private int mSubjectWallpaperId;
     private int mSubjectUserId;
-    private boolean mDozing;
-    private boolean mBouncerShowing;
-    private boolean mGlanceableHubShowing;
-    private boolean mDynamicBarExpanded;
+    private float mLockscreenAmount;
+    private boolean mOnLockscreen;
+    private boolean mShadeExpanded;
+    private boolean mInteractive;
+    private boolean mNightstand;
+    private Drawable mDimmedSubject;
+    private int mDimColor;
     private boolean mWallpaperLoaded = false;
     private LoadWallpaperTask mLoadWallpaperTask;
     private int mOffsetX;
     private int mOffsetY;
-    private boolean mUnlocking;
 
     private int mBottomFadeDp = DEFAULT_BOTTOM_FADE_DP;
     private int mFadeCurvePercent = DEFAULT_FADE_CURVE_PERCENT;
     private int mBottomInsetDp = DEFAULT_BOTTOM_INSET_DP;
 
-    private WallpaperDepthUtils(Context context, ScrimController scrimController) {
+    @Inject
+    public WallpaperDepthUtils(Context context, TunerService tunerService,
+            BroadcastDispatcher broadcastDispatcher, UserTracker userTracker,
+            KeyguardTransitionInteractor transitionInteractor, ShadeInteractor shadeInteractor,
+            PowerInteractor powerInteractor, WallpaperController wallpaperController,
+            @Main Executor mainExecutor) {
         mContext = context.getApplicationContext();
-        mScrimController = scrimController;
-        mTunerService = Dependency.get(TunerService.class);
-        mBroadcastDispatcher = Dependency.get(BroadcastDispatcher.class);
-        mUserTracker = Dependency.get(UserTracker.class);
+        mTunerService = tunerService;
+        mBroadcastDispatcher = broadcastDispatcher;
+        mUserTracker = userTracker;
+        mTransitionInteractor = transitionInteractor;
+        mShadeInteractor = shadeInteractor;
+        mPowerInteractor = powerInteractor;
+        mWallpaperController = wallpaperController;
+        mMainExecutor = mainExecutor;
+        mMinZoomScale = mContext.getResources().getFloat(
+                com.android.internal.R.dimen.config_wallpaperMinScale);
+        mMaxZoomScale = mContext.getResources().getFloat(
+                com.android.internal.R.dimen.config_wallpaperMaxScale);
+        mWallpaperZoomScale = mMaxZoomScale;
+    }
+
+    private void createViews(Context context) {
         mSpatialEffectController = new SpatialEffectController(mContext);
 
-        mLockScreenBackground = new FrameLayout(mContext) {
-            @Override
-            protected void onLayout(boolean changed, int left, int top, int right, int bottom) {
-                super.onLayout(changed, left, top, right, bottom);
-                applyWallpaperZoom();
-            }
-        };
-        FrameLayout.LayoutParams bgLp = new FrameLayout.LayoutParams(-1, -1);
-        mLockScreenBackground.setLayoutParams(bgLp);
+        mLockScreenBackground = new FrameLayout(context);
         mLockScreenBackground.setClickable(false);
         mLockScreenBackground.setFocusable(false);
         mLockScreenBackground.setImportantForAccessibility(
                 View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         mLockScreenBackground.setVisibility(View.GONE);
 
-        mLockScreenSubject = new FrameLayout(mContext) {
+        mLockScreenSubject = new FrameLayout(context);
+        mLockScreenSubject.setLayoutParams(new FrameLayout.LayoutParams(-1, -1));
+        mLockScreenSubject.setClickable(false);
+        mLockScreenSubject.setFocusable(false);
+        mLockScreenSubject.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        mLockScreenSubject.setVisibility(View.GONE);
+
+        mSubjectHost = new FrameLayout(context) {
             @Override
             protected void onAttachedToWindow() {
                 super.onAttachedToWindow();
                 mSpatialEffectController.attachBackgroundView(mLockScreenBackground);
                 mSpatialEffectController.attachSubjectView(mLockScreenSubject);
                 registerTunable();
-                updateWallpaperZoomListener();
+                applyWallpaperZoom();
             }
 
             @Override
             protected void onLayout(boolean changed, int left, int top, int right, int bottom) {
                 super.onLayout(changed, left, top, right, bottom);
-                applyWallpaperZoom();
-                ViewGroup parent = (ViewGroup) getParent();
-                if (parent != null && mLockScreenBackground.getParent() == null) {
-                    parent.addView(mLockScreenBackground, 0);
+                int statusBar = Utils.getStatusBarHeaderHeightKeyguard(getContext());
+                if (mClip.top != statusBar || mClip.right != right - left
+                        || mClip.bottom != bottom - top) {
+                    mClip.set(0, statusBar, right - left, bottom - top);
+                    setClipBounds(mClip);
                 }
+                applyWallpaperZoom();
             }
 
             @Override
             protected void onDetachedFromWindow() {
                 super.onDetachedFromWindow();
-                if (mLockScreenBackground.getParent() != null) {
-                    ((ViewGroup) mLockScreenBackground.getParent())
-                            .removeView(mLockScreenBackground);
-                }
                 WallpaperDepthUtils.this.onDetachedFromWindow();
             }
         };
+        mSubjectHost.setId(R.id.rr_depth_subject);
+        mSubjectHost.setClickable(false);
+        mSubjectHost.setFocusable(false);
+        mSubjectHost.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        mSubjectHost.setOutlineProvider(null);
+        mSubjectHost.addView(mLockScreenSubject);
 
-        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(-1, -1);
-        mLockScreenSubject.setLayoutParams(lp);
-        mLockScreenSubject.setClickable(false);
-        mLockScreenSubject.setFocusable(false);
-        mLockScreenSubject.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-        mLockScreenSubject.setVisibility(View.GONE);
-        registerTunable();
+        JavaAdapterKt.collectFlow(mSubjectHost,
+                mTransitionInteractor.transitionValue(KeyguardState.LOCKSCREEN),
+                this::onLockscreenAmountChanged);
+        JavaAdapterKt.collectFlow(mSubjectHost,
+                mTransitionInteractor.isFinishedIn(KeyguardState.LOCKSCREEN),
+                this::onLockscreenChanged);
+        JavaAdapterKt.collectFlow(mSubjectHost, mShadeInteractor.getAnyExpansion(),
+                this::onShadeExpansionChanged);
+        JavaAdapterKt.collectFlow(mSubjectHost, mPowerInteractor.isInteractive(),
+                this::onInteractiveChanged);
+        JavaAdapterKt.collectFlow(mSubjectHost, mWallpaperController.getZoomOut(),
+                this::onWallpaperZoomOutChanged);
+    }
+
+    public void attach(ConstraintLayout root) {
+        if (mSubjectHost == null) {
+            createViews(root.getContext());
+        }
+        if (mSubjectHost.getParent() != root) {
+            removeFromParent(mSubjectHost);
+            root.addView(mSubjectHost, new ConstraintLayout.LayoutParams(0, 0));
+        }
+        ViewParent shade = root.getParent();
+        if (shade instanceof ViewGroup && mLockScreenBackground.getParent() != shade) {
+            removeFromParent(mLockScreenBackground);
+            ((ViewGroup) shade).addView(mLockScreenBackground, 0);
+        }
+    }
+
+    public void detach() {
+        if (mSubjectHost == null) {
+            return;
+        }
+        removeFromParent(mSubjectHost);
+        removeFromParent(mLockScreenBackground);
+    }
+
+    public boolean isEnabled() {
+        return mDWallpaperEnabled;
+    }
+
+    public void setOnEnabledChangedListener(Runnable listener) {
+        mEnabledListener = listener;
+    }
+
+    private static void removeFromParent(View view) {
+        if (view.getParent() instanceof ViewGroup) {
+            ((ViewGroup) view.getParent()).removeView(view);
+        }
     }
 
     private void registerTunable() {
@@ -176,13 +254,14 @@ public class WallpaperDepthUtils {
         mTunableRegistered = true;
         mBroadcastDispatcher.registerReceiver(mWallpaperChangedReceiver,
                 new IntentFilter(Intent.ACTION_WALLPAPER_CHANGED),
-                new HandlerExecutor(mMainHandler), UserHandle.ALL);
+                mMainExecutor, UserHandle.ALL);
+        mUserTracker.addCallback(mUserChangedCallback, mMainExecutor);
         clearDepthWallpaperIfChanged();
         mTunerService.addTunable(mTunable, WALLPAPER_DEPTH_KEY,
             WALLPAPER_DEPTH_ENABLED_KEY, WALLPAPER_DEPTH_OPACITY_KEY,
             WALLPAPER_DEPTH_OFFSET_X_KEY, WALLPAPER_DEPTH_OFFSET_Y_KEY,
             WALLPAPER_DEPTH_BOTTOM_FADE_KEY, WALLPAPER_DEPTH_FADE_CURVE_KEY,
-            WALLPAPER_DEPTH_BOTTOM_INSET_KEY, WALLPAPER_DEPTH_SPATIAL_KEY);
+            WALLPAPER_DEPTH_BOTTOM_INSET_KEY, WALLPAPER_DEPTH_SPATIAL_KEY, NIGHTSTAND_KEY);
     }
 
     private int getLockWallpaperId(int userId) {
@@ -201,6 +280,13 @@ public class WallpaperDepthUtils {
         }
     };
 
+    private final UserTracker.Callback mUserChangedCallback = new UserTracker.Callback() {
+        @Override
+        public void onUserChanged(int newUser, @NonNull Context userContext) {
+            clearDepthWallpaperIfChanged();
+        }
+    };
+
     private void clearDepthWallpaperIfChanged() {
         if (mWallpaperSubjectPath == null) {
             return;
@@ -208,7 +294,6 @@ public class WallpaperDepthUtils {
         if (mSubjectUserId != mUserTracker.getUserId()) {
             mWallpaperSubjectPath = null;
             clearDepthWallpaper();
-            updateWallpaperZoomListener();
             return;
         }
         if (mSubjectWallpaperId == getLockWallpaperId(mSubjectUserId)) {
@@ -221,89 +306,36 @@ public class WallpaperDepthUtils {
         }
         mWallpaperSubjectPath = null;
         clearDepthWallpaper();
-        updateWallpaperZoomListener();
         mTunerService.setValue(WALLPAPER_DEPTH_KEY, (String) null);
     }
 
-    public static WallpaperDepthUtils getInstance(
-            Context context, ScrimController scrimController) {
-        if (instance == null) {
-            instance = new WallpaperDepthUtils(context, scrimController);
-        }
-        return instance;
-    }
-
-    public static WallpaperDepthUtils get() {
-        return instance;
-    }
-
-    public void onUnlockStarted() {
-        mUnlocking = true;
-        hideDepthWallpaperImmediate();
-        updateSpatialEffectActive();
-    }
-
-    public void onUnlockCancelled() {
-        mUnlocking = false;
+    private void onLockscreenAmountChanged(float amount) {
+        mLockscreenAmount = amount;
         updateDepthWallpaperVisibility();
+    }
+
+    private void onLockscreenChanged(boolean onLockscreen) {
+        mOnLockscreen = onLockscreen;
         updateSpatialEffectActive();
     }
 
-    public void onUnlockCompleted() {
-        mUnlocking = false;
-        updateSpatialEffectActive();
-    }
-
-    public void onDozingChanged(boolean dozing) {
-        if (mDozing == dozing) {
+    private void onShadeExpansionChanged(float expansion) {
+        boolean expanded = expansion > 0f;
+        if (mShadeExpanded == expanded) {
             return;
         }
-        mDozing = dozing;
-        if (mDozing) {
-            hideDepthWallpaper();
-        } else {
-            updateDepthWallpaperVisibility();
-        }
+        mShadeExpanded = expanded;
+        updateDepthWallpaperVisibility();
+    }
+
+    private void onInteractiveChanged(boolean interactive) {
+        mInteractive = interactive;
         updateSpatialEffectActive();
     }
 
-    public void onBouncerShowingChanged(boolean showing) {
-        if (mBouncerShowing == showing) {
-            return;
-        }
-        mBouncerShowing = showing;
-        if (mBouncerShowing) {
-            hideDepthWallpaper();
-        } else {
-            updateDepthWallpaperVisibility();
-        }
-        updateSpatialEffectActive();
-    }
-
-    public void setDynamicBarExpanded(boolean expanded) {
-        if (mDynamicBarExpanded == expanded) {
-            return;
-        }
-        mDynamicBarExpanded = expanded;
-        if (expanded) {
-            hideDepthWallpaper();
-        } else {
-            updateDepthWallpaperVisibility();
-        }
-        updateSpatialEffectActive();
-    }
-
-    public void onGlanceableHubShowingChanged(boolean showing) {
-        if (mGlanceableHubShowing == showing) {
-            return;
-        }
-        mGlanceableHubShowing = showing;
-        if (mGlanceableHubShowing) {
-            hideDepthWallpaper();
-        } else {
-            updateDepthWallpaperVisibility();
-        }
-        updateSpatialEffectActive();
+    private void onWallpaperZoomOutChanged(float zoomOut) {
+        mWallpaperZoomScale = MathUtils.lerp(mMinZoomScale, mMaxZoomScale, 1f - zoomOut);
+        applyWallpaperZoom();
     }
 
     private final TunerService.Tunable mTunable = new TunerService.Tunable() {
@@ -311,17 +343,20 @@ public class WallpaperDepthUtils {
         public void onTuningChanged(String key, String newValue) {
             switch (key) {
                 case WALLPAPER_DEPTH_ENABLED_KEY:
-                    mDWallpaperEnabled = TunerService.parseIntegerSwitch(newValue, false);
-                    updateWallpaperZoomListener();
+                    boolean enabled = TunerService.parseIntegerSwitch(newValue, false);
+                    boolean changed = enabled != mDWallpaperEnabled;
+                    mDWallpaperEnabled = enabled;
                     updateDepthWallpaper(true);
                     updateSpatialEffectActive();
+                    if (changed && mEnabledListener != null) {
+                        mEnabledListener.run();
+                    }
                     break;
 
                 case WALLPAPER_DEPTH_KEY:
                     mWallpaperSubjectPath = newValue;
                     mSubjectUserId = mUserTracker.getUserId();
                     mSubjectWallpaperId = getLockWallpaperId(mSubjectUserId);
-                    updateWallpaperZoomListener();
                     updateDepthWallpaper(true);
                     break;
 
@@ -367,18 +402,16 @@ public class WallpaperDepthUtils {
                     updateSpatialEffectActive();
                     break;
 
+                case NIGHTSTAND_KEY:
+                    mNightstand = TunerService.parseIntegerSwitch(newValue, false);
+                    updateDepthWallpaperVisibility();
+                    break;
+
                 default:
                     break;
             }
         }
     };
-
-    public void setSubjectAlpha(float subjectAlpha) {
-        if (mLockScreenSubject == null) {
-            return;
-        }
-        mLockScreenSubject.post(() -> mLockScreenSubject.setAlpha(subjectAlpha));
-    }
 
     private void applyBottomFade() {
         if (mLockScreenSubject == null) {
@@ -413,6 +446,23 @@ public class WallpaperDepthUtils {
         }
     }
 
+    private void applyKeyguardDim() {
+        Drawable subject = mLockScreenSubject.getBackground();
+        if (subject == null) {
+            return;
+        }
+        int alpha = MathUtils.constrain(
+                Math.round(ScrimState.KEYGUARD.getBehindAlpha() * 255f), 0, 255);
+        int color = ColorUtils.setAlphaComponent(ScrimState.KEYGUARD.getBehindTint(), alpha);
+        if (subject == mDimmedSubject && color == mDimColor) {
+            return;
+        }
+        subject.setColorFilter(alpha == 0 ? null
+                : new PorterDuffColorFilter(color, PorterDuff.Mode.SRC_ATOP));
+        mDimmedSubject = subject;
+        mDimColor = color;
+    }
+
     private float computeFadeCurveExponent() {
         float percent = MathUtils.constrain(mFadeCurvePercent, 0, 100) / 100f;
         return 0.2f + percent * 0.8f;
@@ -424,69 +474,12 @@ public class WallpaperDepthUtils {
         return Math.round(dp * displayMetrics.density);
     }
 
-    public void updateDepthWallpaper() {
-        updateDepthWallpaper(false);
-    }
-
-    public FrameLayout getDepthWallpaperView() {
-        return mLockScreenSubject;
-    }
-
-    private void updateWallpaperZoomListener() {
-        if (!isDWallpaperEnabled() || !mLockScreenSubject.isAttachedToWindow()) {
-            unregisterWallpaperZoomListener();
-            updateDepthWallpaperVisibility();
-            return;
-        }
-        if (mWallpaperZoomListener != null) return;
-        mWallpaperZoomDisplayId = mLockScreenSubject.getDisplay().getDisplayId();
-        mWallpaperZoomListener = new IWallpaperZoomListener.Stub() {
-            @Override
-            public void onWallpaperZoomChanged(float scale, float pivotX, float pivotY) {
-                mMainHandler.post(() -> {
-                    if (mWallpaperZoomListener != this) return;
-                    boolean firstUpdate = !mHasWallpaperZoom;
-                    mWallpaperZoomScale = scale;
-                    mWallpaperZoomPivotX = pivotX;
-                    mWallpaperZoomPivotY = pivotY;
-                    mHasWallpaperZoom = true;
-                    applyWallpaperZoom();
-                    if (firstUpdate) {
-                        updateDepthWallpaperVisibility();
-                    }
-                });
-            }
-        };
-        try {
-            WindowManagerGlobal.getWindowManagerService().registerWallpaperZoomListener(
-                    mWallpaperZoomListener, mWallpaperZoomDisplayId);
-        } catch (RemoteException | IllegalArgumentException e) {
-            Log.w("WallpaperDepthUtils", "Unable to listen for wallpaper zoom", e);
-            mWallpaperZoomListener = null;
-        }
-    }
-
-    private void unregisterWallpaperZoomListener() {
-        if (mWallpaperZoomListener == null) return;
-        IWallpaperZoomListener listener = mWallpaperZoomListener;
-        mWallpaperZoomListener = null;
-        mHasWallpaperZoom = false;
-        try {
-            WindowManagerGlobal.getWindowManagerService().unregisterWallpaperZoomListener(
-                    listener, mWallpaperZoomDisplayId);
-        } catch (RemoteException e) {
-            Log.w("WallpaperDepthUtils", "Unable to remove wallpaper zoom listener", e);
-        }
-    }
-
     private void applyWallpaperZoom() {
-        if (!mHasWallpaperZoom) return;
+        if (mSpatialEffectController == null) return;
+        Rect bounds = mContext.getSystemService(WindowManager.class)
+                .getMaximumWindowMetrics().getBounds();
         mSpatialEffectController.setWallpaperZoom(
-                mWallpaperZoomScale, mWallpaperZoomPivotX, mWallpaperZoomPivotY);
-    }
-
-    public FrameLayout getBackgroundView() {
-        return mLockScreenBackground;
+                mWallpaperZoomScale, bounds.exactCenterX(), bounds.exactCenterY());
     }
 
     private boolean isDWallpaperEnabled() {
@@ -496,114 +489,29 @@ public class WallpaperDepthUtils {
     }
 
     private boolean canShowDepthWallpaper() {
-        ScrimState currentState = mScrimController.getState();
-        MediaViewController mediaViewController =
-                MediaViewController.getOrNull();
-        boolean albumArtVisible = mediaViewController != null
-                && mediaViewController.albumArtVisible();
-        return mLockScreenSubject != null
+        return mSubjectHost != null
+                && mSubjectHost.isAttachedToWindow()
                 && isDWallpaperEnabled()
                 && mWallpaperLoaded
-                && mHasWallpaperZoom
-                && !mDozing
-                && !mBouncerShowing
-                && !mGlanceableHubShowing
-                && !mDynamicBarExpanded
-                && !mUnlocking
-                && currentState == ScrimState.KEYGUARD
+                && mLockscreenAmount > 0f
+                && !mShadeExpanded
+                && !mNightstand
                 && mContext.getResources().getConfiguration().orientation
-                        != Configuration.ORIENTATION_LANDSCAPE
-                && !albumArtVisible;
+                        != Configuration.ORIENTATION_LANDSCAPE;
     }
 
-    public void updateDepthWallpaperVisibility() {
-        if (mLockScreenSubject == null) {
+    private void updateDepthWallpaperVisibility() {
+        if (mSubjectHost == null) {
             return;
         }
-
-        int subjectVisibility =
-                canShowDepthWallpaper() ? View.VISIBLE : View.GONE;
-
-        if (mLockScreenSubject.getVisibility() == subjectVisibility
-                && (mLockScreenBackground == null
-                || mLockScreenBackground.getVisibility() == subjectVisibility)) {
-            return;
+        boolean show = canShowDepthWallpaper();
+        if (show) {
+            applyKeyguardDim();
         }
-
-        mLockScreenSubject.post(() -> {
-            int targetVisibility = canShowDepthWallpaper() ? View.VISIBLE : View.GONE;
-            if (mLockScreenSubject.getVisibility() == targetVisibility
-                    && (mLockScreenBackground == null
-                    || mLockScreenBackground.getVisibility() == targetVisibility)) return;
-            mLockScreenSubject.setVisibility(targetVisibility);
-
-            if (mLockScreenBackground != null) {
-                mLockScreenBackground.setVisibility(targetVisibility);
-            }
-
-            if (targetVisibility == View.VISIBLE) {
-                mLockScreenSubject.invalidate();
-
-                if (mLockScreenBackground != null) {
-                    mLockScreenBackground.invalidate();
-                }
-            }
-        });
-
-        updateSpatialEffectActive();
-    }
-
-    public void hideDepthWallpaper() {
-        if (mLockScreenSubject == null
-                || mLockScreenSubject.getVisibility() == View.GONE) {
-            return;
-        }
-
-        mLockScreenSubject.post(() -> {
-            mLockScreenSubject.setVisibility(View.GONE);
-
-            if (mLockScreenBackground != null) {
-                mLockScreenBackground.setVisibility(View.GONE);
-            }
-        });
-
-        updateSpatialEffectActive();
-    }
-
-    public void hideDepthWallpaperImmediate() {
-        if (mLockScreenSubject == null) {
-            return;
-        }
-
-        mLockScreenSubject.post(() -> {
-            mLockScreenSubject.animate().cancel();
-
-            if (mLockScreenBackground != null) {
-                mLockScreenBackground.animate().cancel();
-            }
-
-            mLockScreenSubject.animate()
-                    .alpha(0f)
-                    .setDuration(120)
-                    .withEndAction(() -> {
-                        mLockScreenSubject.setVisibility(View.GONE);
-                        mLockScreenSubject.setAlpha(1f);
-
-                        if (mLockScreenBackground != null) {
-                            mLockScreenBackground.setVisibility(View.GONE);
-                            mLockScreenBackground.setAlpha(1f);
-                        }
-                    })
-                    .start();
-
-            if (mLockScreenBackground != null) {
-                mLockScreenBackground.animate()
-                        .alpha(0f)
-                        .setDuration(120)
-                        .start();
-            }
-        });
-
+        int visibility = show ? View.VISIBLE : View.GONE;
+        mLockScreenSubject.setVisibility(visibility);
+        mLockScreenBackground.setVisibility(visibility);
+        mLockScreenBackground.setAlpha(mLockscreenAmount);
         updateSpatialEffectActive();
     }
 
@@ -612,7 +520,8 @@ public class WallpaperDepthUtils {
             return;
         }
 
-        boolean active = mSpatialEffectEnabled && canShowDepthWallpaper();
+        boolean active = mSpatialEffectEnabled && mOnLockscreen && mInteractive
+                && canShowDepthWallpaper();
         mSpatialEffectController.setActive(active);
     }
 
@@ -624,12 +533,6 @@ public class WallpaperDepthUtils {
         return new Rect(0, 0,
                 Math.min(bounds.width(), bounds.height()),
                 Math.max(bounds.width(), bounds.height()));
-    }
-
-    public Bitmap getResizedBitmap(
-            Bitmap wallpaperBitmap, float xOffsetDp, float yOffsetDp) {
-        return getResizedBitmap(wallpaperBitmap, xOffsetDp, yOffsetDp,
-                getDepthWallpaperBounds(), mContext.getResources().getDisplayMetrics().density);
     }
 
     private Bitmap getResizedBitmap(Bitmap wallpaperBitmap, float xOffsetDp, float yOffsetDp,
@@ -679,7 +582,7 @@ public class WallpaperDepthUtils {
         return scaledWallpaperBitmap;
     }
 
-    public void updateDepthWallpaper(boolean forced) {
+    private void updateDepthWallpaper(boolean forced) {
         if (!mTunableRegistered || !isDWallpaperEnabled()) {
             clearDepthWallpaper();
             return;
@@ -701,6 +604,9 @@ public class WallpaperDepthUtils {
             mLoadWallpaperTask = null;
         }
         mWallpaperLoaded = false;
+        if (mSubjectHost == null) {
+            return;
+        }
         mLockScreenSubject.animate().cancel();
         mLockScreenSubject.setVisibility(View.GONE);
         mLockScreenSubject.setAlpha(1f);
@@ -709,6 +615,7 @@ public class WallpaperDepthUtils {
         mLockScreenBackground.setVisibility(View.GONE);
         mLockScreenBackground.setAlpha(1f);
         mLockScreenBackground.setBackground(null);
+        mDimmedSubject = null;
         updateSpatialEffectActive();
     }
 
@@ -805,17 +712,10 @@ public class WallpaperDepthUtils {
         protected WallpaperLayers doInBackground(Void... voids) {
             try {
                 if (isCancelled()) return null;
-                Log.d(
-                        "LoadWallpaperTask",
-                        "Wallpaper path: " + mSubjectPath);
-
                 Bitmap bitmap =
                         BitmapFactory.decodeFile(mSubjectPath);
 
                 if (bitmap == null) {
-                    Log.d(
-                            "LoadWallpaperTask",
-                            "Failed to decode bitmap from file");
                     return null;
                 }
 
@@ -824,9 +724,6 @@ public class WallpaperDepthUtils {
                                 mDisplayBounds, mDensity);
 
                 if (resizedBitmap == null) {
-                    Log.d(
-                            "LoadWallpaperTask",
-                            "Failed to decode resized bitmap from file");
                     return null;
                 }
 
@@ -886,10 +783,6 @@ public class WallpaperDepthUtils {
             }
             mLoadWallpaperTask = null;
             if (!isDWallpaperEnabled() || layers == null || layers.subject == null) {
-                Log.d(
-                        "LoadWallpaperTask",
-                        "decodeFile returned nothing, skipping "
-                                + "application of subject as background");
                 clearDepthWallpaper();
                 return;
             }
@@ -902,14 +795,13 @@ public class WallpaperDepthUtils {
             applyBottomInset();
             mWallpaperLoaded = true;
             updateDepthWallpaperVisibility();
-            updateSpatialEffectActive();
         }
     }
 
-    public void onDetachedFromWindow() {
-        unregisterWallpaperZoomListener();
+    private void onDetachedFromWindow() {
         clearDepthWallpaper();
         mBroadcastDispatcher.unregisterReceiver(mWallpaperChangedReceiver);
+        mUserTracker.removeCallback(mUserChangedCallback);
         mTunerService.removeTunable(mTunable);
         mTunableRegistered = false;
         mSpatialEffectController.destroy();

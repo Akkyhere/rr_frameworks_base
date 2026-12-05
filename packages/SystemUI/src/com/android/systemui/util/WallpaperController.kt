@@ -23,6 +23,9 @@ import com.android.systemui.dagger.SysUISingleton
 import com.android.systemui.wallpapers.data.repository.WallpaperRepository
 import javax.inject.Inject
 import kotlin.math.max
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 
 private const val TAG = "WallpaperController"
 
@@ -48,6 +51,9 @@ constructor(
     private var notificationShadeZoomOut: Float = 0f
     private var unfoldTransitionZoomOut: Float = 0f
 
+    private val _zoomOut = MutableStateFlow(0f)
+    val zoomOut: StateFlow<Float> = _zoomOut.asStateFlow()
+
     private val shouldUseDefaultUnfoldTransition: Boolean
         get() = wallpaperRepository.wallpaperInfo.value?.shouldUseDefaultUnfoldTransition() ?: true
 
@@ -64,7 +70,9 @@ constructor(
     }
 
     private fun updateZoom() {
-        setWallpaperZoom(max(notificationShadeZoomOut, unfoldTransitionZoomOut))
+        val zoom = max(notificationShadeZoomOut, unfoldTransitionZoomOut)
+        _zoomOut.value = zoom
+        setWallpaperZoom(zoom)
     }
 
     private fun setWallpaperZoom(zoomOut: Float) {
