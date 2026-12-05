@@ -1061,7 +1061,7 @@ constructor(
             }
             is ScreenRecordChipModel.Starting -> {
                 screenRecordActive = true
-                screenRecordCountdown = sr.millisUntilStarted.toCountdownSeconds().coerceIn(1, 3)
+                screenRecordCountdown = sr.millisUntilStarted.toCountdownSeconds().toInt().coerceIn(1, 3)
                 screenRecordStartedAt = 0L
                 screenRecordAt = SystemClock.elapsedRealtime()
             }
