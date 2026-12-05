@@ -39,7 +39,6 @@ import com.android.systemui.keyguard.ui.view.layout.sections.KeyguardSectionsMod
 import com.android.systemui.keyguard.ui.view.layout.sections.KeyguardSectionsModule.Companion.KEYGUARD_BATTERY_CHARGING_SECTION
 import com.android.systemui.keyguard.ui.view.layout.sections.KeyguardSliceViewSection
 import com.android.systemui.keyguard.ui.view.layout.sections.KeyguardClockStyleSection
-import com.android.systemui.keyguard.ui.view.layout.sections.KeyguardDepthSection
 import com.android.systemui.keyguard.ui.view.layout.sections.AODStyleSection
 import com.android.systemui.keyguard.ui.view.layout.sections.KeyguardWeatherViewSection
 import com.android.systemui.keyguard.ui.view.layout.sections.SmartspaceSection
@@ -80,7 +79,6 @@ constructor(
     keyguardWeatherViewSection: KeyguardWeatherViewSection,
     keyguardSliceViewSection: KeyguardSliceViewSection,
     keyguardClockStyleSection: KeyguardClockStyleSection,
-    keyguardDepthSection: KeyguardDepthSection,
     aodStyleSection: AODStyleSection,
     udfpsAccessibilityOverlaySection: DefaultUdfpsAccessibilityOverlaySection,
 ) : KeyguardBlueprint {
@@ -104,7 +102,6 @@ constructor(
             keyguardWeatherViewSection,
             keyguardSliceViewSection,
             keyguardClockStyleSection,
-            keyguardDepthSection,
             aodStyleSection,
             clockSection,
             nowBarSection,
