@@ -81,6 +81,14 @@ constructor(
 
     override fun start() {
         commandRegistry.registerCommand("workbench") { WorkbenchCommand() }
+        context.contentResolver.registerContentObserver(
+            Settings.System.getUriFor(WorkbenchSettings.KEY_ENABLED), false,
+            object : ContentObserver(mainHandler) {
+                override fun onChange(selfChange: Boolean) {
+                    if (!WorkbenchSettings(context).enabled) WorkbenchShell.retire()
+                }
+            },
+            UserHandle.USER_ALL)
     }
 
     fun open(apps: Int, mainTaskId: Int = INVALID_TASK_ID): String? {

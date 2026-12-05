@@ -425,6 +425,7 @@ class WorkbenchShell private constructor(
             info.windowingMode == WINDOWING_MODE_FULLSCREEN &&
             info.activityType == ACTIVITY_TYPE_STANDARD
 
+        @Synchronized
         fun get(): WorkbenchShell? {
             instance?.let { return it }
             val executor = RemixShell.part(ShellExecutor::class.java) ?: return null
@@ -435,6 +436,17 @@ class WorkbenchShell private constructor(
             return WorkbenchShell(executor, transitions, tasks, taskAreas, displayAreas).also {
                 instance = it
                 executor.execute { transitions.registerObserver(it) }
+            }
+        }
+
+        @Synchronized
+        fun retire() {
+            val shell = instance ?: return
+            instance = null
+            shell.executor.execute {
+                shell.transitions.unregisterObserver(shell)
+                shell.flying.clear()
+                shell.merged.clear()
             }
         }
     }
