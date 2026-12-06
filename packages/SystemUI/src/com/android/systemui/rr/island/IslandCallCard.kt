@@ -209,7 +209,9 @@ class CallCard : IslandCard() {
     }
 
     private fun add(view: View, height: Float, weight: Float) {
-        buttons.addView(view, LinearLayout.LayoutParams(0, dp(height), weight))
+        val h = if (height == BUTTON_HEIGHT) actionHeightPx
+            else dp((height * padScale).coerceIn(44f, 58f))
+        buttons.addView(view, LinearLayout.LayoutParams(0, h, weight))
     }
 
     /** The app's own icon for its button, loaded off the main thread; its label if none. */

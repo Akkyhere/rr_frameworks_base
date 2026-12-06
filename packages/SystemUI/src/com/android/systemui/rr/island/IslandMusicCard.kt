@@ -99,7 +99,7 @@ class MusicCard : IslandCard() {
             output.performHapticFeedback(HapticFeedbackConstants.TEXT_HANDLE_MOVE)
             output()
         }
-        top.addView(output, LinearLayout.LayoutParams(dp(44f), dp(44f)))
+        top.addView(output, LinearLayout.LayoutParams(actionHeightPx, actionHeightPx))
         top.setOnClickListener { window.openItem() }
         column.addView(top)
 
@@ -135,11 +135,12 @@ class MusicCard : IslandCard() {
             next.performHapticFeedback(HapticFeedbackConstants.TEXT_HANDLE_MOVE)
             controller?.transportControls?.skipToNext()
         }
-        controls.addView(previous, LinearLayout.LayoutParams(dp(56f), dp(44f)))
+        val playH = dp((56f * padScale).coerceIn(48f, 62f))
+        controls.addView(previous, LinearLayout.LayoutParams(dp(56f), actionHeightPx))
         controls.addView(View(context), LinearLayout.LayoutParams(0, 0, 1f))
-        controls.addView(play, LinearLayout.LayoutParams(dp(72f), dp(56f)))
+        controls.addView(play, LinearLayout.LayoutParams(dp(72f), playH))
         controls.addView(View(context), LinearLayout.LayoutParams(0, 0, 1f))
-        controls.addView(next, LinearLayout.LayoutParams(dp(56f), dp(44f)))
+        controls.addView(next, LinearLayout.LayoutParams(dp(56f), actionHeightPx))
         column.addView(controls, LinearLayout.LayoutParams(-1, -2))
 
         customRow = row(8f).apply {

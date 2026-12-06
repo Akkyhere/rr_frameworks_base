@@ -102,6 +102,8 @@ class IslandCardWindow private constructor(
     private val windowManager = context.getSystemService(WindowManager::class.java)
     private val initialGlass = repository.glass.live
     private var rimmed = initialGlass && repository.glass.rimmed
+    private var appliedSurface = repository.settings.surface
+    private var appliedDensity = repository.settings.cardDensity
     private val sessionKeys = LinkedHashSet<String>().apply { add(item.key) }
     private var items: List<IslandItem> = buildItemList(repository.state.items, item)
     private var pageIndex: Int = items.indexOfFirst { it.key == item.key }.coerceAtLeast(0)
@@ -170,7 +172,12 @@ class IslandCardWindow private constructor(
     }
 
     private fun show(): Boolean {
-        IslandCard.onGlass = initialGlass
+        IslandCard.syncTheme(
+            context,
+            initialGlass,
+            repository.settings.surface,
+            repository.settings.cardDensity,
+        )
         activeView = content.create(stage, item)
         stage.addView(activeView, FrameLayout.LayoutParams(-1, -2))
         chrome.addView(stage, LinearLayout.LayoutParams(-1, -2))
@@ -274,6 +281,7 @@ class IslandCardWindow private constructor(
     override fun onConditionsChanged() {
         if (closing || removed) return
         if (repository.glass.live) restoreGlass() else dropGlass()
+        syncTheme()
         refreshAnchor(item)
         if (repository.settings.cardSwipe == IslandSettings.CARD_SWIPE_DISMISS &&
             (incomingView != null || pageOffsetPx != 0f)) {
@@ -393,12 +401,40 @@ class IslandCardWindow private constructor(
     }
 
     private fun propagateGlass(onGlass: Boolean) {
-        IslandCard.onGlass = onGlass
+        IslandCard.syncTheme(
+            context,
+            onGlass,
+            repository.settings.surface,
+            repository.settings.cardDensity,
+        )
         rimmed = onGlass && repository.glass.rimmed
         if (shown) repository.coverCard(key, onGlass && !closing)
         if (::activeView.isInitialized) content.onGlassChanged(activeView, onGlass)
         val incView = incomingView
         if (incView != null) incomingContent?.onGlassChanged(incView, onGlass)
+        card.invalidate()
+    }
+
+    /** Syncs surface tint, rim glow strength, and card density on an open card. */
+    fun syncTheme() {
+        if (closing || removed) return
+        val nextSurface = repository.settings.surface
+        val nextDensity = repository.settings.cardDensity
+        val surfaceChanged = nextSurface != appliedSurface
+        val densityChanged = nextDensity != appliedDensity
+        appliedSurface = nextSurface
+        appliedDensity = nextDensity
+        rimmed = card.onGlass && repository.glass.rimmed
+        IslandCard.syncTheme(context, card.onGlass, nextSurface, nextDensity)
+        if (densityChanged && ::activeView.isInitialized && !dismissThrowing) {
+            switchPageImmediate(item, pageIndex)
+            return
+        }
+        if (surfaceChanged) {
+            if (::activeView.isInitialized) content.onGlassChanged(activeView, card.onGlass)
+            val incView = incomingView
+            if (incView != null) incomingContent?.onGlassChanged(incView, card.onGlass)
+        }
         card.invalidate()
     }
 
@@ -503,7 +539,12 @@ class IslandCardWindow private constructor(
         }
         discardIncomingPage()
         val nextItem = items[nextIdx]
-        IslandCard.onGlass = card.onGlass
+        IslandCard.syncTheme(
+            context,
+            card.onGlass,
+            repository.settings.surface,
+            repository.settings.cardDensity,
+        )
         val nextContent = contentFactory(nextItem).also { it.window = this }
         val nextView = nextContent.create(stage, nextItem)
         stage.addView(nextView, FrameLayout.LayoutParams(-1, -2))
@@ -572,7 +613,12 @@ class IslandCardWindow private constructor(
         hideIme()
         setImeFocusable(false)
         setTicking(false)
-        IslandCard.onGlass = card.onGlass
+        IslandCard.syncTheme(
+            context,
+            card.onGlass,
+            repository.settings.surface,
+            repository.settings.cardDensity,
+        )
         val nextContent = contentFactory(nextItem).also { it.window = this }
         val nextView = nextContent.create(stage, nextItem)
         val oldView = activeView
@@ -935,13 +981,13 @@ class IslandCardWindow private constructor(
         anim?.cancel()
     }
 
-    /** Top content clearance in px so large camera wells never overlap card titles. */
+    /** Minimum top clearance required to stay clear of the physical camera well. */
+    internal val wellClearanceFloorPx: Int
+        get() = if (well.isEmpty) 0 else (well.bottom - dp(TOP) + dp(10f)).roundToInt()
+
+    /** Top content clearance in px scaling with card density while never overlapping the well. */
     internal val topClearancePx: Int
-        get() {
-            val base = dp(IslandCard.TOP)
-            if (well.isEmpty) return base
-            return max(base, (well.bottom - dp(TOP) + dp(10f)).roundToInt())
-        }
+        get() = max(dp(IslandCard.TOP * IslandCard.padScale), wellClearanceFloorPx)
 
     private fun dp(v: Float) = (v * density).toInt()
 
@@ -1134,6 +1180,7 @@ class IslandCardWindow private constructor(
     /** The card: black or glass, rimmed, clipped to the shape that grows out of the pill. */
     private inner class Card : FrameLayout(context) {
         private val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.BLACK }
+        private val wellPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.BLACK }
         private val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.STROKE
             strokeWidth = 1.2f * density
@@ -1313,25 +1360,47 @@ class IslandCardWindow private constructor(
 
         override fun onDraw(canvas: Canvas) {
             val b = blur
+            val surface = repository.settings.surface
             if (b != null) {
                 b.setBounds(shape.left.roundToInt(), shape.top.roundToInt(), shape.right.roundToInt(),
                     shape.bottom.roundToInt())
                 b.draw(canvas)
-                // The camera sits in a black ring, as on the pill, where the camera is however
-                // far the card is dragged.
-                if (!well.isEmpty) {
-                    val r = well.height() / 2f
-                    val dx = translationX
-                    val dy = translationY
-                    canvas.drawRoundRect(well.left - left - dx, well.top - top - dy,
-                        well.right - left - dx, well.bottom - top - dy, r, r, fill)
-                }
             } else {
+                fill.color = when (surface) {
+                    IslandSettings.SURFACE_MONET -> IslandRenderer.resolveMonetSurface(context)
+                    IslandSettings.SURFACE_AMOLED -> Color.BLACK
+                    else -> IslandRenderer.blend(
+                        IslandRenderer.resolveMonetSurface(context), Color.BLACK, 0.35f)
+                }
                 canvas.drawRoundRect(shape, radius, radius, fill)
             }
-            if (Color.alpha(rim) > 0 && !(rimmed && b != null)) {
-                stroke.color = rim
-                val inset = stroke.strokeWidth / 2f
+            if (!well.isEmpty && (b != null || fill.color != Color.BLACK)) {
+                val r = well.height() / 2f
+                val dx = translationX
+                val dy = translationY
+                canvas.drawRoundRect(well.left - left - dx, well.top - top - dy,
+                    well.right - left - dx, well.bottom - top - dy, r, r, wellPaint)
+            }
+            val rimScale = repository.settings.rimStrengthScale
+            if (repository.settings.look == IslandSettings.LOOK_NEON) {
+                val accent = context.getColor(android.R.color.system_accent1_400)
+                val nw = IslandRenderer.neonWidthDpFor(rimScale) * density
+                stroke.strokeWidth = nw
+                stroke.color = IslandRenderer.withAlpha(
+                    accent, (0.55f + 0.45f * rimScale).coerceIn(0f, 1f))
+                stroke.setShadowLayer(
+                    6f * density * rimScale, 0f, 0f,
+                    IslandRenderer.withAlpha(accent, (0.7f * rimScale).coerceIn(0f, 1f)),
+                )
+                val inset = nw / 2f
+                canvas.drawRoundRect(shape.left + inset, shape.top + inset, shape.right - inset,
+                    shape.bottom - inset, radius - inset, radius - inset, stroke)
+            } else if (Color.alpha(rim) > 0 && !(rimmed && b != null)) {
+                stroke.clearShadowLayer()
+                val rw = IslandRenderer.rimWidthDpFor(rimScale) * density
+                stroke.strokeWidth = rw
+                stroke.color = IslandRenderer.scaleAlphaBoost(rim, rimScale)
+                val inset = rw / 2f
                 canvas.drawRoundRect(shape.left + inset, shape.top + inset, shape.right - inset,
                     shape.bottom - inset, radius - inset, radius - inset, stroke)
             }

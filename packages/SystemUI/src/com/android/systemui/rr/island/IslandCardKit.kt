@@ -30,6 +30,7 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import com.android.systemui.rr.island.render.IslandGlyphs
+import com.android.systemui.rr.island.render.IslandRenderer
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -66,23 +67,25 @@ abstract class IslandCard : IslandCardWindow.Content() {
         bind(item, item)
     }
 
-    private fun rethemeGlass(v: View) {
+    internal fun rethemeSurface(v: View) {
         val targetFill = BUTTON
-        if (v is CardButton && (v.fill == BUTTON_GLASS || v.fill == BUTTON_SOLID)) {
+        if (v is CardButton && isNeutralFill(v.fill)) {
             v.fill = targetFill
         }
         rethemeDrawable(v.background, targetFill)
         v.invalidate()
         if (v is ViewGroup) {
-            for (i in 0 until v.childCount) rethemeGlass(v.getChildAt(i))
+            for (i in 0 until v.childCount) rethemeSurface(v.getChildAt(i))
         }
     }
+
+    private fun rethemeGlass(v: View) = rethemeSurface(v)
 
     private fun rethemeDrawable(d: Drawable?, targetFill: Int) {
         when (d) {
             is GradientDrawable -> {
                 val c = d.color?.defaultColor
-                if (c == BUTTON_GLASS || c == BUTTON_SOLID) d.setColor(targetFill)
+                if (c != null && isNeutralFill(c)) d.setColor(targetFill)
             }
             is RippleDrawable -> {
                 for (i in 0 until d.numberOfLayers) {
@@ -100,14 +103,21 @@ abstract class IslandCard : IslandCardWindow.Content() {
 
     protected fun dp(v: Float): Int = (v * density).roundToInt()
 
-    /** Top padding clearing the camera well at the current lens scale. */
-    protected fun topClearance(adjustDp: Float = 0f): Int =
-        max(0, window.topClearancePx + dp(adjustDp))
+    protected val sidePadPx: Int get() = dp(SIDE * padScale)
+    protected val bottomPadPx: Int get() = dp(BOTTOM * padScale)
+    protected val actionHeightPx: Int get() = dp(buttonHeightDp)
+
+    /** Top padding clearing the camera well at the current lens scale and card density. */
+    protected fun topClearance(adjustDp: Float = 0f): Int = if (adjustDp == 0f) {
+        window.topClearancePx
+    } else {
+        max(window.wellClearanceFloorPx, dp((TOP + adjustDp) * padScale))
+    }
 
     /** The card's column, with the lens above its top. */
     protected fun column(gap: Float = GAP): LinearLayout = LinearLayout(context).apply {
         orientation = LinearLayout.VERTICAL
-        setPadding(dp(SIDE), topClearance(), dp(SIDE), dp(BOTTOM))
+        setPadding(sidePadPx, topClearance(), sidePadPx, bottomPadPx)
         gaps(gap)
     }
 
@@ -121,11 +131,12 @@ abstract class IslandCard : IslandCardWindow.Content() {
         if (gap > 0f) gaps(gap)
     }
 
-    /** Spaces the shown children [gap] dp apart. */
+    /** Spaces the shown children [gap] dp apart, scaled by card density. */
     protected fun LinearLayout.gaps(gap: Float) {
+        val s = max(1, dp(gap * padScale))
         dividerDrawable = GradientDrawable().apply {
             setColor(Color.TRANSPARENT)
-            setSize(dp(gap), dp(gap))
+            setSize(s, s)
         }
         showDividers = LinearLayout.SHOW_DIVIDER_MIDDLE
     }
@@ -230,16 +241,70 @@ abstract class IslandCard : IslandCardWindow.Content() {
         @JvmStatic
         var onGlass = false
 
+        @JvmStatic
+        var surfaceMode = IslandSettings.SURFACE_GLASS
+
+        @JvmStatic
+        var cardDensity = IslandSettings.DENSITY_STANDARD
+
         const val BUTTON_GLASS = 0x1FFFFFFF
         const val BUTTON_SOLID = 0xFF1F1A1B.toInt()
+        const val BUTTON_AMOLED = 0xFF1A1A1C.toInt()
+        private const val TRACK_SOLID = 0xFF2A2224.toInt()
+        private const val TRACK_AMOLED = 0xFF28282C.toInt()
 
-        /** Buttons, bubbles and icon tiles: dark on the black card, see-through on glass. */
+        private var monetButtonFill = BUTTON_SOLID
+        private var monetTrackFill = TRACK_SOLID
+        private var prevMonetButtonFill = BUTTON_SOLID
+
+        val padScale: Float
+            get() = when (cardDensity) {
+                IslandSettings.DENSITY_COMPACT -> 0.82f
+                IslandSettings.DENSITY_ROOMY -> 1.15f
+                else -> 1f
+            }
+
+        val buttonHeightDp: Float
+            get() = when (cardDensity) {
+                IslandSettings.DENSITY_COMPACT -> 38f
+                IslandSettings.DENSITY_ROOMY -> 50f
+                else -> 44f
+            }
+
+        fun syncTheme(context: Context, onGlass: Boolean, surface: Int, densityMode: Int) {
+            this.onGlass = onGlass
+            this.surfaceMode = surface
+            this.cardDensity = densityMode
+            prevMonetButtonFill = monetButtonFill
+            val baseMonet = IslandRenderer.resolveMonetSurface(context)
+            monetButtonFill = runCatching {
+                val accent800 = context.getColor(android.R.color.system_accent1_800)
+                blend(blend(baseMonet, Color.WHITE, 0.08f), accent800, 0.16f)
+            }.getOrDefault(blend(baseMonet, Color.WHITE, 0.09f))
+            monetTrackFill = blend(monetButtonFill, Color.WHITE, 0.09f)
+        }
+
+        fun isNeutralFill(color: Int): Boolean =
+            color == BUTTON_GLASS || color == BUTTON_SOLID || color == BUTTON_AMOLED ||
+                color == monetButtonFill || color == prevMonetButtonFill
+
+        /** Buttons, bubbles and icon tiles: see-through on glass, Monet-tinted, or dark neutral. */
         val BUTTON: Int
-            get() = if (onGlass) BUTTON_GLASS else BUTTON_SOLID
+            get() = when {
+                onGlass -> BUTTON_GLASS
+                surfaceMode == IslandSettings.SURFACE_MONET -> monetButtonFill
+                surfaceMode == IslandSettings.SURFACE_AMOLED -> BUTTON_AMOLED
+                else -> BUTTON_SOLID
+            }
 
         /** A bar's empty track. */
         val TRACK: Int
-            get() = if (onGlass) 0x33FFFFFF else 0xFF2A2224.toInt()
+            get() = when {
+                onGlass -> 0x33FFFFFF
+                surfaceMode == IslandSettings.SURFACE_MONET -> monetTrackFill
+                surfaceMode == IslandSettings.SURFACE_AMOLED -> TRACK_AMOLED
+                else -> TRACK_SOLID
+            }
 
         const val RED = 0xFFE5484D.toInt()
         const val GREEN = 0xFF22A06B.toInt()
@@ -378,16 +443,17 @@ class CardButton(context: Context) : View(context) {
         val l = shownLabel()
         val g = glyphWidth()
         val t = l?.let { type.measureText(it, 0, it.length) } ?: 0f
-        val w = g + t + (if (g > 0f && l != null) gap else 0f) + 2 * pad
+        val hPad = pad * IslandCard.padScale
+        val w = g + t + (if (g > 0f && l != null) gap else 0f) + 2 * hPad
         setMeasuredDimension(resolveSize(w.roundToInt(), widthMeasureSpec),
-            resolveSize((44f * density).roundToInt(), heightMeasureSpec))
+            resolveSize((IslandCard.buttonHeightDp * density).roundToInt(), heightMeasureSpec))
     }
 
     override fun onDraw(canvas: Canvas) {
         val w = width.toFloat()
         val h = height.toFloat()
         val dim = if (isEnabled) 1f else 0.35f
-        val resolvedFill = if (fill == IslandCard.BUTTON_GLASS || fill == IslandCard.BUTTON_SOLID) {
+        val resolvedFill = if (IslandCard.isNeutralFill(fill)) {
             IslandCard.BUTTON
         } else {
             fill

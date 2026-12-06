@@ -137,7 +137,7 @@ class ChargingCard : IslandCard() {
 
     private fun tile(detail: IslandChargingDetail): View {
         val box = stack(2f).apply {
-            setPadding(dp(12f), dp(10f), dp(12f), dp(10f))
+            setPadding(dp(12f * padScale), dp(10f * padScale), dp(12f * padScale), dp(10f * padScale))
             background = GradientDrawable().apply {
                 cornerRadius = dp(14f).toFloat()
                 setColor(BUTTON)

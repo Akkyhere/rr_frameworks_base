@@ -59,8 +59,8 @@ class BluetoothCard : IslandCard() {
             window.repository.openBluetoothSettings()
             window.dismissNow()
         }
-        actions.addView(disconnect, LinearLayout.LayoutParams(0, dp(44f), 1f))
-        actions.addView(settingsBtn, LinearLayout.LayoutParams(0, dp(44f), 1f))
+        actions.addView(disconnect, LinearLayout.LayoutParams(0, actionHeightPx, 1f))
+        actions.addView(settingsBtn, LinearLayout.LayoutParams(0, actionHeightPx, 1f))
         column.addView(actions, LinearLayout.LayoutParams(-1, -2))
         return column
     }

@@ -119,11 +119,12 @@ class MessageCard : IslandCard() {
                 send.isEnabled = !s.isNullOrBlank()
             }
         })
-        reply.addView(box, LinearLayout.LayoutParams(0, dp(46f), 1f))
+        val replyH = max(actionHeightPx, dp(40f))
+        reply.addView(box, LinearLayout.LayoutParams(0, replyH, 1f))
         send = button(context.getString(R.string.accessibility_send_smart_reply), CardGlyphs.send, BLUE,
             Color.WHITE) { sendTyped() }
         send.isEnabled = !box.text.isNullOrBlank()
-        reply.addView(send, LinearLayout.LayoutParams(dp(46f), dp(46f)))
+        reply.addView(send, LinearLayout.LayoutParams(replyH, replyH))
         column.addView(reply, LinearLayout.LayoutParams(-1, -2))
         return column
     }
@@ -183,12 +184,12 @@ class MessageCard : IslandCard() {
         shownMessages = sig
         bubbles.removeAllViews()
         // About three quarters of the card's width.
-        val room = context.resources.displayMetrics.widthPixels - 2 * dp(10f + SIDE)
+        val room = context.resources.displayMetrics.widthPixels - 2 * (dp(10f) + sidePadPx)
         list.forEachIndexed { i, m ->
             val bubble = text(15f, color = if (i == list.lastIndex) TEXT else SOFT, lines = 4).apply {
                 maxWidth = (room * 0.78f).toInt()
                 setLineSpacing(0f, 1.12f)
-                setPadding(dp(14f), dp(10f), dp(14f), dp(10f))
+                setPadding(dp(14f * padScale), dp(10f * padScale), dp(14f * padScale), dp(10f * padScale))
                 val r = dp(18f).toFloat()
                 val s = dp(6f).toFloat()
                 background = GradientDrawable().apply {

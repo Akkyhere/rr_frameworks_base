@@ -405,8 +405,10 @@ class IslandView @JvmOverloads constructor(
         } else {
             settings.look
         }
+        renderer.refreshTheme(context)
+        val rimScale = settings.rimStrengthScale
         val glass = repository?.glass
-        val glassChanged = glass?.read(effectiveLook) == true
+        val glassChanged = glass?.read(effectiveLook, settings.surface, rimScale) == true
         val mode = when {
             glass?.live != true -> IslandRenderer.GLASS_OFF
             glass.rimmed -> IslandRenderer.GLASS_LIQUID
@@ -414,12 +416,15 @@ class IslandView @JvmOverloads constructor(
         }
         setGlass(glass)
         if (!settings.sweepGlow || repository?.fullscreen == true) scene.cancelSweep()
-        // Sync an open card's glass when system blur turns off or comes back.
+        // Sync an open card's glass, surface, rim strength and density.
         if (glass?.live == true) IslandCardWindow.current?.restoreGlass()
         else IslandCardWindow.current?.dropGlass()
+        IslandCardWindow.current?.syncTheme()
         if (!glassChanged && renderer.look == effectiveLook && renderer.rimMode == settings.rim &&
             renderer.calmBars == settings.calmBars && renderer.accent == accent &&
-            renderer.glass == mode && renderer.sweepColorMode == settings.sweepColor &&
+            renderer.glass == mode && renderer.surface == settings.surface &&
+            renderer.rimStrengthScale == rimScale &&
+            renderer.sweepColorMode == settings.sweepColor &&
             renderer.sweepStyle == settings.sweepStyle) {
             return
         }
@@ -428,6 +433,8 @@ class IslandView @JvmOverloads constructor(
         renderer.calmBars = settings.calmBars
         renderer.accent = accent
         renderer.glass = mode
+        renderer.surface = settings.surface
+        renderer.rimStrengthScale = rimScale
         renderer.sweepColorMode = settings.sweepColor
         renderer.sweepStyle = settings.sweepStyle
         invalidate()

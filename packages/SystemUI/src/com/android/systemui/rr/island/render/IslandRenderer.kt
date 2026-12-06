@@ -171,7 +171,12 @@ class IslandRenderer(context: Context) {
     private var highlightH = 0f
     private var lensShader: RadialGradient? = null
     private var lensKey = 0f
+    private var monetFill = resolveMonetSurface(context)
     private val edgeSweep: EdgeSweep get() = EdgeSweep.shared(density)
+
+    fun refreshTheme(context: Context) {
+        monetFill = resolveMonetSurface(context)
+    }
 
     fun dp(v: Float) = v * density
 
@@ -267,44 +272,35 @@ class IslandRenderer(context: Context) {
 
     /** Real glass is behind the bodies: the host draws it, and they leave their fill out. */
     val onGlass: Boolean
-        get() = look == LOOK_GLASS && (glass == GLASS_FROSTED || glass == GLASS_LIQUID)
+        get() = look != LOOK_GHOST && surface == SURFACE_GLASS &&
+            (glass == GLASS_FROSTED || glass == GLASS_LIQUID)
 
     /**
-     * The body: black, Glass's tint, or nothing over real glass; then a goal's [flash] and the
-     * rim ([rim], or Neon's outline; Liquid glass has its own), the rim faded by [rimAlpha].
-     * Nothing in Ghost.
+     * The body: real glass, translucent preview glass, Dynamic Monet dark tint, or pitch AMOLED;
+     * then a goal's [flash] and the rim ([rim], or Neon's outline; Liquid glass has its own),
+     * scaled by [rimStrengthScale] and faded by [rimAlpha]. Nothing in Ghost.
      */
     fun drawBody(c: Canvas, r: RectF, rim: Int, flash: Int, rimAlpha: Float) {
         if (look == LOOK_GHOST) return
         val radius = min(r.width(), r.height()) / 2f
-        val tinted = look == LOOK_GLASS && glass == GLASS_TINT
+        val previewGlass = surface == SURFACE_GLASS && glass == GLASS_TINT
+        val s = rimStrengthScale.coerceIn(0.4f, 1.6f)
         fill.shader = null
         if (!onGlass) {
-            fill.color = if (tinted) GLASS_FILL else Color.BLACK
+            fill.color = when {
+                previewGlass -> GLASS_FILL
+                surface == SURFACE_MONET -> monetFill
+                surface == SURFACE_AMOLED -> Color.BLACK
+                else -> blend(monetFill, Color.BLACK, 0.35f)
+            }
             c.drawRoundRect(r, radius, radius, fill)
         }
         if (Color.alpha(flash) > 0) {
             fill.color = flash
             c.drawRoundRect(r, radius, radius, fill)
         }
-        if (look == LOOK_NEON) {
-            neon.color = withAlpha(accent, rimAlpha)
-            // The glow is a static shadow under the outline, never animated.
-            neon.setShadowLayer(dp(6f), 0f, 0f, withAlpha(accent, 0.7f * rimAlpha))
-            box.set(r)
-            box.inset(neonWidth / 2f, neonWidth / 2f)
-            c.drawRoundRect(box, radius - neonWidth / 2f, radius - neonWidth / 2f, neon)
-            return
-        }
-        if (Color.alpha(rim) > 0 && rimAlpha > 0f && !(look == LOOK_GLASS && glass == GLASS_LIQUID)) {
-            stroke.strokeWidth = rimWidth
-            stroke.color = scaleAlpha(rim, rimAlpha)
-            box.set(r)
-            box.inset(rimWidth / 2f, rimWidth / 2f)
-            c.drawRoundRect(box, radius - rimWidth / 2f, radius - rimWidth / 2f, stroke)
-        }
-        if (tinted) {
-            // Light catching the top edge: white at 35% fading out by the middle.
+        val showHighlight = previewGlass || (look == LOOK_GLASS && !onGlass)
+        if (showHighlight) {
             if (highlightShader == null || highlightH != pillHeight) {
                 highlightH = pillHeight
                 highlightShader = LinearGradient(0f, 0f, 0f, pillHeight / 2f,
@@ -314,10 +310,31 @@ class IslandRenderer(context: Context) {
             matrix.setTranslate(0f, r.top)
             shader.setLocalMatrix(matrix)
             highlight.shader = shader
-            highlight.alpha = (255 * rimAlpha).roundToInt()
+            val hlAlpha = (rimAlpha * (0.6f + 0.4f * s)).coerceIn(0f, 1f)
+            highlight.alpha = (255 * hlAlpha).roundToInt()
             box.set(r)
             box.inset(dp(0.5f), dp(0.5f))
             c.drawRoundRect(box, radius - dp(0.5f), radius - dp(0.5f), highlight)
+        }
+        if (look == LOOK_NEON) {
+            val nw = dp(neonWidthDpFor(s))
+            neon.strokeWidth = nw
+            neon.color = withAlpha(accent, (rimAlpha * (0.55f + 0.45f * s)).coerceIn(0f, 1f))
+            neon.setShadowLayer(dp(6f * s), 0f, 0f,
+                withAlpha(accent, (0.7f * rimAlpha * s).coerceIn(0f, 1f)))
+            box.set(r)
+            box.inset(nw / 2f, nw / 2f)
+            c.drawRoundRect(box, radius - nw / 2f, radius - nw / 2f, neon)
+            return
+        }
+        if (Color.alpha(rim) > 0 && rimAlpha > 0f &&
+            !(look == LOOK_GLASS && onGlass && glass == GLASS_LIQUID)) {
+            val rw = dp(rimWidthDpFor(s))
+            stroke.strokeWidth = rw
+            stroke.color = scaleAlphaBoost(rim, rimAlpha * s)
+            box.set(r)
+            box.inset(rw / 2f, rw / 2f)
+            c.drawRoundRect(box, radius - rw / 2f, radius - rw / 2f, stroke)
         }
     }
 
@@ -430,7 +447,9 @@ class IslandRenderer(context: Context) {
      * around a hole of [lensR].
      */
     fun drawWell(c: Canvas, cx: Float, cy: Float, lensR: Float, dx: Float, maxR: Float, dy: Float = 0f) {
-        if (look != LOOK_GLASS || glass == GLASS_OFF || lensR <= 0f || maxR <= 0f) return
+        val needsWell = onGlass || (surface == SURFACE_GLASS && glass == GLASS_TINT) ||
+            surface == SURFACE_MONET
+        if (look == LOOK_GHOST || !needsWell || lensR <= 0f || maxR <= 0f) return
         val r = min(max(lensHalf(lensR), lensR), maxR)
         val halfW = r + dx
         val halfH = min(r + dy, maxR)
@@ -839,6 +858,7 @@ class IslandRenderer(context: Context) {
         const val DECLINE_RED = 0xFFE5484D.toInt()
         const val ANSWER_GREEN = 0xFF22A06B.toInt()
         private const val GLASS_FILL = 0x99180E12.toInt()
+        const val DEFAULT_MONET_FILL = 0xFF1C1316.toInt()
         private const val GREY_RIM = 0x40959595
         private const val MOON = 0xFF4A4A4A.toInt()
         private const val SHADERS = 16
@@ -860,6 +880,37 @@ class IslandRenderer(context: Context) {
 
         fun scaleAlpha(color: Int, alpha: Float): Int =
             (color and 0xFFFFFF) or ((Color.alpha(color) * alpha.coerceIn(0f, 1f)).roundToInt() shl 24)
+
+        fun scaleAlphaBoost(color: Int, factor: Float): Int =
+            (color and 0xFFFFFF) or ((Color.alpha(color) * factor.coerceAtLeast(0f)).roundToInt().coerceIn(0, 255) shl 24)
+
+        fun rimWidthDpFor(scale: Float): Float {
+            val s = scale.coerceIn(0.4f, 1.6f)
+            return if (s <= 1f) {
+                0.75f + (1.2f - 0.75f) * ((s - 0.4f) / 0.6f)
+            } else {
+                1.2f + (1.85f - 1.2f) * ((s - 1f) / 0.6f)
+            }
+        }
+
+        fun neonWidthDpFor(scale: Float): Float {
+            val s = scale.coerceIn(0.4f, 1.6f)
+            return if (s <= 1f) {
+                1.1f + (1.8f - 1.1f) * ((s - 0.4f) / 0.6f)
+            } else {
+                1.8f + (2.6f - 1.8f) * ((s - 1f) / 0.6f)
+            }
+        }
+
+        fun resolveMonetSurface(context: Context): Int = runCatching {
+            val neutral950 = blend(
+                context.getColor(android.R.color.system_neutral1_900),
+                Color.BLACK,
+                0.45f,
+            )
+            val accent900 = context.getColor(android.R.color.system_accent1_900)
+            blend(neutral950, accent900, 0.26f)
+        }.getOrDefault(DEFAULT_MONET_FILL)
 
         /** [a] moved [k] of the way to [b], alpha included. */
         fun blend(a: Int, b: Int, k: Float): Int {

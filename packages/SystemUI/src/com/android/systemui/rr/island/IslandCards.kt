@@ -95,7 +95,7 @@ class GenericCard : IslandCard() {
         bar = CardBar(context)
         column.addView(bar, LinearLayout.LayoutParams(-1, dp(6f)))
         buttons = row(10f)
-        column.addView(buttons, LinearLayout.LayoutParams(-1, dp(44f)))
+        column.addView(buttons, LinearLayout.LayoutParams(-1, actionHeightPx))
         column.setOnClickListener { window.openItem() }
         return column
     }
@@ -162,7 +162,7 @@ class TimerCard : IslandCard() {
         dial.setOnClickListener { window.openItem() }
         column.addView(dial, LinearLayout.LayoutParams(dp(132f), dp(132f)))
         buttons = row(10f)
-        column.addView(buttons, LinearLayout.LayoutParams(-1, dp(44f)))
+        column.addView(buttons, LinearLayout.LayoutParams(-1, actionHeightPx))
         return column
     }
 
@@ -223,7 +223,7 @@ class ScoreCard : IslandCard() {
     override fun build(item: IslandItem): View {
         // The score layout pads its own top and bottom.
         frame = FrameLayout(context).apply {
-            setPadding(dp(SIDE), topClearance(-10f), dp(SIDE), dp(BOTTOM - 12f))
+            setPadding(sidePadPx, topClearance(-10f), sidePadPx, max(dp(4f), dp((BOTTOM - 12f) * padScale)))
             setOnClickListener { window.openItem() }
         }
         return frame
@@ -278,7 +278,7 @@ class TorchCard : IslandCard() {
 
     override fun build(item: IslandItem): View {
         val row = row(18f)
-        row.setPadding(dp(SIDE), topClearance(), dp(SIDE), dp(BOTTOM))
+        row.setPadding(sidePadPx, topClearance(), sidePadPx, bottomPadPx)
         slider = TorchSlider(context) { level -> window.repository.setTorchLevel(level) }
         row.addView(slider, LinearLayout.LayoutParams(dp(84f), dp(168f)))
         val side = stack(10f)
@@ -290,7 +290,7 @@ class TorchCard : IslandCard() {
         }
         side.addView(value)
         side.addView(hint)
-        side.addView(off, LinearLayout.LayoutParams(-2, dp(44f)))
+        side.addView(off, LinearLayout.LayoutParams(-2, actionHeightPx))
         row.addView(side, LinearLayout.LayoutParams(0, -2, 1f))
         return row
     }
@@ -462,8 +462,8 @@ class ScreenRecordCard : IslandCard() {
             window.repository.dismiss(this.item.key)
             window.close()
         }
-        actions.addView(stop, LinearLayout.LayoutParams(0, dp(44f), 1.2f))
-        actions.addView(hide, LinearLayout.LayoutParams(0, dp(44f), 1f))
+        actions.addView(stop, LinearLayout.LayoutParams(0, actionHeightPx, 1.2f))
+        actions.addView(hide, LinearLayout.LayoutParams(0, actionHeightPx, 1f))
         column.addView(actions, LinearLayout.LayoutParams(-1, -2))
         return column
     }
@@ -521,7 +521,7 @@ class StopwatchCard : IslandCard() {
         top.addView(state)
         column.addView(top, LinearLayout.LayoutParams(-1, -2))
         buttons = row(10f)
-        column.addView(buttons, LinearLayout.LayoutParams(-1, dp(44f)))
+        column.addView(buttons, LinearLayout.LayoutParams(-1, actionHeightPx))
         return column
     }
 
@@ -561,9 +561,9 @@ class RingerCard : IslandCard() {
             showLabel = true) { window.repository.setRingerMode(IslandItem.SLIDER_VIBRATE) }
         silent = button(context.getString(R.string.rr_island_silent), CardGlyphs.bellOff,
             showLabel = true) { window.repository.setRingerMode(IslandItem.SLIDER_SILENT) }
-        row.addView(ring, LinearLayout.LayoutParams(0, dp(46f), 1f))
-        row.addView(vibrate, LinearLayout.LayoutParams(0, dp(46f), 1f))
-        row.addView(silent, LinearLayout.LayoutParams(0, dp(46f), 1f))
+        row.addView(ring, LinearLayout.LayoutParams(0, actionHeightPx, 1f))
+        row.addView(vibrate, LinearLayout.LayoutParams(0, actionHeightPx, 1f))
+        row.addView(silent, LinearLayout.LayoutParams(0, actionHeightPx, 1f))
         column.addView(row, LinearLayout.LayoutParams(-1, -2))
         return column
     }
@@ -605,8 +605,8 @@ class HotspotCard : IslandCard() {
             window.repository.openHotspotSettings()
             window.dismissNow()
         }
-        actions.addView(off, LinearLayout.LayoutParams(0, dp(44f), 1f))
-        actions.addView(settingsBtn, LinearLayout.LayoutParams(0, dp(44f), 1f))
+        actions.addView(off, LinearLayout.LayoutParams(0, actionHeightPx, 1f))
+        actions.addView(settingsBtn, LinearLayout.LayoutParams(0, actionHeightPx, 1f))
         column.addView(actions, LinearLayout.LayoutParams(-1, -2))
         return column
     }
@@ -641,8 +641,8 @@ class VpnCard : IslandCard() {
             window.repository.openVpnSettings()
             window.dismissNow()
         }
-        actions.addView(disconnect, LinearLayout.LayoutParams(0, dp(44f), 1f))
-        actions.addView(settingsBtn, LinearLayout.LayoutParams(0, dp(44f), 1f))
+        actions.addView(disconnect, LinearLayout.LayoutParams(0, actionHeightPx, 1f))
+        actions.addView(settingsBtn, LinearLayout.LayoutParams(0, actionHeightPx, 1f))
         column.addView(actions, LinearLayout.LayoutParams(-1, -2))
         return column
     }
@@ -677,8 +677,8 @@ class CastCard : IslandCard() {
             window.repository.openCastSettings()
             window.dismissNow()
         }
-        actions.addView(stop, LinearLayout.LayoutParams(0, dp(44f), 1.2f))
-        actions.addView(settingsBtn, LinearLayout.LayoutParams(0, dp(44f), 1f))
+        actions.addView(stop, LinearLayout.LayoutParams(0, actionHeightPx, 1.2f))
+        actions.addView(settingsBtn, LinearLayout.LayoutParams(0, actionHeightPx, 1f))
         column.addView(actions, LinearLayout.LayoutParams(-1, -2))
         return column
     }
@@ -720,8 +720,8 @@ class LowBatteryCard : IslandCard() {
             window.repository.openBatterySettings()
             window.dismissNow()
         }
-        actions.addView(saver, LinearLayout.LayoutParams(0, dp(44f), 1.3f))
-        actions.addView(settingsBtn, LinearLayout.LayoutParams(0, dp(44f), 1f))
+        actions.addView(saver, LinearLayout.LayoutParams(0, actionHeightPx, 1.3f))
+        actions.addView(settingsBtn, LinearLayout.LayoutParams(0, actionHeightPx, 1f))
         column.addView(actions, LinearLayout.LayoutParams(-1, -2))
         return column
     }
@@ -767,8 +767,8 @@ class DndCard : IslandCard() {
             window.repository.openDndSettings()
             window.dismissNow()
         }
-        actions.addView(off, LinearLayout.LayoutParams(0, dp(44f), 1f))
-        actions.addView(settingsBtn, LinearLayout.LayoutParams(0, dp(44f), 1f))
+        actions.addView(off, LinearLayout.LayoutParams(0, actionHeightPx, 1f))
+        actions.addView(settingsBtn, LinearLayout.LayoutParams(0, actionHeightPx, 1f))
         column.addView(actions, LinearLayout.LayoutParams(-1, -2))
         return column
     }
@@ -794,7 +794,7 @@ class ClipboardCard : IslandCard() {
             window.repository.dismiss(this.item.key)
             window.close()
         }
-        column.addView(dismiss, LinearLayout.LayoutParams(-1, dp(44f)))
+        column.addView(dismiss, LinearLayout.LayoutParams(-1, actionHeightPx))
         return column
     }
 

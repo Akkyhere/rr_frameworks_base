@@ -5,6 +5,7 @@
 package com.android.systemui.rr.island.render
 
 import android.content.Context
+import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
@@ -81,6 +82,13 @@ class IslandPreviewView @JvmOverloads constructor(
 
     init {
         scene.drawLens = true
+        renderer.refreshTheme(context)
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        renderer.refreshTheme(context)
+        invalidate()
     }
 
     /** IslandRenderer.LOOK_HALO, LOOK_GLASS, LOOK_NEON or LOOK_GHOST. */
