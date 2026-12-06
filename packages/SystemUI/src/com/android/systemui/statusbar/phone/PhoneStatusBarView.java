@@ -47,6 +47,7 @@ import com.android.systemui.res.R;
 import com.android.systemui.rr.statusbar.DualRowLayout;
 import com.android.systemui.rr.statusbar.DualRowOptions;
 import com.android.systemui.rr.statusbar.NetworkIconContainer;
+import com.android.systemui.statusbar.LineageStatusBarItemHolder;
 import com.android.systemui.statusbar.gesture.StatusBarLongPressGestureDetector;
 import com.android.systemui.statusbar.phone.userswitcher.StatusBarUserSwitcherContainer;
 import com.android.systemui.statusbar.policy.Clock;
@@ -378,6 +379,8 @@ public class PhoneStatusBarView extends FrameLayout {
         mEndRows.setDualRows(endRows, mDualRows.iconsTop() || speedTop, mDualRows.corners(), gap);
         moveEndExtras(endRows, networkTop || speedTop);
         mNetworkIcons.setShown(networkTop);
+        ((LineageStatusBarItemHolder) findViewById(R.id.network_traffic_holder_end))
+                .setPill(endRows ? mDualRows.trafficPill() : 0);
         if (endRows) {
             newSystemIconsHeight = ViewGroup.LayoutParams.MATCH_PARENT;
         }

@@ -17,10 +17,15 @@
 package com.android.systemui.statusbar;
 
 import android.content.Context;
+import android.graphics.Color;
 import android.graphics.Rect;
+import android.graphics.drawable.GradientDrawable;
 import android.util.AttributeSet;
 import android.view.View;
+import android.view.ViewGroup;
 import android.widget.RelativeLayout;
+
+import com.android.internal.graphics.ColorUtils;
 
 import com.android.systemui.Dependency;
 import com.android.systemui.plugins.DarkIconDispatcher;
@@ -48,6 +53,9 @@ public class LineageStatusBarItemHolder extends RelativeLayout
     private boolean mItemHolderIsVisible;
 
     private Context mContext;
+
+    private int mPill;
+    private GradientDrawable mPillDrawable;
 
     public LineageStatusBarItemHolder(Context context) {
         this(context, null);
@@ -88,11 +96,54 @@ public class LineageStatusBarItemHolder extends RelativeLayout
             mLastAreas = areas;
             mLastDarkIntensity = darkIntensity;
             mLastTint = StatusBarIconColor.get().tint(StatusBarIconColor.TRAFFIC, tint);
+            tintPill();
             for (LineageStatusBarItem.DarkReceiver r : mDarkReceivers) {
                 r.onDarkChanged(areas, darkIntensity, mLastTint);
             }
         }
     };
+
+    public void setPill(int pill) {
+        final View item = getChildAt(0);
+        if (mPill == pill || item == null) return;
+        mPill = pill;
+        final ViewGroup.LayoutParams lp = item.getLayoutParams();
+        if (pill == 0) {
+            mPillDrawable = null;
+            item.setBackground(null);
+            item.setPadding(0, 0, 0, 0);
+            lp.height = ViewGroup.LayoutParams.MATCH_PARENT;
+        } else {
+            final float density = getResources().getDisplayMetrics().density;
+            if (mPillDrawable == null) {
+                mPillDrawable = new GradientDrawable();
+                mPillDrawable.setCornerRadius(5.5f * density);
+            }
+            tintPill();
+            item.setBackground(mPillDrawable);
+            final int x = Math.round(4.5f * density);
+            final int y = Math.round(density);
+            item.setPadding(x, y, x, y);
+            lp.height = ViewGroup.LayoutParams.WRAP_CONTENT;
+        }
+        item.setLayoutParams(lp);
+    }
+
+    private void tintPill() {
+        if (mPillDrawable == null) return;
+        final boolean light = mLastDarkIntensity > 0.5f;
+        final int stroke = Math.max(1, Math.round(0.65f * getResources().getDisplayMetrics().density));
+        if (mPill == 2) {
+            final int accent = mContext.getColor(light
+                    ? android.R.color.system_accent1_600 : android.R.color.system_accent1_300);
+            mPillDrawable.setColor(ColorUtils.setAlphaComponent(accent, 82));
+            mPillDrawable.setStroke(stroke, ColorUtils.setAlphaComponent(accent, 153));
+        } else {
+            final int base = light ? 0xFF0F172A : Color.WHITE;
+            mPillDrawable.setColor(ColorUtils.setAlphaComponent(base, light ? 30 : 48));
+            mPillDrawable.setStroke(stroke, ColorUtils.setAlphaComponent(base, light ? 28 : 46));
+        }
+    }
 
     // Collect and propagate item holder visibility to
     // registered receivers.

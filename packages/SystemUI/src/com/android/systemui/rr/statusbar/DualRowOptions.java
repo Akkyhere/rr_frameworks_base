@@ -17,6 +17,7 @@ public final class DualRowOptions {
     public static final String LOCKSCREEN = "dual_statusbar_lockscreen";
     public static final String LANDSCAPE = "dual_statusbar_landscape";
     public static final String GAP = "dual_statusbar_gap";
+    public static final String TRAFFIC_PILL = "dual_statusbar_traffic_pill";
     public static final int LEFT_ONLY = 1;
     public static final int RIGHT_ONLY = 2;
     public static final int ICONS_TOP = 1;
@@ -32,8 +33,9 @@ public final class DualRowOptions {
     private static final String LOCKSCREEN_KEY = "system:" + LOCKSCREEN;
     private static final String LANDSCAPE_KEY = "system:" + LANDSCAPE;
     private static final String GAP_KEY = "system:" + GAP;
+    private static final String TRAFFIC_PILL_KEY = "system:" + TRAFFIC_PILL;
     public static final String[] KEYS = {ON_KEY, SIDES_KEY, LEFT_TOP_KEY, RIGHT_TOP_KEY,
-            CORNERS_KEY, LOCKSCREEN_KEY, LANDSCAPE_KEY, GAP_KEY};
+            CORNERS_KEY, LOCKSCREEN_KEY, LANDSCAPE_KEY, GAP_KEY, TRAFFIC_PILL_KEY};
 
     private boolean mOn;
     private int mSides;
@@ -43,6 +45,7 @@ public final class DualRowOptions {
     private boolean mLockscreen = true;
     private boolean mLandscape;
     private int mGap;
+    private int mTrafficPill;
 
     public boolean set(String key, String value) {
         switch (key) {
@@ -54,6 +57,7 @@ public final class DualRowOptions {
             case LOCKSCREEN_KEY -> mLockscreen = TunerService.parseIntegerSwitch(value, true);
             case LANDSCAPE_KEY -> mLandscape = TunerService.parseIntegerSwitch(value, false);
             case GAP_KEY -> mGap = TunerService.parseInteger(value, 0);
+            case TRAFFIC_PILL_KEY -> mTrafficPill = TunerService.parseInteger(value, 0);
             default -> {
                 return false;
             }
@@ -95,6 +99,10 @@ public final class DualRowOptions {
 
     public boolean corners() {
         return mCorners;
+    }
+
+    public int trafficPill() {
+        return mTrafficPill;
     }
 
     public int gap(float density) {
