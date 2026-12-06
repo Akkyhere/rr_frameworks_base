@@ -126,11 +126,13 @@ class IslandCardWindow private constructor(
     private val reveal = IslandSpring(REVEAL_STIFFNESS, REVEAL_DAMPING, 0.002f)
     private val second = Runnable { content.tick() }
     private val frame = Runnable { step() }
+    private val autoCollapse = Runnable { close() }
     private var shown = false
     private var closing = false
     private var ticking = false
     private var removed = false
     private var acted = false
+    private var imeActive = false
     private val back = OnBackInvokedCallback { close() }
     private val drawn = Runnable {
         if (!closing && !removed && root.isAttachedToWindow) repository.shownCard(key)
@@ -195,6 +197,7 @@ class IslandCardWindow private constructor(
                 root.viewTreeObserver.registerFrameCommitCallback(drawn)
                 if (repository.settings.sweepGlow) card.triggerSweep()
             }
+            scheduleAutoCollapse()
         }
         return true
     }
@@ -252,6 +255,7 @@ class IslandCardWindow private constructor(
             applyPageOffset(0f)
         }
         syncDots()
+        scheduleAutoCollapse()
     }
 
     private fun shouldSweepUpdate(old: IslandItem, now: IslandItem): Boolean = when (now.kind) {
@@ -294,12 +298,26 @@ class IslandCardWindow private constructor(
 
     /** Lets a reply box take the keyboard, or gives it back to the app. */
     fun setImeFocusable(focusable: Boolean) {
+        imeActive = focusable
+        if (focusable) cancelAutoCollapse() else scheduleAutoCollapse()
         val bits = WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM or
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
         val flags = if (focusable) lp.flags and bits.inv() else (lp.flags and bits.inv()) or focusFlags
         if (flags == lp.flags || !root.isAttachedToWindow) return
         lp.flags = flags
         windowManager.updateViewLayout(root, lp)
+    }
+
+    private fun scheduleAutoCollapse() {
+        card.removeCallbacks(autoCollapse)
+        if (!shown || closing || removed) return
+        val sec = repository.settings.cardTimeoutSec
+        if (sec <= 0 || imeActive || card.isInteracting() || card.findFocus() is EditText) return
+        card.postDelayed(autoCollapse, sec * 1000L)
+    }
+
+    private fun cancelAutoCollapse() {
+        card.removeCallbacks(autoCollapse)
     }
 
     /** Runs a button through the island, closing the card when it opens an activity. */
@@ -320,6 +338,7 @@ class IslandCardWindow private constructor(
     fun close() {
         if (closing || removed) return
         closing = true
+        cancelAutoCollapse()
         cancelPageSpring()
         discardIncomingPage()
         applyPageOffset(0f)
@@ -362,6 +381,7 @@ class IslandCardWindow private constructor(
     fun dismissNow() {
         if (removed) return
         closing = true
+        cancelAutoCollapse()
         cancelPageSpring()
         card.cancelSweep()
         hideIme()
@@ -371,6 +391,7 @@ class IslandCardWindow private constructor(
     private fun remove() {
         if (removed) return
         removed = true
+        cancelAutoCollapse()
         cancelPageSpring()
         card.removeCallbacks(frame)
         repository.coverCard(key, false)
@@ -501,6 +522,7 @@ class IslandCardWindow private constructor(
         syncDots()
         stage.requestLayout()
         card.invalidate()
+        scheduleAutoCollapse()
     }
 
     private fun switchPageImmediate(nextItem: IslandItem, nextIdx: Int) {
@@ -533,6 +555,7 @@ class IslandCardWindow private constructor(
         syncDots()
         stage.requestLayout()
         card.invalidate()
+        scheduleAutoCollapse()
     }
 
     private fun applyPageOffset(px: Float) {
@@ -840,6 +863,7 @@ class IslandCardWindow private constructor(
         private var originY = 0f
         private var dragAxis = AXIS_NONE
         private var protectedChild = false
+        private var touching = false
         private var velocity: VelocityTracker? = null
         private var sweep: EdgeSweep? = null
         private var sweepProgress = 1f
@@ -912,7 +936,7 @@ class IslandCardWindow private constructor(
         }
 
         fun triggerSweep() {
-            if (!isAttachedToWindow || closing || !repository.settings.sweepGlow) return
+            if (!isAttachedToWindow || closing || !repository.settings.sweepGlow || repository.fullscreen) return
             val oldAnim = sweepAnimator
             sweepAnimator = null
             oldAnim?.cancel()
@@ -1096,6 +1120,22 @@ class IslandCardWindow private constructor(
                 return AXIS_Y
             }
             return AXIS_NONE
+        }
+
+        fun isInteracting(): Boolean = touching || dragAxis != AXIS_NONE
+
+        override fun dispatchTouchEvent(e: MotionEvent): Boolean {
+            when (e.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    touching = true
+                    cancelAutoCollapse()
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    touching = false
+                    scheduleAutoCollapse()
+                }
+            }
+            return super.dispatchTouchEvent(e)
         }
 
         override fun onInterceptTouchEvent(e: MotionEvent): Boolean {

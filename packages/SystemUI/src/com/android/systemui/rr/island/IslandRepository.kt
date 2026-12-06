@@ -202,6 +202,10 @@ constructor(
     var revealed = false
         private set
 
+    /** True while fullscreen Smart Quiet is active. */
+    internal val fullscreenQuiet: Boolean
+        get() = fullscreen && !revealed && settings.hideFullscreen
+
     /**
      * Set by the island's view: a message would be readable in the pill, or in a bubble beside
      * it. Conversations replace heads-ups only where they would be.
@@ -483,6 +487,7 @@ constructor(
             if (hidden == fullscreen) return
             fullscreen = hidden
             if (!hidden) revealed = false
+            recompute()
             listeners.toList().forEach { it.onConditionsChanged() }
         }
 
@@ -633,6 +638,7 @@ constructor(
             return
         }
         revealed = shown
+        recompute()
         listeners.toList().forEach { it.onConditionsChanged() }
     }
 
@@ -947,6 +953,61 @@ constructor(
 
     private fun launchIntent(item: IslandItem): Intent? =
         item.packageName?.let { context.packageManager.getLaunchIntentForPackage(it) }
+
+    /** Runs the item's primary action (play/pause, torch off, stop recording, etc.). */
+    fun performPrimaryAction(item: IslandItem): Boolean {
+        return when (item.kind) {
+            IslandKind.MUSIC -> {
+                val controls = item.controller?.transportControls ?: return false
+                val st = item.controller.playbackState?.state
+                val playing = if (st != null) st == PlaybackState.STATE_PLAYING else item.playing
+                if (playing) controls.pause() else controls.play()
+                true
+            }
+            IslandKind.FLASHLIGHT -> {
+                torchOff()
+                true
+            }
+            IslandKind.SCREEN_RECORD -> {
+                stopScreenRecording()
+                true
+            }
+            IslandKind.HOTSPOT -> {
+                setHotspotEnabled(false)
+                true
+            }
+            IslandKind.VPN -> {
+                disconnectVpn()
+                true
+            }
+            IslandKind.INCOMING_CALL -> {
+                val a = item.answer ?: return false
+                perform(a)
+                true
+            }
+            IslandKind.CALL -> {
+                val h = item.hangUp ?: return false
+                perform(h)
+                true
+            }
+            IslandKind.MESSAGE -> {
+                val m = item.markAsRead
+                if (m != null) {
+                    markAsRead(item)
+                    true
+                } else {
+                    val first = item.actions.firstOrNull() ?: return false
+                    perform(first)
+                    true
+                }
+            }
+            else -> {
+                val first = item.actions.firstOrNull() ?: return false
+                perform(first)
+                true
+            }
+        }
+    }
 
     /** Runs a button: its own code, an activity through the keyguard, or a broadcast. */
     fun perform(action: IslandAction) {
@@ -1353,6 +1414,11 @@ constructor(
 
     private fun shows(item: IslandItem, aside: Boolean = true): Boolean {
         if (!settings.shows(item.kind.id)) return false
+        if (fullscreenQuiet && settings.fullscreenMode == IslandSettings.FULLSCREEN_CALLS_ALERTS &&
+            item.kind != IslandKind.INCOMING_CALL && item.kind != IslandKind.CALL &&
+            item.kind != IslandKind.LOW_BATTERY) {
+            return false
+        }
         // Inside its own app the island steps aside, except for a ringing call.
         if (aside && item.kind != IslandKind.INCOMING_CALL && item.packageName != null &&
             item.packageName == topPackage) {

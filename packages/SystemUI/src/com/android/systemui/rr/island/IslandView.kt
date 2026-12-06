@@ -330,7 +330,7 @@ class IslandView @JvmOverloads constructor(
         update()
         if (sweepPrimed && settings.sweepGlow && visible && !state.minimized &&
             renderer.look != IslandRenderer.LOOK_GHOST && p != null && nextSig != prevSig &&
-            !landing && repository?.openCards?.isEmpty() == true) {
+            !landing && repository?.fullscreen != true && repository?.openCards?.isEmpty() == true) {
             scene.triggerSweep()
         }
         a11y.invalidateRoot()
@@ -388,23 +388,29 @@ class IslandView @JvmOverloads constructor(
 
     private fun applyStyle() {
         val accent = context.getColor(android.R.color.system_accent1_400)
+        val effectiveLook = if (repository?.fullscreenQuiet == true &&
+            settings.fullscreenMode == IslandSettings.FULLSCREEN_GHOST_RING) {
+            IslandSettings.LOOK_GHOST
+        } else {
+            settings.look
+        }
         val glass = repository?.glass
-        val glassChanged = glass?.read(settings.look) == true
+        val glassChanged = glass?.read(effectiveLook) == true
         val mode = when {
             glass?.live != true -> IslandRenderer.GLASS_OFF
             glass.rimmed -> IslandRenderer.GLASS_LIQUID
             else -> IslandRenderer.GLASS_FROSTED
         }
         setGlass(glass)
-        if (!settings.sweepGlow) scene.cancelSweep()
+        if (!settings.sweepGlow || repository?.fullscreen == true) scene.cancelSweep()
         // Sync an open card's glass when system blur turns off or comes back.
         if (glass?.live == true) IslandCardWindow.current?.restoreGlass()
         else IslandCardWindow.current?.dropGlass()
-        if (!glassChanged && renderer.look == settings.look && renderer.rimMode == settings.rim &&
+        if (!glassChanged && renderer.look == effectiveLook && renderer.rimMode == settings.rim &&
             renderer.calmBars == settings.calmBars && renderer.accent == accent && renderer.glass == mode) {
             return
         }
-        renderer.look = settings.look
+        renderer.look = effectiveLook
         renderer.rimMode = settings.rim
         renderer.calmBars = settings.calmBars
         renderer.accent = accent
@@ -455,9 +461,11 @@ class IslandView @JvmOverloads constructor(
                 allowed = settings.enabled && barState == StatusBarState.SHADE && !expanded &&
                     !(settings.hideLandscape && landscape) && repo.interactive
                 if (current === this) repo.canShowNow = allowed && !repo.fullscreen
-                // A fullscreen app's bar is off screen until a swipe brings it back.
-                visible = allowed &&
-                    (!repo.fullscreen || (!settings.hideFullscreen && repo.revealed))
+                // Fullscreen Smart Quiet: hide all, critical calls/alerts only, or ghost camera ring.
+                val quietFullscreen = repo.fullscreenQuiet
+                visible = allowed && (!repo.fullscreen ||
+                    (!settings.hideFullscreen && repo.revealed) ||
+                    (quietFullscreen && settings.fullscreenMode != IslandSettings.FULLSCREEN_HIDE_ALL))
                 scene.setVisible(visible)
                 // A glass card shows the pill or bubble it grew out of: leave that one out.
                 val covering = repo.covering
@@ -1005,10 +1013,10 @@ class IslandView @JvmOverloads constructor(
         val repo = repository ?: return
         when (hit) {
             // A folded island opens back up first.
-            IslandScene.HIT_PILL -> if (state.minimized) repo.expand() else openCard(item, bubble = false)
+            IslandScene.HIT_PILL -> if (state.minimized) repo.expand() else runAction(settings.tapAction, item, bubble = false)
             IslandScene.HIT_DECLINE -> repo.decline(item)
             IslandScene.HIT_ANSWER -> repo.answer(item)
-            IslandScene.HIT_BUBBLE -> openCard(item, bubble = true)
+            IslandScene.HIT_BUBBLE -> runAction(settings.tapAction, item, bubble = true)
         }
     }
 
@@ -1019,9 +1027,37 @@ class IslandView @JvmOverloads constructor(
         val item = pressed(bubble = hit == IslandScene.HIT_BUBBLE) ?: return
         performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
         when (hit) {
-            IslandScene.HIT_BUBBLE -> openApp(item, bubble = true)
-            IslandScene.HIT_PILL -> openApp(item, bubble = false)
+            IslandScene.HIT_BUBBLE -> runAction(settings.holdAction, item, bubble = true)
+            IslandScene.HIT_PILL -> runAction(settings.holdAction, item, bubble = false)
             else -> openCard(item)
+        }
+    }
+
+    private fun runAction(action: Int, item: IslandItem, bubble: Boolean) {
+        val repo = repository ?: return
+        when (action) {
+            IslandSettings.ACTION_OPEN_CARD -> openCard(item, bubble)
+            IslandSettings.ACTION_OPEN_APP -> openApp(item, bubble)
+            IslandSettings.ACTION_PRIMARY -> {
+                if (repo.performPrimaryAction(item)) {
+                    performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                } else {
+                    openCard(item, bubble)
+                }
+            }
+            IslandSettings.ACTION_MINIMIZE -> {
+                if (!bubble && repo.minimize(item.key)) {
+                    performHapticFeedback(HapticFeedbackConstants.GESTURE_END)
+                } else {
+                    openCard(item, bubble)
+                }
+            }
+            IslandSettings.ACTION_DISMISS -> {
+                if (repo.dismiss(item.key)) {
+                    performHapticFeedback(HapticFeedbackConstants.GESTURE_END)
+                }
+            }
+            else -> openCard(item, bubble)
         }
     }
 
@@ -1174,7 +1210,7 @@ class IslandView @JvmOverloads constructor(
                 }
                 AccessibilityNodeInfoCompat.ACTION_LONG_CLICK -> {
                     val item = (if (pill) state.primary else state.secondary) ?: return false
-                    openApp(item, bubble = !pill)
+                    runAction(settings.holdAction, item, bubble = !pill)
                 }
                 R.id.rr_island_hide -> {
                     val item = (if (pill) state.primary else state.secondary) ?: return false
