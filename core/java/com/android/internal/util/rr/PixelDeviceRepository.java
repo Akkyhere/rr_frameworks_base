@@ -325,6 +325,7 @@ public final class PixelDeviceRepository {
                     "com.google.android.apps.bard",
                     "com.google.android.apps.customization.pixel",
                     "com.google.android.apps.emojiwallpaper",
+                    "com.google.android.apps.maps",
                     "com.google.android.apps.pixel.agent",
                     "com.google.android.apps.pixel.creativeassistant",
                     "com.google.android.apps.pixel.customizationbundle",
