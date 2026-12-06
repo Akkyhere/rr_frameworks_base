@@ -291,6 +291,14 @@
 
     </com.android.keyguard.AlphaOptimizedLinearLayout>
 
+    <com.android.systemui.rr.statusbar.BatteryLineView
+        android:id="@+id/battery_line"
+        android:layout_width="match_parent"
+        android:layout_height="2dp"
+        android:layout_gravity="bottom"
+        android:paddingHorizontal="4dp"
+        android:visibility="gone" />
+
     <!-- RR Island: drawn over the whole bar, cutout insets included (PhoneStatusBarView sets its
          margins); it takes touches only on the pill and bubble -->
     <com.android.systemui.rr.island.IslandView

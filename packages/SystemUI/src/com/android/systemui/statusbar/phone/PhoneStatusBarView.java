@@ -43,13 +43,16 @@ import androidx.annotation.NonNull;
 
 import com.android.internal.policy.SystemBarUtils;
 import com.android.systemui.Gefingerpoken;
+import com.android.systemui.plugins.DarkIconDispatcher;
 import com.android.systemui.res.R;
+import com.android.systemui.rr.statusbar.BatteryLineView;
 import com.android.systemui.rr.statusbar.DualRowLayout;
 import com.android.systemui.rr.statusbar.DualRowOptions;
 import com.android.systemui.rr.statusbar.NetworkIconContainer;
 import com.android.systemui.statusbar.LineageStatusBarItemHolder;
 import com.android.systemui.statusbar.gesture.StatusBarLongPressGestureDetector;
 import com.android.systemui.statusbar.phone.userswitcher.StatusBarUserSwitcherContainer;
+import com.android.systemui.statusbar.policy.BatteryController;
 import com.android.systemui.statusbar.policy.Clock;
 import com.android.systemui.user.ui.binder.StatusBarUserChipViewBinder;
 import com.android.systemui.user.ui.viewmodel.StatusBarUserChipViewModel;
@@ -90,6 +93,7 @@ public class PhoneStatusBarView extends FrameLayout {
     private DualRowLayout mEndRows;
     private Clock mClock;
     private NetworkIconContainer mNetworkIcons;
+    private BatteryLineView mBatteryLine;
     private DualRowOptions mDualRows = new DualRowOptions();
 
     /**
@@ -143,6 +147,7 @@ public class PhoneStatusBarView extends FrameLayout {
         mEndRows = findViewById(R.id.system_icons);
         mClock = findViewById(R.id.clock);
         mNetworkIcons = findViewById(R.id.statusIconsNetwork);
+        mBatteryLine = findViewById(R.id.battery_line);
         mStartRows.setRows(R.id.status_bar_weather_start, false);
         mEndRows.setRows(R.id.statusIcons, true);
 
@@ -212,6 +217,10 @@ public class PhoneStatusBarView extends FrameLayout {
 
         updateResources();
         requestLayout();
+    }
+
+    void setBatteryLine(BatteryController controller, DarkIconDispatcher dispatcher) {
+        mBatteryLine.bind(controller, dispatcher);
     }
 
     void setDualRows(DualRowOptions dualRows) {
@@ -381,6 +390,7 @@ public class PhoneStatusBarView extends FrameLayout {
         mNetworkIcons.setShown(networkTop);
         ((LineageStatusBarItemHolder) findViewById(R.id.network_traffic_holder_end))
                 .setPill(endRows ? mDualRows.trafficPill() : 0);
+        mBatteryLine.setShown(mDualRows.batteryLine() && (startRows || endRows) && rowsFit());
         if (endRows) {
             newSystemIconsHeight = ViewGroup.LayoutParams.MATCH_PARENT;
         }
