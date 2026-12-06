@@ -876,12 +876,19 @@ public abstract class AndroidKeyStoreKeyPairGeneratorSpi extends KeyPairGenerato
                     Log.w(TAG, "Failed to resolve TrickyStore key policy", e);
                 }
                 // Names the attested keys Play services makes and what happens to each,
-                // so the ones Google RCS registers with can be told apart.
+                // so the ones Google RCS registers with can be told apart. DroidGuard
+                // may reuse names across checks, so the attestation settings and
+                // thread are logged too.
                 if (packages != null
                         && java.util.Arrays.asList(packages).contains("com.google.android.gms")) {
                     Log.i(TAG, "TrickyStore: " + mEntryAlias + " in "
                             + ActivityThread.currentProcessName() + ": "
-                            + (needGenerate ? "generate" : needHack ? "hack" : "native"));
+                            + (needGenerate ? "generate" : needHack ? "hack" : "native")
+                            + " ids=" + mSpec.isDevicePropertiesAttestationIncluded()
+                            + " uid=" + mSpec.isUniqueIdIncluded()
+                            + " sb=" + mSpec.isStrongBoxBacked()
+                            + " challenge=" + mSpec.getAttestationChallenge().length
+                            + " thread=" + Thread.currentThread().getName());
                 }
             }
 
