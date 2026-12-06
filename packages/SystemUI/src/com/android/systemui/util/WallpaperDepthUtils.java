@@ -537,6 +537,7 @@ public class WallpaperDepthUtils {
                     boolean changed = enabled != mDWallpaperEnabled;
                     mDWallpaperEnabled = enabled;
                     requestLoad();
+                    updateDepthWallpaperVisibility();
                     if (changed && mEnabledListener != null) {
                         mEnabledListener.run();
                     }
@@ -951,6 +952,7 @@ public class WallpaperDepthUtils {
         }
         if (!layers.ready) {
             releaseLayers();
+            updateDepthWallpaperVisibility();
             return;
         }
         if (!layers.keepEdge) {
