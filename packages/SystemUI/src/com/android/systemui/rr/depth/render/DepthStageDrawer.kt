@@ -30,11 +30,16 @@ class DepthStageDrawer {
     private var faceBitmap: Bitmap? = null
     private var faceLeft = 0f
     private var faceTop = 0f
+    private var faceFrameWidth = 0f
     private var framing = DepthClockFace.FRAMING_BEHIND
     private var fade = DEFAULT_FADE
     private var opacity = DEFAULT_OPACITY
     private var offsetX = 0f
     private var offsetY = 0f
+    private var clockSize = DepthClockAdjust.DEFAULT_SIZE
+    private var clockX = 0
+    private var clockY = 0
+    private val clockMatrix = Matrix()
 
     private val bitmapPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
     private val subjectPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
@@ -69,10 +74,22 @@ class DepthStageDrawer {
         clock = view
     }
 
-    fun setClockFace(bitmap: Bitmap?, left: Float, top: Float) {
+    /**
+     * A face as System UI's preview provider draws it, cropped: [bitmap] sits at [left], [top]
+     * of a frame [frameWidth] wide. It stands for the clock when no [DepthClockView] is set.
+     */
+    fun setClockFace(bitmap: Bitmap?, left: Float, top: Float, frameWidth: Float) {
         faceBitmap = bitmap
         faceLeft = left
         faceTop = top
+        faceFrameWidth = frameWidth
+    }
+
+    /** The user's size and place for the clock; see [DepthClockAdjust]. */
+    fun setClockAdjust(size: Int, x: Int, y: Int) {
+        clockSize = size
+        clockX = x
+        clockY = y
     }
 
     fun setFraming(framing: Int) {
@@ -198,24 +215,34 @@ class DepthStageDrawer {
 
     private fun drawClock(canvas: Canvas, width: Int, height: Int, parts: Int, withBitmap: Boolean) {
         val view = clock
+        val bitmap = faceBitmap
+        if (view == null &&
+                (bitmap == null || !withBitmap || bitmap.isRecycled || faceFrameWidth <= 0f)) {
+            return
+        }
+        val save = canvas.save()
+        canvas.translate(offsetX, offsetY)
+        if (!DepthClockAdjust.isIdentity(clockSize, clockX, clockY)) {
+            canvas.concat(
+                DepthClockAdjust.matrix(clockSize, clockX, clockY, width.toFloat(), clockMatrix)
+            )
+        }
         if (view != null) {
             val face = view.face
             val savedParts = face.parts
             val savedFraming = face.framing
             face.parts = savedParts and parts
             face.framing = framing
-            val save = canvas.save()
-            canvas.translate(offsetX, offsetY)
             face.draw(canvas, width.toFloat(), height.toFloat())
-            canvas.restoreToCount(save)
             face.parts = savedParts
             face.framing = savedFraming
-            return
+        } else if (bitmap != null) {
+            val scale = width / faceFrameWidth
+            canvas.scale(scale, scale)
+            bitmapPaint.alpha = 255
+            canvas.drawBitmap(bitmap, faceLeft, faceTop, bitmapPaint)
         }
-        val bitmap = faceBitmap ?: return
-        if (!withBitmap || bitmap.isRecycled) return
-        bitmapPaint.alpha = 255
-        canvas.drawBitmap(bitmap, faceLeft + offsetX, faceTop + offsetY, bitmapPaint)
+        canvas.restoreToCount(save)
     }
 
     companion object {

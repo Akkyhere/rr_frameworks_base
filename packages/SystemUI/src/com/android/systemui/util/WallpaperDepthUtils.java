@@ -62,6 +62,7 @@ import com.android.systemui.rr.depth.DepthSettings;
 import com.android.systemui.rr.depth.DepthSubjectStore;
 import com.android.systemui.rr.depth.DepthTransitions;
 import com.android.systemui.rr.depth.LockWallpaper;
+import com.android.systemui.rr.depth.render.DepthClockAdjust;
 import com.android.systemui.rr.depth.render.DepthClockFace;
 import com.android.systemui.rr.depth.render.DepthClockView;
 import com.android.systemui.rr.depth.render.DepthEdge;
@@ -91,6 +92,9 @@ public class WallpaperDepthUtils {
     private static final String UNLOCK_LIFT_KEY = "system:" + DepthSettings.UNLOCK_LIFT;
     private static final String AOD_REVEAL_KEY = "system:" + DepthSettings.AOD_REVEAL;
     private static final String FRAMING_KEY = "system:" + DepthSettings.FRAMING;
+    private static final String CLOCK_SIZE_KEY = "system:" + DepthSettings.CLOCK_SIZE;
+    private static final String CLOCK_X_KEY = "system:" + DepthSettings.CLOCK_X;
+    private static final String CLOCK_Y_KEY = "system:" + DepthSettings.CLOCK_Y;
     private static final String NIGHTSTAND_KEY = "system:" + NightstandController.KEY_ACTIVE;
 
     private static final int NO_ID = Integer.MIN_VALUE;
@@ -153,6 +157,9 @@ public class WallpaperDepthUtils {
     private boolean mWakeFromInk;
     private boolean mAodReveal = DepthSettings.DEFAULT_AOD_REVEAL != 0;
     private int mFraming = DepthSettings.DEFAULT_FRAMING;
+    private int mClockSize = DepthClockAdjust.DEFAULT_SIZE;
+    private int mClockX;
+    private int mClockY;
     private boolean mSubjectReady;
     private boolean mKeyguardGone;
     private boolean mAsleep;
@@ -412,7 +419,8 @@ public class WallpaperDepthUtils {
         ValueAnimator.registerDurationScaleChangeListener(mDurationScaleListener);
         mAnimatorsEnabled = ValueAnimator.areAnimatorsEnabled();
         mTunerService.addTunable(mTunable, ENABLED_KEY, SUBJECT_ID_KEY, OPACITY_KEY, FADE_KEY,
-                PARALLAX_KEY, UNLOCK_LIFT_KEY, AOD_REVEAL_KEY, FRAMING_KEY, NIGHTSTAND_KEY);
+                PARALLAX_KEY, UNLOCK_LIFT_KEY, AOD_REVEAL_KEY, FRAMING_KEY, CLOCK_SIZE_KEY,
+                CLOCK_X_KEY, CLOCK_Y_KEY, NIGHTSTAND_KEY);
     }
 
     private final BroadcastReceiver mWallpaperChangedReceiver = new BroadcastReceiver() {
@@ -592,6 +600,22 @@ public class WallpaperDepthUtils {
                     updateDepthWallpaperVisibility();
                     break;
 
+                case CLOCK_SIZE_KEY:
+                    mClockSize = DepthClockAdjust.clampSize(TunerService.parseInteger(newValue,
+                            DepthClockAdjust.DEFAULT_SIZE));
+                    applyFraming();
+                    break;
+
+                case CLOCK_X_KEY:
+                    mClockX = DepthClockAdjust.clampX(TunerService.parseInteger(newValue, 0));
+                    applyFraming();
+                    break;
+
+                case CLOCK_Y_KEY:
+                    mClockY = DepthClockAdjust.clampY(TunerService.parseInteger(newValue, 0));
+                    applyFraming();
+                    break;
+
                 case NIGHTSTAND_KEY:
                     mNightstand = TunerService.parseIntegerSwitch(newValue, false);
                     updateDepthWallpaperVisibility();
@@ -741,6 +765,12 @@ public class WallpaperDepthUtils {
         boolean own = active && (mFraming == DepthClockFace.FRAMING_STACKED
                 || mFraming == DepthClockFace.FRAMING_FRAMED);
         mClockPlane.setUserClockHidden(own);
+        // The user's size and place hold only over a depth wallpaper.
+        if (active) {
+            mClockPlane.setAdjust(mClockSize, mClockX, mClockY);
+        } else {
+            mClockPlane.setAdjust(DepthClockAdjust.DEFAULT_SIZE, 0, 0);
+        }
         showClockView(mDepthClock, own);
         showClockView(mDepthDate, own);
         if (own) {

@@ -15,6 +15,9 @@ object DepthSettings {
     const val AOD_REVEAL = "rr_depth_aod_reveal"
     const val UNLOCK_LIFT = "rr_depth_unlock_lift"
     const val FRAMING = "rr_depth_framing"
+    const val CLOCK_SIZE = "rr_depth_clock_size"
+    const val CLOCK_X = "rr_depth_clock_x"
+    const val CLOCK_Y = "rr_depth_clock_y"
 
     const val DEFAULT_ENABLED = 0
     const val DEFAULT_OPACITY = DepthStageDrawer.DEFAULT_OPACITY
