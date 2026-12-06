@@ -40,6 +40,7 @@ class IslandPhotos(
 ) {
     private val pills = LruCache<String, Bitmap>(PILL_ENTRIES)
     private val cards = LruCache<String, Bitmap>(CARD_ENTRIES)
+    private val backdrops = LruCache<String, Bitmap>(BACKDROP_ENTRIES)
     private val waiting = HashMap<String, LinkedHashSet<(Bitmap?) -> Unit>>()
     private var generation = 0
 
@@ -49,7 +50,11 @@ class IslandPhotos(
      */
     fun get(id: String, size: Int, load: () -> Bitmap?, onLoaded: (Bitmap?) -> Unit): Bitmap? {
         val key = "$size:$id"
-        val cache = if (size > PILL) cards else pills
+        val cache = when {
+            size == BACKDROP -> backdrops
+            size > PILL -> cards
+            else -> pills
+        }
         cache.get(key)?.let { return it.takeIf { it !== NONE } }
         waiting[key]?.let {
             it += onLoaded
@@ -78,9 +83,10 @@ class IslandPhotos(
         waiting.clear()
         pills.evictAll()
         cards.evictAll()
+        backdrops.evictAll()
     }
 
-    val size: Int get() = pills.size() + cards.size()
+    val size: Int get() = pills.size() + cards.size() + backdrops.size()
 
     // Background thread from here on.
 
@@ -200,10 +206,13 @@ class IslandPhotos(
         const val PILL = 72
         /** The cards' 56 dp photos and art. */
         const val CARD = 192
+        /** Blurred music card backdrop size. */
+        const val BACKDROP = 96
         /** BigPictureStyle preview max dimension. */
         const val BIG_PICTURE = 480
         private const val PILL_ENTRIES = 16
         private const val CARD_ENTRIES = 4
+        private const val BACKDROP_ENTRIES = 4
         private const val SCHEME_TEL = "tel"
         private const val TAG = "RRIslandPhotos"
         /** A load that found nothing. */

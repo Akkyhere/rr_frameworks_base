@@ -80,7 +80,7 @@ class MusicCard : IslandCard() {
         backdrop = ImageView(context).apply {
             scaleType = ImageView.ScaleType.CENTER_CROP
             alpha = 0.24f
-            setRenderEffect(RenderEffect.createBlurEffect(32f, 32f, Shader.TileMode.CLAMP))
+            setRenderEffect(RenderEffect.createBlurEffect(18f, 18f, Shader.TileMode.CLAMP))
             visibility = View.GONE
         }
         frame.addView(backdrop, FrameLayout.LayoutParams(-1, -1))
@@ -173,14 +173,32 @@ class MusicCard : IslandCard() {
     }
 
     private fun bindBackdrop(item: IslandItem) {
-        val raw: Bitmap? = item.source?.art ?: item.art
-        if (!window.repository.settings.musicArtBlur || onGlass || raw == null) {
+        if (!window.repository.settings.musicArtBlur || onGlass ||
+            (item.source?.art == null && item.art == null)) {
             backdrop.setImageDrawable(null)
             backdrop.visibility = View.GONE
             return
         }
-        backdrop.setImageBitmap(raw)
-        backdrop.visibility = View.VISIBLE
+        val key = item.key
+        val scaled = window.repository.backdropImage(item) { bmp ->
+            if (closed || this.item.key != key || onGlass ||
+                !window.repository.settings.musicArtBlur) {
+                return@backdropImage
+            }
+            if (bmp != null) {
+                backdrop.setImageBitmap(bmp)
+                backdrop.visibility = View.VISIBLE
+            } else {
+                backdrop.setImageDrawable(null)
+                backdrop.visibility = View.GONE
+            }
+        }
+        if (scaled != null) {
+            backdrop.setImageBitmap(scaled)
+            backdrop.visibility = View.VISIBLE
+        } else {
+            backdrop.visibility = View.GONE
+        }
     }
 
     private fun updateBackdropVisibility(item: IslandItem) {

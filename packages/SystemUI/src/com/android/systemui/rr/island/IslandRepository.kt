@@ -826,7 +826,8 @@ constructor(
     fun cardImage(item: IslandItem, onLoaded: (Bitmap?) -> Unit): Bitmap? {
         if (item.kind == IslandKind.MUSIC || item.kind == IslandKind.NAVIGATION) {
             val raw = item.source?.art ?: return null
-            return photos.get("card:${item.key}:${System.identityHashCode(raw)}", IslandPhotos.CARD,
+            val id = "card:${item.key}:${raw.generationId}:${raw.width}x${raw.height}"
+            return photos.get(id, IslandPhotos.CARD,
                 { photos.scaled(raw, IslandPhotos.CARD) }, onLoaded)
         }
         if (item.kind == IslandKind.BUDS) {
@@ -837,6 +838,14 @@ constructor(
                 { IslandBluetoothMeta.decodeArtwork(context, uri) }, onLoaded)
         }
         return notifications.cardPhoto(item.key, onLoaded)
+    }
+
+    /** Downscaled [IslandPhotos.BACKDROP] px album art for MusicCard blur; null and [onLoaded] later. */
+    fun backdropImage(item: IslandItem, onLoaded: (Bitmap?) -> Unit): Bitmap? {
+        val raw = item.source?.art ?: item.art ?: return null
+        val id = "backdrop:${item.key}:${raw.generationId}:${raw.width}x${raw.height}"
+        return photos.get(id, IslandPhotos.BACKDROP,
+            { photos.scaled(raw, IslandPhotos.BACKDROP) }, onLoaded)
     }
 
     /**
@@ -1527,16 +1536,15 @@ constructor(
         raw ?: return null
         val last = arts[key]
         if (last != null && alike(last.first, raw)) return last.second
-        val small = photos.get("art:$key:${System.identityHashCode(raw)}", IslandPhotos.PILL,
+        val id = "art:$key:${raw.generationId}:${raw.width}x${raw.height}"
+        val small = photos.get(id, IslandPhotos.PILL,
             { photos.scaled(raw, IslandPhotos.PILL) }, onImage)
         if (small != null) arts[key] = raw to small
         return small ?: last?.second
     }
 
-    // Each post unparcels a new bitmap; a turn arrow that didn't change stays the same art.
-    private fun alike(a: Bitmap, b: Bitmap) = a === b || (a.config != Bitmap.Config.HARDWARE &&
-        b.config != Bitmap.Config.HARDWARE && a.width == b.width && a.height == b.height &&
-        a.sameAs(b))
+    private fun alike(a: Bitmap, b: Bitmap) =
+        a === b || (a.generationId == b.generationId && a.width == b.width && a.height == b.height)
 
     /** A countdown's full length: the longest left seen since it began. */
     private fun timerLength(item: NowBarItem): Long {
