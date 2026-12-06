@@ -21,6 +21,8 @@ import android.util.Log
 import com.android.systemui.CoreStartable
 import com.android.systemui.dagger.SysUISingleton
 import com.android.systemui.dagger.qualifiers.Background
+import com.android.systemui.rr.depth.DepthRetint
+import com.android.systemui.rr.depth.LockWallpaper
 import com.android.systemui.settings.UserTracker
 import java.util.concurrent.Executor
 import javax.inject.Inject
@@ -106,10 +108,15 @@ constructor(
         } else {
             FLAG_SYSTEM
         }
+        // The depth subject is keyed to the lock wallpaper id, which this change replaces.
+        val lockId = if ((which and FLAG_LOCK) != 0) LockWallpaper.id(context, user) else -1
         if (target == null && source == DEFAULT) {
             wallpapers.clearWallpaper(which, user)
             Settings.Secure.putStringForUser(resolver, KEY_STATE, null, user)
             Log.i(TAG, "$source restored")
+            if (lockId >= 0) {
+                DepthRetint.onRecolored(context, user, lockId, LockWallpaper.id(context, user))
+            }
             return
         }
         val art = decode(source) ?: return
@@ -125,6 +132,7 @@ constructor(
             Settings.System.putIntForUser(resolver, KEY_RR_WALLPAPER_ID, set, user)
         }
         Log.i(TAG, "$source ${target ?: "restored"}")
+        if (lockId >= 0) DepthRetint.onRecolored(context, user, lockId, set)
     }
 
     private fun pack(user: Int, id: Int): String? {
