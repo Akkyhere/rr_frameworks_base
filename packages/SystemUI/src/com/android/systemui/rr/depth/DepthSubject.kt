@@ -5,13 +5,11 @@
 package com.android.systemui.rr.depth
 
 import android.graphics.Bitmap
-import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Point
 import android.graphics.Rect
-import java.io.File
 import kotlin.math.max
 import kotlin.math.min
 
@@ -34,20 +32,6 @@ class DepthCut(
 object DepthSubject {
 
     private const val ALPHA_MIN = 4
-
-    @JvmStatic
-    fun decode(file: File, size: Point): DepthCut? {
-        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        BitmapFactory.decodeFile(file.path, bounds)
-        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
-        val options =
-            BitmapFactory.Options().apply {
-                inSampleSize = sampleSize(bounds.outWidth, bounds.outHeight, size)
-                inPreferredConfig = Bitmap.Config.ARGB_8888
-            }
-        val source = BitmapFactory.decodeFile(file.path, options) ?: return null
-        return cut(source, size)
-    }
 
     @JvmStatic
     fun cut(source: Bitmap, size: Point): DepthCut? {

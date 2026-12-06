@@ -28,7 +28,6 @@ import android.graphics.Rect;
 import android.graphics.drawable.BitmapDrawable;
 import android.graphics.drawable.Drawable;
 import android.os.UserHandle;
-import android.util.DisplayMetrics;
 import android.util.MathUtils;
 import android.view.View;
 import android.view.ViewGroup;
@@ -49,7 +48,8 @@ import com.android.systemui.keyguard.shared.model.KeyguardState;
 import com.android.systemui.power.domain.interactor.PowerInteractor;
 import com.android.systemui.res.R;
 import com.android.systemui.rr.depth.DepthCut;
-import com.android.systemui.rr.depth.DepthSubject;
+import com.android.systemui.rr.depth.DepthSettings;
+import com.android.systemui.rr.depth.DepthSubjectStore;
 import com.android.systemui.rr.depth.LockWallpaper;
 import com.android.systemui.rr.nightstand.NightstandController;
 import com.android.systemui.settings.UserTracker;
@@ -58,7 +58,7 @@ import com.android.systemui.statusbar.phone.ScrimState;
 import com.android.systemui.tuner.TunerService;
 import com.android.systemui.util.kotlin.JavaAdapterKt;
 
-import java.io.File;
+import java.util.Objects;
 import java.util.concurrent.Executor;
 
 import javax.inject.Inject;
@@ -66,18 +66,13 @@ import javax.inject.Inject;
 @SysUISingleton
 public class WallpaperDepthUtils {
 
-    private static final String WALLPAPER_DEPTH_KEY = "system:depth_wallpaper_subject_image_uri";
-    private static final String WALLPAPER_DEPTH_ENABLED_KEY = "system:depth_wallpaper_enabled";
-    private static final String WALLPAPER_DEPTH_OPACITY_KEY = "system:depth_wallpaper_opacity";
-    private static final String WALLPAPER_DEPTH_BOTTOM_FADE_KEY = "system:depth_wallpaper_bottom_fade";
-    private static final String WALLPAPER_DEPTH_FADE_CURVE_KEY = "system:depth_wallpaper_fade_curve";
-    private static final String WALLPAPER_DEPTH_BOTTOM_INSET_KEY = "system:depth_wallpaper_bottom_inset";
-    private static final String WALLPAPER_DEPTH_SPATIAL_KEY = "system:depth_wallpaper_spatial_effect";
+    private static final String ENABLED_KEY = "system:" + DepthSettings.ENABLED;
+    private static final String SUBJECT_ID_KEY = "system:" + DepthSettings.SUBJECT_ID;
+    private static final String OPACITY_KEY = "system:" + DepthSettings.OPACITY;
+    private static final String FADE_KEY = "system:" + DepthSettings.FADE;
+    private static final String PARALLAX_KEY = "system:" + DepthSettings.PARALLAX;
     private static final String NIGHTSTAND_KEY = "system:" + NightstandController.KEY_ACTIVE;
 
-    private static final int DEFAULT_FADE_CURVE_PERCENT = 50;
-    private static final int DEFAULT_BOTTOM_FADE_DP = 100;
-    private static final int DEFAULT_BOTTOM_INSET_DP = 180;
     private static final int NO_ID = Integer.MIN_VALUE;
 
     private FrameLayout mSubjectHost;
@@ -103,9 +98,10 @@ public class WallpaperDepthUtils {
     private final Rect mClip = new Rect();
 
     private boolean mDWallpaperEnabled;
-    private boolean mSpatialEffectEnabled;
+    private int mParallax = DepthSettings.DEFAULT_PARALLAX;
     private int mDWallOpacity = 255;
-    private String mWallpaperSubjectPath;
+    private int mFade = DepthSettings.DEFAULT_FADE;
+    private String mSubjectToken;
     private float mLockscreenAmount;
     private boolean mOnLockscreen;
     private boolean mShadeExpanded;
@@ -122,13 +118,7 @@ public class WallpaperDepthUtils {
     private Bitmap mCopy;
     private int mCopyWallpaperId = NO_ID;
     private DepthCut mSubject;
-    private String mSubjectPath;
-    private String mBoundPath;
-    private int mBoundWallpaperId = NO_ID;
-
-    private int mBottomFadeDp = DEFAULT_BOTTOM_FADE_DP;
-    private int mFadeCurvePercent = DEFAULT_FADE_CURVE_PERCENT;
-    private int mBottomInsetDp = DEFAULT_BOTTOM_INSET_DP;
+    private String mLoadedSubjectToken;
 
     @Inject
     public WallpaperDepthUtils(Context context, TunerService tunerService,
@@ -273,10 +263,8 @@ public class WallpaperDepthUtils {
                 new IntentFilter(Intent.ACTION_WALLPAPER_CHANGED),
                 mMainExecutor, UserHandle.ALL);
         mUserTracker.addCallback(mUserChangedCallback, mMainExecutor);
-        mTunerService.addTunable(mTunable, WALLPAPER_DEPTH_KEY,
-            WALLPAPER_DEPTH_ENABLED_KEY, WALLPAPER_DEPTH_OPACITY_KEY,
-            WALLPAPER_DEPTH_BOTTOM_FADE_KEY, WALLPAPER_DEPTH_FADE_CURVE_KEY,
-            WALLPAPER_DEPTH_BOTTOM_INSET_KEY, WALLPAPER_DEPTH_SPATIAL_KEY, NIGHTSTAND_KEY);
+        mTunerService.addTunable(mTunable, ENABLED_KEY, SUBJECT_ID_KEY, OPACITY_KEY, FADE_KEY,
+                PARALLAX_KEY, NIGHTSTAND_KEY);
     }
 
     private final BroadcastReceiver mWallpaperChangedReceiver = new BroadcastReceiver() {
@@ -291,8 +279,6 @@ public class WallpaperDepthUtils {
     private final UserTracker.Callback mUserChangedCallback = new UserTracker.Callback() {
         @Override
         public void onUserChanged(int newUser, @NonNull Context userContext) {
-            mBoundPath = null;
-            mBoundWallpaperId = NO_ID;
             requestLoad();
         }
     };
@@ -330,8 +316,9 @@ public class WallpaperDepthUtils {
         @Override
         public void onTuningChanged(String key, String newValue) {
             switch (key) {
-                case WALLPAPER_DEPTH_ENABLED_KEY:
-                    boolean enabled = TunerService.parseIntegerSwitch(newValue, false);
+                case ENABLED_KEY:
+                    boolean enabled = TunerService.parseIntegerSwitch(newValue,
+                            DepthSettings.DEFAULT_ENABLED != 0);
                     boolean changed = enabled != mDWallpaperEnabled;
                     mDWallpaperEnabled = enabled;
                     requestLoad();
@@ -340,40 +327,34 @@ public class WallpaperDepthUtils {
                     }
                     break;
 
-                case WALLPAPER_DEPTH_KEY:
-                    mWallpaperSubjectPath = newValue;
+                case SUBJECT_ID_KEY:
+                    mSubjectToken = newValue;
                     requestLoad();
                     break;
 
-                case WALLPAPER_DEPTH_OPACITY_KEY:
-                    int opacity = TunerService.parseInteger(newValue, 100);
+                case OPACITY_KEY:
+                    int opacity = MathUtils.constrain(
+                            TunerService.parseInteger(newValue, DepthSettings.DEFAULT_OPACITY),
+                            0, 100);
                     mDWallOpacity = Math.round(opacity * 2.55f);
                     if (mLockScreenSubject.getBackground() != null) {
                         mLockScreenSubject.getBackground().setAlpha(mDWallOpacity);
                     }
                     break;
 
-                case WALLPAPER_DEPTH_BOTTOM_FADE_KEY:
-                    mBottomFadeDp = TunerService.parseInteger(
-                            newValue, DEFAULT_BOTTOM_FADE_DP);
-                    applyBottomFade();
+                case FADE_KEY:
+                    mFade = MathUtils.constrain(
+                            TunerService.parseInteger(newValue, DepthSettings.DEFAULT_FADE),
+                            0, 100);
+                    applyFade();
                     break;
 
-                case WALLPAPER_DEPTH_FADE_CURVE_KEY:
-                    mFadeCurvePercent = TunerService.parseInteger(
-                            newValue, DEFAULT_FADE_CURVE_PERCENT);
-                    applyFadeCurve();
-                    break;
-
-                case WALLPAPER_DEPTH_BOTTOM_INSET_KEY:
-                    mBottomInsetDp = TunerService.parseInteger(
-                            newValue, DEFAULT_BOTTOM_INSET_DP);
-                    applyBottomInset();
-                    break;
-
-                case WALLPAPER_DEPTH_SPATIAL_KEY:
-                    mSpatialEffectEnabled =
-                            TunerService.parseIntegerSwitch(newValue, false);
+                case PARALLAX_KEY:
+                    mParallax = MathUtils.constrain(
+                            TunerService.parseInteger(newValue, DepthSettings.DEFAULT_PARALLAX),
+                            DepthSettings.PARALLAX_OFF, DepthSettings.PARALLAX_STRONG);
+                    mSpatialEffectController.setSensitivity(
+                            mParallax == DepthSettings.PARALLAX_STRONG ? 0 : 100);
                     updateSpatialEffectActive();
                     break;
 
@@ -388,37 +369,16 @@ public class WallpaperDepthUtils {
         }
     };
 
-    private void applyBottomFade() {
-        if (mLockScreenSubject == null) {
+    private void applyFade() {
+        if (mLockScreenSubject == null
+                || !(mLockScreenSubject.getBackground() instanceof FadeBottomDrawable)) {
             return;
         }
-        Drawable background = mLockScreenSubject.getBackground();
-        if (background instanceof FadeBottomDrawable) {
-            ((FadeBottomDrawable) background)
-                    .setFadeHeightPx(dpToPx(mBottomFadeDp));
-        }
-    }
-
-    private void applyBottomInset() {
-        if (mLockScreenSubject == null) {
-            return;
-        }
-        Drawable background = mLockScreenSubject.getBackground();
-        if (background instanceof FadeBottomDrawable) {
-            ((FadeBottomDrawable) background)
-                    .setBottomInsetPx(dpToPx(mBottomInsetDp));
-        }
-    }
-
-    private void applyFadeCurve() {
-        if (mLockScreenSubject == null) {
-            return;
-        }
-        Drawable background = mLockScreenSubject.getBackground();
-        if (background instanceof FadeBottomDrawable) {
-            ((FadeBottomDrawable) background)
-                    .setFadeCurveExponent(computeFadeCurveExponent());
-        }
+        FadeBottomDrawable subject = (FadeBottomDrawable) mLockScreenSubject.getBackground();
+        int height = LockWallpaper.displaySize(mContext).y;
+        subject.setFadeCurveExponent(1f);
+        subject.setFadeHeightPx(DepthSettings.fadeHeightPx(mFade, height));
+        subject.setBottomInsetPx(DepthSettings.fadeInsetPx(mFade, height));
     }
 
     private void applyKeyguardDim() {
@@ -438,17 +398,6 @@ public class WallpaperDepthUtils {
         mDimColor = color;
     }
 
-    private float computeFadeCurveExponent() {
-        float percent = MathUtils.constrain(mFadeCurvePercent, 0, 100) / 100f;
-        return 0.2f + percent * 0.8f;
-    }
-
-    private int dpToPx(int dp) {
-        DisplayMetrics displayMetrics =
-                mContext.getResources().getDisplayMetrics();
-        return Math.round(dp * displayMetrics.density);
-    }
-
     private void applyWallpaperZoom() {
         if (mSpatialEffectController == null) return;
         Rect bounds = mContext.getSystemService(WindowManager.class)
@@ -458,9 +407,7 @@ public class WallpaperDepthUtils {
     }
 
     private boolean isDWallpaperEnabled() {
-        return mDWallpaperEnabled
-                && mWallpaperSubjectPath != null
-                && !mWallpaperSubjectPath.isEmpty();
+        return mDWallpaperEnabled;
     }
 
     private boolean canShowDepthWallpaper() {
@@ -495,7 +442,7 @@ public class WallpaperDepthUtils {
             return;
         }
 
-        boolean active = mSpatialEffectEnabled && mOnLockscreen && mInteractive
+        boolean active = mParallax != DepthSettings.PARALLAX_OFF && mOnLockscreen && mInteractive
                 && canShowDepthWallpaper();
         mSpatialEffectController.setActive(active);
     }
@@ -512,29 +459,28 @@ public class WallpaperDepthUtils {
         final Point size = LockWallpaper.displaySize(mContext);
         final boolean rtl = LockWallpaper.isRtl();
         final boolean sameFrame = size.equals(mLayersSize) && rtl == mLayersRtl;
-        final String path = mWallpaperSubjectPath;
+        final String token = mSubjectToken;
         final int copyId = sameFrame && mCopy != null ? mCopyWallpaperId : NO_ID;
-        final boolean keepSubject = sameFrame && mSubject != null && path.equals(mSubjectPath);
-        final int boundId = path.equals(mBoundPath) ? mBoundWallpaperId : NO_ID;
+        final boolean keepSubject = sameFrame && mSubject != null
+                && Objects.equals(token, mLoadedSubjectToken);
         final int generation = ++mGeneration;
         mBgExecutor.execute(() -> {
-            Layers layers = loadLayers(userId, size, path, boundId, copyId, keepSubject);
+            Layers layers = loadLayers(userId, size, copyId, keepSubject);
             mMainExecutor.execute(
-                    () -> onLayersLoaded(generation, userId, size, rtl, path, layers));
+                    () -> onLayersLoaded(generation, userId, size, rtl, token, layers));
         });
     }
 
-    private Layers loadLayers(int userId, Point size, String path, int boundId, int copyId,
-            boolean keepSubject) {
+    private Layers loadLayers(int userId, Point size, int copyId, boolean keepSubject) {
         Layers layers = new Layers();
         try {
             layers.wallpaperId = LockWallpaper.id(mContext, userId);
-            layers.boundId = boundId == NO_ID ? layers.wallpaperId : boundId;
-            if (layers.boundId != layers.wallpaperId) {
+            DepthSubjectStore.Meta meta = DepthSubjectStore.meta(mContext, userId);
+            if (meta == null || DepthSubjectStore.isStale(meta, layers.wallpaperId, size)) {
                 return layers;
             }
             if (!keepSubject) {
-                DepthCut cut = DepthSubject.decode(new File(path), size);
+                DepthCut cut = DepthSubjectStore.load(mContext, userId, meta, size);
                 if (cut == null) {
                     return layers;
                 }
@@ -555,13 +501,11 @@ public class WallpaperDepthUtils {
     }
 
     private void onLayersLoaded(int generation, int userId, Point size, boolean rtl,
-            String path, Layers layers) {
+            String token, Layers layers) {
         if (generation != mGeneration) {
             layers.recycle();
             return;
         }
-        mBoundPath = path;
-        mBoundWallpaperId = layers.boundId;
         if (!layers.ready) {
             releaseLayers();
             return;
@@ -583,9 +527,7 @@ public class WallpaperDepthUtils {
             subject.setAlpha(mDWallOpacity);
             mLockScreenSubject.setBackground(subject);
             mDimmedSubject = null;
-            applyBottomFade();
-            applyFadeCurve();
-            applyBottomInset();
+            applyFade();
             if (old != null) {
                 old.recycle();
             }
@@ -594,7 +536,7 @@ public class WallpaperDepthUtils {
         mLayersSize = size;
         mLayersRtl = rtl;
         mCopyWallpaperId = layers.wallpaperId;
-        mSubjectPath = path;
+        mLoadedSubjectToken = token;
         mWallpaperLoaded = true;
         updateDepthWallpaperVisibility();
     }
@@ -622,7 +564,7 @@ public class WallpaperDepthUtils {
             mSubject = null;
         }
         mCopyWallpaperId = NO_ID;
-        mSubjectPath = null;
+        mLoadedSubjectToken = null;
         mLayersUserId = UserHandle.USER_NULL;
         mLayersSize = null;
         updateSpatialEffectActive();
@@ -630,7 +572,6 @@ public class WallpaperDepthUtils {
 
     private static final class Layers {
         int wallpaperId = NO_ID;
-        int boundId = NO_ID;
         Bitmap copy;
         DepthCut subject;
         boolean ready;

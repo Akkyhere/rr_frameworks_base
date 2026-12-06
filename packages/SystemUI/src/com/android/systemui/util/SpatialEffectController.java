@@ -29,12 +29,7 @@ import android.view.Surface;
 import android.view.View;
 import android.view.WindowManager;
 
-import com.android.systemui.Dependency;
-import com.android.systemui.tuner.TunerService;
-
 public final class SpatialEffectController implements SensorEventListener {
-
-    private static final String SPATIAL_SENSITIVITY_KEY = "system:depth_wallpaper_spatial_sensitivity";
 
     private static final int SENSOR_DELAY = SensorManager.SENSOR_DELAY_GAME;
 
@@ -61,8 +56,6 @@ public final class SpatialEffectController implements SensorEventListener {
     private final Context mContext;
     private final SensorManager mSensorManager;
     private final WindowManager mWindowManager;
-    private final TunerService mTunerService;
-    private boolean mTunableRegistered;
 
     private View mBackgroundView;
     private View mSubjectView;
@@ -109,13 +102,6 @@ public final class SpatialEffectController implements SensorEventListener {
 
     private ValueAnimator mResetAnimator;
 
-    private final TunerService.Tunable mTunable = (key, newValue) -> {
-        if (SPATIAL_SENSITIVITY_KEY.equals(key)) {
-            mSensitivityPercent = TunerService.parseInteger(newValue, 100);
-            updateSensitivityScale();
-        }
-    };
-
     private final Choreographer.FrameCallback mSpringCallback = frameTimeNanos -> {
         mFrameScheduled = false;
         if (mResetAnimator != null) {
@@ -142,7 +128,6 @@ public final class SpatialEffectController implements SensorEventListener {
         mContext = context.getApplicationContext();
         mSensorManager = (SensorManager) mContext.getSystemService(Context.SENSOR_SERVICE);
         mWindowManager = (WindowManager) mContext.getSystemService(Context.WINDOW_SERVICE);
-        mTunerService = Dependency.get(TunerService.class);
         updateSensitivityScale();
         recalculateMaxOffsets();
         selectBestSensor();
@@ -166,10 +151,6 @@ public final class SpatialEffectController implements SensorEventListener {
 
     public void attachSubjectView(View view) {
         mSubjectView = view;
-        if (!mTunableRegistered && mTunerService != null) {
-            mTunerService.addTunable(mTunable, SPATIAL_SENSITIVITY_KEY);
-            mTunableRegistered = true;
-        }
         applyScale(view);
         recalculateMaxOffsets();
     }
@@ -214,10 +195,6 @@ public final class SpatialEffectController implements SensorEventListener {
         cancelResetAnimation();
         cancelScheduledFrame();
         stopSensing();
-        if (mTunableRegistered) {
-            mTunerService.removeTunable(mTunable);
-            mTunableRegistered = false;
-        }
         mSpatialScale = 1f;
         mBgCurrentTransX = 0f;
         mBgCurrentTransY = 0f;
