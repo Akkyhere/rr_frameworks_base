@@ -875,6 +875,14 @@ public abstract class AndroidKeyStoreKeyPairGeneratorSpi extends KeyPairGenerato
                 } catch (Exception e) {
                     Log.w(TAG, "Failed to resolve TrickyStore key policy", e);
                 }
+                // Names the attested keys Play services makes and what happens to each,
+                // so the ones Google RCS registers with can be told apart.
+                if (packages != null
+                        && java.util.Arrays.asList(packages).contains("com.google.android.gms")) {
+                    Log.i(TAG, "TrickyStore: " + mEntryAlias + " in "
+                            + ActivityThread.currentProcessName() + ": "
+                            + (needGenerate ? "generate" : needHack ? "hack" : "native"));
+                }
             }
 
             if ((needGenerate || needHack) && mSpec.isStrongBoxBacked()
