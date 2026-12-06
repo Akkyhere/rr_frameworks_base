@@ -56,6 +56,7 @@ import com.android.systemui.statusbar.StatusIconDisplayable
 import com.android.systemui.statusbar.phone.NotificationIconContainer
 import com.android.systemui.statusbar.phone.StatusIconContainer
 import com.android.systemui.statusbar.pipeline.shared.ui.view.StatusBarIconColor
+import com.android.systemui.statusbar.policy.Clock
 import java.io.PrintWriter
 import java.util.function.Consumer
 import kotlin.math.abs
@@ -783,6 +784,8 @@ class IslandView @JvmOverloads constructor(
             is StatusIconContainer -> pads + statusIconsWidth(v)
             // It draws its readout itself rather than as text.
             is NetworkTraffic -> pads + v.contentWidth
+            is Clock -> if (v.isBigDay) v.measuredWidth.toFloat()
+                else max(textWidth(v), v.minimumWidth.toFloat())
             is TextView -> max(textWidth(v), v.minimumWidth.toFloat())
             is LinearLayout -> {
                 if (v.orientation != LinearLayout.HORIZONTAL) return v.width.toFloat()

@@ -19,12 +19,14 @@ public final class DualRowOptions {
     public static final String GAP = "dual_statusbar_gap";
     public static final String TRAFFIC_PILL = "dual_statusbar_traffic_pill";
     public static final String BATTERY_LINE = "dual_statusbar_battery_line";
+    public static final String DAY_COLOR = "dual_statusbar_day_color";
     public static final int LEFT_ONLY = 1;
     public static final int RIGHT_ONLY = 2;
     public static final int ICONS_TOP = 1;
     public static final int STACK = 2;
     public static final int SPEED_TOP = 2;
     public static final int NETWORK_TOP = 3;
+    public static final int BIG_DAY = 3;
 
     private static final String ON_KEY = "system:" + Settings.System.USE_DUAL_STATUSBAR_MOD;
     private static final String SIDES_KEY = "system:" + SIDES;
@@ -36,9 +38,10 @@ public final class DualRowOptions {
     private static final String GAP_KEY = "system:" + GAP;
     private static final String TRAFFIC_PILL_KEY = "system:" + TRAFFIC_PILL;
     private static final String BATTERY_LINE_KEY = "system:" + BATTERY_LINE;
+    private static final String DAY_COLOR_KEY = "system:" + DAY_COLOR;
     public static final String[] KEYS = {ON_KEY, SIDES_KEY, LEFT_TOP_KEY, RIGHT_TOP_KEY,
             CORNERS_KEY, LOCKSCREEN_KEY, LANDSCAPE_KEY, GAP_KEY, TRAFFIC_PILL_KEY,
-            BATTERY_LINE_KEY};
+            BATTERY_LINE_KEY, DAY_COLOR_KEY};
 
     private boolean mOn;
     private int mSides;
@@ -50,6 +53,7 @@ public final class DualRowOptions {
     private int mGap;
     private int mTrafficPill;
     private boolean mBatteryLine;
+    private int mDayColor;
 
     public boolean set(String key, String value) {
         switch (key) {
@@ -63,6 +67,7 @@ public final class DualRowOptions {
             case GAP_KEY -> mGap = TunerService.parseInteger(value, 0);
             case TRAFFIC_PILL_KEY -> mTrafficPill = TunerService.parseInteger(value, 0);
             case BATTERY_LINE_KEY -> mBatteryLine = TunerService.parseIntegerSwitch(value, false);
+            case DAY_COLOR_KEY -> mDayColor = TunerService.parseInteger(value, 0);
             default -> {
                 return false;
             }
@@ -104,6 +109,10 @@ public final class DualRowOptions {
 
     public boolean corners() {
         return mCorners;
+    }
+
+    public int dayColor() {
+        return mDayColor;
     }
 
     public boolean batteryLine() {

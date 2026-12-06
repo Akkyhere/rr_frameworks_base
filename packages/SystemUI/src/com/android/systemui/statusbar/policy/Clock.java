@@ -36,6 +36,7 @@ import android.icu.text.DateTimePatternGenerator;
 import android.os.Bundle;
 import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.Paint;
 import android.graphics.PorterDuff;
 import android.graphics.PorterDuffXfermode;
 import android.os.Handler;
@@ -44,6 +45,7 @@ import android.os.SystemClock;
 import android.os.UserHandle;
 import android.text.Spannable;
 import android.text.SpannableStringBuilder;
+import android.text.TextPaint;
 import android.text.TextUtils;
 import android.text.format.DateFormat;
 import android.text.style.CharacterStyle;
@@ -123,6 +125,7 @@ public class Clock extends TextView implements
     private static final int RR_STYLE_EMBER = 7;
     private static final int RR_STYLE_GLITCH = 8;
     public static final int DUAL_STACK = 1;
+    public static final int DUAL_BIG_DAY = 2;
 
     private final UserTracker mUserTracker;
     private int mCurrentUserId;
@@ -187,6 +190,17 @@ public class Clock extends TextView implements
     private int mRrStyle;
     private int mDual;
     private int mDualGap;
+    private int mDayColor;
+    private final TextPaint mDayPaint = new TextPaint(Paint.ANTI_ALIAS_FLAG);
+    private final TextPaint mWeekPaint = new TextPaint(Paint.ANTI_ALIAS_FLAG);
+    private final TextPaint mTimePaint = new TextPaint(Paint.ANTI_ALIAS_FLAG);
+    private final char[] mDigit = new char[1];
+    private String mDay = "";
+    private String mWeekday = "";
+    private float mDayWidth;
+    private float mStackWidth;
+    private float mDayGap;
+    private int mBigGap;
     private float mDarkIntensity;
     private boolean mPulseOn = true;
     private float mGlitch = 1f;
@@ -382,6 +396,7 @@ public class Clock extends TextView implements
     final void updateClock(boolean forceTextUpdate) {
         if (mDemoMode || mCalendar == null) return;
         mCalendar.setTimeInMillis(System.currentTimeMillis());
+        if (mDual == DUAL_BIG_DAY) updateBigDay();
         CharSequence smallTime = rrStyled(getSmallTime());
         if (mRrStyle == RR_STYLE_GLITCH && !TextUtils.equals(smallTime, getText())) {
             twitch();
@@ -546,12 +561,125 @@ public class Clock extends TextView implements
         invalidate();
     }
 
-    public void setDual(int dual, int gap) {
-        if (mDual == dual && mDualGap == gap) return;
+    public void setDual(int dual, int gap, int dayColor) {
+        if (mDual == dual && mDualGap == gap && mDayColor == dayColor) return;
         mDual = dual;
         mDualGap = gap;
+        mDayColor = dayColor;
         applyStack();
         updateClock(true);
+        requestLayout();
+        invalidate();
+    }
+
+    public boolean isBigDay() {
+        return mDual == DUAL_BIG_DAY;
+    }
+
+    private void updateBigDay() {
+        final String day = DateFormat.format("dd", mCalendar).toString();
+        final String weekday = DateFormat.format("EEE", mCalendar).toString();
+        if (day.equals(mDay) && weekday.equals(mWeekday)) return;
+        mDay = day;
+        mWeekday = weekday;
+        requestLayout();
+    }
+
+    private void measureBigDay(int avail) {
+        final float density = getResources().getDisplayMetrics().density;
+        final TextPaint base = getPaint();
+        final float clock = base.getTextSize();
+        final Typeface face = base.getTypeface() != null ? base.getTypeface() : Typeface.DEFAULT;
+        final int weight = face.getWeight();
+        final int slack = Math.max(0, avail - 2 * getResources().getDimensionPixelSize(
+                com.android.internal.R.dimen.status_bar_system_icon_size));
+        mBigGap = Math.max(-slack, Math.min(mDualGap, slack));
+        final float rows = (avail + mBigGap) / 2f;
+        mDayPaint.set(base);
+        mDayPaint.setTextSize(Math.max(21 * density,
+                Math.min(36 * density, (rows + clock * 0.96f) * 1.15f)));
+        mDayPaint.setTypeface(Typeface.create(face,
+                Math.max(300, Math.min(500, weight - 50)), face.isItalic()));
+        mDayPaint.setLetterSpacing(-0.04f);
+        mDayPaint.setTextAlign(Paint.Align.CENTER);
+        mWeekPaint.set(base);
+        mWeekPaint.setTextSize(Math.max(8.5f * density, Math.min(19 * density, clock * 0.9f)));
+        mWeekPaint.setTypeface(Typeface.create(face,
+                Math.max(400, Math.min(600, weight)), face.isItalic()));
+        mWeekPaint.setLetterSpacing(-0.01f);
+        mWeekPaint.setTextAlign(Paint.Align.CENTER);
+        mTimePaint.set(base);
+        mTimePaint.setTextAlign(Paint.Align.CENTER);
+        mDayWidth = steadyWidth(mDayPaint, mDay);
+        mStackWidth = Math.max(steadyWidth(mWeekPaint, mWeekday),
+                steadyWidth(mTimePaint, getText()));
+        mDayGap = 5.5f * density;
+    }
+
+    private float steadyWidth(Paint paint, CharSequence text) {
+        char widest = '0';
+        float most = -1;
+        for (char d = '0'; d <= '9'; d++) {
+            mDigit[0] = d;
+            final float w = paint.measureText(mDigit, 0, 1);
+            if (w > most) {
+                most = w;
+                widest = d;
+            }
+        }
+        final char[] chars = new char[text.length()];
+        TextUtils.getChars(text, 0, chars.length, chars, 0);
+        for (int i = 0; i < chars.length; i++) {
+            if (chars[i] >= '0' && chars[i] <= '9') chars[i] = widest;
+        }
+        return paint.measureText(chars, 0, chars.length);
+    }
+
+    private void drawBigDay(Canvas canvas) {
+        final int color = getCurrentTextColor();
+        final float top = getPaddingTop();
+        final float avail = getHeight() - top - getPaddingBottom();
+        final float row = (avail - mBigGap) / 2f;
+        final boolean rtl = isLayoutRtl();
+        final float start = rtl ? getWidth() - getPaddingRight() : getPaddingLeft();
+        final float dayX = rtl ? start - mDayWidth / 2f : start + mDayWidth / 2f;
+        final float stackX = rtl ? start - mDayWidth - mDayGap - mStackWidth / 2f
+                : start + mDayWidth + mDayGap + mStackWidth / 2f;
+        final PorterDuffXfermode mode = mMaskTextMode ? mDstOutXfermode : null;
+        mDayPaint.setXfermode(mode);
+        mWeekPaint.setXfermode(mode);
+        mTimePaint.setXfermode(mode);
+        mDayPaint.setColor(mMaskTextMode ? Color.WHITE : mDayColor == 0 ? rrAccent()
+                : mDayColor == 1 ? withAlpha(color, 190) : color);
+        mWeekPaint.setColor(mMaskTextMode ? Color.WHITE : withAlpha(color, 245));
+        mTimePaint.setColor(mMaskTextMode ? Color.WHITE : color);
+        canvas.drawText(mDay, dayX, middle(mDayPaint, top + avail / 2f), mDayPaint);
+        canvas.drawText(mWeekday, stackX, middle(mWeekPaint, top + row / 2f), mWeekPaint);
+        final CharSequence time = getText();
+        canvas.drawText(time, 0, time.length(), stackX,
+                middle(mTimePaint, top + row + mBigGap + row / 2f), mTimePaint);
+    }
+
+    private static int withAlpha(int color, int alpha) {
+        return ColorUtils.setAlphaComponent(color, Color.alpha(color) * alpha / 255);
+    }
+
+    private static float middle(Paint paint, float center) {
+        return center - (paint.ascent() + paint.descent()) / 2f;
+    }
+
+    @Override
+    protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+        if (mDual != DUAL_BIG_DAY) {
+            super.onMeasure(widthMeasureSpec, heightMeasureSpec);
+            return;
+        }
+        final int height = MeasureSpec.getMode(heightMeasureSpec) == MeasureSpec.UNSPECIFIED
+                ? getSuggestedMinimumHeight() : MeasureSpec.getSize(heightMeasureSpec);
+        measureBigDay(height - getPaddingTop() - getPaddingBottom());
+        final int width = getPaddingLeft() + getPaddingRight()
+                + (int) Math.ceil(mDayWidth + mDayGap + mStackWidth);
+        setMeasuredDimension(resolveSize(width, widthMeasureSpec), height);
     }
 
     private boolean stacked() {
@@ -586,7 +714,8 @@ public class Clock extends TextView implements
 
     /** Text side of the RR looks. */
     private CharSequence rrStyled(CharSequence time) {
-        if ((mRrStyle == 0 && mDual != DUAL_STACK) || time == null || time.length() == 0) {
+        if ((mRrStyle == 0 && mDual != DUAL_STACK) || mDual == DUAL_BIG_DAY || time == null
+                || time.length() == 0) {
             return time;
         }
         final int accent = rrAccent();
@@ -673,6 +802,10 @@ public class Clock extends TextView implements
 
     @Override
     protected void onDraw(Canvas canvas) {
+        if (mDual == DUAL_BIG_DAY) {
+            drawBigDay(canvas);
+            return;
+        }
         if (!mMaskTextMode && mRrStyle == RR_STYLE_GLITCH && getLayout() != null) {
             // Red and cyan copies either side, then the clock itself.
             final float offset = 1.5f * mGlitch * getResources().getDisplayMetrics().density;

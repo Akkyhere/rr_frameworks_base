@@ -377,11 +377,13 @@ public class PhoneStatusBarView extends FrameLayout {
         boolean endRows = mDualRows.right(portrait);
         final int gap = mDualRows.gap(getResources().getDisplayMetrics().density);
         final boolean startRows = mDualRows.left(portrait);
+        final int left = mDualRows.leftLayout();
         final boolean tallClock = startRows && rowsFit()
-                && mDualRows.leftLayout() == DualRowOptions.STACK;
+                && (left == DualRowOptions.STACK || left == DualRowOptions.BIG_DAY);
         mStartRows.setDualRows(startRows && !tallClock, mDualRows.notifsTop(),
                 mDualRows.corners(), gap);
-        mClock.setDual(tallClock ? Clock.DUAL_STACK : 0, gap);
+        mClock.setDual(!tallClock ? 0 : left == DualRowOptions.BIG_DAY
+                ? Clock.DUAL_BIG_DAY : Clock.DUAL_STACK, gap, mDualRows.dayColor());
         final boolean networkTop = endRows && mDualRows.networkTop();
         final boolean speedTop = endRows && mDualRows.speedTop();
         mEndRows.setBreak(speedTop ? R.id.network_traffic_holder_end : R.id.statusIcons);
