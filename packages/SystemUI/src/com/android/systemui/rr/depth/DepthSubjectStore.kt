@@ -9,6 +9,7 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Point
 import android.graphics.Rect
+import android.provider.Settings
 import android.util.AtomicFile
 import java.io.File
 import java.io.FileOutputStream
@@ -22,6 +23,9 @@ object DepthSubjectStore {
 
     private const val SUBJECT = "subject.png"
     private const val META = "subject.meta"
+
+    /** Serialises subject writes within System UI. */
+    val lock = Any()
 
     class Meta(
         @JvmField val wallpaperId: Int,
@@ -108,6 +112,13 @@ object DepthSubjectStore {
         val dir = dir(context, userId)
         AtomicFile(File(dir, SUBJECT)).delete()
         AtomicFile(File(dir, META)).delete()
+    }
+
+    @JvmStatic
+    fun bumpSubjectId(context: Context, userId: Int) {
+        val resolver = context.contentResolver
+        val id = Settings.System.getIntForUser(resolver, DepthSettings.SUBJECT_ID, 0, userId)
+        Settings.System.putIntForUser(resolver, DepthSettings.SUBJECT_ID, id + 1, userId)
     }
 
     private inline fun writeAtomic(file: File, write: (FileOutputStream) -> Unit) {

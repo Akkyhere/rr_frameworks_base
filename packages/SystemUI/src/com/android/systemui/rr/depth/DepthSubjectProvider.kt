@@ -26,8 +26,6 @@ import kotlin.math.roundToInt
 
 class DepthSubjectProvider : ContentProvider() {
 
-    private val lock = Any()
-
     override fun onCreate() = true
 
     override fun call(method: String, arg: String?, extras: Bundle?): Bundle? {
@@ -85,7 +83,7 @@ class DepthSubjectProvider : ContentProvider() {
             val size = LockWallpaper.displaySize(context)
             val frame =
                 try {
-                    synchronized(lock) {
+                    synchronized(DepthSubjectStore.lock) {
                         val meta = DepthSubjectStore.meta(context, userId) ?: return null
                         val cut = DepthSubjectStore.load(context, userId, meta, size) ?: return null
                         try {
@@ -172,9 +170,9 @@ class DepthSubjectProvider : ContentProvider() {
                 return state(context, userId, ERROR_INVALID)
             } ?: return state(context, userId, ERROR_EMPTY)
         try {
-            synchronized(lock) {
+            synchronized(DepthSubjectStore.lock) {
                 DepthSubjectStore.write(context, userId, cut, wallpaperId)
-                bumpSubjectId(context, userId)
+                DepthSubjectStore.bumpSubjectId(context, userId)
             }
         } catch (e: IOException) {
             return state(context, userId, ERROR_INVALID)
@@ -185,9 +183,9 @@ class DepthSubjectProvider : ContentProvider() {
     }
 
     private fun clear(context: Context, userId: Int): Bundle {
-        synchronized(lock) {
+        synchronized(DepthSubjectStore.lock) {
             DepthSubjectStore.clear(context, userId)
-            bumpSubjectId(context, userId)
+            DepthSubjectStore.bumpSubjectId(context, userId)
         }
         return state(context, userId, null)
     }
@@ -231,12 +229,6 @@ class DepthSubjectProvider : ContentProvider() {
             }
             if (error != null) putString(EXTRA_ERROR, error)
         }
-    }
-
-    private fun bumpSubjectId(context: Context, userId: Int) {
-        val resolver = context.contentResolver
-        val id = Settings.System.getIntForUser(resolver, DepthSettings.SUBJECT_ID, 0, userId)
-        Settings.System.putIntForUser(resolver, DepthSettings.SUBJECT_ID, id + 1, userId)
     }
 
     override fun query(
