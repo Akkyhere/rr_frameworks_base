@@ -1309,6 +1309,12 @@
             android:permission="android.permission.WRITE_SECURE_SETTINGS"
             />
 
+        <provider
+            android:authorities="@string/minmode_provider_authority"
+            android:name="com.android.systemui.minmode.MinModeProvider"
+            android:exported="true"
+            />
+
         <!-- TODO(b/278897602): Disable EmojiCompatInitializer until threading issues are fixed.
              https://developer.android.com/reference/androidx/emoji2/text/EmojiCompatInitializer -->
         <provider

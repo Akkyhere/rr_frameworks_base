@@ -19,15 +19,19 @@ import android.app.Activity
 import android.app.Application
 import android.app.Service
 import android.content.BroadcastReceiver
+import android.content.ComponentName
 import android.content.ContentProvider
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.util.Log
 import androidx.core.app.AppComponentFactory
 import com.android.systemui.application.ApplicationContextInitializer
 import com.android.systemui.application.ContentProviderContextInitializer
 import com.android.systemui.dagger.ContextComponentHelper
 import com.android.systemui.dagger.SysUIComponent
+import com.android.systemui.minmode.MinModeProvider
+import com.android.systemui.res.R
 import com.android.tools.r8.keepanno.annotations.KeepTarget
 import com.android.tools.r8.keepanno.annotations.UsesReflection
 import java.lang.reflect.InvocationTargetException
@@ -62,13 +66,39 @@ abstract class SystemUIAppComponentFactoryBase : AppComponentFactory() {
     private fun createSystemUIInitializerInternal(context: Context): SystemUIInitializer {
         return systemUIInitializer
             ?: run {
-                val initializer = createSystemUIInitializer(context.applicationContext)
+                val appContext = context.applicationContext
+                syncMinModeProviderState(appContext)
+                val initializer = createSystemUIInitializer(appContext)
                 initializer.init(false)
                 initializer.sysUIComponent.inject(this@SystemUIAppComponentFactoryBase)
 
                 systemUIInitializer = initializer
                 return initializer
             }
+    }
+
+    private fun syncMinModeProviderState(context: Context) {
+        try {
+            val enabled =
+                Flags.enableMinmode() && context.resources.getBoolean(R.bool.config_minmode_enabled)
+            val componentName = ComponentName(context, MinModeProvider::class.java)
+            val desiredState =
+                if (enabled) {
+                    PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+                } else {
+                    PackageManager.COMPONENT_ENABLED_STATE_DISABLED
+                }
+            val pm = context.packageManager
+            if (pm.getComponentEnabledSetting(componentName) != desiredState) {
+                pm.setComponentEnabledSetting(
+                    componentName,
+                    desiredState,
+                    PackageManager.DONT_KILL_APP,
+                )
+            }
+        } catch (e: Exception) {
+            Log.w(TAG, "Failed to sync MinModeProvider component state", e)
+        }
     }
 
     override fun instantiateApplicationCompat(cl: ClassLoader, className: String): Application {

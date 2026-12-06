@@ -32,6 +32,7 @@ import com.android.systemui.dump.DumpManager;
 import com.android.systemui.charging.ChargingAnimationViewController;
 import com.android.systemui.edgelight.EdgeLightViewController;
 import com.android.systemui.keyguard.KeyguardSliceProvider;
+import com.android.systemui.minmode.MinModeProvider;
 import com.android.systemui.people.PeopleProvider;
 import com.android.systemui.settings.MultiUserUtilsModule;
 import com.android.systemui.startable.Dependencies;
@@ -238,6 +239,11 @@ public interface SysUIComponent {
      * Member injection into the supplied argument.
      */
     void inject(PeopleProvider peopleProvider);
+
+    /**
+     * Member injection into the supplied argument.
+     */
+    void inject(MinModeProvider minModeProvider);
 
     @SysUISingleton
     EdgeLightViewController edgeLightViewController();

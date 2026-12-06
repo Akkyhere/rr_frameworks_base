@@ -57,6 +57,7 @@ import com.android.systemui.media.muteawait.MediaMuteAwaitConnectionCli;
 import com.android.systemui.media.nearby.NearbyMediaDevicesManager;
 import com.android.systemui.minmode.MinModeManager;
 import com.android.systemui.minmode.MinModeManagerImpl;
+import com.android.systemui.minmode.MinModeObserver;
 import com.android.systemui.navigationbar.NavigationBarControllerModule;
 import com.android.systemui.navigationbar.gestural.GestureModule;
 import com.android.systemui.plugins.qs.QSFactory;
@@ -68,6 +69,7 @@ import com.android.systemui.reardisplay.RearDisplayModule;
 import com.android.systemui.recents.Recents;
 import com.android.systemui.recents.RecentsImplementation;
 import com.android.systemui.recents.RecentsModule;
+import com.android.systemui.res.R;
 import com.android.systemui.rotationlock.RotationLockModule;
 import com.android.systemui.rotationlock.RotationLockNewModule;
 import com.android.systemui.scene.SceneContainerFrameworkModule;
@@ -240,12 +242,16 @@ public abstract class ReferenceSystemUIModule {
     @Provides
     @SysUISingleton
     static Optional<MinModeManager> bindMinModeManager(
+            Context context,
+            Provider<MinModeObserver> minModeObserver,
             Provider<MinModeManagerImpl> minModeManager) {
-        if (Flags.enableMinmode()) {
-            return Optional.of(minModeManager.get());
-        } else {
+        if (!Flags.enableMinmode()) {
             return Optional.empty();
         }
+        if (context.getResources().getBoolean(R.bool.config_minmode_enabled)) {
+            return Optional.of(minModeObserver.get());
+        }
+        return Optional.of(minModeManager.get());
     }
 
     @SysUISingleton

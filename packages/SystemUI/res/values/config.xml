@@ -1173,6 +1173,12 @@
 
     <!-- Whether minmode is enabled on the device. -->
     <bool name="config_minmode_enabled">false</bool>
+    <!-- ContentProvider authority for MinMode IPC. -->
+    <string name="minmode_provider_authority" translatable="false">com.android.systemui.minmode.minmodeprovider</string>
+    <!-- Burn-in protection shift interval (ms), padding, and shift step (px) read by MinMode clients. -->
+    <integer name="minmode_burnin_interval_ms">60000</integer>
+    <integer name="minmode_burnin_padding">5</integer>
+    <integer name="minmode_burnin_shift_px">1</integer>
 
     <!-- Indicates post recording flow to use flat bottom bar to save vertical space -->
     <bool name="screen_record_post_recording_flat_bottom_bar">false</bool>
