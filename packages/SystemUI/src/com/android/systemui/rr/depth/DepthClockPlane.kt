@@ -26,6 +26,7 @@ class DepthClockPlane {
 
     private var tiltX = 0f
     private var tiltY = 0f
+    private var riseY = 0f
 
     fun attach(root: ViewGroup) {
         if (this.root === root) return
@@ -46,6 +47,12 @@ class DepthClockPlane {
         apply()
     }
 
+    fun setRise(y: Float) {
+        if (y == riseY) return
+        riseY = y
+        apply()
+    }
+
     fun refresh() {
         apply()
     }
@@ -53,7 +60,7 @@ class DepthClockPlane {
     private fun apply() {
         val root = root ?: return
         val x = tiltX
-        val y = tiltY
+        val y = tiltY + riseY
         for (i in ids.indices) {
             val view = find(root, i) ?: continue
             if (appliedX[i] == x && appliedY[i] == y) continue

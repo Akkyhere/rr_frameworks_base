@@ -22,10 +22,13 @@ import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.res.Configuration;
 import android.graphics.Bitmap;
+import android.graphics.Color;
+import android.graphics.ColorMatrix;
+import android.graphics.ColorMatrixColorFilter;
 import android.graphics.Point;
-import android.graphics.PorterDuff;
-import android.graphics.PorterDuffColorFilter;
 import android.graphics.Rect;
+import android.graphics.RenderEffect;
+import android.graphics.Shader;
 import android.graphics.drawable.BitmapDrawable;
 import android.graphics.drawable.Drawable;
 import android.os.UserHandle;
@@ -39,13 +42,15 @@ import android.widget.FrameLayout;
 import androidx.annotation.NonNull;
 import androidx.constraintlayout.widget.ConstraintLayout;
 
-import com.android.internal.graphics.ColorUtils;
 import com.android.systemui.broadcast.BroadcastDispatcher;
 import com.android.systemui.dagger.SysUISingleton;
 import com.android.systemui.dagger.qualifiers.LongRunning;
 import com.android.systemui.dagger.qualifiers.Main;
 import com.android.systemui.keyguard.domain.interactor.KeyguardTransitionInteractor;
+import com.android.systemui.keyguard.shared.model.Edge;
 import com.android.systemui.keyguard.shared.model.KeyguardState;
+import com.android.systemui.keyguard.shared.model.TransitionState;
+import com.android.systemui.keyguard.shared.model.TransitionStep;
 import com.android.systemui.power.domain.interactor.PowerInteractor;
 import com.android.systemui.res.R;
 import com.android.systemui.rr.depth.DepthClockPlane;
@@ -53,6 +58,7 @@ import com.android.systemui.rr.depth.DepthCut;
 import com.android.systemui.rr.depth.DepthSettings;
 import com.android.systemui.rr.depth.DepthSubjectStore;
 import com.android.systemui.rr.depth.LockWallpaper;
+import com.android.systemui.rr.depth.render.DepthMotion;
 import com.android.systemui.rr.nightstand.NightstandController;
 import com.android.systemui.settings.UserTracker;
 import com.android.systemui.shade.domain.interactor.ShadeInteractor;
@@ -109,14 +115,23 @@ public class WallpaperDepthUtils {
     private int mFade = DepthSettings.DEFAULT_FADE;
     private String mSubjectToken;
     private float mLockscreenAmount;
+    private float mAodAmount;
     private boolean mOnLockscreen;
     private boolean mShadeExpanded;
     private boolean mInteractive;
     private boolean mNightstand;
     private boolean mPowerSave;
     private boolean mAnimatorsEnabled = true;
+    private boolean mWaking;
+    private boolean mWakeFromAod;
+    private float mWakeProgress = 1f;
+    private float mLayerScale = 1f;
+    private float mCopyBlurPx;
     private Drawable mDimmedSubject;
     private int mDimColor;
+    private float mDimAlpha;
+    private float mSubjectLuma = 1f;
+    private final ColorMatrix mColorMatrix = new ColorMatrix();
     private boolean mWallpaperLoaded = false;
 
     private int mGeneration;
@@ -218,8 +233,15 @@ public class WallpaperDepthUtils {
                 mTransitionInteractor.transitionValue(KeyguardState.LOCKSCREEN),
                 this::onLockscreenAmountChanged);
         JavaAdapterKt.collectFlow(mSubjectHost,
+                mTransitionInteractor.transitionValue(KeyguardState.AOD),
+                this::onAodAmountChanged);
+        JavaAdapterKt.collectFlow(mSubjectHost,
                 mTransitionInteractor.isFinishedIn(KeyguardState.LOCKSCREEN),
                 this::onLockscreenChanged);
+        JavaAdapterKt.collectFlow(mSubjectHost, mTransitionInteractor.transition(
+                Edge.create(KeyguardState.AOD, KeyguardState.LOCKSCREEN)), this::onWakeStep);
+        JavaAdapterKt.collectFlow(mSubjectHost, mTransitionInteractor.transition(
+                Edge.create(KeyguardState.DOZING, KeyguardState.LOCKSCREEN)), this::onWakeStep);
         JavaAdapterKt.collectFlow(mSubjectHost, mShadeInteractor.getAnyExpansion(),
                 this::onShadeExpansionChanged);
         JavaAdapterKt.collectFlow(mSubjectHost, mPowerInteractor.isInteractive(),
@@ -317,6 +339,21 @@ public class WallpaperDepthUtils {
         updateDepthWallpaperVisibility();
     }
 
+    private void onAodAmountChanged(float amount) {
+        mAodAmount = amount;
+        updateDepthWallpaperVisibility();
+    }
+
+    private void onWakeStep(TransitionStep step) {
+        TransitionState state = step.getTransitionState();
+        if (state == TransitionState.STARTED) {
+            mWakeFromAod = step.getFrom() == KeyguardState.AOD;
+        }
+        mWaking = state == TransitionState.STARTED || state == TransitionState.RUNNING;
+        mWakeProgress = mWaking ? step.getValue() : 1f;
+        updateDepthWallpaperVisibility();
+    }
+
     private void onLockscreenChanged(boolean onLockscreen) {
         mOnLockscreen = onLockscreen;
         updateSpatialEffectActive();
@@ -410,28 +447,52 @@ public class WallpaperDepthUtils {
         subject.setBottomInsetPx(DepthSettings.fadeInsetPx(mFade, height));
     }
 
-    private void applyKeyguardDim() {
+    private void applySubjectFilter(float luma) {
         Drawable subject = mLockScreenSubject.getBackground();
         if (subject == null) {
             return;
         }
-        int alpha = MathUtils.constrain(
-                Math.round(ScrimState.KEYGUARD.getBehindAlpha() * 255f), 0, 255);
-        int color = ColorUtils.setAlphaComponent(ScrimState.KEYGUARD.getBehindTint(), alpha);
-        if (subject == mDimmedSubject && color == mDimColor) {
+        float dim = MathUtils.constrain(ScrimState.KEYGUARD.getBehindAlpha(), 0f, 1f);
+        int tint = ScrimState.KEYGUARD.getBehindTint();
+        if (subject == mDimmedSubject && tint == mDimColor && dim == mDimAlpha
+                && luma == mSubjectLuma) {
             return;
         }
-        subject.setColorFilter(alpha == 0 ? null
-                : new PorterDuffColorFilter(color, PorterDuff.Mode.SRC_ATOP));
         mDimmedSubject = subject;
-        mDimColor = color;
+        mDimColor = tint;
+        mDimAlpha = dim;
+        mSubjectLuma = luma;
+        float keep = luma * (1f - dim);
+        if (keep == 1f) {
+            subject.setColorFilter(null);
+            return;
+        }
+        mColorMatrix.set(new float[] {
+                keep, 0f, 0f, 0f, Color.red(tint) * dim,
+                0f, keep, 0f, 0f, Color.green(tint) * dim,
+                0f, 0f, keep, 0f, Color.blue(tint) * dim,
+                0f, 0f, 0f, 1f, 0f,
+        });
+        subject.setColorFilter(new ColorMatrixColorFilter(mColorMatrix));
+    }
+
+    private void applyCopyBlur(float px) {
+        if (px < 0.5f) {
+            px = 0f;
+        }
+        if (px == mCopyBlurPx) {
+            return;
+        }
+        mCopyBlurPx = px;
+        mLockScreenBackground.setRenderEffect(px == 0f ? null
+                : RenderEffect.createBlurEffect(px, px, Shader.TileMode.CLAMP));
     }
 
     private void applyWallpaperZoom() {
         if (mSubjectHost == null) return;
         Rect bounds = mContext.getSystemService(WindowManager.class)
                 .getMaximumWindowMetrics().getBounds();
-        float scale = mWallpaperZoomScale / mMaxZoomScale;
+        float scale = mWallpaperZoomScale / mMaxZoomScale * mLayerScale;
         applyLayerScale(mLockScreenBackground, scale, bounds.exactCenterX(),
                 bounds.exactCenterY());
         applyLayerScale(mLockScreenSubject, scale, bounds.exactCenterX(),
@@ -452,16 +513,18 @@ public class WallpaperDepthUtils {
         return mDWallpaperEnabled;
     }
 
-    private boolean canShowDepthWallpaper() {
+    private boolean isDepthActive() {
         return mSubjectHost != null
                 && mSubjectHost.isAttachedToWindow()
                 && isDWallpaperEnabled()
                 && mWallpaperLoaded
-                && mLockscreenAmount > 0f
-                && !mShadeExpanded
                 && !mNightstand
                 && mContext.getResources().getConfiguration().orientation
                         != Configuration.ORIENTATION_LANDSCAPE;
+    }
+
+    private boolean canShowDepthWallpaper() {
+        return isDepthActive() && mLockscreenAmount > 0f && !mShadeExpanded;
     }
 
     private void updateDepthWallpaperVisibility() {
@@ -469,13 +532,32 @@ public class WallpaperDepthUtils {
             return;
         }
         boolean show = canShowDepthWallpaper();
+        boolean waking = show && mWaking;
+        boolean reduced = !mAnimatorsEnabled;
+        float t = mWakeProgress;
+        float density = mContext.getResources().getDisplayMetrics().density;
         if (show) {
-            applyKeyguardDim();
+            applySubjectFilter(waking ? DepthMotion.wakeLuma(t, reduced) : 1f);
         }
         int visibility = show ? View.VISIBLE : View.GONE;
         mLockScreenSubject.setVisibility(visibility);
         mLockScreenBackground.setVisibility(visibility);
-        mLockScreenBackground.setAlpha(mLockscreenAmount);
+        mLockScreenBackground.setAlpha(waking
+                ? DepthMotion.wakeCopyAlpha(t, mWakeFromAod, reduced) : mLockscreenAmount);
+        mLockScreenSubject.setAlpha(waking
+                ? DepthMotion.wakeSubjectAlpha(t, mWakeFromAod, reduced) : 1f);
+        applyCopyBlur(waking ? DepthMotion.wakeBlurDp(t, reduced) * density : 0f);
+        float layerScale = waking ? DepthMotion.wakeScale(t, reduced) : 1f;
+        if (layerScale != mLayerScale) {
+            mLayerScale = layerScale;
+            applyWallpaperZoom();
+        }
+        float riseDp = 0f;
+        if (isDepthActive() && !reduced) {
+            riseDp = mWaking ? DepthMotion.wakeRiseDp(t, false)
+                    : DepthMotion.WAKE_RISE_DP * mAodAmount;
+        }
+        mClockPlane.setRise(riseDp * density);
         updateSpatialEffectActive();
     }
 
@@ -633,6 +715,8 @@ public class WallpaperDepthUtils {
     }
 
     private void onDetachedFromWindow() {
+        mWaking = false;
+        mWakeProgress = 1f;
         releaseDepthWallpaper();
         mBroadcastDispatcher.unregisterReceiver(mWallpaperChangedReceiver);
         mUserTracker.removeCallback(mUserChangedCallback);
