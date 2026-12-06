@@ -284,6 +284,10 @@ internal object CardGlyphs {
     val buds: Path? get() = IslandGlyphs.path(IslandGlyphs.BUDS)
     val hotspot: Path? get() = IslandGlyphs.path(IslandGlyphs.HOTSPOT)
     val vpn: Path? get() = IslandGlyphs.path(IslandGlyphs.VPN)
+    val cast: Path? get() = IslandGlyphs.path(IslandGlyphs.CAST)
+    val lowBattery: Path? get() = IslandGlyphs.path(IslandGlyphs.LOW_BATTERY)
+    val dnd: Path? get() = IslandGlyphs.path(IslandGlyphs.DND)
+    val clipboard: Path? get() = IslandGlyphs.path(IslandGlyphs.CLIPBOARD)
 
     /** Strokes [path] [size] px wide from ([x], [y]), 2.2 units thick like the pill's. */
     fun draw(canvas: Canvas, path: Path, x: Float, y: Float, size: Float, paint: Paint) {

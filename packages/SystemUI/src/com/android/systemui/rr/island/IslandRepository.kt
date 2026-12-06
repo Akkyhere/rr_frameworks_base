@@ -5,11 +5,14 @@
 package com.android.systemui.rr.island
 
 import android.app.ActivityOptions
+import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.RemoteInput
 import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothDevice
 import android.content.BroadcastReceiver
+import android.content.ClipDescription
+import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
@@ -27,10 +30,12 @@ import android.hardware.biometrics.BiometricSourceType
 import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraManager
 import android.media.AudioManager
+import android.media.projection.StopReason
 import android.media.session.PlaybackState
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.PowerManager
 import android.os.RemoteException
 import android.os.SystemClock
 import android.os.UserHandle
@@ -69,6 +74,7 @@ import com.android.systemui.statusbar.NotificationLockscreenUserManager
 import com.android.systemui.screenrecord.data.model.ScreenRecordModel.Starting.Companion.toCountdownSeconds
 import com.android.systemui.statusbar.StatusBarState
 import com.android.systemui.statusbar.chips.call.ui.viewmodel.CallChipViewModel
+import com.android.systemui.statusbar.chips.casttootherdevice.ui.viewmodel.CastToOtherDeviceChipViewModel
 import com.android.systemui.statusbar.chips.screenrecord.domain.interactor.ScreenRecordChipInteractor
 import com.android.systemui.statusbar.chips.screenrecord.domain.model.ScreenRecordChipModel
 import com.android.systemui.statusbar.chips.screenrecord.ui.viewmodel.ScreenRecordChipViewModel
@@ -82,6 +88,8 @@ import com.android.systemui.statusbar.notification.interruption.VisualInterrupti
 import com.android.settingslib.bluetooth.CachedBluetoothDevice
 import com.android.systemui.statusbar.policy.BatteryController
 import com.android.systemui.statusbar.policy.BluetoothController
+import com.android.systemui.statusbar.policy.CastController
+import com.android.systemui.statusbar.policy.CastDevice
 import com.android.systemui.statusbar.policy.FlashlightController
 import com.android.systemui.statusbar.policy.HotspotController
 import com.android.systemui.statusbar.policy.KeyguardStateController
@@ -123,6 +131,7 @@ constructor(
     private val keyguardStateController: KeyguardStateController,
     private val batteryController: BatteryController,
     private val bluetoothController: BluetoothController,
+    private val castController: CastController,
     private val hotspotController: HotspotController,
     private val securityController: SecurityController,
     private val flashlightController: FlashlightController,
@@ -271,11 +280,23 @@ constructor(
     private var hotspotListening = false
     private var vpnListening = false
     private var ambientListening = false
+    private var castListening = false
+    private var dndListening = false
+    private var clipboardListening = false
     private var owner = ""
     private var bounds = ""
 
     private var plugged: Boolean? = null
     private var plugAt = 0L
+    private var lowBatteryLevel = -1
+    private var lowBatteryAt = 0L
+    private var lowBatteryNotifiedThreshold = Int.MAX_VALUE
+    private var castDevice: CastDevice? = null
+    private var dndFilter = NotificationManager.INTERRUPTION_FILTER_ALL
+    private var dndAt = 0L
+    private var clipboardPreview: String? = null
+    private var clipboardSensitive = false
+    private var clipboardAt = 0L
     private val budsSeen = HashMap<String, Long>()
     private val budsWatched = HashMap<String, CachedBluetoothDevice>()
     private val budsMeta = HashMap<String, IslandBudMeta>()
@@ -328,15 +349,82 @@ constructor(
         override fun onBatteryLevelChanged(level: Int, pluggedIn: Boolean, charging: Boolean) {
             val was = plugged
             plugged = pluggedIn
-            // The first report is how it was, not a plug-in.
+            var changed = false
+            // The first report is how it was, not a plug-in or crossing.
             if (was == false && pluggedIn) {
                 plugAt = SystemClock.elapsedRealtime()
-                recompute()
+                changed = true
             } else if (!pluggedIn && was == true) {
                 plugAt = 0L
-                recompute()
+                changed = true
             }
+            if (pluggedIn || level > LOW_BATTERY_RESET) {
+                lowBatteryNotifiedThreshold = Int.MAX_VALUE
+                if (pluggedIn && lowBatteryAt > 0L) {
+                    lowBatteryAt = 0L
+                    changed = true
+                }
+            } else if (!pluggedIn && level in 1..LOW_BATTERY_WARN) {
+                val threshold = if (level <= LOW_BATTERY_CRIT) LOW_BATTERY_CRIT else LOW_BATTERY_WARN
+                if (was == null) {
+                    lowBatteryNotifiedThreshold = threshold
+                } else if (threshold < lowBatteryNotifiedThreshold) {
+                    lowBatteryNotifiedThreshold = threshold
+                    lowBatteryLevel = level
+                    lowBatteryAt = SystemClock.elapsedRealtime()
+                    changed = true
+                } else if (lowBatteryAt > 0L && lowBatteryLevel != level) {
+                    lowBatteryLevel = level
+                    changed = true
+                }
+            }
+            if (changed) recompute()
         }
+    }
+
+    private val castCallback = CastController.Callback {
+        handler.post { syncCastDevice() }
+    }
+
+    private val dndReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            val nm = context.getSystemService(NotificationManager::class.java) ?: return
+            val filter = nm.currentInterruptionFilter
+            if (filter == dndFilter) return
+            dndFilter = filter
+            dndAt = if (filter != NotificationManager.INTERRUPTION_FILTER_ALL &&
+                filter != NotificationManager.INTERRUPTION_FILTER_UNKNOWN) {
+                SystemClock.elapsedRealtime()
+            } else {
+                0L
+            }
+            recompute()
+        }
+    }
+
+    private val clipboardListener = ClipboardManager.OnPrimaryClipChangedListener {
+        if (!clipboardListening || !settings.shows(IslandSettings.ID_CLIPBOARD)) {
+            return@OnPrimaryClipChangedListener
+        }
+        val cm = context.getSystemService(ClipboardManager::class.java)
+            ?: return@OnPrimaryClipChangedListener
+        val clip = runCatching { cm.primaryClip }.getOrNull()
+            ?: return@OnPrimaryClipChangedListener
+        val sensitive = clip.description?.extras?.getBoolean(
+            ClipDescription.EXTRA_IS_SENSITIVE, false) == true
+        val preview = if (sensitive) {
+            null
+        } else if (clip.itemCount > 0) {
+            clip.getItemAt(0)?.text?.toString()?.trim()?.replace('
+', ' ')
+                ?.takeIf { it.isNotEmpty() }?.take(CLIPBOARD_PREVIEW_MAX)
+        } else {
+            null
+        }
+        clipboardSensitive = sensitive
+        clipboardPreview = preview
+        clipboardAt = SystemClock.elapsedRealtime()
+        recompute()
     }
 
     private val btMetaListener = BluetoothAdapter.OnMetadataChangedListener { device, key, _ ->
@@ -605,6 +693,11 @@ constructor(
             fakes.clear()
             swapped = null
             fold = null
+            lowBatteryAt = 0L
+            dndAt = 0L
+            clipboardPreview = null
+            clipboardSensitive = false
+            clipboardAt = 0L
             setOwner(null, null)
         }
         recompute()
@@ -623,6 +716,11 @@ constructor(
         fakes.clear()
         swapped = null
         fold = null
+        lowBatteryAt = 0L
+        dndAt = 0L
+        clipboardPreview = null
+        clipboardSensitive = false
+        clipboardAt = 0L
         // The new user's own owner may be stale from a System UI that died.
         owner = ""
         bounds = ""
@@ -728,6 +826,45 @@ constructor(
                 nowPlayingArtist = null
                 nowPlayingIntent = null
                 nowPlayingAt = 0L
+            }
+        }
+        val wantCast = listening && settings.shows(IslandSettings.ID_CAST)
+        if (wantCast != castListening) {
+            castListening = wantCast
+            if (wantCast) {
+                castController.addCallback(castCallback)
+                syncCastDevice()
+            } else {
+                castController.removeCallback(castCallback)
+                castDevice = null
+            }
+        }
+        val wantDnd = listening && settings.shows(IslandSettings.ID_DND)
+        if (wantDnd != dndListening) {
+            dndListening = wantDnd
+            if (wantDnd) {
+                dndFilter = context.getSystemService(NotificationManager::class.java)
+                    ?.currentInterruptionFilter ?: NotificationManager.INTERRUPTION_FILTER_ALL
+                dndAt = 0L
+                context.registerReceiver(dndReceiver,
+                    IntentFilter(NotificationManager.ACTION_INTERRUPTION_FILTER_CHANGED),
+                    null, handler, Context.RECEIVER_EXPORTED)
+            } else {
+                runCatching { context.unregisterReceiver(dndReceiver) }
+                dndAt = 0L
+            }
+        }
+        val wantClipboard = listening && settings.shows(IslandSettings.ID_CLIPBOARD)
+        if (wantClipboard != clipboardListening) {
+            clipboardListening = wantClipboard
+            val cm = context.getSystemService(ClipboardManager::class.java)
+            if (wantClipboard) {
+                cm?.addPrimaryClipChangedListener(clipboardListener)
+            } else {
+                cm?.removePrimaryClipChangedListener(clipboardListener)
+                clipboardPreview = null
+                clipboardSensitive = false
+                clipboardAt = 0L
             }
         }
     }
@@ -980,6 +1117,18 @@ constructor(
                 disconnectVpn()
                 true
             }
+            IslandKind.CAST -> {
+                stopCasting(item.castDeviceId)
+                true
+            }
+            IslandKind.LOW_BATTERY -> {
+                setBatterySaverEnabled(true)
+                true
+            }
+            IslandKind.DND -> {
+                turnOffDnd()
+                true
+            }
             IslandKind.INCOMING_CALL -> {
                 val a = item.answer ?: return false
                 perform(a)
@@ -1098,6 +1247,58 @@ constructor(
     fun openVpnSettings() {
         activityStarter.postStartActivityDismissingKeyguard(
             Intent(Settings.ACTION_VPN_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), 0)
+    }
+
+    fun stopCasting(deviceId: String? = null) {
+        val target = castController.castDevices.firstOrNull {
+            it.isCasting && (deviceId == null || it.id == deviceId)
+        } ?: castDevice ?: return
+        castController.stopCasting(target, StopReason.STOP_QS_TILE)
+    }
+
+    fun openCastSettings() {
+        activityStarter.postStartActivityDismissingKeyguard(
+            Intent(Settings.ACTION_CAST_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), 0)
+    }
+
+    fun isBatterySaverEnabled(): Boolean =
+        context.getSystemService(PowerManager::class.java)?.isPowerSaveMode == true
+
+    fun setBatterySaverEnabled(enabled: Boolean): Boolean = runCatching {
+        context.getSystemService(PowerManager::class.java)?.setPowerSaveModeEnabled(enabled) ?: false
+    }.getOrDefault(false)
+
+    fun openBatterySettings() {
+        activityStarter.postStartActivityDismissingKeyguard(
+            Intent(Intent.ACTION_POWER_USAGE_SUMMARY).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), 0)
+    }
+
+    fun turnOffDnd() {
+        runCatching {
+            context.getSystemService(NotificationManager::class.java)
+                ?.setInterruptionFilter(NotificationManager.INTERRUPTION_FILTER_ALL)
+        }
+        dndFilter = NotificationManager.INTERRUPTION_FILTER_ALL
+        dndAt = 0L
+        recompute()
+    }
+
+    fun openDndSettings() {
+        activityStarter.postStartActivityDismissingKeyguard(
+            Intent(Settings.ACTION_ZEN_MODE_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), 0)
+    }
+
+    private fun syncCastDevice() {
+        if (!castListening) return
+        val devices = castController.castDevices
+        val active = devices.firstOrNull { it.state == CastDevice.CastState.Connected }
+            ?: devices.firstOrNull { it.isCasting }
+        if (active?.id == castDevice?.id && active?.name == castDevice?.name &&
+            active?.state == castDevice?.state) {
+            return
+        }
+        castDevice = active
+        recompute()
     }
 
     internal fun onNowPlaying(title: String, artist: String?, intent: PendingIntent?) {
@@ -1408,6 +1609,10 @@ constructor(
             state.items.any { it.kind == IslandKind.SCREEN_RECORD }) {
             chipKeys += ScreenRecordChipViewModel.KEY
         }
+        if (canShowNow && settings.shows(IslandSettings.ID_CAST) &&
+            state.items.any { it.kind == IslandKind.CAST }) {
+            chipKeys += CastToOtherDeviceChipViewModel.KEY
+        }
         if (chipKeys != chips.value) chips.value = chipKeys
         if (keys != notifKeys.value) notifKeys.value = keys
     }
@@ -1436,7 +1641,8 @@ constructor(
         IslandKind.TIMER -> item.chronometerBase
         IslandKind.SCORE -> listOf(item.score?.score1?.toString(), item.score?.score2?.toString())
         IslandKind.MESSAGE, IslandKind.UNLOCK, IslandKind.SLIDER, IslandKind.CHARGING,
-            IslandKind.NOW_PLAYING -> item.at
+            IslandKind.NOW_PLAYING, IslandKind.LOW_BATTERY, IslandKind.DND,
+            IslandKind.CLIPBOARD -> item.at
         // A call that is answered comes back.
         else -> item.kind
     }
@@ -1478,6 +1684,8 @@ constructor(
             a.stopwatchPaused == b.stopwatchPaused && a.hotspotClients == b.hotspotClients &&
             a.budBattery == b.budBattery && a.deviceAddress == b.deviceAddress &&
             a.bigPicture === b.bigPicture && a.transient == b.transient &&
+            a.castDeviceId == b.castDeviceId && a.batteryLevel == b.batteryLevel &&
+            a.dndFilter == b.dndFilter && a.clipboardSensitive == b.clipboardSensitive &&
             sameCustomActions(a.customActions, b.customActions) &&
             a.at == b.at && a.video == b.video &&
             a.group == b.group && a.goal === b.goal && a.controller === b.controller &&
@@ -1805,6 +2013,83 @@ constructor(
                 shortText = context.getString(R.string.rr_island_vpn),
             )
         }
+        val cast = castDevice
+        if (cast != null && settings.shows(IslandSettings.ID_CAST)) {
+            val name = cast.name?.takeIf { it.isNotBlank() } ?: context.getString(R.string.rr_island_cast)
+            out += IslandItem(
+                kind = IslandKind.CAST,
+                key = KEY_CAST,
+                packageName = null,
+                title = name,
+                text = context.getString(R.string.rr_island_cast_connected),
+                shortText = name,
+                castDeviceId = cast.id,
+                transient = false,
+            )
+        }
+        if (lowBatteryAt > 0L && lowBatteryLevel in 1..100 &&
+            settings.shows(IslandSettings.ID_LOW_BATTERY)) {
+            if (now < lowBatteryAt + LOW_BATTERY_MS || KEY_LOW_BATTERY in openCards) {
+                if (now < lowBatteryAt + LOW_BATTERY_MS) wake(lowBatteryAt + LOW_BATTERY_MS)
+                out += IslandItem(
+                    kind = IslandKind.LOW_BATTERY,
+                    key = KEY_LOW_BATTERY,
+                    packageName = null,
+                    title = context.getString(R.string.rr_island_low_battery),
+                    text = context.getString(R.string.rr_island_low_battery_desc, lowBatteryLevel),
+                    shortText = "$lowBatteryLevel%",
+                    progress = lowBatteryLevel / 100f,
+                    batteryLevel = lowBatteryLevel,
+                    at = lowBatteryAt,
+                )
+            } else {
+                lowBatteryAt = 0L
+            }
+        }
+        if (dndAt > 0L && dndFilter != NotificationManager.INTERRUPTION_FILTER_ALL &&
+            settings.shows(IslandSettings.ID_DND)) {
+            if (now < dndAt + DND_MS || KEY_DND in openCards) {
+                if (now < dndAt + DND_MS) wake(dndAt + DND_MS)
+                out += IslandItem(
+                    kind = IslandKind.DND,
+                    key = KEY_DND,
+                    packageName = null,
+                    title = context.getString(R.string.rr_island_dnd),
+                    text = dndFilterLabel(dndFilter),
+                    shortText = context.getString(R.string.rr_island_dnd_short),
+                    dndFilter = dndFilter,
+                    at = dndAt,
+                )
+            } else {
+                dndAt = 0L
+            }
+        }
+        if (clipboardAt > 0L && settings.shows(IslandSettings.ID_CLIPBOARD)) {
+            if (now < clipboardAt + CLIPBOARD_MS || KEY_CLIPBOARD in openCards) {
+                if (now < clipboardAt + CLIPBOARD_MS) wake(clipboardAt + CLIPBOARD_MS)
+                val title = context.getString(R.string.rr_island_clipboard)
+                val subtitle = if (clipboardSensitive) {
+                    context.getString(R.string.rr_island_clipboard_sensitive)
+                } else {
+                    clipboardPreview
+                }
+                val short = if (clipboardSensitive) title else (clipboardPreview?.take(18) ?: title)
+                out += IslandItem(
+                    kind = IslandKind.CLIPBOARD,
+                    key = KEY_CLIPBOARD,
+                    packageName = null,
+                    title = title,
+                    text = subtitle,
+                    shortText = short,
+                    clipboardSensitive = clipboardSensitive,
+                    at = clipboardAt,
+                )
+            } else {
+                clipboardPreview = null
+                clipboardSensitive = false
+                clipboardAt = 0L
+            }
+        }
         val npTitle = nowPlayingTitle
         if (npTitle != null && settings.shows(IslandSettings.ID_NOW_PLAYING)) {
             if (now < nowPlayingAt + NOW_PLAYING_MS || KEY_NOW_PLAYING in openCards) {
@@ -1839,6 +2124,13 @@ constructor(
         out += IslandItem(IslandKind.SLIDER, KEY_SLIDER, null, icon = s.icon, title = s.label,
             shortText = s.label, sliderMode = s.mode, ringerInteractive = s.interactive, at = s.at)
     }
+
+    private fun dndFilterLabel(filter: Int): String = context.getString(when (filter) {
+        NotificationManager.INTERRUPTION_FILTER_PRIORITY -> R.string.rr_island_dnd_priority
+        NotificationManager.INTERRUPTION_FILTER_ALARMS -> R.string.rr_island_dnd_alarms
+        NotificationManager.INTERRUPTION_FILTER_NONE -> R.string.rr_island_dnd_total
+        else -> R.string.rr_island_dnd_off
+    })
 
     private fun ringerOf(mode: Int, now: Long): Slider? = when (mode) {
         AudioManager.RINGER_MODE_NORMAL -> Slider(IslandItem.SLIDER_RING,
@@ -2051,6 +2343,29 @@ constructor(
                 IslandItem(IslandKind.NOW_PLAYING, key, null,
                     title = "Midnight City", text = "M83", shortText = "Midnight City", at = start)
             }
+            "cast" -> { _, _ ->
+                IslandItem(IslandKind.CAST, key, null,
+                    title = "Living Room TV", text = context.getString(R.string.rr_island_cast_connected),
+                    shortText = "Living Room TV", transient = false, at = start)
+            }
+            "lowbattery" -> transientFake(IslandKind.LOW_BATTERY, key, start, LOW_BATTERY_MS) {
+                IslandItem(IslandKind.LOW_BATTERY, key, null,
+                    title = context.getString(R.string.rr_island_low_battery),
+                    text = context.getString(R.string.rr_island_low_battery_desc, 15),
+                    shortText = "15%", progress = 0.15f, batteryLevel = 15, at = start)
+            }
+            "dnd" -> transientFake(IslandKind.DND, key, start, DND_MS) {
+                IslandItem(IslandKind.DND, key, null,
+                    title = context.getString(R.string.rr_island_dnd),
+                    text = context.getString(R.string.rr_island_dnd_priority),
+                    shortText = context.getString(R.string.rr_island_dnd_short),
+                    dndFilter = NotificationManager.INTERRUPTION_FILTER_PRIORITY, at = start)
+            }
+            "clipboard" -> transientFake(IslandKind.CLIPBOARD, key, start, CLIPBOARD_MS) {
+                IslandItem(IslandKind.CLIPBOARD, key, null,
+                    title = context.getString(R.string.rr_island_clipboard),
+                    text = "RR Island v2", shortText = "RR Island v2", at = start)
+            }
             else -> return false
         }
         fakes[key] = Fake(build)
@@ -2107,7 +2422,7 @@ constructor(
 
     private fun transientFake(kind: IslandKind, key: String, start: Long, length: Long,
         item: () -> IslandItem): (Long, (Long) -> Unit) -> IslandItem? = { now, wake ->
-        if (now < start + length || (kind == IslandKind.CHARGING && key in openCards)) {
+        if (now < start + length || key in openCards) {
             wake(start + length)
             item()
         } else {
@@ -2142,7 +2457,7 @@ constructor(
 
         override fun help(pw: PrintWriter) {
             pw.println("Usage: adb shell cmd statusbar island " +
-                "<message|call|incoming|timer|stopwatch|screenrecord|charging|buds|hotspot|vpn|nowplaying|unlock|slider|download|clear>")
+                "<message|call|incoming|timer|stopwatch|screenrecord|charging|buds|hotspot|vpn|nowplaying|cast|lowbattery|dnd|clipboard|unlock|slider|download|clear>")
             pw.println("Shows a made-up item in RR Island; clear takes them away.")
         }
     }
@@ -2159,6 +2474,10 @@ constructor(
             "hotspot" -> IslandSettings.ID_HOTSPOT
             "vpn" -> IslandSettings.ID_VPN
             "nowplaying" -> IslandSettings.ID_NOW_PLAYING
+            "cast" -> IslandSettings.ID_CAST
+            "lowbattery" -> IslandSettings.ID_LOW_BATTERY
+            "dnd" -> IslandSettings.ID_DND
+            "clipboard" -> IslandSettings.ID_CLIPBOARD
             "unlock" -> IslandSettings.ID_UNLOCK
             "slider" -> IslandSettings.ID_SLIDER
             else -> IslandSettings.ID_DOWNLOADS
@@ -2207,8 +2526,19 @@ constructor(
         private const val KEY_HOTSPOT = "hotspot"
         private const val KEY_VPN = "vpn"
         private const val KEY_NOW_PLAYING = "nowplaying"
+        private const val KEY_CAST = "cast"
+        private const val KEY_LOW_BATTERY = "lowbattery"
+        private const val KEY_DND = "dnd"
+        private const val KEY_CLIPBOARD = "clipboard"
         private const val SLIDER_PRIORITY_MS = 1000L
+        private const val LOW_BATTERY_WARN = 15
+        private const val LOW_BATTERY_CRIT = 5
+        private const val LOW_BATTERY_RESET = 20
+        private const val CLIPBOARD_PREVIEW_MAX = 48
         const val NOW_PLAYING_MS = 4000L
+        const val LOW_BATTERY_MS = 4000L
+        const val DND_MS = 3500L
+        const val CLIPBOARD_MS = 2500L
         private const val ACTION_AMBIENT_INDICATION_SHOW =
             "com.google.android.ambientindication.action.AMBIENT_INDICATION_SHOW"
         private const val ACTION_AMBIENT_INDICATION_HIDE =

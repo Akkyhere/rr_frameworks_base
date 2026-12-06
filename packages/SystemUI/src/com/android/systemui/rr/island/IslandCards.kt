@@ -51,6 +51,10 @@ object IslandCards {
         IslandKind.BUDS -> BluetoothCard()
         IslandKind.HOTSPOT -> HotspotCard()
         IslandKind.VPN -> VpnCard()
+        IslandKind.CAST -> CastCard()
+        IslandKind.LOW_BATTERY -> LowBatteryCard()
+        IslandKind.DND -> DndCard()
+        IslandKind.CLIPBOARD -> ClipboardCard()
         IslandKind.SCORE -> if (item.score != null) ScoreCard() else GenericCard()
         IslandKind.FLASHLIGHT -> TorchCard()
         else -> GenericCard()
@@ -646,5 +650,157 @@ class VpnCard : IslandCard() {
     override fun bind(old: IslandItem?, item: IslandItem) {
         title.text = item.title
         status.text = item.text ?: ""
+    }
+}
+
+/** Cast / screen-share card: active cast target, Stop casting, and Cast settings. */
+class CastCard : IslandCard() {
+    private lateinit var title: TextView
+    private lateinit var status: TextView
+
+    override fun build(item: IslandItem): View {
+        val column = column(14f)
+        val top = stack(2f)
+        title = text(17f, 700, IslandKind.CAST.color)
+        status = text(14f, color = MUTED)
+        top.addView(title)
+        top.addView(status)
+        column.addView(top)
+
+        val actions = row(10f)
+        val stop = button(context.getString(R.string.rr_island_cast_stop),
+            fill = RED, tint = Color.WHITE) {
+            window.repository.stopCasting(this.item.castDeviceId)
+            window.close()
+        }
+        val settingsBtn = button(context.getString(R.string.rr_island_bt_settings)) {
+            window.repository.openCastSettings()
+            window.dismissNow()
+        }
+        actions.addView(stop, LinearLayout.LayoutParams(0, dp(44f), 1.2f))
+        actions.addView(settingsBtn, LinearLayout.LayoutParams(0, dp(44f), 1f))
+        column.addView(actions, LinearLayout.LayoutParams(-1, -2))
+        return column
+    }
+
+    override fun bind(old: IslandItem?, item: IslandItem) {
+        title.text = item.title
+        status.text = item.text ?: ""
+    }
+}
+
+/** Low battery alert card: remaining percentage, bar, one-tap Battery Saver toggle, and Settings. */
+class LowBatteryCard : IslandCard() {
+    private lateinit var title: TextView
+    private lateinit var subtitle: TextView
+    private lateinit var bar: CardBar
+    private lateinit var saver: CardButton
+
+    override fun build(item: IslandItem): View {
+        val column = column(14f)
+        val top = stack(2f)
+        title = text(17f, 700, IslandKind.LOW_BATTERY.color)
+        subtitle = text(14f, color = MUTED)
+        top.addView(title)
+        top.addView(subtitle)
+        column.addView(top)
+
+        bar = CardBar(context)
+        column.addView(bar, LinearLayout.LayoutParams(-1, dp(8f)))
+
+        val actions = row(10f)
+        saver = button(context.getString(R.string.rr_island_battery_saver),
+            fill = RED, tint = Color.WHITE) {
+            val enable = !window.repository.isBatterySaverEnabled()
+            window.repository.setBatterySaverEnabled(enable)
+            updateSaverButton()
+            if (enable) window.close()
+        }
+        val settingsBtn = button(context.getString(R.string.rr_island_bt_settings)) {
+            window.repository.openBatterySettings()
+            window.dismissNow()
+        }
+        actions.addView(saver, LinearLayout.LayoutParams(0, dp(44f), 1.3f))
+        actions.addView(settingsBtn, LinearLayout.LayoutParams(0, dp(44f), 1f))
+        column.addView(actions, LinearLayout.LayoutParams(-1, -2))
+        return column
+    }
+
+    override fun bind(old: IslandItem?, item: IslandItem) {
+        title.text = item.title
+        subtitle.text = item.text ?: ""
+        bar.set(item.progress.coerceIn(0f, 1f), IslandKind.LOW_BATTERY.color)
+        updateSaverButton()
+    }
+
+    private fun updateSaverButton() {
+        val on = window.repository.isBatterySaverEnabled()
+        saver.set(
+            context.getString(if (on) R.string.rr_island_battery_saver_on else R.string.rr_island_battery_saver),
+            null, true)
+        saver.fill = if (on) BUTTON else RED
+        saver.tint = if (on) TEXT else Color.WHITE
+    }
+}
+
+/** Opt-in Do Not Disturb card: active filter summary, Turn off, and Settings. */
+class DndCard : IslandCard() {
+    private lateinit var title: TextView
+    private lateinit var status: TextView
+
+    override fun build(item: IslandItem): View {
+        val column = column(14f)
+        val top = stack(2f)
+        title = text(17f, 700, IslandKind.DND.color)
+        status = text(14f, color = MUTED)
+        top.addView(title)
+        top.addView(status)
+        column.addView(top)
+
+        val actions = row(10f)
+        val off = button(context.getString(R.string.now_bar_turn_off),
+            fill = IslandKind.DND.color, tint = ink(IslandKind.DND.color)) {
+            window.repository.turnOffDnd()
+            window.close()
+        }
+        val settingsBtn = button(context.getString(R.string.rr_island_bt_settings)) {
+            window.repository.openDndSettings()
+            window.dismissNow()
+        }
+        actions.addView(off, LinearLayout.LayoutParams(0, dp(44f), 1f))
+        actions.addView(settingsBtn, LinearLayout.LayoutParams(0, dp(44f), 1f))
+        column.addView(actions, LinearLayout.LayoutParams(-1, -2))
+        return column
+    }
+
+    override fun bind(old: IslandItem?, item: IslandItem) {
+        title.text = item.title
+        status.text = item.text ?: ""
+    }
+}
+
+/** Opt-in Clipboard copy card: shows non-sensitive preview or redacted label, with Dismiss. */
+class ClipboardCard : IslandCard() {
+    private lateinit var title: TextView
+    private lateinit var preview: TextView
+
+    override fun build(item: IslandItem): View {
+        val column = column(12f)
+        title = text(17f, 700, IslandKind.CLIPBOARD.color)
+        preview = text(14f, color = MUTED, lines = 2)
+        column.addView(title)
+        column.addView(preview)
+        val dismiss = button(context.getString(R.string.rr_island_hide_pill)) {
+            window.repository.dismiss(this.item.key)
+            window.close()
+        }
+        column.addView(dismiss, LinearLayout.LayoutParams(-1, dp(44f)))
+        return column
+    }
+
+    override fun bind(old: IslandItem?, item: IslandItem) {
+        title.text = item.title
+        preview.text = item.text ?: ""
+        preview.visibility = if (item.text.isNullOrEmpty()) View.GONE else View.VISIBLE
     }
 }
