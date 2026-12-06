@@ -116,6 +116,18 @@ class IslandFaces(context: Context) {
                     trail = text(label), text = label, textColor = NOW_PLAYING_TEXT,
                     description = description)
             }
+            IslandKind.CAST -> IslandFace(key, color, lead = IslandFace.LEAD_GLYPH,
+                glyph = IslandGlyphs.CAST, trail = text(item.shortText), text = item.shortText,
+                textColor = CAST_TEXT, description = description)
+            IslandKind.LOW_BATTERY -> IslandFace(key, color, lead = IslandFace.LEAD_GLYPH,
+                glyph = IslandGlyphs.LOW_BATTERY, trail = text(item.shortText), text = item.shortText,
+                textColor = RECORDING_TEXT, ring = item.ring(now), description = description)
+            IslandKind.DND -> IslandFace(key, color, lead = IslandFace.LEAD_GLYPH,
+                glyph = IslandGlyphs.DND, trail = text(item.shortText), text = item.shortText,
+                textColor = NOW_PLAYING_TEXT, description = description)
+            IslandKind.CLIPBOARD -> IslandFace(key, color, lead = IslandFace.LEAD_GLYPH,
+                glyph = IslandGlyphs.CLIPBOARD, trail = text(item.shortText), text = item.shortText,
+                textColor = CAST_TEXT, description = description)
         }
     }
 
@@ -181,5 +193,6 @@ class IslandFaces(context: Context) {
         private const val HOTSPOT_TEXT = 0xFF6EE7B7.toInt()
         private const val VPN_TEXT = 0xFF93C5FD.toInt()
         private const val NOW_PLAYING_TEXT = 0xFFC4B5FD.toInt()
+        private const val CAST_TEXT = 0xFF7DD3FC.toInt()
     }
 }

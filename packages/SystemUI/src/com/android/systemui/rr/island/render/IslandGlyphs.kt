@@ -37,6 +37,10 @@ object IslandGlyphs {
     const val HOTSPOT = 20
     const val VPN = 21
     const val NOW_PLAYING = 22
+    const val CAST = 23
+    const val LOW_BATTERY = 24
+    const val DND = 25
+    const val CLIPBOARD = 26
 
     private const val STROKE = 2.2f
 
@@ -64,6 +68,10 @@ object IslandGlyphs {
         "M12 13a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3zM8.5 15.2a5 5 0 0 1 0-7.4M15.5 7.8a5 5 0 0 1 0 7.4M5.8 18a8.8 8.8 0 0 1 0-13M18.2 5a8.8 8.8 0 0 1 0 13",
         "M12 3l7 3v5c0 4.5-3 8.4-7 10-4-1.6-7-5.5-7-10V6l7-3zM12 11a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3zM12 11v4",
         "M9 17.5V6l10-2v11.5M9 17.5a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0zM19 15.5a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0zM4 8.5v-3M6.5 7h-5",
+        "M3 19a2 2 0 0 1 2 2M3 15a6 6 0 0 1 6 6M3 11a10 10 0 0 1 10 10M3 7V5.5A1.5 1.5 0 0 1 4.5 4h15A1.5 1.5 0 0 1 21 5.5v13a1.5 1.5 0 0 1-1.5 1.5H16",
+        "M3 8.5A1.5 1.5 0 0 1 4.5 7h13A1.5 1.5 0 0 1 19 8.5v7a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 3 15.5zM21.5 10.5v3M11 10v2.5M11 14.8v.2",
+        "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM8 12h8",
+        "M9 4.5h6a1 1 0 0 1 1 1v1H8v-1a1 1 0 0 1 1-1zM8 5.5H6a1.5 1.5 0 0 0-1.5 1.5v12.5A1.5 1.5 0 0 0 6 21h12a1.5 1.5 0 0 0 1.5-1.5V7A1.5 1.5 0 0 0 18 5.5h-2M8.5 11.5h7M8.5 15.5h5",
     )
 
     private val paths = arrayOfNulls<Path>(DATA.size)

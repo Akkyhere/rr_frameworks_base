@@ -28,9 +28,13 @@ enum class IslandKind(val id: String, val color: Int) {
     UNLOCK(IslandSettings.ID_UNLOCK, Color.WHITE),
     SLIDER(IslandSettings.ID_SLIDER, Color.WHITE),
     CHARGING(IslandSettings.ID_CHARGING, 0xFFFF003F.toInt()),
+    LOW_BATTERY(IslandSettings.ID_LOW_BATTERY, 0xFFFF453A.toInt()),
+    DND(IslandSettings.ID_DND, 0xFFA78BFA.toInt()),
+    CLIPBOARD(IslandSettings.ID_CLIPBOARD, 0xFF38BDF8.toInt()),
     NOW_PLAYING(IslandSettings.ID_NOW_PLAYING, 0xFFA78BFA.toInt()),
     MESSAGE(IslandSettings.ID_MESSAGES, 0xFF60A5FA.toInt()),
     SCREEN_RECORD(IslandSettings.ID_SCREENRECORD, 0xFFFF453A.toInt()),
+    CAST(IslandSettings.ID_CAST, 0xFF38BDF8.toInt()),
     NAVIGATION(IslandSettings.ID_NAVIGATION, 0xFF60A5FA.toInt()),
     TIMER(IslandSettings.ID_TIMERS, 0xFFF5A524.toInt()),
     STOPWATCH(IslandSettings.ID_STOPWATCH, 0xFFF5A524.toInt()),
@@ -50,7 +54,8 @@ enum class IslandKind(val id: String, val color: Int) {
 
     /** Shown for a moment after an event, then folded away. */
     val transient: Boolean
-        get() = this == UNLOCK || this == SLIDER || this == CHARGING || this == NOW_PLAYING
+        get() = this == UNLOCK || this == SLIDER || this == CHARGING || this == NOW_PLAYING ||
+            this == LOW_BATTERY || this == DND || this == CLIPBOARD
 }
 
 /** A button: a notification action, or one of System UI's own. Run it with [IslandRepository.perform]. */
@@ -171,6 +176,14 @@ class IslandItem(
     val bigPicture: Bitmap? = null,
     /** Media session custom actions (heart, shuffle, etc.). */
     val customActions: List<PlaybackState.CustomAction> = emptyList(),
+    /** Active CastDevice id for one-tap stop. */
+    val castDeviceId: String? = null,
+    /** Battery percentage for low-battery alert cards. */
+    val batteryLevel: Int = -1,
+    /** Active NotificationManager interruption filter for DND cards. */
+    val dndFilter: Int = 0,
+    /** True when the copied clipboard content was marked sensitive and redacted. */
+    val clipboardSensitive: Boolean = false,
     /** Whether this item behaves as a brief toast (persistent charging/buds clear this). */
     val transient: Boolean = kind.transient,
     /** elapsedRealtime of the event behind it: a message, a plug-in, an unlock. */
@@ -202,7 +215,7 @@ class IslandItem(
             if (countDown && duration > 0L) chronometer(now).toFloat() / duration else -1f
         IslandKind.SCREEN_RECORD ->
             if (screenRecordCountdown > 0) screenRecordCountdown / 3f else -1f
-        IslandKind.CHARGING, IslandKind.DOWNLOAD, IslandKind.BUDS -> progress
+        IslandKind.CHARGING, IslandKind.LOW_BATTERY, IslandKind.DOWNLOAD, IslandKind.BUDS -> progress
         IslandKind.FLASHLIGHT -> if (torchMax > 1) torchLevel.toFloat() / torchMax else -1f
         else -> -1f
     }.let { if (it < 0f) -1f else it.coerceIn(0f, 1f) }

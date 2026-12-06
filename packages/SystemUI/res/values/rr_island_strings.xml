@@ -32,4 +32,19 @@
     <string name="rr_island_vpn">VPN</string>
     <string name="rr_island_vpn_active">Connected</string>
     <string name="rr_island_now_playing">Now Playing</string>
+    <string name="rr_island_cast">Casting</string>
+    <string name="rr_island_cast_connected">Casting screen</string>
+    <string name="rr_island_cast_stop">Stop casting</string>
+    <string name="rr_island_low_battery">Low battery</string>
+    <string name="rr_island_low_battery_desc"><xliff:g id="percent" example="15">%1$d</xliff:g>%% remaining</string>
+    <string name="rr_island_battery_saver">Battery Saver</string>
+    <string name="rr_island_battery_saver_on">Battery Saver on</string>
+    <string name="rr_island_dnd">Do Not Disturb</string>
+    <string name="rr_island_dnd_short">DND</string>
+    <string name="rr_island_dnd_priority">Priority only</string>
+    <string name="rr_island_dnd_alarms">Alarms only</string>
+    <string name="rr_island_dnd_total">Total silence</string>
+    <string name="rr_island_dnd_off">Off</string>
+    <string name="rr_island_clipboard">Copied</string>
+    <string name="rr_island_clipboard_sensitive">Sensitive content copied</string>
 </resources>
