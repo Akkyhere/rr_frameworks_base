@@ -11,6 +11,7 @@ import android.graphics.Point
 import android.graphics.Rect
 import android.util.AtomicFile
 import java.io.File
+import java.io.FileOutputStream
 import java.io.IOException
 import java.util.Properties
 import kotlin.math.abs
@@ -34,9 +35,11 @@ object DepthSubjectStore {
 
     @JvmStatic
     fun meta(context: Context, userId: Int): Meta? {
+        val dir = dir(context, userId)
+        if (!AtomicFile(File(dir, SUBJECT)).exists()) return null
         val props = Properties()
         try {
-            AtomicFile(File(dir(context, userId), META)).openRead().use { props.load(it) }
+            AtomicFile(File(dir, META)).openRead().use { props.load(it) }
         } catch (e: IOException) {
             return null
         }
@@ -77,5 +80,45 @@ object DepthSubjectStore {
             }
         val bitmap = BitmapFactory.decodeFile(file.path, options) ?: return null
         return DepthCut(bitmap, Rect(meta.bounds), Point(meta.frame))
+    }
+
+    @JvmStatic
+    @Throws(IOException::class)
+    fun write(context: Context, userId: Int, cut: DepthCut, wallpaperId: Int) {
+        val dir = dir(context, userId)
+        dir.mkdirs()
+        writeAtomic(File(dir, SUBJECT)) {
+            if (!cut.bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)) throw IOException()
+        }
+        val props =
+            Properties().apply {
+                setProperty("wallpaper_id", wallpaperId.toString())
+                setProperty("left", cut.bounds.left.toString())
+                setProperty("top", cut.bounds.top.toString())
+                setProperty("right", cut.bounds.right.toString())
+                setProperty("bottom", cut.bounds.bottom.toString())
+                setProperty("width", cut.frame.x.toString())
+                setProperty("height", cut.frame.y.toString())
+            }
+        writeAtomic(File(dir, META)) { props.store(it, null) }
+    }
+
+    @JvmStatic
+    fun clear(context: Context, userId: Int) {
+        val dir = dir(context, userId)
+        AtomicFile(File(dir, SUBJECT)).delete()
+        AtomicFile(File(dir, META)).delete()
+    }
+
+    private inline fun writeAtomic(file: File, write: (FileOutputStream) -> Unit) {
+        val atomic = AtomicFile(file)
+        val out = atomic.startWrite()
+        try {
+            write(out)
+            atomic.finishWrite(out)
+        } catch (e: Exception) {
+            atomic.failWrite(out)
+            throw e
+        }
     }
 }

@@ -37,6 +37,12 @@ object LockWallpaper {
     }
 
     @JvmStatic
+    fun isImage(context: Context, userId: Int): Boolean {
+        val wm = manager(context, userId)
+        return wm.getWallpaperInfo(which(wm, userId), userId) == null
+    }
+
+    @JvmStatic
     fun displaySize(context: Context): Point {
         val bounds =
             context.getSystemService(WindowManager::class.java)!!.maximumWindowMetrics.bounds
