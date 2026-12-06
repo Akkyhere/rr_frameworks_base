@@ -21,6 +21,7 @@ public final class DualRowOptions {
     public static final int RIGHT_ONLY = 2;
     public static final int ICONS_TOP = 1;
     public static final int STACK = 2;
+    public static final int SPEED_TOP = 2;
     public static final int NETWORK_TOP = 3;
 
     private static final String ON_KEY = "system:" + Settings.System.USE_DUAL_STATUSBAR_MOD;
@@ -69,7 +70,7 @@ public final class DualRowOptions {
     }
 
     public boolean lockscreen(boolean portrait) {
-        return mLockscreen && right(portrait);
+        return mLockscreen && right(portrait) && mRight != SPEED_TOP;
     }
 
     public int leftLayout() {
@@ -82,6 +83,10 @@ public final class DualRowOptions {
 
     public boolean iconsTop() {
         return mRight == ICONS_TOP;
+    }
+
+    public boolean speedTop() {
+        return mRight == SPEED_TOP;
     }
 
     public boolean networkTop() {

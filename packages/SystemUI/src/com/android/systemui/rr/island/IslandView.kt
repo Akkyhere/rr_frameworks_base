@@ -748,7 +748,8 @@ class IslandView @JvmOverloads constructor(
         val folded = min(own, (icons.paddingLeft + icons.paddingRight + iconFrame).toFloat())
         val rows = icons.parent as? DualRowLayout
         if (rows == null || rows.getRow(0) < 0) return all - own + folded
-        return all - natural(rows) + max(rowWidth(rows, 0) - own + folded, rowWidth(rows, 1))
+        val row = rows.getRow(rows.indexOfChild(icons))
+        return all - natural(rows) + max(rowWidth(rows, row) - own + folded, rowWidth(rows, 1 - row))
     }
 
     private fun View.isInside(ancestor: View): Boolean {

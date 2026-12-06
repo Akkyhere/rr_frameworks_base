@@ -373,8 +373,10 @@ public class PhoneStatusBarView extends FrameLayout {
                 mDualRows.corners(), gap);
         mClock.setDual(tallClock ? Clock.DUAL_STACK : 0, gap);
         final boolean networkTop = endRows && mDualRows.networkTop();
-        mEndRows.setDualRows(endRows, mDualRows.iconsTop(), mDualRows.corners(), gap);
-        moveEndExtras(endRows, networkTop);
+        final boolean speedTop = endRows && mDualRows.speedTop();
+        mEndRows.setBreak(speedTop ? R.id.network_traffic_holder_end : R.id.statusIcons);
+        mEndRows.setDualRows(endRows, mDualRows.iconsTop() || speedTop, mDualRows.corners(), gap);
+        moveEndExtras(endRows, networkTop || speedTop);
         mNetworkIcons.setShown(networkTop);
         if (endRows) {
             newSystemIconsHeight = ViewGroup.LayoutParams.MATCH_PARENT;
