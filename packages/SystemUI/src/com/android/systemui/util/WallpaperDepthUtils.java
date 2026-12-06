@@ -171,7 +171,7 @@ public class WallpaperDepthUtils {
     private final ColorMatrix mColorMatrix = new ColorMatrix();
     private boolean mWallpaperLoaded = false;
 
-    private int mGeneration;
+    private volatile int mGeneration;
     private int mLayersUserId = UserHandle.USER_NULL;
     private Point mLayersSize;
     private boolean mLayersRtl;
@@ -897,15 +897,18 @@ public class WallpaperDepthUtils {
                 * mContext.getResources().getDisplayMetrics().density;
         final int generation = ++mGeneration;
         mBgExecutor.execute(() -> {
-            Layers layers = loadLayers(userId, size, copyId, keepSubject, keepEdge, decode,
-                    edgePx);
+            if (generation != mGeneration) {
+                return;
+            }
+            Layers layers = loadLayers(generation, userId, size, copyId, keepSubject, keepEdge,
+                    decode, edgePx);
             mMainExecutor.execute(
                     () -> onLayersLoaded(generation, userId, size, rtl, token, layers));
         });
     }
 
-    private Layers loadLayers(int userId, Point size, int copyId, boolean keepSubject,
-            boolean keepEdge, boolean decode, float edgePx) {
+    private Layers loadLayers(int generation, int userId, Point size, int copyId,
+            boolean keepSubject, boolean keepEdge, boolean decode, float edgePx) {
         Layers layers = new Layers();
         layers.keepEdge = keepEdge;
         try {
@@ -918,6 +921,9 @@ public class WallpaperDepthUtils {
                 layers.ready = true;
                 return layers;
             }
+            if (generation != mGeneration) {
+                return layers;
+            }
             if (!keepSubject) {
                 DepthCut cut = DepthSubjectStore.load(mContext, userId, meta, size);
                 if (cut == null) {
@@ -928,6 +934,10 @@ public class WallpaperDepthUtils {
                     layers.edge = edge != null ? edge.toHardware() : null;
                 }
                 layers.subject = cut.toHardware();
+            }
+            if (generation != mGeneration) {
+                layers.recycle();
+                return layers;
             }
             if (copyId != layers.wallpaperId) {
                 layers.copy = LockWallpaper.decode(mContext, userId, size, true);
