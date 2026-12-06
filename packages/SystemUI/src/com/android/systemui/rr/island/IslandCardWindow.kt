@@ -38,6 +38,7 @@ import androidx.dynamicanimation.animation.SpringAnimation
 import androidx.dynamicanimation.animation.SpringForce
 import com.android.internal.graphics.drawable.BackgroundBlurDrawable
 import com.android.systemui.rr.island.render.EdgeSweep
+import com.android.systemui.rr.island.render.IslandGlyphs
 import com.android.systemui.rr.island.render.IslandRenderer
 import com.android.systemui.rr.island.render.IslandSpring
 import kotlin.math.abs
@@ -122,6 +123,15 @@ class IslandCardWindow private constructor(
     private val pageHolder = FloatValueHolder(0f)
     private var pageSpring: SpringAnimation? = null
     private var springCommitting = false
+    private var horizMode = HORIZ_NONE
+    private var cardDismissPx = 0f
+    private var dismissThresholdFraction = DISMISS_COMMIT_FRACTION
+    private val dismissHolder = FloatValueHolder(0f)
+    private var dismissSpring: SpringAnimation? = null
+    private var dismissThrowing = false
+    private var dismissArmed = false
+    private var suppressDismissClose = false
+    private var pendingDismissKey: String? = null
 
     private val reveal = IslandSpring(REVEAL_STIFFNESS, REVEAL_DAMPING, 0.002f)
     private val second = Runnable { content.tick() }
@@ -203,7 +213,11 @@ class IslandCardWindow private constructor(
     }
 
     override fun onIslandChanged(state: IslandState) {
-        if (closing || removed) return
+        if (closing || removed || dismissThrowing) return
+        if (suppressDismissClose) {
+            items = state.items
+            return
+        }
         val list = state.items
         if (list.isEmpty()) {
             close()
@@ -211,7 +225,7 @@ class IslandCardWindow private constructor(
         }
         val now = list.firstOrNull { it.key == key }
         if (now == null) {
-            if (!acted && repository.settings.cardPager && items.size > 1) {
+            if (!acted && items.size > 1) {
                 items = list
                 val nextIdx = pageIndex.coerceIn(0, list.lastIndex)
                 switchPageImmediate(list[nextIdx], nextIdx)
@@ -249,7 +263,8 @@ class IslandCardWindow private constructor(
         if (closing || removed) return
         if (repository.glass.live) restoreGlass() else dropGlass()
         refreshAnchor(item)
-        if (!repository.settings.cardPager && (incomingView != null || pageOffsetPx != 0f)) {
+        if (repository.settings.cardSwipe == IslandSettings.CARD_SWIPE_DISMISS &&
+            (incomingView != null || pageOffsetPx != 0f)) {
             cancelPageSpring()
             discardIncomingPage()
             applyPageOffset(0f)
@@ -282,7 +297,7 @@ class IslandCardWindow private constructor(
     }
 
     private fun syncDots() {
-        val showDots = repository.settings.cardPager && items.size > 1
+        val showDots = items.size > 1
         if (dots.visibility != (if (showDots) View.VISIBLE else View.GONE)) {
             dots.visibility = if (showDots) View.VISIBLE else View.GONE
         }
@@ -338,10 +353,13 @@ class IslandCardWindow private constructor(
     fun close() {
         if (closing || removed) return
         closing = true
+        flushPendingDismiss()
         cancelAutoCollapse()
         cancelPageSpring()
+        cancelDismissSpring()
         discardIncomingPage()
         applyPageOffset(0f)
+        if (cardDismissPx != 0f) applyCardDismissOffset(0f)
         card.cancelSweep()
         hideIme()
         refreshAnchor(item)
@@ -381,8 +399,10 @@ class IslandCardWindow private constructor(
     fun dismissNow() {
         if (removed) return
         closing = true
+        flushPendingDismiss()
         cancelAutoCollapse()
         cancelPageSpring()
+        cancelDismissSpring()
         card.cancelSweep()
         hideIme()
         remove()
@@ -391,8 +411,10 @@ class IslandCardWindow private constructor(
     private fun remove() {
         if (removed) return
         removed = true
+        flushPendingDismiss()
         cancelAutoCollapse()
         cancelPageSpring()
+        cancelDismissSpring()
         card.removeCallbacks(frame)
         repository.coverCard(key, false)
         setTicking(false)
@@ -457,10 +479,17 @@ class IslandCardWindow private constructor(
         return sign(dx) * maxPull * (1f - 1f / (1f + abs(dx) / (limit * 0.55f)))
     }
 
-    private fun prepareIncomingPage(dir: Int) {
+    private fun prepareIncomingPage(dir: Int, wrap: Boolean = true) {
         if (items.size < 2 || dir == 0 || incomingDir == dir && incomingView != null) return
+        val rawIdx = pageIndex + dir
+        val nextIdx = if (wrap) {
+            (rawIdx + items.size) % items.size
+        } else if (rawIdx in items.indices) {
+            rawIdx
+        } else {
+            return
+        }
         discardIncomingPage()
-        val nextIdx = (pageIndex + dir + items.size) % items.size
         val nextItem = items[nextIdx]
         IslandCard.onGlass = card.onGlass
         val nextContent = contentFactory(nextItem).also { it.window = this }
@@ -595,21 +624,130 @@ class IslandCardWindow private constructor(
         card.invalidate()
     }
 
-    private fun dragPageTo(rawDx: Float) {
-        if (items.size <= 1) {
-            discardIncomingPage()
-            applyPageOffset(rubberBand(rawDx, stage.width.toFloat()))
+    private fun applyCardDismissOffset(
+        dx: Float,
+        thresholdFraction: Float = dismissThresholdFraction,
+    ) {
+        cardDismissPx = dx
+        dismissThresholdFraction = thresholdFraction
+        val w = max(1f, card.width.toFloat())
+        val progress = (abs(dx) / w).coerceIn(0f, 1f)
+        val signed = (dx / w).coerceIn(-1f, 1f)
+        card.translationX = dx
+        card.pivotX = w / 2f
+        card.pivotY = 0f
+        chrome.pivotX = chrome.width / 2f
+        chrome.pivotY = 0f
+        // Keep BackgroundBlurDrawable RenderNode axis-aligned on glass so SurfaceFlinger
+        // never shows unrotated blur corners outside the card outline.
+        if (card.onGlass) {
+            card.rotation = 0f
+            chrome.rotation = signed * GLASS_TILT_DEG
+        } else {
+            card.rotation = signed * DISMISS_ROTATION_DEG
+            chrome.rotation = 0f
+        }
+        val alpha = if (dismissThrowing) {
+            (1f - 0.92f * (abs(dx) / (w * 0.95f)).coerceIn(0f, 1f)).coerceIn(0f, 1f)
+        } else if (dx == 0f) {
+            1f
+        } else {
+            (1f - 0.55f * progress).coerceIn(0.25f, 1f)
+        }
+        card.alpha = alpha
+        card.syncBlurAlpha(alpha)
+        if (!dismissThrowing) {
+            val armedNow = dx != 0f && abs(dx) >= w * thresholdFraction
+            if (armedNow != dismissArmed) {
+                dismissArmed = armedNow
+                if (armedNow) card.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+            }
+        }
+        root.invalidate()
+    }
+
+    private fun dragHorizontalTo(rawDx: Float) {
+        when (repository.settings.cardSwipe) {
+            IslandSettings.CARD_SWIPE_DISMISS -> {
+                horizMode = HORIZ_DISMISS
+                if (incomingView != null || pageOffsetPx != 0f) {
+                    discardIncomingPage()
+                    applyPageOffset(0f)
+                }
+                applyCardDismissOffset(rawDx, DISMISS_COMMIT_FRACTION)
+            }
+            IslandSettings.CARD_SWIPE_PAGER -> {
+                horizMode = HORIZ_PAGER
+                if (cardDismissPx != 0f) applyCardDismissOffset(0f)
+                if (items.size <= 1) {
+                    discardIncomingPage()
+                    applyPageOffset(rubberBand(rawDx, stage.width.toFloat()))
+                    return
+                }
+                val span = pageSpan()
+                val clamped = rawDx.coerceIn(-span, span)
+                val dir = when {
+                    clamped < 0f -> 1
+                    clamped > 0f -> -1
+                    else -> 0
+                }
+                if (dir != 0) prepareIncomingPage(dir, wrap = true) else discardIncomingPage()
+                applyPageOffset(clamped)
+            }
+            else -> {
+                if (items.size <= 1) {
+                    horizMode = HORIZ_DISMISS
+                    if (incomingView != null || pageOffsetPx != 0f) {
+                        discardIncomingPage()
+                        applyPageOffset(0f)
+                    }
+                    applyCardDismissOffset(rawDx, DISMISS_COMMIT_FRACTION)
+                    return
+                }
+                val dir = when {
+                    rawDx < 0f -> 1
+                    rawDx > 0f -> -1
+                    else -> 0
+                }
+                if (dir != 0 && (pageIndex + dir) in items.indices) {
+                    horizMode = HORIZ_PAGER
+                    if (cardDismissPx != 0f) applyCardDismissOffset(0f)
+                    val span = pageSpan()
+                    val clamped = rawDx.coerceIn(-span, span)
+                    prepareIncomingPage(dir, wrap = false)
+                    applyPageOffset(clamped)
+                } else {
+                    horizMode = HORIZ_DISMISS
+                    if (incomingView != null || pageOffsetPx != 0f) {
+                        discardIncomingPage()
+                        applyPageOffset(0f)
+                    }
+                    applyCardDismissOffset(rawDx, EDGE_DISMISS_COMMIT_FRACTION)
+                }
+            }
+        }
+    }
+
+    private fun releaseHorizontalDrag(vx: Float, canceled: Boolean) {
+        val mode = horizMode
+        horizMode = HORIZ_NONE
+        dismissArmed = false
+        if (mode == HORIZ_DISMISS || cardDismissPx != 0f) {
+            val w = max(1f, card.width.toFloat())
+            val dx = cardDismissPx
+            val dirSign = if (dx != 0f) sign(dx) else sign(vx)
+            val flingOut = dirSign != 0f && abs(vx) > DISMISS_FLING_DP * density && sign(vx) == dirSign
+            val flingBack = dirSign != 0f && abs(vx) > DISMISS_FLING_DP * density && sign(vx) != dirSign
+            val commit = !canceled && dirSign != 0f && !flingBack &&
+                (flingOut || abs(dx) >= w * dismissThresholdFraction)
+            if (commit) {
+                commitCardDismiss(dirSign, vx)
+            } else {
+                animateDismissSpring(0f, vx)
+            }
             return
         }
-        val span = pageSpan()
-        val clamped = rawDx.coerceIn(-span, span)
-        val dir = when {
-            clamped < 0f -> 1
-            clamped > 0f -> -1
-            else -> 0
-        }
-        if (dir != 0) prepareIncomingPage(dir) else discardIncomingPage()
-        applyPageOffset(clamped)
+        releasePageDrag(vx, canceled)
     }
 
     private fun releasePageDrag(vx: Float, canceled: Boolean) {
@@ -631,14 +769,113 @@ class IslandCardWindow private constructor(
         }
     }
 
+    private fun commitCardDismiss(dirSign: Float, startVelocity: Float) {
+        card.performHapticFeedback(HapticFeedbackConstants.GESTURE_END)
+        hideIme()
+        setImeFocusable(false)
+        cancelAutoCollapse()
+        val dismissedKey = key
+        val hasRemaining = items.any { it.key != dismissedKey }
+        val throwTarget = dirSign * (card.width + dp(36f))
+        dismissThrowing = true
+        if (!hasRemaining) {
+            closing = true
+            acted = true
+            repository.coverCard(dismissedKey, false)
+            repository.dismiss(dismissedKey)
+            animateDismissSpring(throwTarget, startVelocity) {
+                remove()
+            }
+        } else {
+            pendingDismissKey = dismissedKey
+            animateDismissSpring(throwTarget, startVelocity) {
+                if (removed) return@animateDismissSpring
+                pendingDismissKey = null
+                suppressDismissClose = true
+                repository.coverCard(dismissedKey, false)
+                repository.dismiss(dismissedKey)
+                suppressDismissClose = false
+                val remaining = repository.state.items.filter { it.key != dismissedKey }
+                if (remaining.isEmpty()) {
+                    closing = true
+                    remove()
+                } else {
+                    items = remaining
+                    val nextIdx = pageIndex.coerceIn(0, remaining.lastIndex)
+                    val nextItem = remaining[nextIdx]
+                    dismissThrowing = false
+                    switchPageImmediate(nextItem, nextIdx)
+                    applyCardDismissOffset(-dirSign * dp(28f).toFloat(), DISMISS_COMMIT_FRACTION)
+                    animateDismissSpring(0f, 0f)
+                }
+            }
+        }
+    }
+
+    private fun animateDismissSpring(
+        targetPx: Float,
+        startVelocity: Float,
+        onEnd: (() -> Unit)? = null,
+    ) {
+        cancelDismissSpring()
+        if (abs(cardDismissPx - targetPx) < 0.5f && abs(startVelocity) < 10f) {
+            applyCardDismissOffset(targetPx)
+            onEnd?.invoke()
+            return
+        }
+        dismissHolder.value = cardDismissPx
+        val anim = SpringAnimation(dismissHolder)
+            .setSpring(SpringForce(targetPx).apply {
+                stiffness = DISMISS_STIFFNESS
+                dampingRatio = DISMISS_DAMPING
+            })
+            .setStartVelocity(startVelocity)
+            .setMinimumVisibleChange(0.5f)
+        anim.addUpdateListener { _, value, _ ->
+            applyCardDismissOffset(value)
+        }
+        anim.addEndListener { animation, isCanceled, _, _ ->
+            if (dismissSpring === animation) {
+                dismissSpring = null
+                if (!isCanceled) {
+                    if (onEnd != null) {
+                        onEnd.invoke()
+                    } else {
+                        dismissThrowing = false
+                        applyCardDismissOffset(0f)
+                    }
+                }
+            }
+        }
+        dismissSpring = anim
+        anim.start()
+    }
+
+    private fun cancelDismissSpring() {
+        val anim = dismissSpring
+        dismissSpring = null
+        anim?.cancel()
+    }
+
+    private fun flushPendingDismiss() {
+        val k = pendingDismissKey ?: return
+        pendingDismissKey = null
+        repository.coverCard(k, false)
+        repository.dismiss(k)
+    }
+
     private fun stepPageByTap(dir: Int) {
-        if (!repository.settings.cardPager || items.size < 2 || closing || removed) return
+        if (items.size < 2 || closing || removed || dismissThrowing) return
+        if (cardDismissPx != 0f) {
+            cancelDismissSpring()
+            applyCardDismissOffset(0f)
+        }
         if (pageSpring?.isRunning == true) {
             val wasCommitting = springCommitting
             cancelPageSpring()
             if (wasCommitting) commitIncomingPage() else discardIncomingPage()
         }
-        prepareIncomingPage(dir)
+        prepareIncomingPage(dir, wrap = true)
         card.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
         animatePageSpring(-dir * pageSpan(), 0f, commit = true)
     }
@@ -823,10 +1060,48 @@ class IslandCardWindow private constructor(
         }
     }
 
-    /** The full screen behind the card: a tap here closes it, and Back does too. */
+    /** The full screen behind the card: a tap here closes it, Back folds it, and '✕' cues swipe-dismiss. */
     private inner class Root : FrameLayout(context) {
+        private val cueFill = Paint(Paint.ANTI_ALIAS_FLAG)
+        private val cueRim = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = density
+        }
+        private val cueGlyph = Paint(Paint.ANTI_ALIAS_FLAG)
+
         init {
+            setWillNotDraw(false)
             setOnClickListener { close() }
+        }
+
+        override fun onDraw(canvas: Canvas) {
+            super.onDraw(canvas)
+            val dx = cardDismissPx
+            if (abs(dx) <= 2f || card.width <= 0 || reveal.value <= 0.8f) return
+            val w = card.width.toFloat()
+            val thresholdPx = max(1f, w * dismissThresholdFraction)
+            val armProgress = (abs(dx) / thresholdPx).coerceIn(0f, 1f)
+            val throwFade = if (dismissThrowing) {
+                (1f - ((abs(dx) - thresholdPx) / (w * 0.55f)).coerceIn(0f, 1f))
+            } else {
+                1f
+            }
+            val alpha = (((armProgress - 0.08f) / 0.72f).coerceIn(0f, 1f) * throwFade)
+            if (alpha <= 0.01f) return
+            val armedMix = ((armProgress - 0.88f) / 0.12f).coerceIn(0f, 1f)
+            val scale = 0.68f + 0.32f * armProgress + if (armProgress >= 1f) 0.06f else 0f
+            val r = DISMISS_CUE_RADIUS_DP * density * scale
+            val cx = if (dx > 0f) card.left + 26f * density else card.right - 26f * density
+            val cy = card.top + card.height / 2f
+            cueFill.color = IslandRenderer.scaleAlpha(
+                IslandRenderer.blend(DISMISS_CUE_IDLE_BG, IslandCard.RED, armedMix), alpha)
+            canvas.drawCircle(cx, cy, r, cueFill)
+            if (armedMix < 1f) {
+                cueRim.color = IslandRenderer.withAlpha(Color.WHITE, 0.2f * (1f - armedMix) * alpha)
+                canvas.drawCircle(cx, cy, r - density * 0.5f, cueRim)
+            }
+            cueGlyph.color = IslandRenderer.withAlpha(Color.WHITE, (0.8f + 0.2f * armedMix) * alpha)
+            IslandGlyphs.draw(canvas, IslandGlyphs.CLOSE, cx, cy, 15f * density * scale, cueGlyph)
         }
 
         override fun onAttachedToWindow() {
@@ -979,6 +1254,20 @@ class IslandCardWindow private constructor(
             if (wasSweeping) invalidate()
         }
 
+        fun syncBlurAlpha(cardAlpha: Float) {
+            val b = blur ?: return
+            val a = (cardAlpha * 255f).roundToInt().coerceIn(0, 255)
+            if (b.alpha != a) {
+                b.alpha = a
+                invalidate()
+            }
+        }
+
+        override fun setTranslationX(translationX: Float) {
+            super.setTranslationX(translationX)
+            if (blur != null && !well.isEmpty) invalidate()
+        }
+
         override fun setTranslationY(translationY: Float) {
             super.setTranslationY(translationY)
             // The ring around the camera is drawn against the drag, so it stays on the camera.
@@ -1017,9 +1306,10 @@ class IslandCardWindow private constructor(
                 // far the card is dragged.
                 if (!well.isEmpty) {
                     val r = well.height() / 2f
+                    val dx = translationX
                     val dy = translationY
-                    canvas.drawRoundRect(well.left - left, well.top - top - dy, well.right - left,
-                        well.bottom - top - dy, r, r, fill)
+                    canvas.drawRoundRect(well.left - left - dx, well.top - top - dy,
+                        well.right - left - dx, well.bottom - top - dy, r, r, fill)
                 }
             } else {
                 canvas.drawRoundRect(shape, radius, radius, fill)
@@ -1096,11 +1386,14 @@ class IslandCardWindow private constructor(
             protectedChild = ::activeView.isInitialized && hitsProtectedChild(activeView, e.rawX, e.rawY)
             recycleVelocity()
             trackMovement(e)
-            if (!protectedChild && pageSpring?.isRunning == true) {
-                val wasCommitting = springCommitting
-                cancelPageSpring()
-                if (wasCommitting && abs(pageOffsetPx) > pageSpan() * 0.45f) {
-                    commitIncomingPage()
+            if (!protectedChild && !dismissThrowing) {
+                if (dismissSpring?.isRunning == true) cancelDismissSpring()
+                if (pageSpring?.isRunning == true) {
+                    val wasCommitting = springCommitting
+                    cancelPageSpring()
+                    if (wasCommitting && abs(pageOffsetPx) > pageSpan() * 0.45f) {
+                        commitIncomingPage()
+                    }
                 }
             }
         }
@@ -1110,12 +1403,12 @@ class IslandCardWindow private constructor(
             val dy = rawY - downY
             val adx = abs(dx)
             val ady = abs(dy)
-            val canPage = !protectedChild && !closing && repository.settings.cardPager && reveal > 0.85f
-            if (canPage && adx > slop && adx > ady * AXIS_RATIO) {
-                originX = rawX - pageOffsetPx
+            val canHoriz = !protectedChild && !closing && !dismissThrowing && reveal > 0.85f
+            if (canHoriz && adx > slop && adx > ady * AXIS_RATIO) {
+                originX = rawX - if (cardDismissPx != 0f) cardDismissPx else pageOffsetPx
                 return AXIS_X
             }
-            if (!protectedChild && dy < -slop && ady > adx * AXIS_RATIO) {
+            if (!protectedChild && !dismissThrowing && dy < -slop && ady > adx * AXIS_RATIO) {
                 originY = rawY - translationY
                 return AXIS_Y
             }
@@ -1163,7 +1456,7 @@ class IslandCardWindow private constructor(
                         dragAxis = resolveAxis(e.rawX, e.rawY)
                     }
                     when (dragAxis) {
-                        AXIS_X -> dragPageTo(e.rawX - originX)
+                        AXIS_X -> dragHorizontalTo(e.rawX - originX)
                         AXIS_Y -> translationY = min(0f, e.rawY - originY)
                     }
                 }
@@ -1175,7 +1468,7 @@ class IslandCardWindow private constructor(
                     recycleVelocity()
                     val canceled = e.actionMasked == MotionEvent.ACTION_CANCEL
                     when (dragAxis) {
-                        AXIS_X -> releasePageDrag(vx, canceled)
+                        AXIS_X -> releaseHorizontalDrag(vx, canceled)
                         AXIS_Y -> {
                             if (!canceled && (vy < -FLING_DP * density || -translationY > SWIPE_DP * density)) {
                                 close()
@@ -1184,7 +1477,9 @@ class IslandCardWindow private constructor(
                             }
                         }
                         else -> {
-                            if (pageOffsetPx != 0f) releasePageDrag(0f, canceled = true)
+                            if (cardDismissPx != 0f || pageOffsetPx != 0f) {
+                                releaseHorizontalDrag(0f, canceled = true)
+                            }
                             if (!canceled) performClick()
                         }
                     }
@@ -1249,6 +1544,10 @@ class IslandCardWindow private constructor(
         private const val AXIS_Y = 2
         private const val AXIS_RATIO = 1.2f
 
+        private const val HORIZ_NONE = 0
+        private const val HORIZ_PAGER = 1
+        private const val HORIZ_DISMISS = 2
+
         private const val SIDE = 10f
         private const val TOP = 6f
         private const val CORNER = 34f
@@ -1266,6 +1565,16 @@ class IslandCardWindow private constructor(
         private const val PAGE_COMMIT_FRACTION = 0.28f
         private const val PAGE_STIFFNESS = 420f
         private const val PAGE_DAMPING = 0.84f
+
+        private const val DISMISS_FLING_DP = 650f
+        private const val DISMISS_COMMIT_FRACTION = 0.32f
+        private const val EDGE_DISMISS_COMMIT_FRACTION = 0.38f
+        private const val DISMISS_ROTATION_DEG = 2.5f
+        private const val GLASS_TILT_DEG = 1.8f
+        private const val DISMISS_STIFFNESS = 540f
+        private const val DISMISS_DAMPING = 0.88f
+        private const val DISMISS_CUE_RADIUS_DP = 18f
+        private const val DISMISS_CUE_IDLE_BG = 0x731C1518
 
         private const val DOTS_HEIGHT = 18f
         private const val DOT_DP = 6f

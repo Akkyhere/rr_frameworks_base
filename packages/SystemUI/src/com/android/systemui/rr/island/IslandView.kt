@@ -23,6 +23,7 @@ import android.util.AttributeSet
 import android.view.Display
 import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
+import android.view.VelocityTracker
 import android.view.View
 import android.view.ViewConfiguration
 import android.view.ViewGroup
@@ -156,6 +157,7 @@ class IslandView @JvmOverloads constructor(
     private var pinching = false
     private var pinchY = 0f
     private var held = false
+    private var velocity: VelocityTracker? = null
 
     private val loc = IntArray(2)
     private val other = IntArray(2)
@@ -257,6 +259,7 @@ class IslandView @JvmOverloads constructor(
         removeCallbacks(barFrame)
         removeCallbacks(longPress)
         removeCallbacks(endLaunch)
+        recycleVelocity()
         scene.cancelSweep()
         sweepSigs.clear()
         sweepPrimed = false
@@ -914,6 +917,16 @@ class IslandView @JvmOverloads constructor(
 
     // Touch
 
+    private fun trackVelocity(e: MotionEvent) {
+        val v = velocity ?: VelocityTracker.obtain().also { velocity = it }
+        v.addMovement(e)
+    }
+
+    private fun recycleVelocity() {
+        velocity?.recycle()
+        velocity = null
+    }
+
     override fun onTouchEvent(e: MotionEvent): Boolean {
         when (e.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
@@ -928,11 +941,14 @@ class IslandView @JvmOverloads constructor(
                 swiping = false
                 pinching = false
                 held = false
+                recycleVelocity()
+                trackVelocity(e)
                 postDelayed(longPress, ViewConfiguration.getLongPressTimeout().toLong())
                 return true
             }
             MotionEvent.ACTION_MOVE -> {
                 if (target == IslandScene.HIT_NONE) return false
+                trackVelocity(e)
                 val dx = e.x - downX
                 val dy = e.y - downY
                 if (!moved && (abs(dx) > touchSlop || abs(dy) > touchSlop)) {
@@ -957,13 +973,19 @@ class IslandView @JvmOverloads constructor(
             }
             MotionEvent.ACTION_UP -> {
                 removeCallbacks(longPress)
+                trackVelocity(e)
+                velocity?.computeCurrentVelocity(1000)
+                val vx = velocity?.xVelocity ?: 0f
+                recycleVelocity()
                 val hit = target
                 target = IslandScene.HIT_NONE
                 if (swiping) {
                     swiping = false
                     val dx = e.x - downX
+                    val flung = abs(dx) > FLING_MIN_DP * density &&
+                        abs(vx) > FLING_TUCK_DP * density && dx * vx > 0f
                     when {
-                        abs(dx) <= TUCK_DP * density -> Unit
+                        abs(dx) <= TUCK_DP * density && !flung -> Unit
                         hit == IslandScene.HIT_BUBBLE &&
                             settings.bubbleSwipe == IslandSettings.BUBBLE_SWIPE_SWAP -> {
                             if (pressed(bubble = true) != null) swap()
@@ -989,6 +1011,7 @@ class IslandView @JvmOverloads constructor(
             }
             MotionEvent.ACTION_CANCEL -> {
                 removeCallbacks(longPress)
+                recycleVelocity()
                 target = IslandScene.HIT_NONE
                 if (swiping) scene.releaseDrag(SystemClock.uptimeMillis())
                 if (pinching) scene.releasePinch(SystemClock.uptimeMillis(), minimizing = false)
@@ -1238,6 +1261,8 @@ class IslandView @JvmOverloads constructor(
         private const val ID_BUBBLE = 2
         /** A swipe this long dismisses the touched pill or bubble. */
         private const val TUCK_DP = 40f
+        private const val FLING_MIN_DP = 16f
+        private const val FLING_TUCK_DP = 500f
         /** A swipe up this long takes the pill to its smallest before it folds into the camera. */
         private const val PINCH_DP = 12f
         /** A pill showing up this soon after a swipe home is where the app landed. */
