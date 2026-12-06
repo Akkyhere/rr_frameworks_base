@@ -35,8 +35,17 @@ data class IslandBudBattery(
     }
 }
 
+data class IslandBudMeta(
+    val battery: IslandBudBattery,
+    val iconUri: Uri?,
+)
+
 /** Reads Google Fast Pair artwork and per-bud battery metadata from Bluetooth devices. */
 object IslandBluetoothMeta {
+    /** Reads battery levels and Fast Pair icon URI; call from a background thread. */
+    fun readMeta(cached: CachedBluetoothDevice): IslandBudMeta =
+        IslandBudMeta(readBattery(cached), cached.device?.let(::mainIconUri))
+
     private const val TAG = "RRIslandBtMeta"
     private const val DEVICE_IMAGE_SIZE_PX = 256
 

@@ -270,6 +270,7 @@ constructor(
     private var plugAt = 0L
     private val budsSeen = HashMap<String, Long>()
     private val budsWatched = HashMap<String, CachedBluetoothDevice>()
+    private val budsMeta = HashMap<String, IslandBudMeta>()
     private var budsInitialized = false
     private var hotspotEnabled = false
     private var hotspotClients = 0
@@ -330,7 +331,7 @@ constructor(
         }
     }
 
-    private val btMetaListener = BluetoothAdapter.OnMetadataChangedListener { _, key, _ ->
+    private val btMetaListener = BluetoothAdapter.OnMetadataChangedListener { device, key, _ ->
         when (key) {
             BluetoothDevice.METADATA_MAIN_ICON,
             BluetoothDevice.METADATA_UNTETHERED_LEFT_BATTERY,
@@ -338,7 +339,13 @@ constructor(
             BluetoothDevice.METADATA_UNTETHERED_CASE_BATTERY,
             BluetoothDevice.METADATA_UNTETHERED_LEFT_CHARGING,
             BluetoothDevice.METADATA_UNTETHERED_RIGHT_CHARGING,
-            BluetoothDevice.METADATA_UNTETHERED_CASE_CHARGING -> handler.post(recomputeNow)
+            BluetoothDevice.METADATA_UNTETHERED_CASE_CHARGING -> {
+                val addr = device?.address ?: return@OnMetadataChangedListener
+                handler.post {
+                    val dev = budsWatched[addr] ?: return@post
+                    refreshBluetoothMeta(addr, dev)
+                }
+            }
         }
     }
 
@@ -832,8 +839,7 @@ constructor(
         }
         if (item.kind == IslandKind.BUDS) {
             val addr = item.deviceAddress ?: return null
-            val bt = budsWatched[addr]?.device ?: return null
-            val uri = IslandBluetoothMeta.mainIconUri(bt) ?: return null
+            val uri = budsMeta[addr]?.iconUri ?: return null
             return photos.get("bt_card:$addr:$uri", IslandPhotos.CARD,
                 { IslandBluetoothMeta.decodeArtwork(context, uri) }, onLoaded)
         }
@@ -1018,6 +1024,7 @@ constructor(
                 runCatching { bluetoothController.removeOnMetadataChangedListener(it, btMetaListener) }
             }
             budsSeen.remove(addr)
+            budsMeta.remove(addr)
         }
         val now = SystemClock.elapsedRealtime()
         for (dev in connected) {
@@ -1027,14 +1034,29 @@ constructor(
                 runCatching {
                     bluetoothController.addOnMetadataChangedListener(dev, bgExecutor, btMetaListener)
                 }
+            } else {
+                budsWatched[addr] = dev
             }
             if (addr !in budsSeen) {
                 // Existing connections on start do not pop a connect toast.
                 budsSeen[addr] = if (initial || !budsInitialized) 0L else now
             }
+            refreshBluetoothMeta(addr, dev)
         }
         budsInitialized = true
         recompute()
+    }
+
+    private fun refreshBluetoothMeta(addr: String, dev: CachedBluetoothDevice) {
+        bgExecutor.execute {
+            val meta = IslandBluetoothMeta.readMeta(dev)
+            handler.post {
+                if (budsWatched[addr] !== dev) return@post
+                if (budsMeta[addr] == meta) return@post
+                budsMeta[addr] = meta
+                recompute()
+            }
+        }
     }
 
     private fun clearBluetoothWatchers() {
@@ -1043,6 +1065,7 @@ constructor(
         }
         budsWatched.clear()
         budsSeen.clear()
+        budsMeta.clear()
         budsInitialized = false
     }
 
@@ -1586,10 +1609,10 @@ constructor(
                 val toast = seenAt > 0L && now < seenAt + BUDS_MS
                 if (!toast && !settings.budsPersistent && key !in openCards) continue
                 if (toast) wake(seenAt + BUDS_MS)
-                val bt = dev.device
-                val bud = IslandBluetoothMeta.readBattery(dev)
-                val summary = bud.summaryLevel()
-                val uri = bt?.let(IslandBluetoothMeta::mainIconUri)
+                val meta = budsMeta[addr]
+                val bud = meta?.battery
+                val summary = bud?.summaryLevel()
+                val uri = meta?.iconUri
                 val pillArt = uri?.let { u ->
                     photos.get("bt_pill:$addr:$u", IslandPhotos.PILL, {
                         IslandBluetoothMeta.decodeArtwork(context, u)?.let { photos.scaled(it, IslandPhotos.PILL) }
