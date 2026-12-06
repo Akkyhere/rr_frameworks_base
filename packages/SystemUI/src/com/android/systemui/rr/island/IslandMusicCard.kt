@@ -24,6 +24,7 @@ import android.os.UserHandle
 import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.View
+import android.view.ViewConfiguration
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.Gravity
 import android.widget.FrameLayout
@@ -33,6 +34,7 @@ import android.widget.SeekBar
 import android.widget.TextView
 import com.android.settingslib.media.MediaOutputConstants
 import com.android.systemui.res.R
+import kotlin.math.abs
 import kotlin.math.max
 
 /**
@@ -289,7 +291,12 @@ class MusicCard : IslandCard() {
 
     private fun seekTo(fraction: Float) {
         if (duration <= 0L) return
-        controller?.transportControls?.seekTo((fraction * duration).toLong())
+        val target = if (fraction >= 0.995f && duration > 1500L) {
+            duration - 750L
+        } else {
+            (fraction * duration).toLong()
+        }
+        controller?.transportControls?.seekTo(target)
     }
 
     /** The output picker for this app's session, else the app. */
@@ -322,9 +329,23 @@ class SeekLine(
     private val onSeek: (Float) -> Unit,
 ) : View(context) {
     private val density = resources.displayMetrics.density
+    private val slop = ViewConfiguration.get(context).scaledTouchSlop
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val thumb = 7f * density
     private val half = 3f * density
+    private var downX = 0f
+    private var downY = 0f
+    private var downTime = 0L
+    private var preTouchFraction = 0f
+    private var aborted = false
+    private val holdActivate = Runnable {
+        if (!seekable || aborted || dragging) return@Runnable
+        dragging = true
+        parent?.requestDisallowInterceptTouchEvent(true)
+        performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+        fraction = at(downX)
+        onDrag()
+    }
 
     var fraction = 0f
         set(value) {
@@ -366,27 +387,75 @@ class SeekLine(
         }
     }
 
+    /** True when [localX] lands within the thumb's direct-grab zone. */
+    fun isThumbHit(localX: Float): Boolean {
+        if (!seekable || width <= 0) return false
+        val thumbX = thumb + (width - 2 * thumb) * fraction
+        return abs(localX - thumbX) <= THUMB_HIT_DP * density
+    }
+
+    override fun onDetachedFromWindow() {
+        super.onDetachedFromWindow()
+        removeCallbacks(holdActivate)
+    }
+
     override fun onTouchEvent(e: MotionEvent): Boolean {
         if (!seekable) return false
         when (e.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
-                // The card folds on an upward drag; this one is ours.
-                parent?.requestDisallowInterceptTouchEvent(true)
-                dragging = true
-                fraction = at(e.x)
-                onDrag()
+                removeCallbacks(holdActivate)
+                downX = e.x
+                downY = e.y
+                downTime = SystemClock.uptimeMillis()
+                preTouchFraction = fraction
+                aborted = false
+                if (isThumbHit(e.x)) {
+                    parent?.requestDisallowInterceptTouchEvent(true)
+                    dragging = true
+                    fraction = at(e.x)
+                    onDrag()
+                } else {
+                    dragging = false
+                    postDelayed(holdActivate, HOLD_MS)
+                }
             }
             MotionEvent.ACTION_MOVE -> {
-                fraction = at(e.x)
-                onDrag()
+                if (dragging) {
+                    if (abs(e.y - downY) > MAX_DRIFT_DP * density) {
+                        removeCallbacks(holdActivate)
+                        dragging = false
+                        aborted = true
+                        fraction = preTouchFraction
+                        parent?.requestDisallowInterceptTouchEvent(false)
+                        onDrag()
+                    } else {
+                        fraction = at(e.x)
+                        onDrag()
+                    }
+                } else if (!aborted && (abs(e.x - downX) > slop || abs(e.y - downY) > slop)) {
+                    removeCallbacks(holdActivate)
+                    aborted = true
+                }
             }
             MotionEvent.ACTION_UP -> {
-                fraction = at(e.x)
-                dragging = false
-                onSeek(fraction)
+                removeCallbacks(holdActivate)
+                if (dragging) {
+                    val target = at(e.x)
+                    fraction = target
+                    dragging = false
+                    onSeek(target)
+                } else if (!aborted && abs(e.x - downX) <= slop && abs(e.y - downY) <= slop) {
+                    val target = at(e.x)
+                    fraction = target
+                    onSeek(target)
+                }
+                aborted = false
             }
             MotionEvent.ACTION_CANCEL -> {
+                removeCallbacks(holdActivate)
                 dragging = false
+                aborted = false
+                fraction = preTouchFraction
                 onDrag()
             }
         }
@@ -415,5 +484,8 @@ class SeekLine(
 
     private companion object {
         const val STEP = 0.05f
+        const val THUMB_HIT_DP = 22f
+        const val HOLD_MS = 120L
+        const val MAX_DRIFT_DP = 24f
     }
 }

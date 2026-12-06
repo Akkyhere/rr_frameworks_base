@@ -1027,12 +1027,20 @@ class IslandCardWindow private constructor(
 
         private fun hitsProtectedChild(v: View, rawX: Float, rawY: Float): Boolean {
             if (v.visibility != VISIBLE || v === incomingView) return false
-            val isSlider = v is AbsSeekBar || (v is SeekLine && v.seekable) || v is TorchSlider
+            if (v is SeekLine) {
+                if (!v.seekable) return false
+                v.getLocationOnScreen(hitLoc)
+                val vPad = 6f * density
+                return rawX >= hitLoc[0] && rawX <= hitLoc[0] + v.width &&
+                    rawY >= hitLoc[1] - vPad && rawY <= hitLoc[1] + v.height + vPad &&
+                    v.isThumbHit(rawX - hitLoc[0])
+            }
+            val isSlider = v is AbsSeekBar || v is TorchSlider
             val isFocusedInput = v is EditText && v.isFocused
             val isHorizScroll = v.canScrollHorizontally(-1) || v.canScrollHorizontally(1)
             if (isSlider || isFocusedInput || isHorizScroll) {
                 v.getLocationOnScreen(hitLoc)
-                val vPad = if (v is AbsSeekBar || v is SeekLine) 6f * density else 0f
+                val vPad = if (v is AbsSeekBar) 6f * density else 0f
                 if (rawX >= hitLoc[0] && rawX <= hitLoc[0] + v.width &&
                     rawY >= hitLoc[1] - vPad && rawY <= hitLoc[1] + v.height + vPad) {
                     return true
