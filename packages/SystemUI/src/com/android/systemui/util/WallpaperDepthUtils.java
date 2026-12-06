@@ -64,6 +64,7 @@ import com.android.systemui.rr.depth.DepthTransitions;
 import com.android.systemui.rr.depth.LockWallpaper;
 import com.android.systemui.rr.depth.render.DepthEdge;
 import com.android.systemui.rr.depth.render.DepthMotion;
+import com.android.systemui.rr.depth.render.DepthSweepDrawable;
 import com.android.systemui.rr.nightstand.NightstandController;
 import com.android.systemui.settings.UserTracker;
 import com.android.systemui.shade.domain.interactor.ShadeInteractor;
@@ -96,6 +97,7 @@ public class WallpaperDepthUtils {
     private FrameLayout mSubjectLift;
     private FrameLayout mLockScreenSubject;
     private View mSubjectEdge;
+    private View mSubjectSweep;
     private SpatialEffectController mSpatialEffectController;
     private final DepthClockPlane mClockPlane = new DepthClockPlane();
 
@@ -211,6 +213,11 @@ public class WallpaperDepthUtils {
         mSubjectEdge.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         mSubjectEdge.setVisibility(View.GONE);
         mLockScreenSubject.addView(mSubjectEdge);
+        mSubjectSweep = new View(context);
+        mSubjectSweep.setLayoutParams(new FrameLayout.LayoutParams(-1, -1));
+        mSubjectSweep.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        mSubjectSweep.setVisibility(View.GONE);
+        mLockScreenSubject.addView(mSubjectSweep);
         mAccent = context.getColor(android.R.color.system_accent1_400);
 
         mSubjectHost = new FrameLayout(context) {
@@ -511,6 +518,12 @@ public class WallpaperDepthUtils {
         }
         applyFade(mLockScreenSubject.getBackground());
         applyFade(mSubjectEdge.getBackground());
+        if (mSubjectSweep.getBackground() instanceof DepthSweepDrawable) {
+            int height = LockWallpaper.displaySize(mContext).y;
+            ((DepthSweepDrawable) mSubjectSweep.getBackground()).setFade(
+                    DepthSettings.fadeHeightPx(mFade, height),
+                    DepthSettings.fadeInsetPx(mFade, height));
+        }
     }
 
     private void applyFade(Drawable drawable) {
@@ -528,6 +541,10 @@ public class WallpaperDepthUtils {
         Drawable edge = mSubjectEdge != null ? mSubjectEdge.getBackground() : null;
         if (edge != null) {
             edge.setColorFilter(new PorterDuffColorFilter(mAccent, PorterDuff.Mode.SRC_IN));
+        }
+        if (mSubjectSweep != null
+                && mSubjectSweep.getBackground() instanceof DepthSweepDrawable) {
+            ((DepthSweepDrawable) mSubjectSweep.getBackground()).setColor(mAccent);
         }
     }
 
@@ -681,6 +698,7 @@ public class WallpaperDepthUtils {
         mLockScreenSubject.setTranslationX(mBurnInX * hairline);
         mLockScreenSubject.setTranslationY(mBurnInY * hairline);
         applyHairline(showSubject ? hairline * DepthMotion.HAIRLINE_ALPHA : 0f);
+        applySweep(waking && !reduced && !mPowerSave ? DepthMotion.wakeSweep(t) : -1f);
         applyLift(liftScale);
         applyCopyBlur(waking ? DepthMotion.wakeBlurDp(t, reduced) * density : 0f);
         float layerScale = waking ? DepthMotion.wakeScale(t, reduced) : 1f;
@@ -704,6 +722,14 @@ public class WallpaperDepthUtils {
         if (visible) {
             edge.setAlpha(Math.round(alpha * 255f));
         }
+    }
+
+    private void applySweep(float progress) {
+        if (!(mSubjectSweep.getBackground() instanceof DepthSweepDrawable)) {
+            return;
+        }
+        mSubjectSweep.setVisibility(progress >= 0f ? View.VISIBLE : View.GONE);
+        ((DepthSweepDrawable) mSubjectSweep.getBackground()).setProgress(progress);
     }
 
     private void updateSpatialEffectActive() {
@@ -806,6 +832,8 @@ public class WallpaperDepthUtils {
             mEdge = layers.edge;
             mSubjectEdge.setBackground(mEdge == null ? null : new FadeBottomDrawable(mEdge.mask,
                     mEdge.bounds, mEdge.frame.x, mEdge.frame.y, 0));
+            mSubjectSweep.setBackground(mEdge == null ? null : new DepthSweepDrawable(mEdge.mask,
+                    mEdge.bounds, mEdge.frame.x, mEdge.frame.y));
             applyEdgeTint();
             applyFade();
             if (old != null) {
@@ -836,6 +864,8 @@ public class WallpaperDepthUtils {
             mLockScreenSubject.setBackground(null);
             mSubjectEdge.setVisibility(View.GONE);
             mSubjectEdge.setBackground(null);
+            mSubjectSweep.setVisibility(View.GONE);
+            mSubjectSweep.setBackground(null);
             mLockScreenBackground.setVisibility(View.GONE);
             mLockScreenBackground.setBackground(null);
         }

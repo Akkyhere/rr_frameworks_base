@@ -29,6 +29,7 @@ object DepthMotion {
     private const val LIFT_END_MS = 200f
 
     private val EMPHASIZED_DECELERATE = PathInterpolator(0.05f, 0.7f, 0.1f, 1f)
+    private val STANDARD = PathInterpolator(0.2f, 0f, 0f, 1f)
 
     @JvmStatic
     fun segment(t: Float, start: Float, end: Float): Float =
@@ -73,6 +74,14 @@ object DepthMotion {
     fun wakeRiseDp(t: Float, reduced: Boolean): Float =
         if (reduced) 0f
         else WAKE_RISE_DP * (1f - EMPHASIZED_DECELERATE.getInterpolation(ms(t, 80f, 560f)))
+
+    @JvmStatic
+    fun wakeSweep(t: Float): Float {
+        val start = 120f / WAKE_MS
+        val end = 560f / WAKE_MS
+        if (t <= start || t >= end) return -1f
+        return STANDARD.getInterpolation(segment(t, start, end))
+    }
 
     @JvmStatic
     fun liftScale(ms: Float): Float =
