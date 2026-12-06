@@ -4,7 +4,7 @@
  */
 package com.android.systemui.rr.depth
 
-import kotlin.math.roundToInt
+import com.android.systemui.rr.depth.render.DepthStageDrawer
 
 object DepthSettings {
     const val ENABLED = "rr_depth_enabled"
@@ -17,8 +17,8 @@ object DepthSettings {
     const val FRAMING = "rr_depth_framing"
 
     const val DEFAULT_ENABLED = 0
-    const val DEFAULT_OPACITY = 100
-    const val DEFAULT_FADE = 30
+    const val DEFAULT_OPACITY = DepthStageDrawer.DEFAULT_OPACITY
+    const val DEFAULT_FADE = DepthStageDrawer.DEFAULT_FADE
 
     const val PARALLAX_OFF = 0
     const val PARALLAX_SUBTLE = 1
@@ -33,9 +33,6 @@ object DepthSettings {
     const val FRAMING_BEHIND = 0
     const val DEFAULT_FRAMING = FRAMING_BEHIND
 
-    private const val FADE_SPAN = 4.6f / 844f
-    private const val FADE_INSET = 54f / 844f
-
     @JvmStatic
     fun parallaxDp(parallax: Int): Float =
         when (parallax) {
@@ -45,10 +42,8 @@ object DepthSettings {
         }
 
     @JvmStatic
-    fun fadeHeightPx(fade: Int, height: Int): Int =
-        (height * fade.coerceIn(0, 100) * FADE_SPAN).roundToInt()
+    fun fadeHeightPx(fade: Int, height: Int): Int = DepthStageDrawer.fadeHeightPx(fade, height)
 
     @JvmStatic
-    fun fadeInsetPx(fade: Int, height: Int): Int =
-        if (fade > 0) (height * FADE_INSET).roundToInt() else 0
+    fun fadeInsetPx(fade: Int, height: Int): Int = DepthStageDrawer.fadeInsetPx(fade, height)
 }

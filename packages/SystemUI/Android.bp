@@ -1171,6 +1171,11 @@ filegroup {
 }
 
 filegroup {
+    name: "RRDepthViews-srcs",
+    srcs: ["src/com/android/systemui/rr/depth/render/*.kt"],
+}
+
+filegroup {
     name: "RRQsMotion-srcs",
     srcs: ["src/com/android/systemui/rr/qsmotion/*.kt"],
 }
