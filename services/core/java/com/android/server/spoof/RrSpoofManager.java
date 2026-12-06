@@ -24,7 +24,9 @@ import android.content.ContentResolver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
+import android.content.pm.PackageManager;
 import android.database.ContentObserver;
+import android.net.ConnectivityManager;
 import android.net.Uri;
 import android.os.Binder;
 import android.os.Handler;
@@ -88,6 +90,15 @@ public class RrSpoofManager implements IRrSpoofManager {
     // a clean flash wipes /data and the flag with it.
     private static final String ACTIVATED_KEY = "spoof_activated";
     private static final String SETTINGS_PACKAGE = "com.android.settings";
+    // Messages sets up RCS during setup, before spoofing is on, and Google answers
+    // with "not supported" for a day. A clean flash keeps Messages offline until Play
+    // services restarts with the fetched PIF config and keybox. 1 = holding, 0 = done;
+    // decided on the first boot. SMS and MMS don't use Messages' own network access.
+    private static final String MESSAGES_HOLD_KEY = "spoof_messages_hold";
+    private static final String MESSAGES_PACKAGE = "com.google.android.apps.messaging";
+    private static final int MESSAGES_HOLD_CHAIN = ConnectivityManager.FIREWALL_CHAIN_OEM_DENY_2;
+    // Per boot, for a user who doesn't open Settings.
+    private static final long MESSAGES_HOLD_MAX_MS = TimeUnit.HOURS.toMillis(6);
 
     private static final String PIF_ENABLED_KEY = "spoof_pif_enabled";
     private static final String TRICKYSTORE_ENABLED_KEY = "spoof_trickystore_enabled";
@@ -155,6 +166,8 @@ public class RrSpoofManager implements IRrSpoofManager {
     private TaskStackListener mTaskListener;
     private final Runnable mRefreshAfterClear = this::refreshNow;
     private final Runnable mRestartGms = this::stopGmsFamily;
+    private final Runnable mMessagesHoldTimeout = () -> releaseMessagesHold("time limit");
+    private int mMessagesHoldUid = -1;
 
     private final Map<String, String> mCache = new ConcurrentHashMap<>();
     private final HandlerThread mHandlerThread;
@@ -234,6 +247,7 @@ public class RrSpoofManager implements IRrSpoofManager {
             Log.i(TAG, "Spoofing off until Settings is opened for the first time");
             registerSettingsWatcher();
         }
+        mHandler.post(this::startMessagesHold);
 
         mPackageAddedReceiver = new BroadcastReceiver() {
             @Override
@@ -646,9 +660,12 @@ public class RrSpoofManager implements IRrSpoofManager {
     private void performBootstrapRefresh() {
         if (!mActivated) return;
         refreshNow();
-        if (isBootstrapPending() && mBootstrapRetries < BOOTSTRAP_MAX_RETRIES) {
+        if (!isBootstrapPending()) return;
+        if (mBootstrapRetries < BOOTSTRAP_MAX_RETRIES) {
             mBootstrapRetries++;
             mHandler.postDelayed(this::performBootstrapRefresh, BOOTSTRAP_RETRY_MS);
+        } else {
+            releaseMessagesHold("fetch gave up");
         }
     }
 
@@ -947,6 +964,61 @@ public class RrSpoofManager implements IRrSpoofManager {
             }
         } catch (Exception e) {
             Log.w(TAG, "Failed to restart GMS family after refresh", e);
+        }
+        if (!isBootstrapPending()) releaseMessagesHold("spoofing is ready");
+    }
+
+    private void startMessagesHold() {
+        int hold = Settings.Secure.getIntForUser(
+                mResolver, MESSAGES_HOLD_KEY, -1, UserHandle.USER_SYSTEM);
+        if (hold == 0) return;
+        final int uid = getMessagesUid();
+        if (hold < 0) {
+            // An install that's already set up keeps its RCS as it is.
+            hold = uid >= 0 && !isDeviceProvisioned() ? 1 : 0;
+        }
+        // Configs that came in before a reboot are loaded by the Play services
+        // this boot starts.
+        if (hold == 0 || uid < 0 || (mActivated && !isBootstrapPending())) {
+            Settings.Secure.putIntForUser(mResolver, MESSAGES_HOLD_KEY, 0, UserHandle.USER_SYSTEM);
+            return;
+        }
+        Settings.Secure.putIntForUser(mResolver, MESSAGES_HOLD_KEY, 1, UserHandle.USER_SYSTEM);
+        try {
+            final ConnectivityManager cm = mContext.getSystemService(ConnectivityManager.class);
+            cm.setUidFirewallRule(MESSAGES_HOLD_CHAIN, uid, ConnectivityManager.FIREWALL_RULE_DENY);
+            cm.setFirewallChainEnabled(MESSAGES_HOLD_CHAIN, true);
+        } catch (RuntimeException e) {
+            Log.w(TAG, "Failed to keep Messages offline", e);
+            return;
+        }
+        mMessagesHoldUid = uid;
+        mHandler.postDelayed(mMessagesHoldTimeout, MESSAGES_HOLD_MAX_MS);
+        Log.i(TAG, "Messages offline until spoofing is ready");
+    }
+
+    private void releaseMessagesHold(String why) {
+        if (mMessagesHoldUid < 0) return;
+        mHandler.removeCallbacks(mMessagesHoldTimeout);
+        Settings.Secure.putIntForUser(mResolver, MESSAGES_HOLD_KEY, 0, UserHandle.USER_SYSTEM);
+        try {
+            final ConnectivityManager cm = mContext.getSystemService(ConnectivityManager.class);
+            cm.setUidFirewallRule(MESSAGES_HOLD_CHAIN, mMessagesHoldUid,
+                    ConnectivityManager.FIREWALL_RULE_DEFAULT);
+            cm.setFirewallChainEnabled(MESSAGES_HOLD_CHAIN, false);
+        } catch (RuntimeException e) {
+            Log.w(TAG, "Failed to bring Messages back online", e);
+        }
+        mMessagesHoldUid = -1;
+        Log.i(TAG, "Messages back online: " + why);
+    }
+
+    private int getMessagesUid() {
+        try {
+            return mContext.getPackageManager().getPackageUidAsUser(
+                    MESSAGES_PACKAGE, 0, UserHandle.USER_SYSTEM);
+        } catch (PackageManager.NameNotFoundException e) {
+            return -1;
         }
     }
 
