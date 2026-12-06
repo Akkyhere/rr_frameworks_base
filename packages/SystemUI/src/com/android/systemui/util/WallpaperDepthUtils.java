@@ -22,10 +22,11 @@ import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.res.Configuration;
 import android.graphics.Bitmap;
-import android.graphics.Color;
 import android.graphics.ColorMatrix;
 import android.graphics.ColorMatrixColorFilter;
 import android.graphics.Point;
+import android.graphics.PorterDuff;
+import android.graphics.PorterDuffColorFilter;
 import android.graphics.Rect;
 import android.graphics.RenderEffect;
 import android.graphics.Shader;
@@ -46,6 +47,8 @@ import com.android.systemui.broadcast.BroadcastDispatcher;
 import com.android.systemui.dagger.SysUISingleton;
 import com.android.systemui.dagger.qualifiers.LongRunning;
 import com.android.systemui.dagger.qualifiers.Main;
+import com.android.systemui.doze.util.BurnInHelperKt;
+import com.android.systemui.keyguard.domain.interactor.KeyguardInteractor;
 import com.android.systemui.keyguard.domain.interactor.KeyguardTransitionInteractor;
 import com.android.systemui.keyguard.shared.model.Edge;
 import com.android.systemui.keyguard.shared.model.KeyguardState;
@@ -59,6 +62,7 @@ import com.android.systemui.rr.depth.DepthSettings;
 import com.android.systemui.rr.depth.DepthSubjectStore;
 import com.android.systemui.rr.depth.DepthTransitions;
 import com.android.systemui.rr.depth.LockWallpaper;
+import com.android.systemui.rr.depth.render.DepthEdge;
 import com.android.systemui.rr.depth.render.DepthMotion;
 import com.android.systemui.rr.nightstand.NightstandController;
 import com.android.systemui.settings.UserTracker;
@@ -82,6 +86,7 @@ public class WallpaperDepthUtils {
     private static final String FADE_KEY = "system:" + DepthSettings.FADE;
     private static final String PARALLAX_KEY = "system:" + DepthSettings.PARALLAX;
     private static final String UNLOCK_LIFT_KEY = "system:" + DepthSettings.UNLOCK_LIFT;
+    private static final String AOD_REVEAL_KEY = "system:" + DepthSettings.AOD_REVEAL;
     private static final String NIGHTSTAND_KEY = "system:" + NightstandController.KEY_ACTIVE;
 
     private static final int NO_ID = Integer.MIN_VALUE;
@@ -90,6 +95,7 @@ public class WallpaperDepthUtils {
     private FrameLayout mLockScreenBackground;
     private FrameLayout mSubjectLift;
     private FrameLayout mLockScreenSubject;
+    private View mSubjectEdge;
     private SpatialEffectController mSpatialEffectController;
     private final DepthClockPlane mClockPlane = new DepthClockPlane();
 
@@ -98,6 +104,7 @@ public class WallpaperDepthUtils {
     private final BroadcastDispatcher mBroadcastDispatcher;
     private final UserTracker mUserTracker;
     private final KeyguardTransitionInteractor mTransitionInteractor;
+    private final KeyguardInteractor mKeyguardInteractor;
     private final ShadeInteractor mShadeInteractor;
     private final PowerInteractor mPowerInteractor;
     private final WallpaperController mWallpaperController;
@@ -130,7 +137,11 @@ public class WallpaperDepthUtils {
     private boolean mPowerSave;
     private boolean mAnimatorsEnabled = true;
     private boolean mWaking;
-    private boolean mWakeFromAod;
+    private boolean mWakeFromInk;
+    private boolean mAodReveal = DepthSettings.DEFAULT_AOD_REVEAL != 0;
+    private int mAccent;
+    private float mBurnInX;
+    private float mBurnInY;
     private float mWakeProgress = 1f;
     private float mLayerScale = 1f;
     private float mCopyBlurPx;
@@ -138,6 +149,7 @@ public class WallpaperDepthUtils {
     private int mDimColor;
     private float mDimAlpha;
     private float mSubjectLuma = 1f;
+    private float mSubjectSaturation = 1f;
     private final ColorMatrix mColorMatrix = new ColorMatrix();
     private boolean mWallpaperLoaded = false;
 
@@ -148,12 +160,14 @@ public class WallpaperDepthUtils {
     private Bitmap mCopy;
     private int mCopyWallpaperId = NO_ID;
     private DepthCut mSubject;
+    private DepthEdge mEdge;
     private String mLoadedSubjectToken;
 
     @Inject
     public WallpaperDepthUtils(Context context, TunerService tunerService,
             BroadcastDispatcher broadcastDispatcher, UserTracker userTracker,
-            KeyguardTransitionInteractor transitionInteractor, ShadeInteractor shadeInteractor,
+            KeyguardTransitionInteractor transitionInteractor,
+            KeyguardInteractor keyguardInteractor, ShadeInteractor shadeInteractor,
             PowerInteractor powerInteractor, WallpaperController wallpaperController,
             BatteryController batteryController,
             @Main Executor mainExecutor, @LongRunning Executor bgExecutor) {
@@ -162,6 +176,7 @@ public class WallpaperDepthUtils {
         mBroadcastDispatcher = broadcastDispatcher;
         mUserTracker = userTracker;
         mTransitionInteractor = transitionInteractor;
+        mKeyguardInteractor = keyguardInteractor;
         mShadeInteractor = shadeInteractor;
         mPowerInteractor = powerInteractor;
         mWallpaperController = wallpaperController;
@@ -191,6 +206,13 @@ public class WallpaperDepthUtils {
         mLockScreenSubject.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         mLockScreenSubject.setVisibility(View.GONE);
 
+        mSubjectEdge = new View(context);
+        mSubjectEdge.setLayoutParams(new FrameLayout.LayoutParams(-1, -1));
+        mSubjectEdge.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        mSubjectEdge.setVisibility(View.GONE);
+        mLockScreenSubject.addView(mSubjectEdge);
+        mAccent = context.getColor(android.R.color.system_accent1_400);
+
         mSubjectHost = new FrameLayout(context) {
             @Override
             protected void onAttachedToWindow() {
@@ -219,6 +241,11 @@ public class WallpaperDepthUtils {
                         && (!mLayersSize.equals(LockWallpaper.displaySize(mContext))
                                 || mLayersRtl != LockWallpaper.isRtl())) {
                     requestLoad();
+                }
+                int accent = getContext().getColor(android.R.color.system_accent1_400);
+                if (accent != mAccent) {
+                    mAccent = accent;
+                    applyEdgeTint();
                 }
                 updateDepthWallpaperVisibility();
             }
@@ -255,6 +282,8 @@ public class WallpaperDepthUtils {
                 Edge.create(KeyguardState.DOZING, KeyguardState.LOCKSCREEN)), this::onWakeStep);
         JavaAdapterKt.collectFlow(mSubjectHost, mTransitionInteractor.transition(
                 Edge.create(KeyguardState.LOCKSCREEN, KeyguardState.GONE)), this::onUnlockStep);
+        JavaAdapterKt.collectFlow(mSubjectHost, mKeyguardInteractor.getDozeTimeTick(),
+                this::onDozeTimeTick);
         JavaAdapterKt.collectFlow(mSubjectHost, mShadeInteractor.getAnyExpansion(),
                 this::onShadeExpansionChanged);
         JavaAdapterKt.collectFlow(mSubjectHost, mPowerInteractor.isInteractive(),
@@ -314,7 +343,7 @@ public class WallpaperDepthUtils {
         ValueAnimator.registerDurationScaleChangeListener(mDurationScaleListener);
         mAnimatorsEnabled = ValueAnimator.areAnimatorsEnabled();
         mTunerService.addTunable(mTunable, ENABLED_KEY, SUBJECT_ID_KEY, OPACITY_KEY, FADE_KEY,
-                PARALLAX_KEY, UNLOCK_LIFT_KEY, NIGHTSTAND_KEY);
+                PARALLAX_KEY, UNLOCK_LIFT_KEY, AOD_REVEAL_KEY, NIGHTSTAND_KEY);
     }
 
     private final BroadcastReceiver mWallpaperChangedReceiver = new BroadcastReceiver() {
@@ -360,10 +389,21 @@ public class WallpaperDepthUtils {
     private void onWakeStep(TransitionStep step) {
         TransitionState state = step.getTransitionState();
         if (state == TransitionState.STARTED) {
-            mWakeFromAod = step.getFrom() == KeyguardState.AOD;
+            mWakeFromInk = step.getFrom() == KeyguardState.AOD && mAodReveal;
         }
         mWaking = state == TransitionState.STARTED || state == TransitionState.RUNNING;
         mWakeProgress = mWaking ? step.getValue() : 1f;
+        updateDepthWallpaperVisibility();
+    }
+
+    private void onDozeTimeTick(Long tick) {
+        if (mAodAmount <= 0f) {
+            return;
+        }
+        int amplitude = Math.round(DepthMotion.BURN_IN_DP
+                * mContext.getResources().getDisplayMetrics().density);
+        mBurnInX = BurnInHelperKt.getBurnInOffset(amplitude * 2, true) - amplitude;
+        mBurnInY = BurnInHelperKt.getBurnInOffset(amplitude * 2, false) - amplitude;
         updateDepthWallpaperVisibility();
     }
 
@@ -448,6 +488,12 @@ public class WallpaperDepthUtils {
                             DepthSettings.DEFAULT_UNLOCK_LIFT != 0);
                     break;
 
+                case AOD_REVEAL_KEY:
+                    mAodReveal = TunerService.parseIntegerSwitch(newValue,
+                            DepthSettings.DEFAULT_AOD_REVEAL != 0);
+                    updateDepthWallpaperVisibility();
+                    break;
+
                 case NIGHTSTAND_KEY:
                     mNightstand = TunerService.parseIntegerSwitch(newValue, false);
                     updateDepthWallpaperVisibility();
@@ -460,44 +506,51 @@ public class WallpaperDepthUtils {
     };
 
     private void applyFade() {
-        if (mLockScreenSubject == null
-                || !(mLockScreenSubject.getBackground() instanceof FadeBottomDrawable)) {
+        if (mLockScreenSubject == null) {
             return;
         }
-        FadeBottomDrawable subject = (FadeBottomDrawable) mLockScreenSubject.getBackground();
-        int height = LockWallpaper.displaySize(mContext).y;
-        subject.setFadeCurveExponent(1f);
-        subject.setFadeHeightPx(DepthSettings.fadeHeightPx(mFade, height));
-        subject.setBottomInsetPx(DepthSettings.fadeInsetPx(mFade, height));
+        applyFade(mLockScreenSubject.getBackground());
+        applyFade(mSubjectEdge.getBackground());
     }
 
-    private void applySubjectFilter(float luma) {
+    private void applyFade(Drawable drawable) {
+        if (!(drawable instanceof FadeBottomDrawable)) {
+            return;
+        }
+        FadeBottomDrawable fade = (FadeBottomDrawable) drawable;
+        int height = LockWallpaper.displaySize(mContext).y;
+        fade.setFadeCurveExponent(1f);
+        fade.setFadeHeightPx(DepthSettings.fadeHeightPx(mFade, height));
+        fade.setBottomInsetPx(DepthSettings.fadeInsetPx(mFade, height));
+    }
+
+    private void applyEdgeTint() {
+        Drawable edge = mSubjectEdge != null ? mSubjectEdge.getBackground() : null;
+        if (edge != null) {
+            edge.setColorFilter(new PorterDuffColorFilter(mAccent, PorterDuff.Mode.SRC_IN));
+        }
+    }
+
+    private void applySubjectFilter(float luma, float saturation, float dimAmount) {
         Drawable subject = mLockScreenSubject.getBackground();
         if (subject == null) {
             return;
         }
-        float dim = MathUtils.constrain(ScrimState.KEYGUARD.getBehindAlpha(), 0f, 1f);
+        float dim = MathUtils.constrain(ScrimState.KEYGUARD.getBehindAlpha(), 0f, 1f)
+                * dimAmount;
         int tint = ScrimState.KEYGUARD.getBehindTint();
         if (subject == mDimmedSubject && tint == mDimColor && dim == mDimAlpha
-                && luma == mSubjectLuma) {
+                && luma == mSubjectLuma && saturation == mSubjectSaturation) {
             return;
         }
         mDimmedSubject = subject;
         mDimColor = tint;
         mDimAlpha = dim;
         mSubjectLuma = luma;
-        float keep = luma * (1f - dim);
-        if (keep == 1f) {
-            subject.setColorFilter(null);
-            return;
-        }
-        mColorMatrix.set(new float[] {
-                keep, 0f, 0f, 0f, Color.red(tint) * dim,
-                0f, keep, 0f, 0f, Color.green(tint) * dim,
-                0f, 0f, keep, 0f, Color.blue(tint) * dim,
-                0f, 0f, 0f, 1f, 0f,
-        });
-        subject.setColorFilter(new ColorMatrixColorFilter(mColorMatrix));
+        mSubjectSaturation = saturation;
+        subject.setColorFilter(
+                DepthMotion.subjectMatrix(mColorMatrix, luma, saturation, tint, dim)
+                        ? new ColorMatrixColorFilter(mColorMatrix) : null);
     }
 
     private void applyCopyBlur(float px) {
@@ -570,8 +623,12 @@ public class WallpaperDepthUtils {
     }
 
     private boolean canShowSubject() {
-        return isDepthActive() && mLockscreenAmount > 0f
+        return isDepthActive() && (mLockscreenAmount > 0f || inkAmount() > 0f)
                 && mShadeExpansion < DepthMotion.SHADE_GONE;
+    }
+
+    private float inkAmount() {
+        return mAodReveal ? mAodAmount : 0f;
     }
 
     private void updateDepthWallpaperVisibility() {
@@ -584,26 +641,46 @@ public class WallpaperDepthUtils {
         boolean reduced = !mAnimatorsEnabled;
         float t = mWakeProgress;
         float density = mContext.getResources().getDisplayMetrics().density;
-        if (showSubject) {
-            applySubjectFilter(waking ? DepthMotion.wakeLuma(t, reduced) : 1f);
+        float ink = inkAmount();
+        float hairline = ink;
+        if (waking) {
+            float luma = DepthMotion.wakeLuma(t, reduced);
+            float lit = (luma - DepthMotion.WAKE_LUMA) / (1f - DepthMotion.WAKE_LUMA);
+            hairline = mWakeFromInk ? DepthMotion.wakeInk(t, reduced) : 0f;
+            if (mWakeFromInk) {
+                applySubjectFilter(luma,
+                        DepthMotion.lerp(DepthMotion.INK_SATURATION, 1f, lit), lit);
+            } else {
+                applySubjectFilter(luma, 1f, 1f);
+            }
+        } else if (showSubject) {
+            applySubjectFilter(DepthMotion.lerp(1f, DepthMotion.INK_LUMA, ink),
+                    DepthMotion.lerp(1f, DepthMotion.INK_SATURATION, ink), 1f - ink);
         }
         mLockScreenSubject.setVisibility(showSubject ? View.VISIBLE : View.GONE);
         mLockScreenBackground.setVisibility(show ? View.VISIBLE : View.GONE);
         mLockScreenBackground.setAlpha(waking
-                ? DepthMotion.wakeCopyAlpha(t, mWakeFromAod, reduced) : mLockscreenAmount);
-        float subjectAlpha = waking ? DepthMotion.wakeSubjectAlpha(t, mWakeFromAod, reduced) : 1f;
+                ? DepthMotion.wakeCopyAlpha(t, mWakeFromInk, reduced) : mLockscreenAmount);
+        float subjectAlpha;
         float liftScale = 1f;
-        if (mUnlocking && showSubject) {
+        if (mUnlocking) {
             if (mUnlockLift && !reduced) {
                 float ms = mUnlockProgress * DepthTransitions.unlockMs();
                 liftScale = DepthMotion.liftScale(ms);
-                subjectAlpha *= DepthMotion.liftAlpha(ms);
+                subjectAlpha = DepthMotion.liftAlpha(ms);
             } else {
-                subjectAlpha *= mLockscreenAmount;
+                subjectAlpha = mLockscreenAmount;
             }
+        } else if (waking) {
+            subjectAlpha = DepthMotion.wakeSubjectAlpha(t, mWakeFromInk, reduced);
+        } else {
+            subjectAlpha = Math.min(1f, mLockscreenAmount + ink);
         }
         subjectAlpha *= DepthMotion.shadeSubjectAlpha(mShadeExpansion);
         mLockScreenSubject.setAlpha(subjectAlpha);
+        mLockScreenSubject.setTranslationX(mBurnInX * hairline);
+        mLockScreenSubject.setTranslationY(mBurnInY * hairline);
+        applyHairline(showSubject ? hairline * DepthMotion.HAIRLINE_ALPHA : 0f);
         applyLift(liftScale);
         applyCopyBlur(waking ? DepthMotion.wakeBlurDp(t, reduced) * density : 0f);
         float layerScale = waking ? DepthMotion.wakeScale(t, reduced) : 1f;
@@ -618,6 +695,15 @@ public class WallpaperDepthUtils {
         }
         mClockPlane.setRise(riseDp * density);
         updateSpatialEffectActive();
+    }
+
+    private void applyHairline(float alpha) {
+        Drawable edge = mSubjectEdge.getBackground();
+        boolean visible = edge != null && alpha > 0f;
+        mSubjectEdge.setVisibility(visible ? View.VISIBLE : View.GONE);
+        if (visible) {
+            edge.setAlpha(Math.round(alpha * 255f));
+        }
     }
 
     private void updateSpatialEffectActive() {
@@ -647,15 +733,18 @@ public class WallpaperDepthUtils {
         final int copyId = sameFrame && mCopy != null ? mCopyWallpaperId : NO_ID;
         final boolean keepSubject = sameFrame && mSubject != null
                 && Objects.equals(token, mLoadedSubjectToken);
+        final float edgePx = DepthMotion.HAIRLINE_DP
+                * mContext.getResources().getDisplayMetrics().density;
         final int generation = ++mGeneration;
         mBgExecutor.execute(() -> {
-            Layers layers = loadLayers(userId, size, copyId, keepSubject);
+            Layers layers = loadLayers(userId, size, copyId, keepSubject, edgePx);
             mMainExecutor.execute(
                     () -> onLayersLoaded(generation, userId, size, rtl, token, layers));
         });
     }
 
-    private Layers loadLayers(int userId, Point size, int copyId, boolean keepSubject) {
+    private Layers loadLayers(int userId, Point size, int copyId, boolean keepSubject,
+            float edgePx) {
         Layers layers = new Layers();
         try {
             layers.wallpaperId = LockWallpaper.id(mContext, userId);
@@ -668,6 +757,8 @@ public class WallpaperDepthUtils {
                 if (cut == null) {
                     return layers;
                 }
+                DepthEdge edge = DepthEdge.build(cut.bitmap, cut.bounds, cut.frame, edgePx);
+                layers.edge = edge != null ? edge.toHardware() : null;
                 layers.subject = cut.toHardware();
             }
             if (copyId != layers.wallpaperId) {
@@ -711,9 +802,17 @@ public class WallpaperDepthUtils {
             subject.setAlpha(mDWallOpacity);
             mLockScreenSubject.setBackground(subject);
             mDimmedSubject = null;
+            DepthEdge oldEdge = mEdge;
+            mEdge = layers.edge;
+            mSubjectEdge.setBackground(mEdge == null ? null : new FadeBottomDrawable(mEdge.mask,
+                    mEdge.bounds, mEdge.frame.x, mEdge.frame.y, 0));
+            applyEdgeTint();
             applyFade();
             if (old != null) {
                 old.recycle();
+            }
+            if (oldEdge != null) {
+                oldEdge.recycle();
             }
         }
         mLayersUserId = userId;
@@ -735,6 +834,8 @@ public class WallpaperDepthUtils {
         if (mSubjectHost != null) {
             mLockScreenSubject.setVisibility(View.GONE);
             mLockScreenSubject.setBackground(null);
+            mSubjectEdge.setVisibility(View.GONE);
+            mSubjectEdge.setBackground(null);
             mLockScreenBackground.setVisibility(View.GONE);
             mLockScreenBackground.setBackground(null);
         }
@@ -747,6 +848,10 @@ public class WallpaperDepthUtils {
             mSubject.recycle();
             mSubject = null;
         }
+        if (mEdge != null) {
+            mEdge.recycle();
+            mEdge = null;
+        }
         mCopyWallpaperId = NO_ID;
         mLoadedSubjectToken = null;
         mLayersUserId = UserHandle.USER_NULL;
@@ -758,6 +863,7 @@ public class WallpaperDepthUtils {
         int wallpaperId = NO_ID;
         Bitmap copy;
         DepthCut subject;
+        DepthEdge edge;
         boolean ready;
 
         void recycle() {
@@ -768,6 +874,10 @@ public class WallpaperDepthUtils {
             if (subject != null) {
                 subject.recycle();
                 subject = null;
+            }
+            if (edge != null) {
+                edge.recycle();
+                edge = null;
             }
             ready = false;
         }

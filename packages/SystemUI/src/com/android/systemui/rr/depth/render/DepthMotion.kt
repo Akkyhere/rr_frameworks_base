@@ -4,6 +4,8 @@
  */
 package com.android.systemui.rr.depth.render
 
+import android.graphics.Color
+import android.graphics.ColorMatrix
 import android.view.animation.PathInterpolator
 
 object DepthMotion {
@@ -15,6 +17,11 @@ object DepthMotion {
     const val WAKE_RISE_DP = 28f
     const val LIFT_SCALE = 1.08f
     const val SHADE_GONE = 0.35f
+    const val INK_LUMA = 0.08f
+    const val INK_SATURATION = 0.4f
+    const val HAIRLINE_ALPHA = 0.9f
+    const val HAIRLINE_DP = 1.75f
+    const val BURN_IN_DP = 4f
 
     private const val WAKE_MS = 640f
     private const val REDUCED_END = 0.52f
@@ -51,6 +58,10 @@ object DepthMotion {
         lerp(WAKE_LUMA, 1f, if (reduced) segment(t, 0f, REDUCED_END) else ms(t, 0f, 360f))
 
     @JvmStatic
+    fun wakeInk(t: Float, reduced: Boolean): Float =
+        1f - if (reduced) segment(t, 0f, REDUCED_END) else ms(t, 0f, 380f)
+
+    @JvmStatic
     fun wakeSubjectAlpha(t: Float, fromInk: Boolean, reduced: Boolean): Float =
         when {
             fromInk -> 1f
@@ -72,4 +83,30 @@ object DepthMotion {
 
     @JvmStatic
     fun shadeSubjectAlpha(expansion: Float): Float = 1f - segment(expansion, 0f, SHADE_GONE)
+
+    @JvmStatic
+    fun subjectMatrix(
+        out: ColorMatrix,
+        luma: Float,
+        saturation: Float,
+        tint: Int,
+        dim: Float,
+    ): Boolean {
+        val keep = luma * (1f - dim)
+        if (keep == 1f && saturation == 1f) return false
+        val grey = 1f - saturation
+        val r = 0.213f * grey * keep
+        val g = 0.715f * grey * keep
+        val b = 0.072f * grey * keep
+        val s = saturation * keep
+        out.set(
+            floatArrayOf(
+                r + s, g, b, 0f, Color.red(tint) * dim,
+                r, g + s, b, 0f, Color.green(tint) * dim,
+                r, g, b + s, 0f, Color.blue(tint) * dim,
+                0f, 0f, 0f, 1f, 0f,
+            )
+        )
+        return true
+    }
 }
