@@ -169,7 +169,7 @@ public class TrickyStoreService {
     // Remixer's reset and app picker read the same list rather than keeping a copy.
     public static final String DEFAULT_TARGET_LIST = String.join("\n",
             "android",
-            // GMS and friends, AUTO mode. RCS setup stays native, see isForMessages().
+            // GMS and friends, AUTO mode. Play services only for other apps, see keepNative().
             "com.android.vending",
             "com.google.android.gsf",
             "com.google.android.gms",
@@ -840,13 +840,16 @@ public class TrickyStoreService {
         }
     }
 
-    // Google Messages has Play services' DroidGuard attest its RCS setup, and Google's
-    // RCS servers turn the keybox down, so attestation made for a Messages call stays
-    // native. DroidGuard does that work on the binder thread serving Messages, so the
-    // binder caller is what's wanted here, not the process.
-    private static boolean isForMessages() {
+    // Google's RCS servers turn a phone down when Messages' RCS setup, or Play services'
+    // own phone number check (Constellation), was attested with the keybox. Play services
+    // attests its own work and work it does for the apps that call it, the latter on the
+    // binder thread serving the app, so the binder caller tells them apart: in Play
+    // services only work done for another app is spoofed, and nothing done for Messages.
+    private static boolean keepNative(String[] packages) {
         final int caller = android.os.Binder.getCallingUid();
-        if (caller == Process.myUid()) return false;
+        if (caller == Process.myUid()) {
+            return java.util.Arrays.asList(packages).contains("com.google.android.gms");
+        }
         try {
             final android.content.pm.IPackageManager pm =
                     android.app.ActivityThread.getPackageManager();
@@ -859,7 +862,7 @@ public class TrickyStoreService {
     }
 
     public boolean needHack(int callingUid, String[] packages) {
-        if (packages == null || isForMessages()) return false;
+        if (packages == null || keepNative(packages)) return false;
         maybeRefreshTargets();
         for (String pkg : packages) {
             if (XPOSED_PACKAGES.contains(pkg)) continue;
@@ -874,7 +877,7 @@ public class TrickyStoreService {
     }
 
     public boolean needGenerate(int callingUid, String[] packages) {
-        if (packages == null || isForMessages()) return false;
+        if (packages == null || keepNative(packages)) return false;
         maybeRefreshTargets();
         for (String pkg : packages) {
             if (XPOSED_PACKAGES.contains(pkg)) continue;
@@ -893,7 +896,7 @@ public class TrickyStoreService {
      * {@link #needGenerate}, this does not consult the TEE probe.
      */
     public boolean isAttestationTarget(int callingUid, String[] packages) {
-        if (packages == null || isForMessages()) return false;
+        if (packages == null || keepNative(packages)) return false;
         maybeRefreshTargets();
         for (String pkg : packages) {
             if (XPOSED_PACKAGES.contains(pkg)) continue;
