@@ -11,7 +11,10 @@ import android.content.Context
 import android.database.Cursor
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Canvas
+import android.graphics.Paint
 import android.graphics.Rect
+import android.graphics.RectF
 import android.net.Uri
 import android.os.Binder
 import android.os.Bundle
@@ -35,6 +38,7 @@ class DepthSubjectProvider : ContentProvider() {
         try {
             return when (method) {
                 METHOD_WALLPAPER -> wallpaper(context, userId, extras)
+                METHOD_SUBJECT -> subject(context, userId, extras)
                 METHOD_SET_SUBJECT -> setSubject(context, userId, extras)
                 METHOD_CLEAR -> clear(context, userId)
                 METHOD_STATE -> state(context, userId, null)
@@ -71,6 +75,54 @@ class DepthSubjectProvider : ContentProvider() {
                 putInt(EXTRA_WALLPAPER_ID, wallpaperId)
             }
         }
+    }
+
+    private fun subject(context: Context, userId: Int, extras: Bundle?): Bundle? {
+        val fd = extras?.getParcelable(EXTRA_FD, ParcelFileDescriptor::class.java) ?: return null
+        ParcelFileDescriptor.AutoCloseOutputStream(fd).use { stream ->
+            val size = LockWallpaper.displaySize(context)
+            val frame =
+                try {
+                    synchronized(lock) {
+                        val meta = DepthSubjectStore.meta(context, userId) ?: return null
+                        val cut = DepthSubjectStore.load(context, userId, meta, size) ?: return null
+                        try {
+                            val sx = size.x.toFloat() / cut.frame.x
+                            val sy = size.y.toFloat() / cut.frame.y
+                            Bitmap.createBitmap(size.x, size.y, Bitmap.Config.ARGB_8888).also {
+                                Canvas(it)
+                                    .drawBitmap(
+                                        cut.bitmap,
+                                        null,
+                                        RectF(
+                                            cut.bounds.left * sx,
+                                            cut.bounds.top * sy,
+                                            cut.bounds.right * sx,
+                                            cut.bounds.bottom * sy,
+                                        ),
+                                        Paint(Paint.FILTER_BITMAP_FLAG),
+                                    )
+                            }
+                        } finally {
+                            cut.recycle()
+                        }
+                    }
+                } catch (e: Exception) {
+                    return null
+                } catch (e: OutOfMemoryError) {
+                    return null
+                }
+            try {
+                val out = BufferedOutputStream(stream, 1 shl 16)
+                if (!frame.compress(Bitmap.CompressFormat.PNG, 100, out)) return null
+                out.flush()
+            } catch (e: IOException) {
+                return null
+            } finally {
+                frame.recycle()
+            }
+        }
+        return state(context, userId, null)
     }
 
     private fun setSubject(context: Context, userId: Int, extras: Bundle?): Bundle {
@@ -211,6 +263,7 @@ class DepthSubjectProvider : ContentProvider() {
         const val AUTHORITY = "com.android.systemui.depth"
 
         const val METHOD_WALLPAPER = "wallpaper"
+        const val METHOD_SUBJECT = "subject"
         const val METHOD_SET_SUBJECT = "setSubject"
         const val METHOD_CLEAR = "clear"
         const val METHOD_STATE = "state"
