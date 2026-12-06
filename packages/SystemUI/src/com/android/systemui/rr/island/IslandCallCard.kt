@@ -20,7 +20,7 @@ import android.view.View
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
-import java.util.concurrent.Executors
+import java.util.concurrent.Executor
 
 /**
  * A call: the photo or initials, the name and how long it has run, then the call's own buttons
@@ -38,8 +38,12 @@ class CallCard : IslandCard() {
     private var audioManager: AudioManager? = null
     private var speakerButton: CardButton? = null
     private var muteButton: CardButton? = null
-    private val speakerState = CallAudioToggleState(handler) { applyAudioHighlight() }
-    private val muteState = CallAudioToggleState(handler) { applyAudioHighlight() }
+    private val speakerState = CallAudioToggleState(handler, { window.repository.bgExecutor }) {
+        applyAudioHighlight()
+    }
+    private val muteState = CallAudioToggleState(handler, { window.repository.bgExecutor }) {
+        applyAudioHighlight()
+    }
     private var registered = false
 
     private val audioReceiver = object : BroadcastReceiver() {
@@ -236,6 +240,7 @@ class CallCard : IslandCard() {
     /** Keeps each control's pending refresh independent and discards superseded reads. */
     private class CallAudioToggleState(
         private val handler: Handler,
+        private val executor: () -> Executor,
         private val onChange: () -> Unit,
     ) {
         var isActive = false
@@ -256,7 +261,7 @@ class CallCard : IslandCard() {
             val token = ++generation
             val task = Runnable {
                 pending = null
-                audioExecutor.execute {
+                executor().execute {
                     val value = runCatching(readState).getOrDefault(false)
                     handler.post {
                         if (generation != token) return@post
@@ -279,7 +284,6 @@ class CallCard : IslandCard() {
     }
 
     private companion object {
-        val audioExecutor = Executors.newSingleThreadExecutor()
         const val ON_CALL = 0xFF6EE7B7.toInt()
         const val SPEAKER_ACTIVE = IslandCard.GREEN
         const val MUTE_ACTIVE = 0xFFD97706.toInt()

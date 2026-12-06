@@ -25,7 +25,10 @@ class ChargingCard : IslandCard() {
     private lateinit var eta: TextView
     private lateinit var bar: CardBar
     private lateinit var grid: LinearLayout
+    private val tileCells = ArrayList<TileCell>(4)
     private var registered = false
+
+    private class TileCell(val label: TextView, val value: TextView)
 
     private val receiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
@@ -103,13 +106,23 @@ class ChargingCard : IslandCard() {
         eta.text = etaText
         eta.visibility = if (etaText.isNullOrEmpty()) View.GONE else View.VISIBLE
 
-        grid.removeAllViews()
         val details = snap.details
         if (details.isEmpty()) {
             grid.visibility = View.GONE
             return
         }
         grid.visibility = View.VISIBLE
+        val sameLayout = tileCells.size == details.size &&
+            details.indices.all { tileCells[it].label.text == details[it].label }
+        if (sameLayout) {
+            for (i in details.indices) {
+                val d = details[i]
+                tileCells[i].value.text = "${d.value} ${d.unit}"
+            }
+            return
+        }
+        grid.removeAllViews()
+        tileCells.clear()
         for (i in details.indices step 2) {
             val row = row(8f)
             row.addView(tile(details[i]), LinearLayout.LayoutParams(0, -2, 1f))
@@ -135,6 +148,7 @@ class ChargingCard : IslandCard() {
             fontFeatureSettings = "tnum"
             text = "${detail.value} ${detail.unit}"
         }
+        tileCells += TileCell(label, value)
         box.addView(label)
         box.addView(value)
         return box

@@ -27,6 +27,9 @@ class BluetoothCard : IslandCard() {
     private lateinit var bar: CardBar
     private lateinit var disconnect: CardButton
     private lateinit var settingsBtn: CardButton
+    private val ringCells = ArrayList<RingCell>(3)
+
+    private class RingCell(val dial: BudRingView, val caption: TextView)
 
     override fun build(item: IslandItem): View {
         val column = column(14f)
@@ -76,13 +79,27 @@ class BluetoothCard : IslandCard() {
         }
         disconnect.visibility = if (item.deviceAddress != null) View.VISIBLE else View.GONE
 
-        rings.removeAllViews()
         if (bud != null && bud.hasPerBud) {
             bar.visibility = View.GONE
             rings.visibility = View.VISIBLE
-            bud.left?.let { addRing(context.getString(R.string.rr_island_left_earbud), it, bud.leftCharging) }
-            bud.right?.let { addRing(context.getString(R.string.rr_island_right_earbud), it, bud.rightCharging) }
-            bud.caseLevel?.let { addRing(context.getString(R.string.rr_island_earbuds_case), it, bud.caseCharging) }
+            val count = (if (bud.left != null) 1 else 0) +
+                (if (bud.right != null) 1 else 0) +
+                (if (bud.caseLevel != null) 1 else 0)
+            if (ringCells.size != count) {
+                rings.removeAllViews()
+                ringCells.clear()
+                repeat(count) { addRingCell() }
+            }
+            var idx = 0
+            bud.left?.let {
+                updateRingCell(idx++, context.getString(R.string.rr_island_left_earbud), it, bud.leftCharging)
+            }
+            bud.right?.let {
+                updateRingCell(idx++, context.getString(R.string.rr_island_right_earbud), it, bud.rightCharging)
+            }
+            bud.caseLevel?.let {
+                updateRingCell(idx++, context.getString(R.string.rr_island_earbuds_case), it, bud.caseCharging)
+            }
         } else {
             rings.visibility = View.GONE
             val pct = (summary ?: -1)
@@ -91,18 +108,20 @@ class BluetoothCard : IslandCard() {
         }
     }
 
-    private fun addRing(label: String, level: Int, charging: Boolean) {
+    private fun addRingCell() {
         val cell = stack(4f).apply { gravity = Gravity.CENTER_HORIZONTAL }
-        val dial = BudRingView(context).apply {
-            set(level, levelColor(level), charging)
-        }
-        val caption = text(12f, color = MUTED).apply {
-            text = label
-            gravity = Gravity.CENTER
-        }
+        val dial = BudRingView(context)
+        val caption = text(12f, color = MUTED).apply { gravity = Gravity.CENTER }
         cell.addView(dial, LinearLayout.LayoutParams(dp(56f), dp(56f)))
         cell.addView(caption, LinearLayout.LayoutParams(-2, -2))
         rings.addView(cell, LinearLayout.LayoutParams(0, -2, 1f))
+        ringCells += RingCell(dial, caption)
+    }
+
+    private fun updateRingCell(index: Int, label: String, level: Int, charging: Boolean) {
+        val cell = ringCells[index]
+        if (cell.caption.text != label) cell.caption.text = label
+        cell.dial.set(level, levelColor(level), charging)
     }
 
     private fun levelColor(level: Int): Int = when {
@@ -136,7 +155,9 @@ class BluetoothCard : IslandCard() {
         private var charging = false
 
         fun set(level: Int, color: Int, charging: Boolean) {
-            this.level = level.coerceIn(0, 100)
+            val clamped = level.coerceIn(0, 100)
+            if (this.level == clamped && this.ringColor == color && this.charging == charging) return
+            this.level = clamped
             this.ringColor = color
             this.charging = charging
             invalidate()

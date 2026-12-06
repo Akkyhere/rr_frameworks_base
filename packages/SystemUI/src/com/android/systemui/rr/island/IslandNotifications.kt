@@ -82,6 +82,8 @@ class IslandNotifications(
         var since: Long,
     )
 
+    private class StopwatchMatch(val snapshot: IslandChronometerSnapshot?)
+
     private class Popup(var entry: NotificationEntry) {
         var freshAt = 0L
         var pillAt = 0L
@@ -460,13 +462,18 @@ class IslandNotifications(
         }
         val changed = when {
             isCall(entry) -> forget(key, keep = calls) or updateCall(entry)
-            isStopwatch(entry) -> forget(key, keep = stopwatches) or updateStopwatch(entry)
-            isConversation(entry) -> forget(key, keep = conversations) or
-                updateConversation(entry, source, added, scan = !publish)
-            isDownload(entry) -> forget(key, keep = downloads) or updateDownload(entry)
-            repo.settings.allPopups && isPopupCandidate(entry) ->
-                forget(key, keep = popups) or updatePopup(entry, added, scan = !publish)
-            else -> forget(key)
+            else -> {
+                val sw = matchStopwatch(entry)
+                when {
+                    sw != null -> forget(key, keep = stopwatches) or updateStopwatch(entry, sw.snapshot)
+                    isConversation(entry) -> forget(key, keep = conversations) or
+                        updateConversation(entry, source, added, scan = !publish)
+                    isDownload(entry) -> forget(key, keep = downloads) or updateDownload(entry)
+                    repo.settings.allPopups && isPopupCandidate(entry) ->
+                        forget(key, keep = popups) or updatePopup(entry, added, scan = !publish)
+                    else -> forget(key)
+                }
+            }
         }
         if (changed && publish) repo.recompute()
     }
@@ -556,16 +563,16 @@ class IslandNotifications(
         }
     }
 
-    private fun isStopwatch(entry: NotificationEntry): Boolean {
-        if (entry.sbn.packageName == context.packageName) return false
-        if (!IslandChronometerParser.isStopwatchCandidate(entry.sbn)) return false
+    private fun matchStopwatch(entry: NotificationEntry): StopwatchMatch? {
+        if (entry.sbn.packageName == context.packageName) return null
+        if (!IslandChronometerParser.isStopwatchCandidate(entry.sbn)) return null
         val snap = IslandChronometerParser.extractChronometer(context, entry.sbn)
-        if (snap != null && snap.isCountDown) return false
-        return entry.sbn.notification.category == Notification.CATEGORY_STOPWATCH || snap != null
+        if (snap != null && snap.isCountDown) return null
+        if (entry.sbn.notification.category != Notification.CATEGORY_STOPWATCH && snap == null) return null
+        return StopwatchMatch(snap)
     }
 
-    private fun updateStopwatch(entry: NotificationEntry): Boolean {
-        val snap = IslandChronometerParser.extractChronometer(context, entry.sbn)
+    private fun updateStopwatch(entry: NotificationEntry, snap: IslandChronometerSnapshot?): Boolean {
         val running = IslandChronometerParser.isRunning(entry.sbn.notification)
         val existing = stopwatches[entry.key]
         if (existing == null) {

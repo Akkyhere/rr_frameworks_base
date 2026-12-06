@@ -135,7 +135,7 @@ constructor(
     private val commandRegistry: CommandRegistry,
     private val activityStarter: ActivityStarter,
     private val commandQueue: CommandQueue,
-    @Background private val bgExecutor: Executor,
+    @Background internal val bgExecutor: Executor,
     private val players: MediaTaskGate,
     private val screenRecordChipInteractor: ScreenRecordChipInteractor,
     @Application private val appScope: CoroutineScope,
@@ -263,6 +263,10 @@ constructor(
     }
     private val iconsLoading = HashSet<String>()
     private var listening = false
+    private var btListening = false
+    private var hotspotListening = false
+    private var vpnListening = false
+    private var ambientListening = false
     private var owner = ""
     private var bounds = ""
 
@@ -587,6 +591,7 @@ constructor(
         val wasOn = settings.enabled
         settings.read()
         listen(settings.enabled)
+        updateSourceListeners()
         if (settings.enabled && !wasOn) notifications.rescan()
         if (!settings.enabled && wasOn) {
             notifications.clear()
@@ -605,6 +610,7 @@ constructor(
     private fun switchUser() {
         settings.read()
         listen(settings.enabled)
+        updateSourceListeners()
         notifications.clear()
         photos.clear()
         drafts.clear()
@@ -650,39 +656,73 @@ constructor(
             }
             context.registerReceiver(ringerReceiver, ringerFilter, null, handler,
                 Context.RECEIVER_EXPORTED)
-            bluetoothController.addCallback(bluetoothCallback)
-            syncBluetoothDevices(bluetoothController.isBluetoothEnabled, initial = true)
-            hotspotController.addCallback(hotspotCallback)
-            hotspotEnabled = hotspotController.isHotspotEnabled
-            hotspotClients = hotspotController.numConnectedDevices
-            securityController.addCallback(securityCallback)
-            vpnEnabled = securityController.isVpnEnabled
-            vpnName = securityController.primaryVpnName ?: securityController.workProfileVpnName
-            val ambientFilter = IntentFilter().apply {
-                addAction(ACTION_AMBIENT_INDICATION_SHOW)
-                addAction(ACTION_AMBIENT_INDICATION_HIDE)
-            }
-            context.registerReceiverAsUser(ambientReceiver, UserHandle.ALL, ambientFilter,
-                PERMISSION_AMBIENT_INDICATION, handler, Context.RECEIVER_EXPORTED)
         } else {
             taskStackChangeListeners.unregisterTaskStackListener(taskListener)
             bgExecutor.execute { cameraManager.unregisterTorchCallback(torchCallback) }
             if (sliderAction.isNotEmpty()) runCatching { context.unregisterReceiver(sliderReceiver) }
             runCatching { context.unregisterReceiver(ringerReceiver) }
-            bluetoothController.removeCallback(bluetoothCallback)
-            clearBluetoothWatchers()
-            hotspotController.removeCallback(hotspotCallback)
-            securityController.removeCallback(securityCallback)
-            runCatching { context.unregisterReceiver(ambientReceiver) }
-            hotspotEnabled = false
-            hotspotClients = 0
-            vpnEnabled = false
-            vpnName = null
-            nowPlayingTitle = null
-            nowPlayingArtist = null
-            nowPlayingAt = 0L
             topPackage = null
             torchId = null
+        }
+        updateSourceListeners()
+    }
+
+    /** Registers optional system listeners only while the island and their activity are enabled. */
+    private fun updateSourceListeners() {
+        val wantBt = listening && settings.shows(IslandSettings.ID_BUDS)
+        if (wantBt != btListening) {
+            btListening = wantBt
+            if (wantBt) {
+                bluetoothController.addCallback(bluetoothCallback)
+                syncBluetoothDevices(bluetoothController.isBluetoothEnabled, initial = true)
+            } else {
+                bluetoothController.removeCallback(bluetoothCallback)
+                clearBluetoothWatchers()
+            }
+        }
+        val wantHotspot = listening && settings.shows(IslandSettings.ID_HOTSPOT)
+        if (wantHotspot != hotspotListening) {
+            hotspotListening = wantHotspot
+            if (wantHotspot) {
+                hotspotController.addCallback(hotspotCallback)
+                hotspotEnabled = hotspotController.isHotspotEnabled
+                hotspotClients = hotspotController.numConnectedDevices
+            } else {
+                hotspotController.removeCallback(hotspotCallback)
+                hotspotEnabled = false
+                hotspotClients = 0
+            }
+        }
+        val wantVpn = listening && settings.shows(IslandSettings.ID_VPN)
+        if (wantVpn != vpnListening) {
+            vpnListening = wantVpn
+            if (wantVpn) {
+                securityController.addCallback(securityCallback)
+                vpnEnabled = securityController.isVpnEnabled
+                vpnName = securityController.primaryVpnName ?: securityController.workProfileVpnName
+            } else {
+                securityController.removeCallback(securityCallback)
+                vpnEnabled = false
+                vpnName = null
+            }
+        }
+        val wantAmbient = listening && settings.shows(IslandSettings.ID_NOW_PLAYING)
+        if (wantAmbient != ambientListening) {
+            ambientListening = wantAmbient
+            if (wantAmbient) {
+                val ambientFilter = IntentFilter().apply {
+                    addAction(ACTION_AMBIENT_INDICATION_SHOW)
+                    addAction(ACTION_AMBIENT_INDICATION_HIDE)
+                }
+                context.registerReceiverAsUser(ambientReceiver, UserHandle.ALL, ambientFilter,
+                    PERMISSION_AMBIENT_INDICATION, handler, Context.RECEIVER_EXPORTED)
+            } else {
+                runCatching { context.unregisterReceiver(ambientReceiver) }
+                nowPlayingTitle = null
+                nowPlayingArtist = null
+                nowPlayingIntent = null
+                nowPlayingAt = 0L
+            }
         }
     }
 
@@ -1011,7 +1051,7 @@ constructor(
     }
 
     private fun syncBluetoothDevices(enabled: Boolean, initial: Boolean = false) {
-        if (!listening || !enabled) {
+        if (!btListening || !enabled) {
             clearBluetoothWatchers()
             recompute()
             return
@@ -1372,24 +1412,61 @@ constructor(
             a.stopwatchPaused == b.stopwatchPaused && a.hotspotClients == b.hotspotClients &&
             a.budBattery == b.budBattery && a.deviceAddress == b.deviceAddress &&
             a.bigPicture === b.bigPicture && a.transient == b.transient &&
-            a.customActions.map { it.action } == b.customActions.map { it.action } &&
+            sameCustomActions(a.customActions, b.customActions) &&
             a.at == b.at && a.video == b.video &&
             a.group == b.group && a.goal === b.goal && a.controller === b.controller &&
             a.contentIntent == b.contentIntent && sameScore(a.score, b.score) &&
             a.live?.shortText == b.live?.shortText && a.live?.progress == b.live?.progress &&
             (a.answer != null) == (b.answer != null) && (a.decline != null) == (b.decline != null) &&
-            (a.hangUp != null) == (b.hangUp != null) && titles(a.callButtons) == titles(b.callButtons) &&
-            titles(a.actions) == titles(b.actions) && (a.markAsRead != null) == (b.markAsRead != null) &&
+            (a.hangUp != null) == (b.hangUp != null) && sameActions(a.callButtons, b.callButtons) &&
+            sameActions(a.actions, b.actions) && (a.markAsRead != null) == (b.markAsRead != null) &&
             a.reply?.intent == b.reply?.intent &&
-            a.reply?.choices?.map { it.toString() } == b.reply?.choices?.map { it.toString() } &&
-            a.messages.map { it.time to it.text.toString() } == b.messages.map { it.time to it.text.toString() }
+            sameChoices(a.reply?.choices, b.reply?.choices) &&
+            sameMessages(a.messages, b.messages)
 
     private fun sameScore(a: NowBarScore?, b: NowBarScore?) = a === b || (a != null && b != null &&
         a.score1.toString() == b.score1.toString() && a.score2.toString() == b.score2.toString() &&
         a.team1.toString() == b.team1.toString() && a.team2.toString() == b.team2.toString() &&
         a.status?.toString() == b.status?.toString() && a.logo1 === b.logo1 && a.logo2 === b.logo2)
 
-    private fun titles(actions: List<IslandAction>) = actions.map { it.title.toString() }
+    private fun sameCustomActions(
+        a: List<PlaybackState.CustomAction>,
+        b: List<PlaybackState.CustomAction>,
+    ): Boolean {
+        if (a === b) return true
+        if (a.size != b.size) return false
+        for (i in a.indices) {
+            if (a[i].action != b[i].action) return false
+        }
+        return true
+    }
+
+    private fun sameActions(a: List<IslandAction>, b: List<IslandAction>): Boolean {
+        if (a === b) return true
+        if (a.size != b.size) return false
+        for (i in a.indices) {
+            if (a[i].title.toString() != b[i].title.toString()) return false
+        }
+        return true
+    }
+
+    private fun sameChoices(a: List<CharSequence>?, b: List<CharSequence>?): Boolean {
+        if (a === b) return true
+        if (a == null || b == null || a.size != b.size) return false
+        for (i in a.indices) {
+            if (a[i].toString() != b[i].toString()) return false
+        }
+        return true
+    }
+
+    private fun sameMessages(a: List<IslandMessage>, b: List<IslandMessage>): Boolean {
+        if (a === b) return true
+        if (a.size != b.size) return false
+        for (i in a.indices) {
+            if (a[i].time != b[i].time || a[i].text.toString() != b[i].text.toString()) return false
+        }
+        return true
+    }
 
     // The Now Bar's items
 
