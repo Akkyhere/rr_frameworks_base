@@ -219,7 +219,7 @@ class ScoreCard : IslandCard() {
     override fun build(item: IslandItem): View {
         // The score layout pads its own top and bottom.
         frame = FrameLayout(context).apply {
-            setPadding(dp(SIDE), dp(TOP - 10f), dp(SIDE), dp(BOTTOM - 12f))
+            setPadding(dp(SIDE), topClearance(-10f), dp(SIDE), dp(BOTTOM - 12f))
             setOnClickListener { window.openItem() }
         }
         return frame
@@ -274,7 +274,7 @@ class TorchCard : IslandCard() {
 
     override fun build(item: IslandItem): View {
         val row = row(18f)
-        row.setPadding(dp(SIDE), dp(TOP), dp(SIDE), dp(BOTTOM))
+        row.setPadding(dp(SIDE), topClearance(), dp(SIDE), dp(BOTTOM))
         slider = TorchSlider(context) { level -> window.repository.setTorchLevel(level) }
         row.addView(slider, LinearLayout.LayoutParams(dp(84f), dp(168f)))
         val side = stack(10f)
@@ -426,7 +426,7 @@ class ScreenRecordCard : IslandCard() {
     private lateinit var clock: TextView
     private lateinit var stop: CardButton
     private lateinit var hide: CardButton
-    private var pulse: ValueAnimator? = null
+    private var dotDim = false
 
     override fun build(item: IslandItem): View {
         val column = column()
@@ -436,6 +436,7 @@ class ScreenRecordCard : IslandCard() {
                 shape = android.graphics.drawable.GradientDrawable.OVAL
                 setColor(RED)
             }
+            setRequestedFrameRate(View.REQUESTED_FRAME_RATE_CATEGORY_LOW)
         }
         top.addView(dot, LinearLayout.LayoutParams(dp(14f), dp(14f)))
         val texts = stack(2f)
@@ -463,22 +464,16 @@ class ScreenRecordCard : IslandCard() {
         return column
     }
 
+    override fun ticks(item: IslandItem) = item.screenRecordCountdown == 0 || item.chronometerBase > 0L
+
     override fun bind(old: IslandItem?, item: IslandItem) {
         title.text = item.title
-        tick()
         if (item.screenRecordCountdown > 0) {
-            pulse?.cancel()
-            pulse = null
+            dot.animate().cancel()
+            dotDim = false
             dot.alpha = 1f
-        } else if (pulse == null) {
-            pulse = ValueAnimator.ofFloat(1f, 0.3f).apply {
-                duration = 900L
-                repeatCount = ValueAnimator.INFINITE
-                repeatMode = ValueAnimator.REVERSE
-                addUpdateListener { dot.alpha = it.animatedValue as Float }
-                start()
-            }
         }
+        tick()
     }
 
     override fun tick() {
@@ -488,11 +483,15 @@ class ScreenRecordCard : IslandCard() {
             item.chronometerBase > 0L -> IslandItem.formatDuration(item.chronometer())
             else -> "0:00"
         }
+        if (item.screenRecordCountdown == 0) {
+            dotDim = !dotDim
+            dot.animate().cancel()
+            dot.animate().alpha(if (dotDim) 0.35f else 1f).setDuration(250L).start()
+        }
     }
 
     override fun onClose() {
-        pulse?.cancel()
-        pulse = null
+        dot.animate().cancel()
     }
 }
 

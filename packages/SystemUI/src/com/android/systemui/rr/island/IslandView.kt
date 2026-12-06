@@ -101,6 +101,8 @@ class IslandView @JvmOverloads constructor(
     private var startSide: View? = null
     private var endSide: View? = null
     private var ownerKey: String? = null
+    private var lastOwnerLead: IslandItem? = null
+    private var lastOwnerFace: IslandFace? = null
     private var mode = IslandScene.MODE_CENTER
     private val sweepSigs = HashMap<String, Any>()
     private var sweepPrimed = false
@@ -222,6 +224,7 @@ class IslandView @JvmOverloads constructor(
         startSide?.addOnLayoutChangeListener(sideListener)
         endSide?.addOnLayoutChangeListener(sideListener)
         repo.addListener(this)
+        cacheBarDimens()
         sweepPrimed = true
         updateGeometry()
     }
@@ -257,6 +260,8 @@ class IslandView @JvmOverloads constructor(
         scene.cancelSweep()
         sweepSigs.clear()
         sweepPrimed = false
+        lastOwnerLead = null
+        lastOwnerFace = null
         scene.launching = false
         if (current === this) {
             current = null
@@ -285,8 +290,14 @@ class IslandView @JvmOverloads constructor(
         scene = IslandScene(context) { postInvalidateOnAnimation() }
         scene.launching = launching
         faces = IslandFaces(context)
+        cacheBarDimens()
         primaryItem = null
         secondaryItem = null
+        lastOwnerLead = null
+        lastOwnerFace = null
+    }
+
+    private fun cacheBarDimens() {
     }
 
     override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
@@ -836,6 +847,8 @@ class IslandView @JvmOverloads constructor(
         val lead = state.lead
         if (lead == null || !settings.enabled) {
             ownerKey = null
+            lastOwnerLead = null
+            lastOwnerFace = null
             repo.setOwner(null, null)
             return
         }
@@ -843,11 +856,20 @@ class IslandView @JvmOverloads constructor(
             // No portrait layout to measure: keep what was written for this item, else nothing.
             if (lead.key != ownerKey) {
                 ownerKey = null
+                lastOwnerLead = null
+                lastOwnerFace = null
                 repo.setOwner(null, null)
             }
             return
         }
-        val face = if (lead === primaryItem) primaryFace ?: faces.face(lead) else faces.face(lead)
+        val face = when {
+            lead === primaryItem -> primaryFace ?: faces.face(lead)
+            lead === lastOwnerLead && lastOwnerFace != null -> lastOwnerFace!!
+            else -> faces.face(lead).also {
+                lastOwnerLead = lead
+                lastOwnerFace = it
+            }
+        }
         // A folded island comes back as its ring, even while its item steps aside for its app.
         scene.bounds(face, box, ring = renderer.look == IslandRenderer.LOOK_GHOST || repo.foldsAround(lead))
         getLocationOnScreen(other)

@@ -100,10 +100,14 @@ abstract class IslandCard : IslandCardWindow.Content() {
 
     protected fun dp(v: Float): Int = (v * density).roundToInt()
 
+    /** Top padding clearing the camera well at the current lens scale. */
+    protected fun topClearance(adjustDp: Float = 0f): Int =
+        max(0, window.topClearancePx + dp(adjustDp))
+
     /** The card's column, with the lens above its top. */
     protected fun column(gap: Float = GAP): LinearLayout = LinearLayout(context).apply {
         orientation = LinearLayout.VERTICAL
-        setPadding(dp(SIDE), dp(TOP), dp(SIDE), dp(BOTTOM))
+        setPadding(dp(SIDE), topClearance(), dp(SIDE), dp(BOTTOM))
         gaps(gap)
     }
 

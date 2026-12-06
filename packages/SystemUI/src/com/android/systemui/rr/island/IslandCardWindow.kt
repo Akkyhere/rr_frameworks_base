@@ -663,6 +663,14 @@ class IslandCardWindow private constructor(
         anim?.cancel()
     }
 
+    /** Top content clearance in px so large camera wells never overlap card titles. */
+    internal val topClearancePx: Int
+        get() {
+            val base = dp(IslandCard.TOP)
+            if (well.isEmpty) return base
+            return max(base, (well.bottom - dp(TOP) + dp(10f)).roundToInt())
+        }
+
     private fun dp(v: Float) = (v * density).toInt()
 
     /** Measures both active and incoming pages, morphing card height smoothly across a swipe. */
