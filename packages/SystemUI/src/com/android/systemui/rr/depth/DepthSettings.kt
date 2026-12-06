@@ -24,6 +24,8 @@ object DepthSettings {
     const val PARALLAX_SUBTLE = 1
     const val PARALLAX_STRONG = 2
     const val DEFAULT_PARALLAX = PARALLAX_SUBTLE
+    private const val PARALLAX_SUBTLE_DP = 6f
+    private const val PARALLAX_STRONG_DP = 12f
 
     const val DEFAULT_AOD_REVEAL = 1
     const val DEFAULT_UNLOCK_LIFT = 1
@@ -33,6 +35,14 @@ object DepthSettings {
 
     private const val FADE_SPAN = 4.6f / 844f
     private const val FADE_INSET = 54f / 844f
+
+    @JvmStatic
+    fun parallaxDp(parallax: Int): Float =
+        when (parallax) {
+            PARALLAX_SUBTLE -> PARALLAX_SUBTLE_DP
+            PARALLAX_STRONG -> PARALLAX_STRONG_DP
+            else -> 0f
+        }
 
     @JvmStatic
     fun fadeHeightPx(fade: Int, height: Int): Int =

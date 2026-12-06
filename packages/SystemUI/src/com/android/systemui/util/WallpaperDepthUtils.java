@@ -15,6 +15,7 @@
  */
 package com.android.systemui.util;
 
+import android.animation.ValueAnimator;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
@@ -47,6 +48,7 @@ import com.android.systemui.keyguard.domain.interactor.KeyguardTransitionInterac
 import com.android.systemui.keyguard.shared.model.KeyguardState;
 import com.android.systemui.power.domain.interactor.PowerInteractor;
 import com.android.systemui.res.R;
+import com.android.systemui.rr.depth.DepthClockPlane;
 import com.android.systemui.rr.depth.DepthCut;
 import com.android.systemui.rr.depth.DepthSettings;
 import com.android.systemui.rr.depth.DepthSubjectStore;
@@ -55,6 +57,7 @@ import com.android.systemui.rr.nightstand.NightstandController;
 import com.android.systemui.settings.UserTracker;
 import com.android.systemui.shade.domain.interactor.ShadeInteractor;
 import com.android.systemui.statusbar.phone.ScrimState;
+import com.android.systemui.statusbar.policy.BatteryController;
 import com.android.systemui.tuner.TunerService;
 import com.android.systemui.util.kotlin.JavaAdapterKt;
 
@@ -79,6 +82,7 @@ public class WallpaperDepthUtils {
     private FrameLayout mLockScreenBackground;
     private FrameLayout mLockScreenSubject;
     private SpatialEffectController mSpatialEffectController;
+    private final DepthClockPlane mClockPlane = new DepthClockPlane();
 
     private final Context mContext;
     private final TunerService mTunerService;
@@ -88,6 +92,7 @@ public class WallpaperDepthUtils {
     private final ShadeInteractor mShadeInteractor;
     private final PowerInteractor mPowerInteractor;
     private final WallpaperController mWallpaperController;
+    private final BatteryController mBatteryController;
     private final Executor mMainExecutor;
     private final Executor mBgExecutor;
     private final float mMinZoomScale;
@@ -96,6 +101,7 @@ public class WallpaperDepthUtils {
     private boolean mTunableRegistered;
     private Runnable mEnabledListener;
     private final Rect mClip = new Rect();
+    private final int[] mParentLocation = new int[2];
 
     private boolean mDWallpaperEnabled;
     private int mParallax = DepthSettings.DEFAULT_PARALLAX;
@@ -107,6 +113,8 @@ public class WallpaperDepthUtils {
     private boolean mShadeExpanded;
     private boolean mInteractive;
     private boolean mNightstand;
+    private boolean mPowerSave;
+    private boolean mAnimatorsEnabled = true;
     private Drawable mDimmedSubject;
     private int mDimColor;
     private boolean mWallpaperLoaded = false;
@@ -125,6 +133,7 @@ public class WallpaperDepthUtils {
             BroadcastDispatcher broadcastDispatcher, UserTracker userTracker,
             KeyguardTransitionInteractor transitionInteractor, ShadeInteractor shadeInteractor,
             PowerInteractor powerInteractor, WallpaperController wallpaperController,
+            BatteryController batteryController,
             @Main Executor mainExecutor, @LongRunning Executor bgExecutor) {
         mContext = context.getApplicationContext();
         mTunerService = tunerService;
@@ -134,6 +143,7 @@ public class WallpaperDepthUtils {
         mShadeInteractor = shadeInteractor;
         mPowerInteractor = powerInteractor;
         mWallpaperController = wallpaperController;
+        mBatteryController = batteryController;
         mMainExecutor = mainExecutor;
         mBgExecutor = bgExecutor;
         mMinZoomScale = mContext.getResources().getFloat(
@@ -143,7 +153,7 @@ public class WallpaperDepthUtils {
     }
 
     private void createViews(Context context) {
-        mSpatialEffectController = new SpatialEffectController(mContext);
+        mSpatialEffectController = new SpatialEffectController(mContext, mClockPlane::setTilt);
 
         mLockScreenBackground = new FrameLayout(context);
         mLockScreenBackground.setClickable(false);
@@ -163,8 +173,6 @@ public class WallpaperDepthUtils {
             @Override
             protected void onAttachedToWindow() {
                 super.onAttachedToWindow();
-                mSpatialEffectController.attachBackgroundView(mLockScreenBackground);
-                mSpatialEffectController.attachSubjectView(mLockScreenSubject);
                 registerTunable();
                 applyWallpaperZoom();
             }
@@ -179,6 +187,7 @@ public class WallpaperDepthUtils {
                     setClipBounds(mClip);
                 }
                 applyWallpaperZoom();
+                mClockPlane.refresh();
             }
 
             @Override
@@ -227,6 +236,7 @@ public class WallpaperDepthUtils {
             removeFromParent(mSubjectHost);
             root.addView(mSubjectHost, new ConstraintLayout.LayoutParams(0, 0));
         }
+        mClockPlane.attach(root);
         ViewParent shade = root.getParent();
         if (shade instanceof ViewGroup && mLockScreenBackground.getParent() != shade) {
             removeFromParent(mLockScreenBackground);
@@ -238,6 +248,7 @@ public class WallpaperDepthUtils {
         if (mSubjectHost == null) {
             return;
         }
+        mClockPlane.detach();
         removeFromParent(mSubjectHost);
         removeFromParent(mLockScreenBackground);
     }
@@ -263,6 +274,10 @@ public class WallpaperDepthUtils {
                 new IntentFilter(Intent.ACTION_WALLPAPER_CHANGED),
                 mMainExecutor, UserHandle.ALL);
         mUserTracker.addCallback(mUserChangedCallback, mMainExecutor);
+        mBatteryController.addCallback(mBatteryCallback);
+        mPowerSave = mBatteryController.isPowerSave();
+        ValueAnimator.registerDurationScaleChangeListener(mDurationScaleListener);
+        mAnimatorsEnabled = ValueAnimator.areAnimatorsEnabled();
         mTunerService.addTunable(mTunable, ENABLED_KEY, SUBJECT_ID_KEY, OPACITY_KEY, FADE_KEY,
                 PARALLAX_KEY, NIGHTSTAND_KEY);
     }
@@ -281,6 +296,20 @@ public class WallpaperDepthUtils {
         public void onUserChanged(int newUser, @NonNull Context userContext) {
             requestLoad();
         }
+    };
+
+    private final BatteryController.BatteryStateChangeCallback mBatteryCallback =
+            new BatteryController.BatteryStateChangeCallback() {
+                @Override
+                public void onPowerSaveChanged(boolean isPowerSave) {
+                    mPowerSave = isPowerSave;
+                    updateSpatialEffectActive();
+                }
+            };
+
+    private final ValueAnimator.DurationScaleChangeListener mDurationScaleListener = scale -> {
+        mAnimatorsEnabled = scale != 0f;
+        updateSpatialEffectActive();
     };
 
     private void onLockscreenAmountChanged(float amount) {
@@ -353,8 +382,8 @@ public class WallpaperDepthUtils {
                     mParallax = MathUtils.constrain(
                             TunerService.parseInteger(newValue, DepthSettings.DEFAULT_PARALLAX),
                             DepthSettings.PARALLAX_OFF, DepthSettings.PARALLAX_STRONG);
-                    mSpatialEffectController.setSensitivity(
-                            mParallax == DepthSettings.PARALLAX_STRONG ? 0 : 100);
+                    mSpatialEffectController.setMaxOffset(DepthSettings.parallaxDp(mParallax)
+                            * mContext.getResources().getDisplayMetrics().density);
                     updateSpatialEffectActive();
                     break;
 
@@ -399,11 +428,24 @@ public class WallpaperDepthUtils {
     }
 
     private void applyWallpaperZoom() {
-        if (mSpatialEffectController == null) return;
+        if (mSubjectHost == null) return;
         Rect bounds = mContext.getSystemService(WindowManager.class)
                 .getMaximumWindowMetrics().getBounds();
-        mSpatialEffectController.setWallpaperZoom(mWallpaperZoomScale / mMaxZoomScale,
-                bounds.exactCenterX(), bounds.exactCenterY());
+        float scale = mWallpaperZoomScale / mMaxZoomScale;
+        applyLayerScale(mLockScreenBackground, scale, bounds.exactCenterX(),
+                bounds.exactCenterY());
+        applyLayerScale(mLockScreenSubject, scale, bounds.exactCenterX(),
+                bounds.exactCenterY());
+    }
+
+    private void applyLayerScale(View view, float scale, float pivotX, float pivotY) {
+        if (view.getParent() instanceof View) {
+            ((View) view.getParent()).getLocationOnScreen(mParentLocation);
+            view.setPivotX(pivotX - mParentLocation[0] - view.getLeft());
+            view.setPivotY(pivotY - mParentLocation[1] - view.getTop());
+        }
+        view.setScaleX(scale);
+        view.setScaleY(scale);
     }
 
     private boolean isDWallpaperEnabled() {
@@ -443,8 +485,9 @@ public class WallpaperDepthUtils {
         }
 
         boolean active = mParallax != DepthSettings.PARALLAX_OFF && mOnLockscreen && mInteractive
-                && canShowDepthWallpaper();
-        mSpatialEffectController.setActive(active);
+                && !mPowerSave && mAnimatorsEnabled && canShowDepthWallpaper();
+        mSpatialEffectController.setActive(active,
+                mInteractive && mAnimatorsEnabled && mLockscreenAmount > 0f);
     }
 
     private void requestLoad() {
@@ -593,6 +636,8 @@ public class WallpaperDepthUtils {
         releaseDepthWallpaper();
         mBroadcastDispatcher.unregisterReceiver(mWallpaperChangedReceiver);
         mUserTracker.removeCallback(mUserChangedCallback);
+        mBatteryController.removeCallback(mBatteryCallback);
+        ValueAnimator.unregisterDurationScaleChangeListener(mDurationScaleListener);
         mTunerService.removeTunable(mTunable);
         mTunableRegistered = false;
         mSpatialEffectController.destroy();
