@@ -55,6 +55,14 @@ class IslandRenderer(context: Context) {
     var accent = DEFAULT_ACCENT
     /** Music bars hold still. */
     var calmBars = false
+    /** Surface theme: [SURFACE_GLASS], [SURFACE_MONET] or [SURFACE_AMOLED]. */
+    var surface = SURFACE_GLASS
+    /** Rim stroke and Neon glow strength scale (0.4f..1.6f). */
+    var rimStrengthScale = 1f
+    /** EdgeSweep color mode (0=activity, 1=accent, 2=prism, 3=white). */
+    var sweepColorMode = EdgeSweep.SWEEP_COLOR_ACTIVITY
+    /** EdgeSweep speed/style preset (0=crisp, 1=balanced, 2=silky, 3=double). */
+    var sweepStyle = EdgeSweep.SWEEP_STYLE_BALANCED
 
     /** The capsule at a scale of 1, before a camera hole asks for more. */
     val designPillHeight = dp(30f)
@@ -313,7 +321,7 @@ class IslandRenderer(context: Context) {
         }
     }
 
-    /** Sweeps a 1.2 s perimeter light around [r] while [progress] is between 0 and 1. */
+    /** Sweeps a perimeter light around [r] while [progress] is between 0 and 1. */
     @JvmOverloads
     fun drawSweep(
         c: Canvas,
@@ -321,13 +329,22 @@ class IslandRenderer(context: Context) {
         progress: Float,
         radius: Float = min(r.width(), r.height()) / 2f,
         alpha: Float = 1f,
+        activityColor: Int = Color.WHITE,
     ) {
         if (look == LOOK_GHOST || progress < 0f || progress >= 1f || alpha <= 0f ||
             !c.isHardwareAccelerated) {
             return
         }
-        edgeSweep.setProgress(progress, alpha)
-        edgeSweep.draw(c, r, radius, capsule = false)
+        val s = edgeSweep
+        when (sweepColorMode) {
+            EdgeSweep.SWEEP_COLOR_ACTIVITY -> s.setColor(activityColor, prism = false)
+            EdgeSweep.SWEEP_COLOR_ACCENT -> s.setColor(accent, prism = false)
+            EdgeSweep.SWEEP_COLOR_PRISM -> s.setColor(Color.WHITE, prism = true)
+            else -> s.setColor(Color.WHITE, prism = false)
+        }
+        s.setStyle(sweepStyle)
+        s.setProgress(progress, alpha)
+        s.draw(c, r, radius, capsule = false)
     }
 
     /**
@@ -809,6 +826,10 @@ class IslandRenderer(context: Context) {
         const val GLASS_FROSTED = 1
         const val GLASS_LIQUID = 2
         const val GLASS_OFF = 3
+
+        const val SURFACE_GLASS = 0
+        const val SURFACE_MONET = 1
+        const val SURFACE_AMOLED = 2
 
         /** RR's red, for previews that have no theme to read. */
         const val DEFAULT_ACCENT = 0xFFFF0A4E.toInt()

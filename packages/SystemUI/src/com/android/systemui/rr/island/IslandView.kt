@@ -331,9 +331,11 @@ class IslandView @JvmOverloads constructor(
             scene.land(SystemClock.uptimeMillis(), lift = settings.motion == IslandSettings.MOTION_LIFT)
         }
         update()
-        if (sweepPrimed && settings.sweepGlow && visible && !state.minimized &&
-            renderer.look != IslandRenderer.LOOK_GHOST && p != null && nextSig != prevSig &&
-            !landing && repository?.fullscreen != true && repository?.openCards?.isEmpty() == true) {
+        if (sweepPrimed && visible && !state.minimized &&
+            renderer.look != IslandRenderer.LOOK_GHOST && p != null &&
+            settings.sweepsOn(sweepEventFor(p)) && nextSig != prevSig &&
+            !landing && repository?.fullscreen != true && repository?.fullscreenQuiet != true &&
+            repository?.openCards?.isEmpty() == true) {
             scene.triggerSweep()
         }
         a11y.invalidateRoot()
@@ -355,6 +357,12 @@ class IslandView @JvmOverloads constructor(
             sweepSigs[lead.key] = sweepSig(lead)
         }
         sweepSigs.keys.retainAll(keep)
+    }
+
+    private fun sweepEventFor(item: IslandItem): String = when (item.kind) {
+        IslandKind.MUSIC, IslandKind.NOW_PLAYING -> IslandSettings.SWEEP_EVENT_TRACK
+        IslandKind.CHARGING, IslandKind.LOW_BATTERY -> IslandSettings.SWEEP_EVENT_CHARGE
+        else -> IslandSettings.SWEEP_EVENT_ALERTS
     }
 
     private fun sweepSig(item: IslandItem): Any = when (item.kind) {
@@ -410,7 +418,9 @@ class IslandView @JvmOverloads constructor(
         if (glass?.live == true) IslandCardWindow.current?.restoreGlass()
         else IslandCardWindow.current?.dropGlass()
         if (!glassChanged && renderer.look == effectiveLook && renderer.rimMode == settings.rim &&
-            renderer.calmBars == settings.calmBars && renderer.accent == accent && renderer.glass == mode) {
+            renderer.calmBars == settings.calmBars && renderer.accent == accent &&
+            renderer.glass == mode && renderer.sweepColorMode == settings.sweepColor &&
+            renderer.sweepStyle == settings.sweepStyle) {
             return
         }
         renderer.look = effectiveLook
@@ -418,6 +428,8 @@ class IslandView @JvmOverloads constructor(
         renderer.calmBars = settings.calmBars
         renderer.accent = accent
         renderer.glass = mode
+        renderer.sweepColorMode = settings.sweepColor
+        renderer.sweepStyle = settings.sweepStyle
         invalidate()
     }
 

@@ -71,4 +71,14 @@ internal object LightShaders {
             return float2(near * nearBand, far * farBand);
         }
         """
+
+    const val PRISM_SPECTRUM =
+        """
+        float3 prismSpectrum(float2 pos, float2 extent, float turn) {
+            float2 normPos = pos / max(extent, float2(1.0));
+            float hue = mod(atan(normPos.y, normPos.x) * 0.15915494 + 0.5 - turn * 0.35, 1.0);
+            float3 c = 0.58 + 0.42 * cos(6.2831853 * (hue + float3(0.0, 0.3333, 0.6667)));
+            return clamp(c * 1.08, 0.0, 1.0);
+        }
+        """
 }

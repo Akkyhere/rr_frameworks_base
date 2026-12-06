@@ -242,7 +242,7 @@ class IslandScene(context: Context, private val invalidate: () -> Unit) {
         oldAnim?.cancel()
         sweepProgress = 0f
         sweepAnimator = ValueAnimator.ofFloat(0f, 1f).apply {
-            duration = EdgeSweep.DURATION_MS
+            duration = EdgeSweep.durationFor(renderer.sweepStyle)
             interpolator = null
             addUpdateListener {
                 sweepProgress = it.animatedValue as Float
@@ -517,8 +517,9 @@ class IslandScene(context: Context, private val invalidate: () -> Unit) {
         if (o != null && outAlpha * keep > 0f) drawFace(c, o, now, cy, outAlpha * keep, oldRing = true)
         if (f != null && inAlpha * keep > 0f) drawFace(c, f, now, cy, inAlpha * keep, oldRing = false)
         if (sweeping) {
+            val sweepColor = (f ?: o ?: last)?.color ?: android.graphics.Color.WHITE
             r.drawSweep(c, pill, sweepProgress, min(pill.width(), pill.height()) / 2f,
-                (p * 2.5f).coerceAtMost(1f) * keep)
+                (p * 2.5f).coerceAtMost(1f) * keep, sweepColor)
         }
     }
 

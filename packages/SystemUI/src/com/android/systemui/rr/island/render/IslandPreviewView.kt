@@ -116,7 +116,35 @@ class IslandPreviewView @JvmOverloads constructor(
         if (!enabled) scene.cancelSweep()
     }
 
-    /** Plays a single 1.2 s edge light sweep on the stage pill. */
+    fun setSweepColor(colorMode: Int) {
+        val next = colorMode.coerceIn(EdgeSweep.SWEEP_COLOR_ACTIVITY, EdgeSweep.SWEEP_COLOR_WHITE)
+        if (renderer.sweepColorMode == next) return
+        renderer.sweepColorMode = next
+        if (scene.sweeping) invalidate()
+    }
+
+    fun setSweepStyle(styleMode: Int) {
+        val next = styleMode.coerceIn(EdgeSweep.SWEEP_STYLE_CRISP, EdgeSweep.SWEEP_STYLE_DOUBLE)
+        if (renderer.sweepStyle == next) return
+        renderer.sweepStyle = next
+        if (scene.sweeping) invalidate()
+    }
+
+    fun setSurface(surfaceMode: Int) {
+        val next = surfaceMode.coerceIn(IslandRenderer.SURFACE_GLASS, IslandRenderer.SURFACE_AMOLED)
+        if (renderer.surface == next) return
+        renderer.surface = next
+        invalidate()
+    }
+
+    fun setRimStrength(percent: Int) {
+        val next = percent.coerceIn(40, 160) / 100f
+        if (renderer.rimStrengthScale == next) return
+        renderer.rimStrengthScale = next
+        invalidate()
+    }
+
+    /** Plays a single edge light sweep on the stage pill. */
     fun triggerSweep() {
         if (!running || renderer.look == IslandRenderer.LOOK_GHOST) return
         if (face == null) restartSample()

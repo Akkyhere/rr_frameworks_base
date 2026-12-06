@@ -203,9 +203,16 @@ class IslandCardWindow private constructor(
             reveal.snap(0f)
             reveal.animateTo(1f, SystemClock.uptimeMillis())
             step()
-            if (!focusable && !removed) {
-                root.viewTreeObserver.registerFrameCommitCallback(drawn)
-                if (repository.settings.sweepGlow) card.triggerSweep()
+            if (!removed) {
+                if (!focusable) {
+                    root.viewTreeObserver.registerFrameCommitCallback(drawn)
+                    if (repository.settings.sweepsOn(IslandSettings.SWEEP_EVENT_CARD) ||
+                        repository.settings.sweepsOn(IslandSettings.SWEEP_EVENT_ALERTS)) {
+                        card.triggerSweep()
+                    }
+                } else if (repository.settings.sweepsOn(IslandSettings.SWEEP_EVENT_CARD)) {
+                    card.triggerSweep()
+                }
             }
             scheduleAutoCollapse()
         }
@@ -254,7 +261,12 @@ class IslandCardWindow private constructor(
             content.update(now)
             setTicking(content.ticks(now))
             refreshAnchor(now)
-            if (sweepChange && repository.settings.sweepGlow) card.triggerSweep()
+            val sweepEvent = if (now.kind == IslandKind.MUSIC || now.kind == IslandKind.NOW_PLAYING) {
+                IslandSettings.SWEEP_EVENT_TRACK
+            } else {
+                IslandSettings.SWEEP_EVENT_ALERTS
+            }
+            if (sweepChange && repository.settings.sweepsOn(sweepEvent)) card.triggerSweep()
         }
         syncDots()
     }
@@ -1211,14 +1223,17 @@ class IslandCardWindow private constructor(
         }
 
         fun triggerSweep() {
-            if (!isAttachedToWindow || closing || !repository.settings.sweepGlow || repository.fullscreen) return
+            if (!isAttachedToWindow || closing || !repository.settings.sweepGlow ||
+                repository.fullscreen || repository.fullscreenQuiet) {
+                return
+            }
             val oldAnim = sweepAnimator
             sweepAnimator = null
             oldAnim?.cancel()
             if (sweep == null) sweep = EdgeSweep.shared(density)
             sweepProgress = 0f
             sweepAnimator = ValueAnimator.ofFloat(0f, 1f).apply {
-                duration = EdgeSweep.DURATION_MS
+                duration = EdgeSweep.durationFor(repository.settings.sweepStyle)
                 interpolator = null
                 addUpdateListener {
                     sweepProgress = it.animatedValue as Float
@@ -1329,6 +1344,16 @@ class IslandCardWindow private constructor(
                 val alpha = ((reveal - 0.35f) / 0.65f).coerceIn(0f, 1f)
                 if (alpha > 0f) {
                     s.setDensity(density)
+                    when (repository.settings.sweepColor) {
+                        IslandSettings.SWEEP_COLOR_ACTIVITY -> s.setColor(item.color, prism = false)
+                        IslandSettings.SWEEP_COLOR_ACCENT -> {
+                            val accent = context.getColor(android.R.color.system_accent1_400)
+                            s.setColor(accent, prism = false)
+                        }
+                        IslandSettings.SWEEP_COLOR_PRISM -> s.setColor(Color.WHITE, prism = true)
+                        else -> s.setColor(Color.WHITE, prism = false)
+                    }
+                    s.setStyle(repository.settings.sweepStyle)
                     s.setProgress(sweepProgress, alpha)
                     s.draw(canvas, shape, radius, capsule = false)
                 }
