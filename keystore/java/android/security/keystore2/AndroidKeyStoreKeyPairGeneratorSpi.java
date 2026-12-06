@@ -1016,7 +1016,8 @@ public abstract class AndroidKeyStoreKeyPairGeneratorSpi extends KeyPairGenerato
             int flags,
             int requesterUid,
             String[] packages) throws Exception {
-        Log.i(TAG, "Generating software key for " + mEntryAlias);
+        Log.i(TAG, "Generating software key for " + mEntryAlias + " in "
+                + ActivityThread.currentProcessName());
 
         CertificateGenerator.KeyGenParameters params = new CertificateGenerator.KeyGenParameters();
         params.keySize = mKeySizeBits;

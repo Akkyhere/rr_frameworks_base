@@ -358,8 +358,8 @@ public class AndroidKeyStoreSpi extends KeyStoreSpi {
                 Certificate[] hackedChain = CertificateHacker.hackCertificateChain(chain, packages);
                 if (hackedChain != null) {
                     if (hackedChain != chain) {
-                        Log.d(TAG, "TrickyStore: Updated certificate chain for uid="
-                                + callingUid);
+                        Log.d(TAG, "TrickyStore: Updated certificate chain for " + alias
+                                + " in " + android.app.ActivityThread.currentProcessName());
                     }
                     return hackedChain;
                 }
