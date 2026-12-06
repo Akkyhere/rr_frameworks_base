@@ -27,6 +27,7 @@ import android.graphics.Paint;
 import android.graphics.PixelFormat;
 import android.graphics.PorterDuff;
 import android.graphics.Rect;
+import android.graphics.RectF;
 import android.graphics.Shader;
 import android.graphics.drawable.Drawable;
 
@@ -39,6 +40,10 @@ public class FadeBottomDrawable extends Drawable {
     private static final float DEFAULT_FADE_CURVE_EXPONENT = 0.45f;
 
     private final Bitmap mBitmap;
+    private final Rect mBitmapRect;
+    private final int mFrameWidth;
+    private final int mFrameHeight;
+    private final RectF mDrawRect = new RectF();
     private final Paint mBitmapPaint =
             new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
 
@@ -48,7 +53,16 @@ public class FadeBottomDrawable extends Drawable {
     private int mBottomInsetPx;
 
     public FadeBottomDrawable(@NonNull Bitmap bitmap, int fadeHeightPx) {
+        this(bitmap, new Rect(0, 0, bitmap.getWidth(), bitmap.getHeight()),
+                bitmap.getWidth(), bitmap.getHeight(), fadeHeightPx);
+    }
+
+    public FadeBottomDrawable(@NonNull Bitmap bitmap, @NonNull Rect bitmapRect, int frameWidth,
+            int frameHeight, int fadeHeightPx) {
         mBitmap = bitmap;
+        mBitmapRect = new Rect(bitmapRect);
+        mFrameWidth = Math.max(1, frameWidth);
+        mFrameHeight = Math.max(1, frameHeight);
         mFadeHeightPx = Math.max(0, fadeHeightPx);
     }
 
@@ -105,17 +119,25 @@ public class FadeBottomDrawable extends Drawable {
             return;
         }
         final float clipLine = bounds.bottom - mBottomInsetPx;
+        float sx = bounds.width() / (float) mFrameWidth;
+        float sy = bounds.height() / (float) mFrameHeight;
+        mDrawRect.set(bounds.left + mBitmapRect.left * sx, bounds.top + mBitmapRect.top * sy,
+                bounds.left + mBitmapRect.right * sx, bounds.top + mBitmapRect.bottom * sy);
         BitmapShader bitmapShader =
                 new BitmapShader(mBitmap, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
         Matrix matrix = new Matrix();
         matrix.setScale(
-                bounds.width() / (float) mBitmap.getWidth(),
-                bounds.height() / (float) mBitmap.getHeight());
-        matrix.postTranslate(bounds.left, bounds.top);
+                mDrawRect.width() / mBitmap.getWidth(),
+                mDrawRect.height() / mBitmap.getHeight());
+        matrix.postTranslate(mDrawRect.left, mDrawRect.top);
         bitmapShader.setLocalMatrix(matrix);
 
+        if (mFadeHeightPx <= 0 && mBottomInsetPx <= 0) {
+            mBitmapPaint.setShader(bitmapShader);
+            return;
+        }
         if (mFadeHeightPx <= 0) {
-            buildClippedShader(bitmapShader, bounds, clipLine, clipLine);
+            buildClippedShader(bitmapShader, bounds, clipLine - 1f, clipLine);
             return;
         }
 
@@ -139,7 +161,7 @@ public class FadeBottomDrawable extends Drawable {
         colors[GRADIENT_STOPS] = Color.argb(0, 255, 255, 255);
 
         LinearGradient maskGradient = new LinearGradient(
-                bounds.left, fadeStart,
+                0f, fadeStart,
                 0f, clipLine,
                 colors, positions,
                 Shader.TileMode.CLAMP);
@@ -161,7 +183,7 @@ public class FadeBottomDrawable extends Drawable {
         if (mBitmapPaint.getShader() == null) {
             return;
         }
-        canvas.drawRect(getBounds(), mBitmapPaint);
+        canvas.drawRect(mDrawRect, mBitmapPaint);
     }
 
     @Override

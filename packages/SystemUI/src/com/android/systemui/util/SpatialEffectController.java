@@ -133,12 +133,7 @@ public final class SpatialEffectController implements SensorEventListener {
 
         applyTranslations();
 
-        boolean bgSettled = Math.abs(bgTargetX - mBgCurrentTransX) <= SETTLE_THRESHOLD_PX
-                && Math.abs(bgTargetY - mBgCurrentTransY) <= SETTLE_THRESHOLD_PX;
-        boolean fgSettled = Math.abs(fgTargetX - mFgCurrentTransX) <= SETTLE_THRESHOLD_PX
-                && Math.abs(fgTargetY - mFgCurrentTransY) <= SETTLE_THRESHOLD_PX;
-
-        if (!bgSettled || !fgSettled) {
+        if (!isSettled()) {
             scheduleFrame();
         }
     };
@@ -432,7 +427,20 @@ public final class SpatialEffectController implements SensorEventListener {
         mTargetTransX = clamp(normalizedX * effMaxX, -mMaxXPx, mMaxXPx);
         mTargetTransY = clamp(normalizedY * effMaxY, -mMaxYPx, mMaxYPx);
 
-        scheduleFrame();
+        if (!isSettled()) {
+            scheduleFrame();
+        }
+    }
+
+    private boolean isSettled() {
+        return Math.abs(mTargetTransX * BACKGROUND_MULTIPLIER - mBgCurrentTransX)
+                        <= SETTLE_THRESHOLD_PX
+                && Math.abs(mTargetTransY * BACKGROUND_MULTIPLIER - mBgCurrentTransY)
+                        <= SETTLE_THRESHOLD_PX
+                && Math.abs(mTargetTransX * FOREGROUND_MULTIPLIER - mFgCurrentTransX)
+                        <= SETTLE_THRESHOLD_PX
+                && Math.abs(mTargetTransY * FOREGROUND_MULTIPLIER - mFgCurrentTransY)
+                        <= SETTLE_THRESHOLD_PX;
     }
 
     private float extractTiltX(float[] orientation) {
