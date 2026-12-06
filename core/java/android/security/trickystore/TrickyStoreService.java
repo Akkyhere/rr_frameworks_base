@@ -125,9 +125,9 @@ public class TrickyStoreService {
     );
     // Apps that should not be auto-targeted because they add no value or cannot safely use
     // synthetic attestation. Taken from Tricky Addon's "unnecessary apps" list as shipped in
-    // Duck-ToolBox, plus GMS/IMS exceptions required for Google RCS. Not applied to an existing
-    // target list, only offered by Remixer's picker and skipped when RrSpoofManager
-    // auto-targets a new install. Xposed managers are in XPOSED_PACKAGES.
+    // Duck-ToolBox, plus Carrier Services. Not applied to an existing target list, only
+    // offered by Remixer's picker and skipped when RrSpoofManager auto-targets a new
+    // install. Xposed managers are in XPOSED_PACKAGES.
     public static final java.util.Set<String> UNNECESSARY_PACKAGES = java.util.Set.of(
             // Root managers
             "com.topjohnwu.magisk",
@@ -156,8 +156,6 @@ public class TrickyStoreService {
             "com.google.android.apps.maps",
             "com.google.earth",
             "com.google.android.apps.translate",
-            // Synthetic attestation breaks Google RCS/Tachyon registration.
-            "com.google.android.gms",
             "com.google.android.ims",
             "com.android.chrome",
             "com.google.android.youtube",
@@ -171,10 +169,10 @@ public class TrickyStoreService {
     // Remixer's reset and app picker read the same list rather than keeping a copy.
     public static final String DEFAULT_TARGET_LIST = String.join("\n",
             "android",
-            // GMS and friends, AUTO mode. GMS/IMS intentionally use their native
-            // attestation because TrickyStore breaks Tachyon/RCS registration.
+            // GMS and friends, AUTO mode. RCS setup stays native, see isForMessages().
             "com.android.vending",
             "com.google.android.gsf",
+            "com.google.android.gms",
             "com.google.android.contactkeys",
             "com.google.android.safetycore",
             "com.google.android.apps.walletnfcrel",
@@ -842,8 +840,26 @@ public class TrickyStoreService {
         }
     }
 
+    // Google Messages has Play services' DroidGuard attest its RCS setup, and Google's
+    // RCS servers turn the keybox down, so attestation made for a Messages call stays
+    // native. DroidGuard does that work on the binder thread serving Messages, so the
+    // binder caller is what's wanted here, not the process.
+    private static boolean isForMessages() {
+        final int caller = android.os.Binder.getCallingUid();
+        if (caller == Process.myUid()) return false;
+        try {
+            final android.content.pm.IPackageManager pm =
+                    android.app.ActivityThread.getPackageManager();
+            final String[] callerPackages = pm != null ? pm.getPackagesForUid(caller) : null;
+            return callerPackages != null && java.util.Arrays.asList(callerPackages)
+                    .contains("com.google.android.apps.messaging");
+        } catch (RemoteException | RuntimeException e) {
+            return false;
+        }
+    }
+
     public boolean needHack(int callingUid, String[] packages) {
-        if (packages == null) return false;
+        if (packages == null || isForMessages()) return false;
         maybeRefreshTargets();
         for (String pkg : packages) {
             if (XPOSED_PACKAGES.contains(pkg)) continue;
@@ -858,7 +874,7 @@ public class TrickyStoreService {
     }
 
     public boolean needGenerate(int callingUid, String[] packages) {
-        if (packages == null) return false;
+        if (packages == null || isForMessages()) return false;
         maybeRefreshTargets();
         for (String pkg : packages) {
             if (XPOSED_PACKAGES.contains(pkg)) continue;
@@ -877,7 +893,7 @@ public class TrickyStoreService {
      * {@link #needGenerate}, this does not consult the TEE probe.
      */
     public boolean isAttestationTarget(int callingUid, String[] packages) {
-        if (packages == null) return false;
+        if (packages == null || isForMessages()) return false;
         maybeRefreshTargets();
         for (String pkg : packages) {
             if (XPOSED_PACKAGES.contains(pkg)) continue;

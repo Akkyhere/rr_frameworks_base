@@ -888,7 +888,8 @@ public abstract class AndroidKeyStoreKeyPairGeneratorSpi extends KeyPairGenerato
                             + " uid=" + mSpec.isUniqueIdIncluded()
                             + " sb=" + mSpec.isStrongBoxBacked()
                             + " challenge=" + mSpec.getAttestationChallenge().length
-                            + " thread=" + Thread.currentThread().getName());
+                            + " thread=" + Thread.currentThread().getName()
+                            + " caller=" + android.os.Binder.getCallingUid());
                 }
             }
 
