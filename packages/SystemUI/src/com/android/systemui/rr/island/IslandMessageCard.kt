@@ -30,6 +30,7 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import com.android.systemui.res.R
+import kotlin.math.max
 
 /**
  * A conversation: who wrote and how many are new, the last messages as bubbles, the app's quick

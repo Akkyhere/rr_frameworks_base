@@ -415,8 +415,7 @@ constructor(
         val preview = if (sensitive) {
             null
         } else if (clip.itemCount > 0) {
-            clip.getItemAt(0)?.text?.toString()?.trim()?.replace('
-', ' ')
+            clip.getItemAt(0)?.text?.toString()?.trim()?.replace('\n', ' ')
                 ?.takeIf { it.isNotEmpty() }?.take(CLIPBOARD_PREVIEW_MAX)
         } else {
             null
