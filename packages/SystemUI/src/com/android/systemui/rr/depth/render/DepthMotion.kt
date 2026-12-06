@@ -13,9 +13,13 @@ object DepthMotion {
     const val WAKE_BLUR_DP = 16f
     const val WAKE_LUMA = 0.3f
     const val WAKE_RISE_DP = 28f
+    const val LIFT_SCALE = 1.08f
+    const val SHADE_GONE = 0.35f
 
     private const val WAKE_MS = 640f
     private const val REDUCED_END = 0.52f
+    private const val LIFT_FADE_START_MS = 40f
+    private const val LIFT_END_MS = 200f
 
     private val EMPHASIZED_DECELERATE = PathInterpolator(0.05f, 0.7f, 0.1f, 1f)
 
@@ -58,4 +62,14 @@ object DepthMotion {
     fun wakeRiseDp(t: Float, reduced: Boolean): Float =
         if (reduced) 0f
         else WAKE_RISE_DP * (1f - EMPHASIZED_DECELERATE.getInterpolation(ms(t, 80f, 560f)))
+
+    @JvmStatic
+    fun liftScale(ms: Float): Float =
+        lerp(1f, LIFT_SCALE, EMPHASIZED_DECELERATE.getInterpolation(segment(ms, 0f, LIFT_END_MS)))
+
+    @JvmStatic
+    fun liftAlpha(ms: Float): Float = 1f - segment(ms, LIFT_FADE_START_MS, LIFT_END_MS)
+
+    @JvmStatic
+    fun shadeSubjectAlpha(expansion: Float): Float = 1f - segment(expansion, 0f, SHADE_GONE)
 }

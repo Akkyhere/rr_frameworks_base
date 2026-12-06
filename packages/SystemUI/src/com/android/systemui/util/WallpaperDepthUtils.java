@@ -57,6 +57,7 @@ import com.android.systemui.rr.depth.DepthClockPlane;
 import com.android.systemui.rr.depth.DepthCut;
 import com.android.systemui.rr.depth.DepthSettings;
 import com.android.systemui.rr.depth.DepthSubjectStore;
+import com.android.systemui.rr.depth.DepthTransitions;
 import com.android.systemui.rr.depth.LockWallpaper;
 import com.android.systemui.rr.depth.render.DepthMotion;
 import com.android.systemui.rr.nightstand.NightstandController;
@@ -80,12 +81,14 @@ public class WallpaperDepthUtils {
     private static final String OPACITY_KEY = "system:" + DepthSettings.OPACITY;
     private static final String FADE_KEY = "system:" + DepthSettings.FADE;
     private static final String PARALLAX_KEY = "system:" + DepthSettings.PARALLAX;
+    private static final String UNLOCK_LIFT_KEY = "system:" + DepthSettings.UNLOCK_LIFT;
     private static final String NIGHTSTAND_KEY = "system:" + NightstandController.KEY_ACTIVE;
 
     private static final int NO_ID = Integer.MIN_VALUE;
 
     private FrameLayout mSubjectHost;
     private FrameLayout mLockScreenBackground;
+    private FrameLayout mSubjectLift;
     private FrameLayout mLockScreenSubject;
     private SpatialEffectController mSpatialEffectController;
     private final DepthClockPlane mClockPlane = new DepthClockPlane();
@@ -117,7 +120,11 @@ public class WallpaperDepthUtils {
     private float mLockscreenAmount;
     private float mAodAmount;
     private boolean mOnLockscreen;
-    private boolean mShadeExpanded;
+    private float mShadeExpansion;
+    private boolean mUnlockLift = DepthSettings.DEFAULT_UNLOCK_LIFT != 0;
+    private boolean mUnlocking;
+    private float mUnlockProgress;
+    private float mLiftScale = 1f;
     private boolean mInteractive;
     private boolean mNightstand;
     private boolean mPowerSave;
@@ -227,7 +234,11 @@ public class WallpaperDepthUtils {
         mSubjectHost.setFocusable(false);
         mSubjectHost.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         mSubjectHost.setOutlineProvider(null);
-        mSubjectHost.addView(mLockScreenSubject);
+        mSubjectLift = new FrameLayout(context);
+        mSubjectLift.setLayoutParams(new FrameLayout.LayoutParams(-1, -1));
+        mSubjectLift.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        mSubjectLift.addView(mLockScreenSubject);
+        mSubjectHost.addView(mSubjectLift);
 
         JavaAdapterKt.collectFlow(mSubjectHost,
                 mTransitionInteractor.transitionValue(KeyguardState.LOCKSCREEN),
@@ -242,6 +253,8 @@ public class WallpaperDepthUtils {
                 Edge.create(KeyguardState.AOD, KeyguardState.LOCKSCREEN)), this::onWakeStep);
         JavaAdapterKt.collectFlow(mSubjectHost, mTransitionInteractor.transition(
                 Edge.create(KeyguardState.DOZING, KeyguardState.LOCKSCREEN)), this::onWakeStep);
+        JavaAdapterKt.collectFlow(mSubjectHost, mTransitionInteractor.transition(
+                Edge.create(KeyguardState.LOCKSCREEN, KeyguardState.GONE)), this::onUnlockStep);
         JavaAdapterKt.collectFlow(mSubjectHost, mShadeInteractor.getAnyExpansion(),
                 this::onShadeExpansionChanged);
         JavaAdapterKt.collectFlow(mSubjectHost, mPowerInteractor.isInteractive(),
@@ -301,7 +314,7 @@ public class WallpaperDepthUtils {
         ValueAnimator.registerDurationScaleChangeListener(mDurationScaleListener);
         mAnimatorsEnabled = ValueAnimator.areAnimatorsEnabled();
         mTunerService.addTunable(mTunable, ENABLED_KEY, SUBJECT_ID_KEY, OPACITY_KEY, FADE_KEY,
-                PARALLAX_KEY, NIGHTSTAND_KEY);
+                PARALLAX_KEY, UNLOCK_LIFT_KEY, NIGHTSTAND_KEY);
     }
 
     private final BroadcastReceiver mWallpaperChangedReceiver = new BroadcastReceiver() {
@@ -354,17 +367,23 @@ public class WallpaperDepthUtils {
         updateDepthWallpaperVisibility();
     }
 
+    private void onUnlockStep(TransitionStep step) {
+        TransitionState state = step.getTransitionState();
+        mUnlocking = state == TransitionState.STARTED || state == TransitionState.RUNNING;
+        mUnlockProgress = mUnlocking ? step.getValue() : 0f;
+        updateDepthWallpaperVisibility();
+    }
+
     private void onLockscreenChanged(boolean onLockscreen) {
         mOnLockscreen = onLockscreen;
         updateSpatialEffectActive();
     }
 
     private void onShadeExpansionChanged(float expansion) {
-        boolean expanded = expansion > 0f;
-        if (mShadeExpanded == expanded) {
+        if (mShadeExpansion == expansion) {
             return;
         }
-        mShadeExpanded = expanded;
+        mShadeExpansion = expansion;
         updateDepthWallpaperVisibility();
     }
 
@@ -422,6 +441,11 @@ public class WallpaperDepthUtils {
                     mSpatialEffectController.setMaxOffset(DepthSettings.parallaxDp(mParallax)
                             * mContext.getResources().getDisplayMetrics().density);
                     updateSpatialEffectActive();
+                    break;
+
+                case UNLOCK_LIFT_KEY:
+                    mUnlockLift = TunerService.parseIntegerSwitch(newValue,
+                            DepthSettings.DEFAULT_UNLOCK_LIFT != 0);
                     break;
 
                 case NIGHTSTAND_KEY:
@@ -493,18 +517,36 @@ public class WallpaperDepthUtils {
         Rect bounds = mContext.getSystemService(WindowManager.class)
                 .getMaximumWindowMetrics().getBounds();
         float scale = mWallpaperZoomScale / mMaxZoomScale * mLayerScale;
-        applyLayerScale(mLockScreenBackground, scale, bounds.exactCenterX(),
-                bounds.exactCenterY());
-        applyLayerScale(mLockScreenSubject, scale, bounds.exactCenterX(),
+        applyLayerScale(mLockScreenBackground, (View) mLockScreenBackground.getParent(), scale,
+                bounds.exactCenterX(), bounds.exactCenterY());
+        applyLayerScale(mLockScreenSubject, mSubjectHost, scale, bounds.exactCenterX(),
                 bounds.exactCenterY());
     }
 
-    private void applyLayerScale(View view, float scale, float pivotX, float pivotY) {
-        if (view.getParent() instanceof View) {
-            ((View) view.getParent()).getLocationOnScreen(mParentLocation);
-            view.setPivotX(pivotX - mParentLocation[0] - view.getLeft());
-            view.setPivotY(pivotY - mParentLocation[1] - view.getTop());
+    private void applyLift(float scale) {
+        if (scale == mLiftScale) {
+            return;
         }
+        mLiftScale = scale;
+        float pivotX = mSubjectHost.getWidth() / 2f;
+        float pivotY = mSubjectHost.getHeight() / 2f;
+        if (mSubject != null && scale != 1f) {
+            mSubjectHost.getLocationOnScreen(mParentLocation);
+            pivotX = mSubject.bounds.exactCenterX() - mParentLocation[0];
+            pivotY = mSubject.bounds.exactCenterY() - mParentLocation[1];
+        }
+        applyLayerScale(mSubjectLift, null, scale, pivotX, pivotY);
+    }
+
+    private void applyLayerScale(View view, View reference, float scale, float pivotX,
+            float pivotY) {
+        if (reference != null) {
+            reference.getLocationOnScreen(mParentLocation);
+            pivotX -= mParentLocation[0] + view.getLeft();
+            pivotY -= mParentLocation[1] + view.getTop();
+        }
+        view.setPivotX(pivotX);
+        view.setPivotY(pivotY);
         view.setScaleX(scale);
         view.setScaleY(scale);
     }
@@ -524,7 +566,12 @@ public class WallpaperDepthUtils {
     }
 
     private boolean canShowDepthWallpaper() {
-        return isDepthActive() && mLockscreenAmount > 0f && !mShadeExpanded;
+        return isDepthActive() && mLockscreenAmount > 0f && mShadeExpansion <= 0f;
+    }
+
+    private boolean canShowSubject() {
+        return isDepthActive() && mLockscreenAmount > 0f
+                && mShadeExpansion < DepthMotion.SHADE_GONE;
     }
 
     private void updateDepthWallpaperVisibility() {
@@ -532,20 +579,32 @@ public class WallpaperDepthUtils {
             return;
         }
         boolean show = canShowDepthWallpaper();
-        boolean waking = show && mWaking;
+        boolean showSubject = canShowSubject();
+        boolean waking = showSubject && mWaking;
         boolean reduced = !mAnimatorsEnabled;
         float t = mWakeProgress;
         float density = mContext.getResources().getDisplayMetrics().density;
-        if (show) {
+        if (showSubject) {
             applySubjectFilter(waking ? DepthMotion.wakeLuma(t, reduced) : 1f);
         }
-        int visibility = show ? View.VISIBLE : View.GONE;
-        mLockScreenSubject.setVisibility(visibility);
-        mLockScreenBackground.setVisibility(visibility);
+        mLockScreenSubject.setVisibility(showSubject ? View.VISIBLE : View.GONE);
+        mLockScreenBackground.setVisibility(show ? View.VISIBLE : View.GONE);
         mLockScreenBackground.setAlpha(waking
                 ? DepthMotion.wakeCopyAlpha(t, mWakeFromAod, reduced) : mLockscreenAmount);
-        mLockScreenSubject.setAlpha(waking
-                ? DepthMotion.wakeSubjectAlpha(t, mWakeFromAod, reduced) : 1f);
+        float subjectAlpha = waking ? DepthMotion.wakeSubjectAlpha(t, mWakeFromAod, reduced) : 1f;
+        float liftScale = 1f;
+        if (mUnlocking && showSubject) {
+            if (mUnlockLift && !reduced) {
+                float ms = mUnlockProgress * DepthTransitions.unlockMs();
+                liftScale = DepthMotion.liftScale(ms);
+                subjectAlpha *= DepthMotion.liftAlpha(ms);
+            } else {
+                subjectAlpha *= mLockscreenAmount;
+            }
+        }
+        subjectAlpha *= DepthMotion.shadeSubjectAlpha(mShadeExpansion);
+        mLockScreenSubject.setAlpha(subjectAlpha);
+        applyLift(liftScale);
         applyCopyBlur(waking ? DepthMotion.wakeBlurDp(t, reduced) * density : 0f);
         float layerScale = waking ? DepthMotion.wakeScale(t, reduced) : 1f;
         if (layerScale != mLayerScale) {
