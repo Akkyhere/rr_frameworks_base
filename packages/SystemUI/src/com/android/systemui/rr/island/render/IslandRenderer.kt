@@ -163,7 +163,7 @@ class IslandRenderer(context: Context) {
     private var highlightH = 0f
     private var lensShader: RadialGradient? = null
     private var lensKey = 0f
-    private val edgeSweep by lazy { EdgeSweep() }
+    private val edgeSweep: EdgeSweep get() = EdgeSweep.shared(density)
 
     fun dp(v: Float) = v * density
 

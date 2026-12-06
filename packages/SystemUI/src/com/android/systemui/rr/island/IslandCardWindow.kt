@@ -908,7 +908,7 @@ class IslandCardWindow private constructor(
             val oldAnim = sweepAnimator
             sweepAnimator = null
             oldAnim?.cancel()
-            if (sweep == null) sweep = EdgeSweep()
+            if (sweep == null) sweep = EdgeSweep.shared(density)
             sweepProgress = 0f
             sweepAnimator = ValueAnimator.ofFloat(0f, 1f).apply {
                 duration = EdgeSweep.DURATION_MS
@@ -1006,6 +1006,7 @@ class IslandCardWindow private constructor(
                 val s = sweep ?: return
                 val alpha = ((reveal - 0.35f) / 0.65f).coerceIn(0f, 1f)
                 if (alpha > 0f) {
+                    s.setDensity(density)
                     s.setProgress(sweepProgress, alpha)
                     s.draw(canvas, shape, radius, capsule = false)
                 }
