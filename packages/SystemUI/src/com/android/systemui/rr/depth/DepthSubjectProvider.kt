@@ -59,6 +59,8 @@ class DepthSubjectProvider : ContentProvider() {
                     LockWallpaper.decode(context, userId, size, false)
                 } catch (e: Exception) {
                     null
+                } catch (e: OutOfMemoryError) {
+                    null
                 } ?: return null
             try {
                 val out = BufferedOutputStream(stream, 1 shl 16)
@@ -134,6 +136,8 @@ class DepthSubjectProvider : ContentProvider() {
             try {
                 ParcelFileDescriptor.AutoCloseInputStream(fd).use { it.readNBytes(MAX_BYTES + 1) }
             } catch (e: IOException) {
+                null
+            } catch (e: OutOfMemoryError) {
                 null
             }
         if (bytes == null || bytes.isEmpty() || bytes.size > MAX_BYTES) {
