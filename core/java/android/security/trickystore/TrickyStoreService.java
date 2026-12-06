@@ -894,15 +894,23 @@ public class TrickyStoreService {
         }
     }
 
+    private static final String GMS_DROIDGUARD_PROCESS = "com.google.android.gms.unstable";
+
     // Google's RCS servers turn a phone down when Messages' RCS setup, or Play services'
-    // own phone number check (Constellation), was attested with the keybox. Play services
-    // attests its own work and work it does for the apps that call it, the latter on the
-    // binder thread serving the app, so the binder caller tells them apart: in Play
-    // services only work done for another app is spoofed, and nothing done for Messages.
+    // own phone number check (Constellation), was attested with the keybox. Both run
+    // through DroidGuard, which lives in Play services' :unstable process, so that
+    // process is kept native whether DroidGuard is working for Play services itself
+    // (Constellation) or on the binder thread serving Messages (Jibe). Everything else
+    // Play services attests for itself, in its main process (tap-to-pay's StorageKey,
+    // checkin), has no such rule and is spoofed like any other app — otherwise, on a
+    // device whose TEE cannot attest, Wallet would fail. Work done for another app that
+    // calls in is spoofed too, except Messages.
     private static boolean keepNative(String[] packages) {
         final int caller = android.os.Binder.getCallingUid();
         if (caller == Process.myUid()) {
-            return java.util.Arrays.asList(packages).contains("com.google.android.gms");
+            return java.util.Arrays.asList(packages).contains("com.google.android.gms")
+                    && GMS_DROIDGUARD_PROCESS.equals(
+                            android.app.ActivityThread.currentProcessName());
         }
         try {
             final android.content.pm.IPackageManager pm =
