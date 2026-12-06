@@ -43,7 +43,18 @@ constructor(
             connect(id, ConstraintSet.BOTTOM, ConstraintSet.PARENT_ID, ConstraintSet.BOTTOM)
             constrainWidth(id, ConstraintSet.MATCH_CONSTRAINT)
             constrainHeight(id, ConstraintSet.MATCH_CONSTRAINT)
-            setElevation(id, SUBJECT_ELEVATION)
+            setElevation(id, depthWallpaper.subjectElevation)
+            CLOCKS.forEach { clock ->
+                connect(clock, ConstraintSet.START, ConstraintSet.PARENT_ID, ConstraintSet.START)
+                connect(clock, ConstraintSet.END, ConstraintSet.PARENT_ID, ConstraintSet.END)
+                connect(clock, ConstraintSet.TOP, ConstraintSet.PARENT_ID, ConstraintSet.TOP)
+                connect(clock, ConstraintSet.BOTTOM, ConstraintSet.PARENT_ID, ConstraintSet.BOTTOM)
+                constrainWidth(clock, ConstraintSet.MATCH_CONSTRAINT)
+                constrainHeight(clock, ConstraintSet.MATCH_CONSTRAINT)
+                setVisibilityMode(clock, ConstraintSet.VISIBILITY_MODE_IGNORE)
+            }
+            setElevation(R.id.rr_depth_clock, WallpaperDepthUtils.CLOCK_ELEVATION)
+            setElevation(R.id.rr_depth_date, WallpaperDepthUtils.DATE_ELEVATION)
         }
         val raise = depthWallpaper.isEnabled
         if (raise || raised) {
@@ -57,8 +68,9 @@ constructor(
     }
 
     companion object {
-        const val SUBJECT_ELEVATION = 1.5f
         const val FRONT_ELEVATION = 2f
+
+        private val CLOCKS = intArrayOf(R.id.rr_depth_clock, R.id.rr_depth_date)
 
         private val FRONT =
             intArrayOf(

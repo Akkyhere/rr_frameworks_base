@@ -18,4 +18,6 @@
     <item type="id" name="rr_workbench_remove" />
     <item type="id" name="rr_workbench_pin" />
     <item type="id" name="rr_depth_subject" />
+    <item type="id" name="rr_depth_clock" />
+    <item type="id" name="rr_depth_date" />
 </resources>

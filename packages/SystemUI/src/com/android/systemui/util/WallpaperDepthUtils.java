@@ -62,6 +62,8 @@ import com.android.systemui.rr.depth.DepthSettings;
 import com.android.systemui.rr.depth.DepthSubjectStore;
 import com.android.systemui.rr.depth.DepthTransitions;
 import com.android.systemui.rr.depth.LockWallpaper;
+import com.android.systemui.rr.depth.render.DepthClockFace;
+import com.android.systemui.rr.depth.render.DepthClockView;
 import com.android.systemui.rr.depth.render.DepthEdge;
 import com.android.systemui.rr.depth.render.DepthMotion;
 import com.android.systemui.rr.depth.render.DepthSweepDrawable;
@@ -88,16 +90,25 @@ public class WallpaperDepthUtils {
     private static final String PARALLAX_KEY = "system:" + DepthSettings.PARALLAX;
     private static final String UNLOCK_LIFT_KEY = "system:" + DepthSettings.UNLOCK_LIFT;
     private static final String AOD_REVEAL_KEY = "system:" + DepthSettings.AOD_REVEAL;
+    private static final String FRAMING_KEY = "system:" + DepthSettings.FRAMING;
     private static final String NIGHTSTAND_KEY = "system:" + NightstandController.KEY_ACTIVE;
 
     private static final int NO_ID = Integer.MIN_VALUE;
 
+    public static final float SUBJECT_ELEVATION = 1.5f;
+    public static final float SUBJECT_IN_FRONT_ELEVATION = 0f;
+    public static final float CLOCK_ELEVATION = 1f;
+    public static final float DATE_ELEVATION = 2f;
+
+    private ConstraintLayout mRoot;
     private FrameLayout mSubjectHost;
     private FrameLayout mLockScreenBackground;
     private FrameLayout mSubjectLift;
     private FrameLayout mLockScreenSubject;
     private View mSubjectEdge;
     private View mSubjectSweep;
+    private DepthClockView mDepthClock;
+    private DepthClockView mDepthDate;
     private SpatialEffectController mSpatialEffectController;
     private final DepthClockPlane mClockPlane = new DepthClockPlane();
 
@@ -141,6 +152,8 @@ public class WallpaperDepthUtils {
     private boolean mWaking;
     private boolean mWakeFromInk;
     private boolean mAodReveal = DepthSettings.DEFAULT_AOD_REVEAL != 0;
+    private int mFraming = DepthSettings.DEFAULT_FRAMING;
+    private boolean mFramingReady;
     private int mAccent;
     private float mBurnInX;
     private float mBurnInY;
@@ -220,6 +233,12 @@ public class WallpaperDepthUtils {
         mLockScreenSubject.addView(mSubjectSweep);
         mAccent = context.getColor(android.R.color.system_accent1_400);
 
+        mDepthClock = createClockView(context, R.id.rr_depth_clock,
+                DepthClockFace.PART_TIME | DepthClockFace.PART_FRAME, CLOCK_ELEVATION);
+        mDepthDate = createClockView(context, R.id.rr_depth_date, DepthClockFace.PART_DATE,
+                DATE_ELEVATION);
+        mClockPlane.setOwnViews(mDepthClock, mDepthDate);
+
         mSubjectHost = new FrameLayout(context) {
             @Override
             protected void onAttachedToWindow() {
@@ -237,6 +256,8 @@ public class WallpaperDepthUtils {
                     mClip.set(0, statusBar, right - left, bottom - top);
                     setClipBounds(mClip);
                 }
+                mDepthClock.setTopInset(statusBar);
+                mDepthDate.setTopInset(statusBar);
                 applyWallpaperZoom();
                 mClockPlane.refresh();
             }
@@ -253,6 +274,8 @@ public class WallpaperDepthUtils {
                 if (accent != mAccent) {
                     mAccent = accent;
                     applyEdgeTint();
+                    mDepthClock.setAccent(accent);
+                    mDepthDate.setAccent(accent);
                 }
                 updateDepthWallpaperVisibility();
             }
@@ -299,6 +322,25 @@ public class WallpaperDepthUtils {
                 this::onWallpaperZoomOutChanged);
     }
 
+    private DepthClockView createClockView(Context context, int id, int parts,
+            float elevation) {
+        DepthClockView view = new DepthClockView(context);
+        view.setId(id);
+        view.setParts(parts);
+        view.setAccent(mAccent);
+        view.setClickable(false);
+        view.setFocusable(false);
+        view.setElevation(elevation);
+        view.setOutlineProvider(null);
+        ConstraintLayout.LayoutParams params = new ConstraintLayout.LayoutParams(0, 0);
+        params.startToStart = ConstraintLayout.LayoutParams.PARENT_ID;
+        params.endToEnd = ConstraintLayout.LayoutParams.PARENT_ID;
+        params.topToTop = ConstraintLayout.LayoutParams.PARENT_ID;
+        params.bottomToBottom = ConstraintLayout.LayoutParams.PARENT_ID;
+        view.setLayoutParams(params);
+        return view;
+    }
+
     public void attach(ConstraintLayout root) {
         if (mSubjectHost == null) {
             createViews(root.getContext());
@@ -307,6 +349,11 @@ public class WallpaperDepthUtils {
             removeFromParent(mSubjectHost);
             root.addView(mSubjectHost, new ConstraintLayout.LayoutParams(0, 0));
         }
+        if (mRoot != root) {
+            removeFromParent(mDepthClock);
+            removeFromParent(mDepthDate);
+        }
+        mRoot = root;
         mClockPlane.attach(root);
         ViewParent shade = root.getParent();
         if (shade instanceof ViewGroup && mLockScreenBackground.getParent() != shade) {
@@ -320,12 +367,20 @@ public class WallpaperDepthUtils {
             return;
         }
         mClockPlane.detach();
+        removeFromParent(mDepthClock);
+        removeFromParent(mDepthDate);
+        mRoot = null;
         removeFromParent(mSubjectHost);
         removeFromParent(mLockScreenBackground);
     }
 
     public boolean isEnabled() {
         return mDWallpaperEnabled;
+    }
+
+    public float getSubjectElevation() {
+        return isFramingActive() && mFraming == DepthClockFace.FRAMING_IN_FRONT
+                ? SUBJECT_IN_FRONT_ELEVATION : SUBJECT_ELEVATION;
     }
 
     public void setOnEnabledChangedListener(Runnable listener) {
@@ -350,7 +405,7 @@ public class WallpaperDepthUtils {
         ValueAnimator.registerDurationScaleChangeListener(mDurationScaleListener);
         mAnimatorsEnabled = ValueAnimator.areAnimatorsEnabled();
         mTunerService.addTunable(mTunable, ENABLED_KEY, SUBJECT_ID_KEY, OPACITY_KEY, FADE_KEY,
-                PARALLAX_KEY, UNLOCK_LIFT_KEY, AOD_REVEAL_KEY, NIGHTSTAND_KEY);
+                PARALLAX_KEY, UNLOCK_LIFT_KEY, AOD_REVEAL_KEY, FRAMING_KEY, NIGHTSTAND_KEY);
     }
 
     private final BroadcastReceiver mWallpaperChangedReceiver = new BroadcastReceiver() {
@@ -501,6 +556,13 @@ public class WallpaperDepthUtils {
                     updateDepthWallpaperVisibility();
                     break;
 
+                case FRAMING_KEY:
+                    mFraming = MathUtils.constrain(
+                            TunerService.parseInteger(newValue, DepthSettings.DEFAULT_FRAMING),
+                            DepthClockFace.FRAMING_BEHIND, DepthClockFace.FRAMING_IN_FRONT);
+                    updateDepthWallpaperVisibility();
+                    break;
+
                 case NIGHTSTAND_KEY:
                     mNightstand = TunerService.parseIntegerSwitch(newValue, false);
                     updateDepthWallpaperVisibility();
@@ -635,6 +697,45 @@ public class WallpaperDepthUtils {
                         != Configuration.ORIENTATION_LANDSCAPE;
     }
 
+    private boolean isFramingActive() {
+        return mSubjectHost != null
+                && mSubjectHost.isAttachedToWindow()
+                && isDWallpaperEnabled()
+                && mFramingReady
+                && !mNightstand
+                && mContext.getResources().getConfiguration().orientation
+                        != Configuration.ORIENTATION_LANDSCAPE;
+    }
+
+    private void applyFraming() {
+        boolean active = isFramingActive();
+        boolean own = active && (mFraming == DepthClockFace.FRAMING_STACKED
+                || mFraming == DepthClockFace.FRAMING_FRAMED);
+        mClockPlane.setUserClockHidden(own);
+        showClockView(mDepthClock, own);
+        showClockView(mDepthDate, own);
+        if (own) {
+            mDepthClock.setFraming(mFraming);
+            mDepthDate.setFraming(mFraming);
+            mDepthClock.setDozeAmount(mAodAmount);
+            mDepthDate.setDozeAmount(mAodAmount);
+        }
+        mClockPlane.setBurnIn(mBurnInX * mAodAmount, mBurnInY * mAodAmount);
+        float elevation = getSubjectElevation();
+        if (mSubjectHost.getElevation() != elevation) {
+            mSubjectHost.setElevation(elevation);
+        }
+    }
+
+    private void showClockView(View view, boolean show) {
+        if (!show) {
+            removeFromParent(view);
+        } else if (mRoot != null && view.getParent() != mRoot) {
+            removeFromParent(view);
+            mRoot.addView(view);
+        }
+    }
+
     private boolean canShowDepthWallpaper() {
         return isDepthActive() && mLockscreenAmount > 0f && mShadeExpansion <= 0f;
     }
@@ -712,6 +813,7 @@ public class WallpaperDepthUtils {
                     : DepthMotion.WAKE_RISE_DP * mAodAmount;
         }
         mClockPlane.setRise(riseDp * density);
+        applyFraming();
         updateSpatialEffectActive();
     }
 
@@ -849,6 +951,7 @@ public class WallpaperDepthUtils {
         mCopyWallpaperId = layers.wallpaperId;
         mLoadedSubjectToken = token;
         mWallpaperLoaded = true;
+        mFramingReady = true;
         updateDepthWallpaperVisibility();
     }
 
@@ -859,6 +962,7 @@ public class WallpaperDepthUtils {
 
     private void releaseLayers() {
         mWallpaperLoaded = false;
+        mFramingReady = false;
         if (mSubjectHost != null) {
             mLockScreenSubject.setVisibility(View.GONE);
             mLockScreenSubject.setBackground(null);
