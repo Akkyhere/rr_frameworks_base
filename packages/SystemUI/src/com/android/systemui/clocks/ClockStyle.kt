@@ -34,6 +34,7 @@ import android.os.Looper
 import android.os.PowerManager
 import android.os.UserHandle
 import android.provider.Settings
+import android.text.format.DateFormat
 import android.util.AttributeSet
 import android.view.Gravity
 import android.view.LayoutInflater
@@ -560,10 +561,16 @@ class ClockStyle @JvmOverloads constructor(
         if (view is LottieAnimationView) {
             if (dozing) view.pauseAnimation() else view.resumeAnimation()
         }
+        if (view is TextClock && showsSeconds(view)) {
+            view.visibility = if (dozing) View.INVISIBLE else View.VISIBLE
+        }
         if (view is ViewGroup) {
             for (i in 0 until view.childCount) setDozingOn(view.getChildAt(i), dozing)
         }
     }
+
+    private fun showsSeconds(clock: TextClock): Boolean =
+        DateFormat.hasSeconds(clock.format12Hour) || DateFormat.hasSeconds(clock.format24Hour)
 
     private fun startAodTick() {
         if (clockStyle == 0) return
