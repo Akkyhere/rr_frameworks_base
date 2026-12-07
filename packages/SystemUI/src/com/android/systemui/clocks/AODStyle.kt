@@ -20,6 +20,7 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.drawable.Drawable
+import android.os.Handler
 import android.util.AttributeSet
 import android.view.View
 import android.widget.ImageView
@@ -32,7 +33,6 @@ import com.android.systemui.lifecycle.repeatWhenAttached
 import com.android.systemui.plugins.statusbar.StatusBarStateController
 import com.android.systemui.res.R
 import com.android.systemui.tuner.TunerService
-import java.io.ByteArrayOutputStream
 import kotlinx.coroutines.flow.Flow
 
 class AODStyle @JvmOverloads constructor(
@@ -43,11 +43,13 @@ class AODStyle @JvmOverloads constructor(
     private val tunerService: TunerService = Dependency.get(TunerService::class.java)
     private val statusBarStateController: StatusBarStateController =
         Dependency.get(StatusBarStateController::class.java)
+    private val bgHandler = Handler(Dependency.get(Dependency.BG_LOOPER))
     private val random = java.util.Random()
 
     private var aodImageView: ImageView? = null
     private var imagePath: String? = null
     private var currImagePath: String? = null
+    private var loadingPath: String? = null
     private var aodImageEnabled = false
     private var imageLoaded = false
     private var customClockEnabled = false
@@ -112,6 +114,7 @@ class AODStyle @JvmOverloads constructor(
             CUSTOM_AOD_IMAGE_ENABLED_KEY -> {
                 aodImageEnabled = TunerService.parseIntegerSwitch(newValue, false)
                         && customClockEnabled
+                loadAodImage()
             }
         }
     }
@@ -172,32 +175,49 @@ class AODStyle @JvmOverloads constructor(
     private fun loadAodImage() {
         val imageView = aodImageView ?: return
         val path = currImagePath
-        if (path.isNullOrEmpty() || imageLoaded) return
+        if (path.isNullOrEmpty() || imageLoaded || !aodImageEnabled || path == loadingPath) return
 
-        var bitmap: Bitmap? = null
-        try {
-            bitmap = BitmapFactory.decodeFile(path)
-            if (bitmap != null) {
-                val targetSize = context.resources.getDimension(R.dimen.custom_aod_image_size).toInt()
-                val scaledBitmap = Bitmap.createScaledBitmap(bitmap, targetSize, targetSize, true)
-                ByteArrayOutputStream().use { stream ->
-                    scaledBitmap.compress(Bitmap.CompressFormat.WEBP_LOSSLESS, 90, stream)
-                    val byteArray = stream.toByteArray()
-                    val compressedBitmap = BitmapFactory.decodeByteArray(byteArray, 0, byteArray.size)
-                    val roundedImg: Drawable = CircleFramedDrawable(compressedBitmap, targetSize)
-                    imageView.setImageDrawable(roundedImg)
-                    scaledBitmap.recycle()
-                    compressedBitmap.recycle()
-                    imageLoaded = true
+        loadingPath = path
+        val targetSize = context.resources.getDimension(R.dimen.custom_aod_image_size).toInt()
+        bgHandler.post {
+            val image = decodeAodImage(path, targetSize)
+            post {
+                if (loadingPath == path) loadingPath = null
+                when {
+                    path != currImagePath -> {}
+                    image != null -> {
+                        imageView.setImageDrawable(image)
+                        imageLoaded = true
+                    }
+                    else -> {
+                        imageLoaded = false
+                        imageView.visibility = View.GONE
+                    }
                 }
-            } else {
-                imageLoaded = false
-                imageView.visibility = View.GONE
             }
+        }
+    }
+
+    private fun decodeAodImage(path: String, targetSize: Int): Drawable? {
+        var bitmap: Bitmap? = null
+        var scaledBitmap: Bitmap? = null
+        try {
+            val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeFile(path, options)
+            var sample = 1
+            while (options.outWidth / (sample * 2) >= targetSize &&
+                    options.outHeight / (sample * 2) >= targetSize) {
+                sample *= 2
+            }
+            options.inJustDecodeBounds = false
+            options.inSampleSize = sample
+            bitmap = BitmapFactory.decodeFile(path, options) ?: return null
+            scaledBitmap = Bitmap.createScaledBitmap(bitmap, targetSize, targetSize, true)
+            return CircleFramedDrawable(scaledBitmap, targetSize)
         } catch (e: Exception) {
-            imageLoaded = false
-            imageView.visibility = View.GONE
+            return null
         } finally {
+            if (scaledBitmap !== bitmap) scaledBitmap?.recycle()
             bitmap?.recycle()
         }
     }
