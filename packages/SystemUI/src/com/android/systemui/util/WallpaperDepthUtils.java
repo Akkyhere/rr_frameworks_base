@@ -105,6 +105,7 @@ public class WallpaperDepthUtils {
     public static final float DATE_ELEVATION = 2f;
 
     private ConstraintLayout mRoot;
+    private View mIcons;
     private FrameLayout mSubjectHost;
     private FrameLayout mLockScreenBackground;
     private FrameLayout mSubjectLift;
@@ -783,6 +784,23 @@ public class WallpaperDepthUtils {
         float elevation = getSubjectElevation();
         if (mSubjectHost.getElevation() != elevation) {
             mSubjectHost.setElevation(elevation);
+        }
+        liftIcons(active ? SUBJECT_ELEVATION + 0.5f : 0f);
+    }
+
+    /** The notification icons share the subject's parent; keep them in front of it. */
+    private void liftIcons(float elevation) {
+        View icons = mIcons;
+        if (icons == null || icons.getParent() != mRoot) {
+            if (icons != null) {
+                icons.setElevation(0f);
+            }
+            icons = mRoot != null ? mRoot.findViewById(R.id.aod_notification_icon_container)
+                    : null;
+            mIcons = icons;
+        }
+        if (icons != null && icons.getElevation() != elevation) {
+            icons.setElevation(elevation);
         }
     }
 
