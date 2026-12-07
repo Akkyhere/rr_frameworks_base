@@ -648,7 +648,13 @@ constructor(
         val actions = n.actions.orEmpty()
             .filter { it.remoteInputs.isNullOrEmpty() && it.title != null }
             .take(MAX_ACTIONS)
-            .map { NowBarAction(it.title, icon = it.getIcon(), intent = it.actionIntent) }
+            .map {
+                NowBarAction(
+                    it.title,
+                    icon = it.getIcon()?.loadDrawable(packageContext),
+                    intent = it.actionIntent,
+                )
+            }
         return NowBarItem(
             key = sbn.key,
             type = type,

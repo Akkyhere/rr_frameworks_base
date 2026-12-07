@@ -751,7 +751,7 @@ class NowBarView(
         }
         view.visibility = VISIBLE
         if (action.iconRes != 0) view.setImageResource(action.iconRes)
-        else view.setImageDrawable(action.icon?.loadDrawable(context))
+        else view.setImageDrawable(action.icon?.mutate())
         view.contentDescription = action.title
         view.setOnClickListener { run(action) }
     }
@@ -815,7 +815,7 @@ class NowBarView(
             }
             view.visibility = VISIBLE
             if (action.iconRes != 0) view.setImageResource(action.iconRes)
-            else view.setImageDrawable(action.icon?.loadDrawable(context))
+            else view.setImageDrawable(action.icon?.mutate())
             view.contentDescription = action.title
             view.setOnClickListener { run(action) }
         }

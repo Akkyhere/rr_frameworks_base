@@ -7,7 +7,6 @@ package com.android.systemui.rr.nowbar
 import android.app.PendingIntent
 import android.graphics.Bitmap
 import android.graphics.drawable.Drawable
-import android.graphics.drawable.Icon
 import android.media.session.MediaController
 
 /** What the Now Bar can show, in the order it shows them. */
@@ -29,7 +28,7 @@ enum class NowBarType {
 /** A button on a Now Bar item: a notification action or one of ours. */
 class NowBarAction(
     val title: CharSequence,
-    val icon: Icon? = null,
+    val icon: Drawable? = null,
     val iconRes: Int = 0,
     val intent: PendingIntent? = null,
     val run: (() -> Unit)? = null,
