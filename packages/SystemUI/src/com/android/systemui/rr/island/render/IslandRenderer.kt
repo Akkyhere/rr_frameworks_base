@@ -71,12 +71,20 @@ class IslandRenderer(context: Context) {
      * taller circle does not stretch the island longer.
      */
     var spanHeight = designPillHeight
-    /** Drawn height: [spanHeight], or taller when the circle needs the room. */
+    /** Drawn height: [spanHeight], or taller when the camera ring needs the room. */
     var pillHeight = designPillHeight
-    /** 1 matches the sliders' 100. Widens the capsule and its bubble. */
+        set(value) {
+            if (field == value) return
+            field = value
+            syncContentScale()
+        }
+    /** 1 matches the sliders' 100. Widens the capsule. */
     var pillScale = 1f
-    /** 1 draws the circle on the camera. Larger grows it; smaller stays on the camera. */
+    /** 1 matches the thickness slider's 100. Lower thins the capsule vertically. */
+    var thicknessScale = 1f
+    /** 1 draws the circle on the camera cutout. Larger grows it; smaller tightens it. */
     var lensScale = 1f
+    private var fitScale = 1f
     val dotSize = dp(20f)
     val minWidth: Float get() = dp(84f) * pillScale
     val maxWidth: Float get() = dp(200f) * pillScale
@@ -85,10 +93,10 @@ class IslandRenderer(context: Context) {
     val cornerInset = dp(4f)
     /** Without a hole the pill sits this far from the top. */
     val topInset = dp(4f)
-    val bubbleSize: Float get() = dp(30f) * pillScale
+    val bubbleSize: Float get() = spanHeight.coerceIn(dp(18f), dp(42f))
     val bubbleGap = dp(6f)
     val moonWidth = dp(4f)
-    val moonHeight = dp(20f)
+    val moonHeight: Float get() = dp(20f) * fitScale
     val moonGap = dp(3f)
     /** The pill keeps this far from the clock and the system icons. */
     val clearance = dp(8f)
@@ -101,18 +109,18 @@ class IslandRenderer(context: Context) {
     val cornerGap: Float get() = dp(6f) * pillScale
     val ghostDot = dp(12f)
 
-    private val slot = dp(20f)
-    private val glyphSize = dp(17f)
-    private val crest = dp(16f)
+    private val slot: Float get() = dp(20f) * fitScale
+    private val glyphSize: Float get() = dp(17f) * fitScale
+    private val crest: Float get() = dp(16f) * fitScale
     private val gap = dp(6f)
     private val corner = dp(6f)
     private val rimWidth = dp(1.2f)
     private val neonWidth = dp(1.8f)
     private val barWidth = dp(3f)
     private val barGap = dp(2.5f)
-    private val barMax = dp(14f)
-    private val badgeHeight = dp(18f)
-    private val callButton = dp(20f)
+    private val barMax: Float get() = dp(14f) * fitScale
+    private val badgeHeight: Float get() = dp(18f) * fitScale
+    private val callButton: Float get() = dp(20f) * fitScale
 
     private val semibold = Typeface.create(Typeface.DEFAULT, 600, false)
     private val bold = Typeface.create(Typeface.DEFAULT, 700, false)
@@ -155,7 +163,7 @@ class IslandRenderer(context: Context) {
      * A title or text no wider than a long time always shows whole: a time, a score or a first
      * name, in any script. Anything longer may be cut short.
      */
-    private val short = text.measureText("00:00:00")
+    private var short = text.measureText("00:00:00")
 
     private val box = RectF()
     private val matrix = Matrix()
@@ -182,28 +190,60 @@ class IslandRenderer(context: Context) {
 
     private fun sp(v: Float) = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, v, res.displayMetrics)
 
+    private fun syncContentScale() {
+        val next = (pillHeight / dp(26f)).coerceIn(0.68f, 1f)
+        if (next == fitScale) return
+        fitScale = next
+        text.textSize = sp(13f) * (0.85f + 0.15f * next)
+        badgeText.textSize = sp(11.5f) * next
+        initialsText.textSize = sp(8.5f) * next
+        short = text.measureText("00:00:00")
+    }
+
     // Sizes
 
     /**
      * The camera ring's radius around a hole of [lensR], or around the pill's middle.
-     * 100 keeps a 3 dp margin on the hole. Higher grows the circle. Lower only tightens that
-     * margin, and the circle never shrinks inside the hole.
+     * 100 keeps a 3 dp margin on the hole. Higher grows the circle. Lower tightens that
+     * margin down to the hole without shrinking inside it.
      */
     fun ringRadius(lensR: Float): Float {
         if (lensR <= 0f) return dp(9.5f) * lensScale
-        val grown = lensR * max(lensScale, 1f) + dp(3f) * min(lensScale, 1f)
+        val margin = dp(3f) * ((lensScale - 0.7f) / 0.3f).coerceIn(0f, 1f)
+        val grown = lensR * max(lensScale, 1f) + margin
         return max(grown, lensR)
     }
 
-    /** Raises the drawn pill so [ringRadius] of a hole of [lensR] stays inside it. */
+    /** In-pill camera ring radius, clamped to the drawn pill height when thinned. */
+    fun pillRingRadius(lensR: Float): Float {
+        val maxR = (pillHeight / 2f - ringStroke / 2f - dp(1f)).coerceAtLeast(dp(4f))
+        return min(ringRadius(lensR), maxR)
+    }
+
+    /** Vertical stretch for an in-pill ring, trimmed first when the pill is thinned. */
+    fun pillRingDy(lensR: Float, lensDy: Float): Float {
+        if (lensDy <= 0f) return 0f
+        val maxH = (pillHeight / 2f - ringStroke / 2f - dp(1f)).coerceAtLeast(dp(4f))
+        return min(lensDy, (maxH - pillRingRadius(lensR)).coerceAtLeast(0f))
+    }
+
+    /** Raises the drawn pill so [ringRadius] fits, unless the user explicitly thinned the pill. */
     fun holdLens(lensR: Float) {
         if (lensR <= 0f) return
+        if (thicknessScale < 1f && lensScale <= 1f) return
         val need = 2f * (ringRadius(lensR) + ringStroke / 2f + dp(1f))
         if (pillHeight < need) pillHeight = need
     }
 
     /** Half the width the lens and its ring keep clear in the middle of the pill. */
-    fun lensHalf(lensR: Float) = max(ringRadius(lensR), lensR) + ringStroke / 2f + dp(1f)
+    fun lensHalf(lensR: Float): Float {
+        val r = if (thicknessScale < 1f && lensScale <= 1f) {
+            max(pillRingRadius(lensR), lensR * thicknessScale)
+        } else {
+            max(ringRadius(lensR), lensR)
+        }
+        return r + ringStroke / 2f + dp(1f)
+    }
 
     fun leadSlotWidth(f: IslandFace): Float = when (f.lead) {
         IslandFace.LEAD_NONE -> 0f
@@ -238,7 +278,7 @@ class IslandRenderer(context: Context) {
     }
 
     private fun badgeWidth(count: Int) =
-        maxOf(badgeHeight, badgeText.measureText(badge(count)) + dp(10f))
+        maxOf(badgeHeight, badgeText.measureText(badge(count)) + dp(10f) * fitScale)
 
     private fun callButtonsWidth(f: IslandFace): Float {
         val n = (if (f.decline) 1 else 0) + (if (f.answer) 1 else 0)
@@ -422,10 +462,11 @@ class IslandRenderer(context: Context) {
         if (contentAlpha > 0f) {
             val cx = r.centerX()
             val cy = r.centerY()
+            val bScale = (r.height() / dp(30f)).coerceIn(0.6f, 1.15f)
             if (f.bubbleRing && f.ring >= 0f) {
-                drawRing(c, cx, cy, dp(8f), f.color, f.ring, contentAlpha)
+                drawRing(c, cx, cy, dp(8f) * bScale, f.color, f.ring, contentAlpha)
             } else {
-                drawLead(c, f, cx, cy, dp(22f), contentAlpha, age, bubble = true)
+                drawLead(c, f, cx, cy, dp(22f) * bScale, contentAlpha, age, bubble = true)
             }
         }
         if (bodyAlpha < 1f) c.restore()
@@ -600,7 +641,7 @@ class IslandRenderer(context: Context) {
         val half = size / 2f
         when (f.lead) {
             IslandFace.LEAD_GLYPH -> {
-                val g = if (bubble) dp(16f) else glyphSize
+                val g = if (bubble) size * (16f / 22f) else glyphSize
                 val d = f.drawable
                 if (d != null) {
                     drawTinted(c, d, cx, cy, g, f.color, alpha)
@@ -628,31 +669,35 @@ class IslandRenderer(context: Context) {
             }
             IslandFace.LEAD_APP -> {
                 val d = f.drawable
+                val s = if (bubble) size * (20f / 22f) else size
                 if (d != null) {
-                    val s = if (bubble) dp(20f) else size
                     drawRound(c, raster(d, s.roundToInt(), unmask = true), cx, cy, s, if (bubble) s / 2f else corner, alpha)
                 } else {
-                    drawTile(c, f, cx, cy, if (bubble) dp(20f) else size, alpha)
+                    drawTile(c, f, cx, cy, s, alpha)
                 }
             }
             IslandFace.LEAD_APP_DISC -> {
+                val s = if (bubble) size * (20f / 22f) else size
                 fill.shader = null
                 fill.color = withAlpha(Color.WHITE, alpha)
-                c.drawCircle(cx, cy, if (bubble) dp(10f) else half, fill)
+                c.drawCircle(cx, cy, s / 2f, fill)
                 f.drawable?.let {
-                    val s = (if (bubble) dp(20f) else size) * 0.72f
-                    drawRound(c, raster(it, s.roundToInt(), unmask = false), cx, cy, s, s / 2f, alpha)
+                    val inner = s * 0.72f
+                    drawRound(c, raster(it, inner.roundToInt(), unmask = false), cx, cy, inner, inner / 2f, alpha)
                 }
             }
-            IslandFace.LEAD_TILE -> drawTile(c, f, cx, cy, if (bubble) dp(20f) else size, alpha)
+            IslandFace.LEAD_TILE -> drawTile(c, f, cx, cy, if (bubble) size * (20f / 22f) else size, alpha)
             IslandFace.LEAD_DOT -> {
                 fill.shader = null
                 fill.color = withAlpha(f.color, alpha)
-                c.drawCircle(cx, cy, dp(5f), fill)
+                c.drawCircle(cx, cy, dp(5f) * fitScale, fill)
             }
-            IslandFace.LEAD_LOCK -> drawLock(c, cx, cy, glyphSize, alpha, ((age - LOCK_AT) / LOCK_MS.toFloat()).coerceIn(0f, 1f))
+            IslandFace.LEAD_LOCK -> drawLock(
+                c, cx, cy, if (bubble) size * (17f / 22f) else glyphSize, alpha,
+                ((age - LOCK_AT) / LOCK_MS.toFloat()).coerceIn(0f, 1f),
+            )
             IslandFace.LEAD_CREST -> {
-                val s = if (bubble) dp(20f) else crest
+                val s = if (bubble) size * (20f / 22f) else crest
                 val d = f.drawable
                 if (d != null) {
                     drawRound(c, raster(d, s.roundToInt(), unmask = false), cx, cy, s, s / 2f, alpha)
@@ -725,7 +770,7 @@ class IslandRenderer(context: Context) {
                 val phase = ((now % BAR_PERIOD) / BAR_PERIOD.toFloat() + BAR_PHASES[i]) % 1f
                 barMax * (0.35f + 0.65f * (0.5f - 0.5f * cos(phase * 2f * Math.PI.toFloat())))
             } else {
-                dp(BAR_STILL[i])
+                dp(BAR_STILL[i]) * fitScale
             }
             box.set(x, cy - h / 2f, x + barWidth, cy + h / 2f)
             c.drawRoundRect(box, barWidth / 2f, barWidth / 2f, fill)
@@ -754,12 +799,12 @@ class IslandRenderer(context: Context) {
         if (!declineBox.isEmpty) {
             fill.color = withAlpha(DECLINE_RED, alpha)
             c.drawCircle(declineBox.centerX(), cy, callButton / 2f, fill)
-            IslandGlyphs.draw(c, IslandGlyphs.CLOSE, declineBox.centerX(), cy, dp(12f), glyph)
+            IslandGlyphs.draw(c, IslandGlyphs.CLOSE, declineBox.centerX(), cy, dp(12f) * fitScale, glyph)
         }
         if (!answerBox.isEmpty) {
             fill.color = withAlpha(ANSWER_GREEN, alpha)
             c.drawCircle(answerBox.centerX(), cy, callButton / 2f, fill)
-            IslandGlyphs.draw(c, IslandGlyphs.PHONE, answerBox.centerX(), cy, dp(12f), glyph)
+            IslandGlyphs.draw(c, IslandGlyphs.PHONE, answerBox.centerX(), cy, dp(12f) * fitScale, glyph)
         }
     }
 

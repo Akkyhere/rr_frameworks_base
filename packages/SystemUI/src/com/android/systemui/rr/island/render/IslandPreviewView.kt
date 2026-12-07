@@ -170,6 +170,15 @@ class IslandPreviewView @JvmOverloads constructor(
         invalidate()
     }
 
+    /** [thickness] is the slider percent, 50 to 140; lower makes the pill thinner. */
+    fun setThickness(thickness: Int) {
+        val next = (thickness / 100f).coerceIn(0.5f, 1.4f)
+        if (renderer.thicknessScale == next) return
+        renderer.thicknessScale = next
+        updateGeometry()
+        invalidate()
+    }
+
     fun setPhotoFirst(photoFirst: Boolean) {
         if (this.photoFirst == photoFirst) return
         this.photoFirst = photoFirst
@@ -257,7 +266,8 @@ class IslandPreviewView @JvmOverloads constructor(
             cutout = hole
         }
         val fit = IslandLens.fit(cutout, renderer.pillScale,
-            renderer.designPillHeight, renderer.dp(6f), if (cutout == null) dp(LENS_RADIUS) else 0f)
+            renderer.designPillHeight, renderer.dp(6f),
+            if (cutout == null) dp(LENS_RADIUS) else 0f, renderer.thicknessScale)
         renderer.spanHeight = fit.pillHeight
         renderer.pillHeight = fit.pillHeight
         renderer.holdLens(fit.lensR)
@@ -503,6 +513,9 @@ class IslandPreviewView @JvmOverloads constructor(
 
     companion object {
         private var activePreview: WeakReference<IslandPreviewView>? = null
+
+        @JvmStatic
+        fun active(): IslandPreviewView? = activePreview?.get()
 
         @JvmStatic
         fun triggerActiveSweep(): Boolean {

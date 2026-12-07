@@ -35,6 +35,7 @@ class IslandScene(context: Context, private val invalidate: () -> Unit) {
     private var lensY = 0f
     private var laidPill = 0f
     private var laidPillScale = 0f
+    private var laidThicknessScale = 0f
     private var laidLensScale = 0f
     private var mode = MODE_CENTER
     private var minX = 0f
@@ -196,12 +197,14 @@ class IslandScene(context: Context, private val invalidate: () -> Unit) {
     ) {
         val pill = renderer.pillHeight
         val pillScale = renderer.pillScale
+        val thicknessScale = renderer.thicknessScale
         val lensScale = renderer.lensScale
         if (hasGeometry && this.lensX == lensX && this.lensY == lensY && this.lensR == lensR &&
             this.lensDx == lensDx && this.lensDy == lensDy && this.mode == mode &&
             this.minX == minX && this.maxX == maxX && this.hardMinX == hardMinX &&
             this.hardMaxX == hardMaxX && this.height == height && laidPill == pill &&
-            laidPillScale == pillScale && laidLensScale == lensScale) {
+            laidPillScale == pillScale && laidThicknessScale == thicknessScale &&
+            laidLensScale == lensScale) {
             return
         }
         this.lensX = lensX
@@ -211,6 +214,7 @@ class IslandScene(context: Context, private val invalidate: () -> Unit) {
         this.lensDy = lensDy
         laidPill = pill
         laidPillScale = pillScale
+        laidThicknessScale = thicknessScale
         laidLensScale = lensScale
         this.mode = mode
         this.minX = minX
@@ -576,7 +580,10 @@ class IslandScene(context: Context, private val invalidate: () -> Unit) {
         c.restore()
         if (!oldRing && trail) r.callButtons(f, trailEnd, cy, decline, answer)
         val ring = if (oldRing) f.ring else ringValue(now)
-        if (ring >= 0f) r.drawRing(c, lensX, cy, r.ringRadius(lensR), f.color, ring, alpha, lensDx, lensDy)
+        if (ring >= 0f) {
+            r.drawRing(c, lensX, cy, r.pillRingRadius(lensR), f.color, ring, alpha,
+                lensDx, r.pillRingDy(lensR, lensDy))
+        }
     }
 
     private fun layoutBubble(now: Long, cy: Float) {
@@ -587,7 +594,7 @@ class IslandScene(context: Context, private val invalidate: () -> Unit) {
         val r = renderer
         val b = grow.value
         val k = b.coerceIn(0f, 1f)
-        val size = lerp(dp(18f), r.bubbleSize, b)
+        val size = lerp(min(dp(18f), r.bubbleSize * 0.6f), r.bubbleSize, b)
         val toLeft = mode == MODE_RIGHT
         val end = if (toLeft) pill.left else pill.right
         val dir = if (toLeft) -1f else 1f

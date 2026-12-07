@@ -14,9 +14,10 @@ object IslandLens {
     /** A hole this far into either side of the bar is a corner camera. */
     private const val CORNER = 0.3f
     private const val ROUND_SLACK = 2f
-    /** Matches the Remixer sliders: 70 to 140 percent. */
-    private const val SCALE_MIN = 0.7f
-    private const val SCALE_MAX = 1.4f
+    /** Matches the Remixer thickness slider: 50 to 140 percent. */
+    private const val THICKNESS_MIN = 0.5f
+    private const val THICKNESS_MAX = 1.4f
+    private const val MIN_HEIGHT_RATIO = 0.6f
 
     fun hole(cutout: DisplayCutout?, winX: Int, winY: Int, out: RectF): Boolean {
         val top = cutout?.boundingRectTop
@@ -50,27 +51,31 @@ object IslandLens {
     }
 
     /**
-     * The pill that covers [hole]. A missing hole uses [fallbackR] (0 in the status bar, a
-     * stand-in circle in the preview). [pillScale] is 1 for the real cutout. The pill never
-     * shrinks inside the hole, so a round, wide, tall, or corner camera stays covered. The
-     * circle on the camera is sized on its own, in [IslandRenderer.ringRadius].
+     * The pill that frames [hole]. A missing hole uses [fallbackR] (0 in the status bar, a
+     * stand-in circle in the preview). [thicknessScale] controls vertical height independently of
+     * pill length so devices with oversized cutouts can slim the pill down. The camera ring is
+     * sized on its own in [IslandRenderer.ringRadius].
      */
+    @JvmOverloads
     fun fit(
         hole: RectF?,
         pillScale: Float,
         designHeight: Float,
         pad: Float,
         fallbackR: Float = 0f,
+        thicknessScale: Float = 1f,
     ): Fitted {
-        val ps = pillScale.coerceIn(SCALE_MIN, SCALE_MAX)
+        val ts = thicknessScale.coerceIn(THICKNESS_MIN, THICKNESS_MAX)
         val has = hole != null && hole.width() > 0f && hole.height() > 0f
         val r = if (has) radius(hole!!) else fallbackR
         val dx = if (has) stretch(hole!!) else 0f
         val dy = if (has) rise(hole!!) else 0f
-        val ringExtra = if (r > 0f) pad else 0f
+        val padScale = ((ts - THICKNESS_MIN) / (1f - THICKNESS_MIN)).coerceIn(0f, 1f)
+        val ringExtra = if (r > 0f) pad * padScale else 0f
         val holeCover = if (r > 0f) 2f * (r + dy) + ringExtra else 0f
         val base = if (r > 0f) max(designHeight, holeCover) else designHeight
-        return Fitted(r, dx, dy, max(holeCover, base * ps))
+        val minHeight = designHeight * MIN_HEIGHT_RATIO
+        return Fitted(r, dx, dy, max(minHeight, base * ts))
     }
 
     /** [lensR] is the round radius, [lensDx] and [lensDy] the flat extra of a wide or tall hole. */

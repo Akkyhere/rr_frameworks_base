@@ -555,9 +555,11 @@ class IslandView @JvmOverloads constructor(
             cutout = hole
         }
         renderer.pillScale = settings.pillScale
+        renderer.thicknessScale = settings.thicknessScale
         renderer.lensScale = settings.lensScale
         val fit = IslandLens.fit(cutout, settings.pillScale,
-            renderer.designPillHeight, renderer.dp(6f))
+            renderer.designPillHeight, renderer.dp(6f),
+            thicknessScale = settings.thicknessScale)
         renderer.spanHeight = fit.pillHeight
         renderer.pillHeight = fit.pillHeight
         renderer.holdLens(fit.lensR)

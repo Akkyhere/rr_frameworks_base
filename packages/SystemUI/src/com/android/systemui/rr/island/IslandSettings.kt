@@ -43,10 +43,13 @@ class IslandSettings(private val context: Context) {
         private set
     var hideLandscape = true
         private set
-    /** Pill size, 70 to 140. 100 fills the camera. */
+    /** Pill length, 70 to 140. 100 is standard. */
     var pill = SCALE_DEFAULT
         private set
-    /** Round part, 70 to 140. 100 matches the camera, and it never shrinks inside the hole. */
+    /** Pill thickness, 50 to 140. Lower makes the island thinner. */
+    var thickness = THICKNESS_DEFAULT
+        private set
+    /** Camera cutout ring, 70 to 140. 100 matches the camera, and it stays covered. */
     var lens = SCALE_DEFAULT
         private set
     var chargingPersistent = false
@@ -87,6 +90,7 @@ class IslandSettings(private val context: Context) {
         private set
 
     val pillScale: Float get() = pill / 100f
+    val thicknessScale: Float get() = thickness / 100f
     val lensScale: Float get() = lens / 100f
     val rimStrengthScale: Float get() = rimStrength / 100f
 
@@ -109,6 +113,7 @@ class IslandSettings(private val context: Context) {
         hideFullscreen = int(KEY_HIDE_FULLSCREEN, 1) == 1
         hideLandscape = int(KEY_HIDE_LANDSCAPE, 1) == 1
         pill = int(KEY_PILL, SCALE_DEFAULT).coerceIn(SCALE_MIN, SCALE_MAX)
+        thickness = int(KEY_THICKNESS, THICKNESS_DEFAULT).coerceIn(THICKNESS_MIN, THICKNESS_MAX)
         lens = int(KEY_LENS, SCALE_DEFAULT).coerceIn(SCALE_MIN, SCALE_MAX)
         chargingPersistent = int(KEY_CHARGING_PERSISTENT, 0) == 1
         budsPersistent = int(KEY_BUDS_PERSISTENT, 0) == 1
@@ -176,6 +181,7 @@ class IslandSettings(private val context: Context) {
         const val KEY_HIDE_FULLSCREEN = "rr_island_hide_fullscreen"
         const val KEY_HIDE_LANDSCAPE = "rr_island_hide_landscape"
         const val KEY_PILL = "rr_island_pill"
+        const val KEY_THICKNESS = "rr_island_thickness"
         const val KEY_LENS = "rr_island_lens"
         const val KEY_CHARGING_PERSISTENT = "rr_island_charging_persistent"
         const val KEY_BUDS_PERSISTENT = "rr_island_buds_persistent"
@@ -198,6 +204,9 @@ class IslandSettings(private val context: Context) {
         const val SCALE_MIN = 70
         const val SCALE_MAX = 140
         const val SCALE_DEFAULT = 100
+        const val THICKNESS_MIN = 50
+        const val THICKNESS_MAX = 140
+        const val THICKNESS_DEFAULT = 100
         const val RIM_STRENGTH_MIN = 40
         const val RIM_STRENGTH_MAX = 160
         const val RIM_STRENGTH_DEFAULT = 100
@@ -210,7 +219,7 @@ class IslandSettings(private val context: Context) {
         val KEYS = arrayOf(
             KEY_ENABLED, KEY_LOOK, KEY_RIM, KEY_MOTION, KEY_DUO, KEY_HIDDEN, KEY_OPTIN,
             KEY_PHOTO_FIRST, KEY_MESSAGES_POPUP, KEY_MESSAGE_PREVIEW, KEY_CALM_BARS,
-            KEY_HIDE_FULLSCREEN, KEY_HIDE_LANDSCAPE, KEY_PILL, KEY_LENS,
+            KEY_HIDE_FULLSCREEN, KEY_HIDE_LANDSCAPE, KEY_PILL, KEY_THICKNESS, KEY_LENS,
             KEY_CHARGING_PERSISTENT, KEY_BUDS_PERSISTENT, KEY_ALL_POPUPS, KEY_BUBBLE_SWIPE,
             KEY_CARD_PAGER, KEY_SWEEP_GLOW, KEY_MUSIC_ART_BLUR,
             KEY_CARD_SWIPE, KEY_SWEEP_COLOR, KEY_SWEEP_STYLE, KEY_SWEEP_EVENTS,
