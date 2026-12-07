@@ -128,7 +128,6 @@ public class RrSpoofManager implements IRrSpoofManager {
     private static final String AUTO_TARGET_KEY = "spoof_trickystore_auto_target";
     private static final String LAST_AUTO_FETCH_KEY = "spoof_pif_last_auto_fetch";
     private static final long AUTO_FETCH_COOLDOWN_MS = TimeUnit.DAYS.toMillis(1);
-    private static final long REFETCH_WINDOW_DAYS = 15L;
     private static final Pattern PLAIN_DATE = Pattern.compile("\\d{4}-\\d{2}-\\d{2}");
 
     private static final String KEYBOX_SOURCE_KEY = "spoof_trickystore_keybox_source";
@@ -794,28 +793,19 @@ public class RrSpoofManager implements IRrSpoofManager {
         String content = getCached(Settings.Secure.SPOOF_PIF_CONFIG);
         JSONObject existing = (content != null && !content.isEmpty())
                 ? new JSONObject(content) : new JSONObject();
-        if (existing.optBoolean("manually_imported", false)) return;
+        // Manual configs never, Canary near its expiry, Beta on every cooldown.
+        if (!PixelDeviceRepository.isRefreshDue(existing)) return;
 
-        String canaryMonth = existing.optString("_canary_month", "");
-        String releaseDate = existing.has("_canary_release_date")
-                ? existing.optString("_canary_release_date") : null;
-        Long daysLeft = canaryMonth.isEmpty() ? null
-                : PixelDeviceRepository.getDaysUntilExpiry(canaryMonth, releaseDate);
-        if (daysLeft != null && daysLeft > REFETCH_WINDOW_DAYS) return;
-
+        // Stays on the channel the config was fetched from (_channel).
         PixelDeviceRepository.PixelProfile matched;
         try {
-            matched = runBounded(mFingerprintExecutor, () -> {
-                List<PixelDeviceRepository.PixelProfile> profiles =
-                        PixelDeviceRepository.getProfiles(mContext, true);
-                String defaultCodename = PixelDeviceRepository.getDefaultPifCodename(profiles);
-                return PixelDeviceRepository.getProfileByCodename(mContext, defaultCodename, false);
-            });
+            matched = runBounded(mFingerprintExecutor,
+                    () -> PixelDeviceRepository.findRefreshProfile(mContext, existing));
         } catch (Exception e) {
             noteFetchFailed(existing);
             throw e;
         }
-        if (matched == null || !PixelDeviceRepository.isValidFingerprint(matched.fingerprint)) {
+        if (matched == null) {
             noteFetchFailed(existing);
             return;
         }
@@ -834,8 +824,7 @@ public class RrSpoofManager implements IRrSpoofManager {
         // to weak defaults for any it doesn't find. Drop what is derived from, or
         // describes, the old fingerprint so it can't disagree with the new one.
         JSONObject toSave = new JSONObject(existing.toString());
-        for (String stale : new String[] {"ID", "INCREMENTAL", "TYPE", "TAGS", "RELEASE",
-                "_canary_month", "_canary_release_date"}) {
+        for (String stale : new String[] {"ID", "INCREMENTAL", "TYPE", "TAGS", "RELEASE"}) {
             toSave.remove(stale);
         }
         toSave.put("MANUFACTURER", capitalize(matched.brand));
@@ -850,18 +839,10 @@ public class RrSpoofManager implements IRrSpoofManager {
         toSave.put("DEVICE_INITIAL_SDK_INT",
                 PixelDeviceRepository.getInitialSdkInt(matched.device));
         toSave.put("manually_imported", false);
-        // Same canary metadata Remixer writes, so the refetch window above can
-        // work out how long this fingerprint has left instead of always seeing
-        // "unknown" and refetching daily.
-        if (matched.isCanary) {
-            String newCanaryMonth = matched.securityPatch != null
-                    && matched.securityPatch.length() >= 7
-                    ? matched.securityPatch.substring(0, 7) : null;
-            if (newCanaryMonth != null) toSave.put("_canary_month", newCanaryMonth);
-            if (matched.releaseDate != null) {
-                toSave.put("_canary_release_date", matched.releaseDate);
-            }
-        }
+        // Same channel, version and canary expiry metadata Remixer writes, so the
+        // next refresh stays on this channel and the refetch window can work out
+        // how long a canary print has left.
+        PixelDeviceRepository.putProfileMetadata(toSave, matched);
 
         Settings.Secure.putStringForUser(
                 mResolver, Settings.Secure.SPOOF_PIF_CONFIG, toSave.toString(2),
