@@ -24,6 +24,9 @@ import javax.inject.Inject;
  * Controller for {@link CarrierText}.
  */
 public class CarrierTextController extends ViewController<CarrierText> {
+    private static final long MARQUEE_START_DELAY_MS = 3000;
+
+    private final Runnable mStartMarquee = () -> mView.setSelected(true);
     private final CarrierTextManager mCarrierTextManager;
     private final KeyguardUpdateMonitor mKeyguardUpdateMonitor;
     private final CarrierTextManager.CarrierTextCallback mCarrierTextCallback =
@@ -35,12 +38,14 @@ public class CarrierTextController extends ViewController<CarrierText> {
 
                 @Override
                 public void startedGoingToSleep() {
+                    mView.removeCallbacks(mStartMarquee);
                     mView.setSelected(false);
                 }
 
                 @Override
                 public void finishedWakingUp() {
-                    mView.setSelected(true);
+                    mView.removeCallbacks(mStartMarquee);
+                    mView.postDelayed(mStartMarquee, MARQUEE_START_DELAY_MS);
                 }
             };
 
@@ -71,6 +76,7 @@ public class CarrierTextController extends ViewController<CarrierText> {
 
     @Override
     protected void onViewDetached() {
+        mView.removeCallbacks(mStartMarquee);
         mCarrierTextManager.setListening(null);
     }
 }
