@@ -31,6 +31,8 @@ class MediaSessionFeeder @Inject constructor(private val context: Context) : Cor
     private val colorExecutor = Executors.newSingleThreadExecutor()
     private val controllers = ArrayList<MediaController>()
     private var lastArtKey: String? = null
+    private var lastIconPackage: String? = null
+    private var following = false
     private lateinit var service: SessionService
 
     private val callback = object : MediaController.Callback() {
@@ -39,14 +41,36 @@ class MediaSessionFeeder @Inject constructor(private val context: Context) : Cor
         override fun onMetadataChanged(metadata: MediaMetadata?) = update()
 
         override fun onSessionDestroyed() {
-            handler.post { track(sessions()) }
+            handler.post { if (following) track(sessions()) }
+        }
+    }
+
+    private val sessionsListener =
+        SessionService.OnActiveSessionsChangedListener { list -> track(list ?: emptyList()) }
+
+    private val follow = Runnable {
+        val wanted = MediaSessionManager.get().hasListeners
+        if (wanted == following) return@Runnable
+        following = wanted
+        if (wanted) {
+            service.addOnActiveSessionsChangedListener(sessionsListener, null, handler)
+            track(sessions())
+        } else {
+            service.removeOnActiveSessionsChangedListener(sessionsListener)
+            track(emptyList())
+            lastArtKey = null
+            lastIconPackage = null
+            MediaSessionManager.get().clear()
         }
     }
 
     override fun start() {
         service = context.getSystemService(SessionService::class.java)
-        service.addOnActiveSessionsChangedListener({ list -> track(list ?: emptyList()) }, null, handler)
-        track(sessions())
+        MediaSessionManager.get().setOnListenersChanged {
+            handler.removeCallbacks(follow)
+            handler.post(follow)
+        }
+        follow.run()
     }
 
     private fun sessions(): List<MediaController> =
@@ -59,28 +83,46 @@ class MediaSessionFeeder @Inject constructor(private val context: Context) : Cor
     private fun track(list: List<MediaController>) {
         controllers.forEach { it.unregisterCallback(callback) }
         controllers.clear()
+        if (!following) return
         controllers += list
         controllers.forEach { it.registerCallback(callback, handler) }
         update()
     }
 
     private fun update() {
+        if (!following) return
         val manager = MediaSessionManager.get()
-        val controller = controllers.firstOrNull {
+        val playing = controllers.firstOrNull {
             it.playbackState?.state == PlaybackState.STATE_PLAYING
-        } ?: controllers.firstOrNull { it.metadata != null }
-        manager.onPlaybackStateChanged(controller?.playbackState?.state ?: PlaybackState.STATE_NONE)
-        val metadata = controller?.metadata ?: return
-        manager.onMetadataChanged(metadata)
-        try {
-            manager.onAppIconChanged(context.packageManager.getApplicationIcon(controller.packageName))
-        } catch (e: PackageManager.NameNotFoundException) {
-            // Uninstalled while playing.
         }
-        val art = metadata.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART)
-            ?: metadata.getBitmap(MediaMetadata.METADATA_KEY_ART)
+        var metadata = playing?.metadata
+        val controller = playing ?: controllers.firstOrNull {
+            metadata = it.metadata
+            metadata != null
+        }
+        manager.onPlaybackStateChanged(
+            when {
+                playing != null -> PlaybackState.STATE_PLAYING
+                else -> controller?.playbackState?.state ?: PlaybackState.STATE_NONE
+            }
+        )
+        val current = metadata
+        if (controller == null || current == null) return
+        manager.onMetadataChanged(current)
+        if (controller.packageName != lastIconPackage) {
+            try {
+                manager.onAppIconChanged(
+                    context.packageManager.getApplicationIcon(controller.packageName)
+                )
+                lastIconPackage = controller.packageName
+            } catch (e: PackageManager.NameNotFoundException) {
+                // Uninstalled while playing.
+            }
+        }
+        val art = current.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART)
+            ?: current.getBitmap(MediaMetadata.METADATA_KEY_ART)
         // Every fetch brings a new Bitmap; the key tells the same cover from a new one.
-        val key = art?.let { MediaArt.key(controller.packageName, metadata, it) }
+        val key = art?.let { MediaArt.key(controller.packageName, current, it) }
         if (key == lastArtKey) return
         lastArtKey = key
         manager.onAlbumArtChanged(art?.let { BitmapDrawable(context.resources, it) })

@@ -69,6 +69,21 @@ class MediaSessionManager private constructor() {
 
     fun removeListener(listener: MediaDataListener) = listenerManager.removeListener(listener)
 
+    val hasListeners: Boolean
+        get() = !listenerManager.isEmpty()
+
+    fun setOnListenersChanged(onChange: (() -> Unit)?) =
+        listenerManager.setLifecycleCallbacks(onChange, onChange)
+
+    fun clear() {
+        currentPlaybackState = PlaybackState.STATE_NONE
+        currentAlbumArt = null
+        currentAppIcon = null
+        currentMediaColor = null
+        trackTitle = "Unknown"
+        artist = "Unknown"
+    }
+
     fun onPlaybackStateChanged(state: Int) {
         if (currentPlaybackState != state) {
             currentPlaybackState = state
