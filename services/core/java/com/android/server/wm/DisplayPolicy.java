@@ -107,10 +107,12 @@ import android.app.ActivityThread;
 import android.app.LoadedApk;
 import android.app.ResourcesManager;
 import android.app.WindowConfiguration;
+import android.content.ContentResolver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.res.Configuration;
 import android.content.res.Resources;
+import android.database.ContentObserver;
 import android.graphics.Insets;
 import android.graphics.PixelFormat;
 import android.graphics.Rect;
@@ -126,6 +128,7 @@ import android.os.SystemClock;
 import android.os.SystemProperties;
 import android.os.Trace;
 import android.os.UserHandle;
+import android.provider.Settings;
 import android.util.ArrayMap;
 import android.util.ArraySet;
 import android.util.Slog;
@@ -434,6 +437,10 @@ public class DisplayPolicy {
     private final ForceShowNavBarSettingsObserver mForceShowNavBarSettingsObserver;
     private boolean mForceShowNavigationBarEnabled;
 
+    @Nullable
+    private final ContentObserver mMinModeSettingsObserver;
+    private boolean mMinModeActive;
+
     private class PolicyHandler extends Handler {
 
         PolicyHandler(Looper looper) {
@@ -736,6 +743,41 @@ public class DisplayPolicy {
         mForceShowNavBarSettingsObserver.setOnChangeRunnable(this::updateForceShowNavBarSettings);
         mForceShowNavigationBarEnabled = mForceShowNavBarSettingsObserver.isEnabled();
         mHandler.post(mForceShowNavBarSettingsObserver::register);
+
+        if (mDisplayContent.isDefaultDisplay) {
+            mMinModeActive = isMinModeActiveSetting();
+            mMinModeSettingsObserver = new ContentObserver(mHandler) {
+                @Override
+                public void onChange(boolean selfChange) {
+                    updateMinModeSettings();
+                }
+            };
+            mHandler.post(() -> {
+                final ContentResolver cr = mContext.getContentResolver();
+                if (cr != null) {
+                    cr.registerContentObserver(
+                            Settings.Global.getUriFor(Settings.Global.MINMODE_ACTIVE),
+                            false, mMinModeSettingsObserver, UserHandle.USER_ALL);
+                }
+            });
+        } else {
+            mMinModeSettingsObserver = null;
+        }
+    }
+
+    private boolean isMinModeActiveSetting() {
+        final ContentResolver cr = mContext.getContentResolver();
+        return cr != null && Settings.Global.getInt(cr, Settings.Global.MINMODE_ACTIVE, 0) == 1;
+    }
+
+    private void updateMinModeSettings() {
+        synchronized (mLock) {
+            final boolean active = isMinModeActiveSetting();
+            if (mMinModeActive != active) {
+                mMinModeActive = active;
+                updateSystemBarAttributes();
+            }
+        }
     }
 
     private void updateForceShowNavBarSettings() {
@@ -903,7 +945,7 @@ public class DisplayPolicy {
     }
 
     public boolean isForceShowNavigationBarEnabled() {
-        return mForceShowNavigationBarEnabled;
+        return mForceShowNavigationBarEnabled && !mMinModeActive;
     }
 
     public ScreenOnListener getScreenOnListener() {
@@ -2863,10 +2905,16 @@ public class DisplayPolicy {
         final boolean showSystemBarsByLegacyPolicy = adjacentTasksVisible
                 || inNonFullscreenFreeformMode;
 
+        final @InsetsType int forciblyShowingTypes = mMinModeActive
+                ? (mShowingPermanentInsetsTypes & ~Type.navigationBars())
+                : mShowingPermanentInsetsTypes;
+        final @InsetsType int forciblyHidingTypes = mMinModeActive
+                ? (mHidingPermanentInsetsTypes | Type.navigationBars())
+                : mHidingPermanentInsetsTypes;
         getInsetsPolicy().updateSystemBars(
                 win,
-                mShowingPermanentInsetsTypes,
-                mHidingPermanentInsetsTypes,
+                forciblyShowingTypes,
+                forciblyHidingTypes,
                 showSystemBarsByLegacyPolicy);
 
         final boolean topAppHidesStatusBar = topAppHidesSystemBar(Type.statusBars());
@@ -3075,7 +3123,7 @@ public class DisplayPolicy {
     }
 
     private boolean isImmersiveMode(WindowState win) {
-        if (win == null) {
+        if (win == null || mMinModeActive) {
             return false;
         }
         if (win.mPolicy.getWindowLayerLw(win) > win.mPolicy.getWindowLayerFromTypeLw(
@@ -3278,7 +3326,8 @@ public class DisplayPolicy {
         pw.print(prefix); pw.print("mImeInsetsConsumed="); pw.println(mImeInsetsConsumed);
         pw.print(prefix); pw.print("mForceShowNavigationBarEnabled=");
         pw.print(mForceShowNavigationBarEnabled);
-        pw.print(" mAllowLockscreenWhenOn="); pw.println(mAllowLockscreenWhenOn);
+        pw.print(" mAllowLockscreenWhenOn="); pw.print(mAllowLockscreenWhenOn);
+        pw.print(" mMinModeActive="); pw.println(mMinModeActive);
         pw.print(prefix); pw.print("mAllowsSystemBarRemoteInsetsController=");
         pw.println(mAllowsSystemBarRemoteInsetsController);
         pw.print(prefix); pw.println("mDecorInsetsInfo:");
@@ -3426,6 +3475,14 @@ public class DisplayPolicy {
         mDisplayContent.mTransitionController.unregisterLegacyListener(mAppTransitionListener);
         mHandler.post(mGestureNavigationSettingsObserver::unregister);
         mHandler.post(mForceShowNavBarSettingsObserver::unregister);
+        if (mMinModeSettingsObserver != null) {
+            mHandler.post(() -> {
+                final ContentResolver cr = mContext.getContentResolver();
+                if (cr != null) {
+                    cr.unregisterContentObserver(mMinModeSettingsObserver);
+                }
+            });
+        }
         if (mService.mPointerLocationEnabled) {
             setPointerLocationEnabled(false);
         }
