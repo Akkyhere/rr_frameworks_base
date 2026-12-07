@@ -47,6 +47,7 @@ import android.security.keystore.KeyProperties;
 import android.security.keystore.SecureKeyImportUnavailableException;
 import android.security.keystore.StrongBoxUnavailableException;
 import android.security.trickystore.CertificateGenerator;
+import android.security.trickystore.CertificateHacker;
 import android.security.trickystore.TrickyStoreService;
 import android.system.keystore2.Authorization;
 import android.system.keystore2.Domain;
@@ -62,6 +63,7 @@ import android.util.Log;
 
 import libcore.util.EmptyArray;
 
+import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.math.BigInteger;
@@ -76,6 +78,7 @@ import java.security.SecureRandom;
 import java.security.UnrecoverableKeyException;
 import java.security.cert.Certificate;
 import java.security.cert.CertificateEncodingException;
+import java.security.cert.CertificateFactory;
 import java.security.spec.AlgorithmParameterSpec;
 import java.security.spec.ECGenParameterSpec;
 import java.security.spec.NamedParameterSpec;
@@ -903,12 +906,39 @@ public abstract class AndroidKeyStoreKeyPairGeneratorSpi extends KeyPairGenerato
                             ? SecurityLevel.TRUSTED_ENVIRONMENT
                             : securityLevel;
 
-            if (needGenerate || needHack) {
+            if (needGenerate) {
                 SoftwareAttestedKeyResult swResult = buildSoftwareAttestedKey(
                         descriptor, iSecurityLevel, securityLevel, attestSecurityLevel, flags,
                         requesterUid, packages);
                 metadata = swResult.metadata;
                 iSecurityLevel = swResult.securityLevel;
+            } else if (needHack) {
+                KeyMetadata hardwareMetadata = null;
+                try {
+                    hardwareMetadata = iSecurityLevel.generateKey(descriptor,
+                            mAttestKeyDescriptor,
+                            constructKeyGenerationArguments(), flags, additionalEntropy);
+                } catch (KeyStoreException e) {
+                    Log.w(TAG, "Hardware key generation failed; falling back to "
+                            + "software keybox for " + mEntryAlias, e);
+                    if (e.getErrorCode()
+                            == KeymasterDefs.KM_ERROR_ATTESTATION_KEYS_NOT_PROVISIONED) {
+                        TrickyStoreService.getInstance().noteAttestationKeysMissing();
+                    }
+                }
+                if (hardwareMetadata == null || hardwareMetadata.certificate == null) {
+                    Log.i(TAG, "Hardware produced no usable attestation; using "
+                            + "software keybox for " + mEntryAlias);
+                    deleteKeyQuietly(descriptor);
+                    SoftwareAttestedKeyResult swResult = buildSoftwareAttestedKey(
+                            descriptor, iSecurityLevel, securityLevel, attestSecurityLevel, flags,
+                            requesterUid, packages);
+                    metadata = swResult.metadata;
+                    iSecurityLevel = swResult.securityLevel;
+                } else {
+                    metadata = maybeUpdateAttestedCertificate(
+                            descriptor, hardwareMetadata, packages);
+                }
             } else {
                 try {
                     metadata = iSecurityLevel.generateKey(descriptor,
@@ -977,6 +1007,55 @@ public abstract class AndroidKeyStoreKeyPairGeneratorSpi extends KeyPairGenerato
                 }
                 AndroidKeyStoreSpi.deleteInternalAttestSignerQuietly(
                         mKeyStore, descriptor.domain, descriptor.nspace, mEntryAlias);
+            }
+        }
+    }
+
+    private void deleteKeyQuietly(KeyDescriptor descriptor) {
+        try {
+            mKeyStore.deleteKey(descriptor);
+        } catch (KeyStoreException e) {
+            if (e.getErrorCode() != ResponseCode.KEY_NOT_FOUND) {
+                Log.w(TAG, "Failed to delete hardware key before software fallback", e);
+            }
+        }
+    }
+
+    private KeyMetadata maybeUpdateAttestedCertificate(KeyDescriptor descriptor,
+            KeyMetadata metadata, String[] packages) {
+        if (metadata == null || metadata.certificate == null) return metadata;
+        try {
+            CertificateFactory factory = CertificateFactory.getInstance("X.509");
+            List<Certificate> original = new ArrayList<>();
+            original.add(factory.generateCertificate(
+                    new ByteArrayInputStream(metadata.certificate)));
+            if (metadata.certificateChain != null && metadata.certificateChain.length > 0) {
+                original.addAll(factory.generateCertificates(
+                        new ByteArrayInputStream(metadata.certificateChain)));
+            }
+            Certificate[] originalArray = original.toArray(new Certificate[0]);
+            Certificate[] processed = CertificateHacker.hackCertificateChain(
+                    originalArray, packages);
+            if (processed == null || processed.length == 0
+                    || processed == originalArray) {
+                return metadata;
+            }
+            byte[] userCert = processed[0].getEncoded();
+            byte[] ca = processed.length > 1
+                    ? encodeCertificateChain(Arrays.asList(processed)
+                            .subList(1, processed.length)) : null;
+            KeyDescriptor generatedKeyDescriptor = metadata.key != null
+                    ? metadata.key : descriptor;
+            mKeyStore.updateSubcomponents(generatedKeyDescriptor, userCert, ca);
+            return requireUpdatedMetadata(generatedKeyDescriptor);
+        } catch (Exception e) {
+            Log.w(TAG, "Failed to update generated hardware certificate; keeping native key", e);
+            try {
+                KeyDescriptor generatedKeyDescriptor = metadata.key != null
+                        ? metadata.key : descriptor;
+                return requireUpdatedMetadata(generatedKeyDescriptor);
+            } catch (Exception ignored) {
+                return metadata;
             }
         }
     }
