@@ -392,6 +392,12 @@ public class DozeTriggers implements DozeMachine.Part {
                 return mConfig.pickupGestureAmbient(UserHandle.USER_CURRENT);
             case DozeLog.REASON_SENSOR_TAP:
                 return mConfig.tapGestureAmbient(UserHandle.USER_CURRENT);
+            case DozeLog.REASON_SENSOR_DOUBLE_TAP:
+                return android.provider.Settings.Secure.getIntForUser(
+                        mContext.getContentResolver(),
+                        "doze_tap_gesture_ambient",
+                        0,
+                        UserHandle.USER_CURRENT) == 1;
         }
         return false;
     }
