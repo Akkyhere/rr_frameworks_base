@@ -1893,7 +1893,7 @@ constructor(
     }
 
     private fun action(a: NowBarAction) = IslandAction(a.title,
-        a.icon ?: a.iconRes.takeIf { it != 0 }?.let { Icon.createWithResource(context, it) },
+        a.iconRes.takeIf { it != 0 }?.let { Icon.createWithResource(context, it) },
         a.intent, a.run)
 
     /** The island's own copy of a Now Bar drawable, kept per source, so bounds stay its own. */
