@@ -58,6 +58,7 @@ import org.mockito.ArgumentMatchers.isA
 import org.mockito.Mockito.verify
 import org.mockito.kotlin.any
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.never
 import org.mockito.kotlin.stub
 import org.mockito.kotlin.whenever
 
@@ -212,11 +213,22 @@ class PackageUpdateControllerTest : ShellTestCase() {
     @Test
     fun onTaskVanished_unsetsHandlePackageUpdate() {
         val task = createTaskInfo(1)
+        whenever(shellTaskOrganizer.getRunningTaskInfo(task.taskId)).thenReturn(task)
 
         packageUpdateController.onTaskVanished(task)
 
         val wct = getLatestWctThroughTransaction()
         wct.assertHandlePackageUpdate(task, false)
+    }
+
+    @Test
+    fun onTaskVanished_taskAlreadyRemoved_doesNotApplyTransaction() {
+        val task = createTaskInfo(1)
+        whenever(shellTaskOrganizer.getRunningTaskInfo(task.taskId)).thenReturn(null)
+
+        packageUpdateController.onTaskVanished(task)
+
+        verify(shellTaskOrganizer, never()).applyTransaction(any())
     }
 
     private fun createTaskInfo(

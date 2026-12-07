@@ -248,13 +248,15 @@ class PackageUpdateController(
     }
 
     fun onTaskVanished(taskInfo: ActivityManager.RunningTaskInfo) {
+        // Do not handle home task
+        if (taskInfo.activityType == ACTIVITY_TYPE_HOME) return
+        // Skip if the task is already removed/unorganized in WM.
+        if (shellTaskOrganizer.getRunningTaskInfo(taskInfo.taskId) == null) return
         ProtoLog.d(
             WM_SHELL_PACKAGE_UPDATE,
             "PackageUpdateController: Removing handlePackageUpdate for task: %d",
             taskInfo.taskId,
         )
-        // Do not handle home task
-        if (taskInfo.activityType == ACTIVITY_TYPE_HOME) return
         val wct =
             WindowContainerTransaction().apply {
                 setHandlePackageUpdateForRootContainer(taskInfo.token, false)
