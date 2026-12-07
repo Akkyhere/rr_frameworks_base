@@ -74,7 +74,9 @@ constructor(
     fun showKeyguard() {
         if (SceneContainerFlag.isEnabled) return
         scope.launch("$TAG#showKeyguard") {
-            startTransitionTo(KeyguardState.LOCKSCREEN, ownerReason = "showKeyguard()")
+            if (internalTransitionInteractor.currentTransitionInfoInternal().to == KeyguardState.GONE) {
+                startTransitionTo(KeyguardState.LOCKSCREEN, ownerReason = "showKeyguard()")
+            }
         }
     }
 
