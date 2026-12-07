@@ -55,6 +55,7 @@ import androidx.dynamicanimation.animation.SpringAnimation
 import androidx.dynamicanimation.animation.SpringForce
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.repeatOnLifecycle
+import com.airbnb.lottie.LottieAnimationView
 import com.android.internal.util.catalyxx.GlassClockView
 import com.android.systemui.Dependency
 import com.android.systemui.lifecycle.repeatWhenAttached
@@ -552,6 +553,9 @@ class ClockStyle @JvmOverloads constructor(
         if (view is NothingAnalogClockView) view.setDozing(dozing)
         if (view is FlatlineClockView) view.setDozing(dozing)
         if (view is GridClockView) view.setDozing(dozing)
+        if (view is LottieAnimationView) {
+            if (dozing) view.pauseAnimation() else view.resumeAnimation()
+        }
         if (view is ViewGroup) {
             for (i in 0 until view.childCount) setDozingOn(view.getChildAt(i), dozing)
         }
