@@ -28,8 +28,10 @@ import com.android.systemui.res.R
 import com.android.systemui.statusbar.StatusBarIconView
 import com.android.systemui.statusbar.core.NewStatusBarIcons
 import com.android.systemui.statusbar.pipeline.shared.ui.view.ModernStatusBarView
+import com.android.systemui.statusbar.pipeline.shared.ui.view.StatusBarIconSize
 import com.android.systemui.statusbar.pipeline.wifi.ui.binder.WifiViewBinder
 import com.android.systemui.statusbar.pipeline.wifi.ui.viewmodel.LocationBasedWifiViewModel
+import kotlin.math.roundToInt
 
 /**
  * A new and more modern implementation of [com.android.systemui.statusbar.StatusBarWifiView] that
@@ -37,6 +39,15 @@ import com.android.systemui.statusbar.pipeline.wifi.ui.viewmodel.LocationBasedWi
  */
 class ModernStatusBarWifiView(context: Context, attrs: AttributeSet?) :
     ModernStatusBarView(context, attrs) {
+
+    init {
+        if (NewStatusBarIcons.isEnabled) {
+            StatusBarIconSize.observe(this, StatusBarIconSize.WIFI) {
+                updateDimensions()
+                requestLayout()
+            }
+        }
+    }
 
     override fun toString(): String {
         return "ModernStatusBarWifiView(" +
@@ -82,7 +93,9 @@ class ModernStatusBarWifiView(context: Context, attrs: AttributeSet?) :
             val lp = iconView.layoutParams
             lp.width = ViewGroup.LayoutParams.WRAP_CONTENT
             lp.height =
-                resources.getDimensionPixelSize(R.dimen.status_bar_wifi_signal_height_updated)
+                (resources.getDimensionPixelSize(R.dimen.status_bar_wifi_signal_height_updated) *
+                        StatusBarIconSize.scale(context, StatusBarIconSize.WIFI))
+                    .roundToInt()
 
             // New status bar icons have a single 3sp spacing defined
             (requireViewById<AlphaOptimizedLinearLayout>(R.id.wifi_group).layoutParams

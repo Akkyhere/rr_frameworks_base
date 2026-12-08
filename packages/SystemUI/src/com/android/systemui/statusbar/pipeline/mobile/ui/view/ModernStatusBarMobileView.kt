@@ -35,6 +35,8 @@ import com.android.systemui.statusbar.pipeline.mobile.ui.binder.MobileIconBinder
 import com.android.systemui.statusbar.pipeline.mobile.ui.viewmodel.LocationBasedMobileViewModel
 import com.android.systemui.statusbar.pipeline.mobile.ui.viewmodel.LocationBasedMobileViewModelKairos
 import com.android.systemui.statusbar.pipeline.shared.ui.view.ModernStatusBarView
+import com.android.systemui.statusbar.pipeline.shared.ui.view.StatusBarIconSize
+import kotlin.math.roundToInt
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 
@@ -42,6 +44,15 @@ class ModernStatusBarMobileView(context: Context, attrs: AttributeSet?) :
     ModernStatusBarView(context, attrs) {
 
     var subId: Int = -1
+
+    init {
+        if (NewStatusBarIcons.isEnabled) {
+            StatusBarIconSize.observe(this, StatusBarIconSize.SIGNAL) {
+                configureLayoutForNewStatusBarIcons()
+                requestLayout()
+            }
+        }
+    }
 
     override fun toString(): String {
         return "ModernStatusBarMobileView(" +
@@ -61,6 +72,9 @@ class ModernStatusBarMobileView(context: Context, attrs: AttributeSet?) :
      * into the layout xml when the flag is rolled out fully
      */
     fun configureLayoutForNewStatusBarIcons() {
+        val scale = StatusBarIconSize.scale(context, StatusBarIconSize.SIGNAL)
+        fun size(id: Int) = (context.resources.getDimensionPixelSize(id) * scale).roundToInt()
+
         // Margins around the entire container
         requireViewById<AlphaOptimizedLinearLayout>(R.id.mobile_group).apply {
             val lp = layoutParams as MarginLayoutParams
@@ -76,10 +90,7 @@ class ModernStatusBarMobileView(context: Context, attrs: AttributeSet?) :
 
         // triangle
         requireViewById<ImageView>(R.id.mobile_signal).apply {
-            layoutParams.height =
-                context.resources.getDimensionPixelSize(
-                    R.dimen.status_bar_mobile_signal_size_updated
-                )
+            layoutParams.height = size(R.dimen.status_bar_mobile_signal_size_updated)
         }
 
         // RAT indicator container
@@ -90,16 +101,16 @@ class ModernStatusBarMobileView(context: Context, attrs: AttributeSet?) :
                 context.resources.getDimensionPixelSize(
                     R.dimen.status_bar_mobile_type_container_margin_end
                 )
-            layoutParams.height =
-                context.resources.getDimensionPixelSize(
-                    R.dimen.status_bar_mobile_container_height_updated
-                )
+            layoutParams.height = size(R.dimen.status_bar_mobile_container_height_updated)
         }
 
         // RAT indicator
         requireViewById<ImageView>(R.id.mobile_type).apply {
-            layoutParams.height =
-                context.resources.getDimensionPixelSize(R.dimen.status_bar_mobile_type_size_updated)
+            layoutParams.height = size(R.dimen.status_bar_mobile_type_size_updated)
+        }
+
+        requireViewById<ImageView>(R.id.mobile_roaming_updated).apply {
+            layoutParams.height = size(R.dimen.status_bar_mobile_roam_size_updated)
         }
     }
 

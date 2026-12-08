@@ -22,7 +22,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.ViewCompositionStrategy
+import androidx.compose.ui.unit.Density
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.android.systemui.lifecycle.rememberViewModel
 import com.android.systemui.scene.shared.flag.SceneContainerFlag
@@ -35,6 +37,7 @@ import com.android.systemui.statusbar.pipeline.mobile.ui.viewmodel.StackedMobile
 import com.android.systemui.statusbar.pipeline.shared.ui.binder.ModernStatusBarViewBinding
 import com.android.systemui.statusbar.pipeline.shared.ui.composable.StackedMobileIcon
 import com.android.systemui.statusbar.pipeline.shared.ui.view.SingleBindableStatusBarComposeIconView
+import com.android.systemui.statusbar.pipeline.shared.ui.view.StatusBarIconSize
 import dagger.Lazy
 
 object StackedMobileIconBinder {
@@ -72,8 +75,15 @@ object StackedMobileIconBinder {
                             }
                         }
                     val tint by tintFlow.collectAsStateWithLifecycle()
+                    val scale = StatusBarIconSize.rememberScale(StatusBarIconSize.SIGNAL)
+                    val density = LocalDensity.current
                     if (viewModel.isIconVisible) {
-                        CompositionLocalProvider(LocalContentColor provides Color(tint)) {
+                        CompositionLocalProvider(
+                            LocalContentColor provides Color(tint),
+                            LocalDensity provides
+                                if (scale == 1f) density
+                                else Density(density.density * scale, density.fontScale),
+                        ) {
                             StackedMobileIcon(
                                 viewModel,
                                 modifier = Modifier.onSizeChanged { view.requestLayout() },

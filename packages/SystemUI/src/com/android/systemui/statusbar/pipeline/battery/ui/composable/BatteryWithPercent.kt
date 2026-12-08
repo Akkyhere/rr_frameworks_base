@@ -44,6 +44,7 @@ import com.android.systemui.statusbar.phone.domain.interactor.IsAreaDark
 import com.android.systemui.statusbar.pipeline.battery.data.repository.BatteryRepository
 import com.android.systemui.statusbar.pipeline.battery.shared.ui.BatteryColors
 import com.android.systemui.statusbar.pipeline.battery.ui.viewmodel.BatteryViewModel
+import com.android.systemui.statusbar.pipeline.shared.ui.view.StatusBarIconSize
 
 @Composable
 fun BatteryWithPercent(
@@ -53,14 +54,18 @@ fun BatteryWithPercent(
     showPercent: Boolean = true,
     showEstimate: Boolean = false,
 ) {
+    val scale = StatusBarIconSize.rememberScale(StatusBarIconSize.BATTERY)
+
     val batteryHeight =
         with(LocalDensity.current) {
             BatteryViewModel.getStatusBarBatteryHeight(LocalContext.current).toDp()
-        }
+        } * scale
 
     val textStyle =
         with(LocalDensity.current) {
-            BatteryViewModel.getStatusBarBatteryTextStyle(LocalContext.current).copy(
+            val style = BatteryViewModel.getStatusBarBatteryTextStyle(LocalContext.current)
+            style.copy(
+                fontSize = style.fontSize * scale,
                 platformStyle = PlatformTextStyle(
                     includeFontPadding = false
                 ),
@@ -87,7 +92,7 @@ fun BatteryWithPercent(
                 bounds =
                     with(relativeLayoutBounds.boundsInScreen) { Rect(left, top, right, bottom) }
             },
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp * scale),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         val bigPercent = viewModel.batteryIconStyle == BatteryRepository.ICON_STYLE_BIG_PERCENT
