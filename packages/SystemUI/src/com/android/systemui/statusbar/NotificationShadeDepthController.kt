@@ -99,12 +99,16 @@ constructor(
         private const val INTERACTION_BLUR_FRACTION = 0.8f
         private const val ANIMATION_BLUR_FRACTION = 1f - INTERACTION_BLUR_FRACTION
         private const val TRANSITION_THRESHOLD = 0.98f
-        private const val PUSHBACK_SCALE_FOR_LAUNCHER = 0.05f
+        private const val PUSHBACK_SCALE_FOR_LAUNCHER = 0f
 
-        private const val PUSHBACK_SCALE_FOR_APP = 0.025f
+        private const val PUSHBACK_SCALE_FOR_APP = 0f
 
         private const val TAG = "DepthController"
     }
+
+
+    private val isZoomOutEnabled =
+        PUSHBACK_SCALE_FOR_LAUNCHER != 0f || PUSHBACK_SCALE_FOR_APP != 0f
 
     private val shadeDisplayId = shadeDisplaysRepository.get().displayId
 
@@ -289,6 +293,8 @@ constructor(
         // If the blur comes from waking up, we don't want to zoom out the background
         val zoomOut =
             when {
+                // Zoom-out disabled — skip lookup in blurRadiusToZoomOut() entirely.
+                !isZoomOutEnabled -> 0f
                 // When the shade is in another display, we don't want to zoom out the background.
                 // Only the default display is supported right now.
                 !isShadeOnDefaultDisplay -> 0f
@@ -342,7 +348,8 @@ constructor(
 
     @VisibleForTesting
     fun zoomOutAsScale(zoomOutProgress: Float): Float =
-        1.0f - zoomOutProgress * getPushbackScale(isHomeFocused)
+        if (!isZoomOutEnabled) 1.0f
+        else 1.0f - zoomOutProgress * getPushbackScale(isHomeFocused)
 
     private fun getPushbackScale(isHomeFocused: Boolean): Float =
         if (isHomeFocused) PUSHBACK_SCALE_FOR_LAUNCHER else PUSHBACK_SCALE_FOR_APP
