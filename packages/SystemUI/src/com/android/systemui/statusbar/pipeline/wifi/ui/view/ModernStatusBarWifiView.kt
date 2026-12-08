@@ -42,10 +42,7 @@ class ModernStatusBarWifiView(context: Context, attrs: AttributeSet?) :
 
     init {
         if (NewStatusBarIcons.isEnabled) {
-            StatusBarIconSize.observe(this, StatusBarIconSize.WIFI) {
-                updateDimensions()
-                requestLayout()
-            }
+            StatusBarIconSize.observe(this, StatusBarIconSize.WIFI) { updateDimensions() }
         }
     }
 

@@ -49,7 +49,6 @@ class ModernStatusBarMobileView(context: Context, attrs: AttributeSet?) :
         if (NewStatusBarIcons.isEnabled) {
             StatusBarIconSize.observe(this, StatusBarIconSize.SIGNAL) {
                 configureLayoutForNewStatusBarIcons()
-                requestLayout()
             }
         }
     }

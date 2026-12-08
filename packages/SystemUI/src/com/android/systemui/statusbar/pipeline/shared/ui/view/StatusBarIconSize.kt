@@ -12,6 +12,7 @@ import android.os.Looper
 import android.os.UserHandle
 import android.provider.Settings
 import android.view.View
+import android.view.ViewGroup
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -38,13 +39,17 @@ object StatusBarIconSize {
         return if (percent <= 0) 1f else percent.coerceIn(MIN_PERCENT, MAX_PERCENT) / 100f
     }
 
-    /** Runs [onChanged] whenever [view] attaches and whenever [key] changes while attached. */
+    /**
+     * Runs [onChanged] whenever [view] attaches and whenever [key] changes while attached, then
+     * lays [view] out again with the new sizes.
+     */
     @JvmStatic
     fun observe(view: View, key: String, onChanged: () -> Unit) {
         val observer =
             object : ContentObserver(Handler(Looper.getMainLooper())) {
                 override fun onChange(selfChange: Boolean) {
                     onChanged()
+                    relayout(view)
                 }
             }
         view.addOnAttachStateChangeListener(
@@ -57,6 +62,7 @@ object StatusBarIconSize {
                         UserHandle.USER_ALL,
                     )
                     onChanged()
+                    relayout(v)
                 }
 
                 override fun onViewDetachedFromWindow(v: View) {
@@ -64,6 +70,19 @@ object StatusBarIconSize {
                 }
             }
         )
+    }
+
+    /**
+     * requestLayout() on [view] alone keeps its children's cached measures, so an icon whose
+     * layout params changed would keep its old size until SystemUI restarts. Mark every child too.
+     */
+    private fun relayout(view: View) {
+        fun mark(v: View) {
+            v.forceLayout()
+            if (v is ViewGroup) for (i in 0 until v.childCount) mark(v.getChildAt(i))
+        }
+        mark(view)
+        view.requestLayout()
     }
 
     @Composable
