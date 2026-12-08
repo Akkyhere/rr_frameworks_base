@@ -377,6 +377,7 @@ public class KeyguardViewMediator implements CoreStartable,
     private final UserTracker mUserTracker;
     private final SysuiStatusBarStateController mStatusBarStateController;
     private final Executor mUiBgExecutor;
+    private final UnlockToHome mUnlockToHome;
     private final ScreenOffAnimationController mScreenOffAnimationController;
     private final Lazy<NotificationShadeDepthController> mNotificationShadeDepthController;
     private final Lazy<ShadeController> mShadeController;
@@ -1697,6 +1698,7 @@ public class KeyguardViewMediator implements CoreStartable,
         mDismissCallbackRegistry = dismissCallbackRegistry;
         mNotificationShadeDepthController = notificationShadeDepthController;
         mUiBgExecutor = uiBgExecutor;
+        mUnlockToHome = new UnlockToHome(context, uiBgExecutor);
         mUpdateMonitor = keyguardUpdateMonitor;
         mPM = powerManager;
         mTrustManager = trustManager;
@@ -3272,6 +3274,7 @@ public class KeyguardViewMediator implements CoreStartable,
             // correct state.
             setShowingLocked(true, forceCallback /* force */, "handleShowInner");
             mHiding = false;
+            mUnlockToHome.onKeyguardShown(currentUser);
 
             // Any valid exit animation will set this to false before proceeding
             mIsKeyguardExitAnimationCanceled = true;
@@ -3366,6 +3369,7 @@ public class KeyguardViewMediator implements CoreStartable,
                 // until it tells us it's safe to do so with startKeyguardExitAnimation.
                 // Posting to mUiOffloadThread to ensure that calls to ActivityTaskManager
                 // will be in order.
+                notifyUnlockToHome();
                 final int keyguardFlag = flags;
                 mUiBgExecutor.execute(() -> {
                     int currentUserId = mSelectedUserInteractor.getSelectedUserId();
@@ -3394,6 +3398,12 @@ public class KeyguardViewMediator implements CoreStartable,
             Trace.endSection();
         }
     };
+
+    private void notifyUnlockToHome() {
+        final int userId = mSelectedUserInteractor.getSelectedUserId();
+        mUnlockToHome.onKeyguardGoingAway(userId, mKeyguardStateController.isMethodSecure()
+                && !mUpdateMonitor.getUserCanSkipBouncer(userId));
+    }
 
     private void startKeyguardTransition(boolean keyguardShowing, boolean aodShowing) {
         mKeyguardTransitions.startKeyguardTransition(keyguardShowing, aodShowing);
@@ -3920,6 +3930,7 @@ public class KeyguardViewMediator implements CoreStartable,
         if (!KeyguardWmStateRefactor.isEnabled()) {
             // Handled in WmLockscreenVisibilityManager.
             mGoingAwayRequestedForUserId = mSelectedUserInteractor.getSelectedUserId();
+            notifyUnlockToHome();
             final int goingAwayFlags = flags;
             mUiBgExecutor.execute(() -> {
                 Log.d(TAG, "keyguardGoingAway requested for userId: "

@@ -6971,6 +6971,13 @@ public final class Settings {
         public static final String STATUS_BAR_BATTERY_ICON_SIZE = "status_bar_battery_icon_size";
 
         /**
+         * What unlocking shows: 0 the last app, 1 the home screen after a PIN, pattern or
+         * password, 2 the home screen after any unlock
+         * @hide
+         */
+        public static final String LOCKSCREEN_UNLOCK_TO_HOME = "lockscreen_unlock_to_home";
+
+        /**
          * IMPORTANT: If you add a new public settings you also have to add it to
          * PUBLIC_SETTINGS below. If the new setting is hidden you have to add
          * it to PRIVATE_SETTINGS below. Also add a validator that can validate
