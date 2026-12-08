@@ -36,6 +36,7 @@ import android.media.soundtrigger.SoundModel;
 import android.media.soundtrigger.SoundModelType;
 import android.media.soundtrigger_middleware.PhraseRecognitionEventSys;
 import android.media.soundtrigger_middleware.RecognitionEventSys;
+import android.os.Binder;
 import android.os.Handler;
 import android.os.HandlerThread;
 import android.os.IBinder;
@@ -117,8 +118,12 @@ class SoftwareMusicHal implements ISoundTriggerHal {
     private static final int ACD_OFF = 0;
     private static final int ACD_STARTING = 1;
     private static final int ACD_ON = 2;
+    /** Loaded but not listening, while the gate is off. */
+    private static final int ACD_IDLE = 3;
     /** For the rest of this HAL's life; the timer listens alone. */
-    private static final int ACD_FAILED = 3;
+    private static final int ACD_FAILED = 4;
+    /** The app turns the gate off and on again at times; a stop this late never sees it. */
+    private static final long ACD_STOP_DELAY_MILLIS = 10_000;
 
     private final @NonNull ISoundTriggerHal mDelegate;
 
@@ -488,7 +493,8 @@ class SoftwareMusicHal implements ISoundTriggerHal {
                     Slog.i(TAG, "Ambient music gate " + (armed ? "armed" : "disarmed"));
                     rescheduleAllLocked();
                     if (acdSupported()) {
-                        postAcdLocked(SoftwareMusicHal.this::syncAcd);
+                        postAcdLocked(SoftwareMusicHal.this::syncAcd,
+                                armed ? 0 : ACD_STOP_DELAY_MILLIS);
                     }
                 }
             }
@@ -509,7 +515,7 @@ class SoftwareMusicHal implements ISoundTriggerHal {
         filter.addAction(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED);
         mContext.registerReceiver(mPowerReceiver, filter, Context.RECEIVER_NOT_EXPORTED);
         if (acdSupported()) {
-            postAcdLocked(this::syncAcd);
+            postAcdLocked(this::syncAcd, 0);
         }
     }
 
@@ -527,39 +533,47 @@ class SoftwareMusicHal implements ISoundTriggerHal {
     // -- DSP music detector --------------------------------------------------------------------
 
     @GuardedBy("mLock")
-    private void postAcdLocked(@NonNull Runnable task) {
+    private void postAcdLocked(@NonNull Runnable task, long delayMillis) {
         if (mAcdHandler == null) {
             final HandlerThread thread = new HandlerThread(TAG);
             thread.start();
             mAcdHandler = new Handler(thread.getLooper());
         }
-        mAcdHandler.post(task);
+        mAcdHandler.postDelayed(task, delayMillis);
     }
 
-    /** Runs the detector while the gate is armed. On the detector's thread, like all below. */
+    /**
+     * Runs the detector while the gate is armed. On the detector's thread, like all below.
+     *
+     * <p>Nothing here unloads the detector: closing it has crashed a vendor's audio HAL, and an
+     * idle one only holds its memory.
+     */
     private void syncAcd() {
         startAcd();
         stopAcd();
     }
 
     private void startAcd() {
+        int handle;
         synchronized (mLock) {
-            if (mAcdState != ACD_OFF || !mGateArmed || mDetached) {
+            if ((mAcdState != ACD_OFF && mAcdState != ACD_IDLE) || !mGateArmed || mDetached) {
                 return;
             }
             mAcdState = ACD_STARTING;
+            mAcdHearsMusic = false;
+            handle = mAcdHandle;
         }
-        int handle = -1;
         try {
-            final SoundModel model = acdModel();
-            try {
-                handle = mDelegate.loadSoundModel(model, mAcdCallback);
-            } finally {
-                model.data.close();
-            }
-            synchronized (mLock) {
-                mAcdHandle = handle;
-                mAcdHearsMusic = false;
+            if (handle < 0) {
+                final SoundModel model = acdModel();
+                try {
+                    handle = mDelegate.loadSoundModel(model, mAcdCallback);
+                } finally {
+                    model.data.close();
+                }
+                synchronized (mLock) {
+                    mAcdHandle = handle;
+                }
             }
             mDelegate.startRecognition(handle, 0, 0, acdRecognitionConfig());
         } catch (RuntimeException | ErrnoException | IOException e) {
@@ -568,7 +582,6 @@ class SoftwareMusicHal implements ISoundTriggerHal {
                 mAcdHandle = -1;
                 mAcdState = ACD_FAILED;
             }
-            unloadAcd(handle);
             return;
         }
         synchronized (mLock) {
@@ -585,12 +598,22 @@ class SoftwareMusicHal implements ISoundTriggerHal {
                 return;
             }
             handle = mAcdHandle;
-            mAcdHandle = -1;
-            mAcdState = ACD_OFF;
+            mAcdState = ACD_IDLE;
             mAcdHearsMusic = false;
             rescheduleAllLocked();
         }
-        unloadAcd(handle);
+        try {
+            mDelegate.stopRecognition(handle);
+        } catch (RuntimeException e) {
+            Slog.w(TAG, "DSP music detector failed, listening on the timer", e);
+            synchronized (mLock) {
+                if (handle == mAcdHandle) {
+                    mAcdHandle = -1;
+                    mAcdState = ACD_FAILED;
+                }
+            }
+            return;
+        }
         Slog.i(TAG, "DSP music detector stopped");
     }
 
@@ -614,38 +637,38 @@ class SoftwareMusicHal implements ISoundTriggerHal {
                 mAcdHearsMusic = false;
                 rescheduleAllLocked();
             }
-            unloadAcd(handle);
         }
     }
 
-    private void unloadAcd(int handle) {
-        if (handle < 0) {
-            return;
-        }
-        try {
-            mDelegate.unloadSoundModel(handle);
-        } catch (RuntimeException e) {
-            Slog.w(TAG, "Failed to unload the DSP music detector", e);
-        }
-    }
-
+    /**
+     * Called on the HAL's binder thread, which still carries the HAL's uid: the alarm service
+     * refuses the system's alarms under it, so each callback clears it first.
+     */
     private final ModelCallback mAcdCallback = new ModelCallback() {
         @Override
         public void recognitionCallback(int modelHandle, RecognitionEventSys event) {
             final RecognitionEvent recognition = event.recognitionEvent;
             final Boolean music = recognition.status == RecognitionStatus.SUCCESS
                     ? acdHearsMusic(recognition.data) : null;
-            synchronized (mLock) {
-                if (modelHandle != mAcdHandle) {
-                    return;
+            final long token = Binder.clearCallingIdentity();
+            try {
+                synchronized (mLock) {
+                    // A stopped detector can still hand over an event it held back.
+                    if (modelHandle != mAcdHandle
+                            || (mAcdState != ACD_ON && mAcdState != ACD_STARTING)) {
+                        return;
+                    }
+                    // Keeps the phone up for the restart, and for the first look if music
+                    // started.
+                    holdWakeLocked();
+                    postAcdLocked(() -> restartAcd(modelHandle), 0);
+                    if (music != null && music != mAcdHearsMusic) {
+                        mAcdHearsMusic = music;
+                        rescheduleAllLocked();
+                    }
                 }
-                // Keeps the phone up for the restart, and for the first look if music started.
-                holdWakeLocked();
-                if (music != null && music != mAcdHearsMusic) {
-                    mAcdHearsMusic = music;
-                    rescheduleAllLocked();
-                }
-                postAcdLocked(() -> restartAcd(modelHandle));
+            } finally {
+                Binder.restoreCallingIdentity(token);
             }
         }
 
@@ -655,15 +678,20 @@ class SoftwareMusicHal implements ISoundTriggerHal {
 
         @Override
         public void modelUnloaded(int modelHandle) {
-            synchronized (mLock) {
-                if (modelHandle != mAcdHandle) {
-                    return;
+            final long token = Binder.clearCallingIdentity();
+            try {
+                synchronized (mLock) {
+                    if (modelHandle != mAcdHandle) {
+                        return;
+                    }
+                    Slog.w(TAG, "HAL dropped the DSP music detector, listening on the timer");
+                    mAcdHandle = -1;
+                    mAcdState = ACD_FAILED;
+                    mAcdHearsMusic = false;
+                    rescheduleAllLocked();
                 }
-                Slog.w(TAG, "HAL dropped the DSP music detector, listening on the timer");
-                mAcdHandle = -1;
-                mAcdState = ACD_FAILED;
-                mAcdHearsMusic = false;
-                rescheduleAllLocked();
+            } finally {
+                Binder.restoreCallingIdentity(token);
             }
         }
     };
@@ -785,8 +813,11 @@ class SoftwareMusicHal implements ISoundTriggerHal {
             mModels.clear();
             releaseGateWatchLocked();
             mDetached = true;
+            // Only a dead HAL is detached, and the detector went with it.
+            mAcdHandle = -1;
+            mAcdState = ACD_FAILED;
+            mAcdHearsMusic = false;
             if (mAcdHandler != null) {
-                postAcdLocked(this::syncAcd);
                 mAcdHandler.getLooper().quitSafely();
             }
         }
