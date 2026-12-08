@@ -18,6 +18,7 @@ package com.android.server.soundtrigger_middleware;
 
 import android.annotation.NonNull;
 import android.annotation.Nullable;
+import android.app.AlarmManager;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
@@ -42,14 +43,11 @@ import android.provider.Settings;
 import android.util.Slog;
 
 import com.android.internal.annotations.GuardedBy;
+import com.android.internal.os.BackgroundThread;
 
 import java.io.IOException;
 import java.util.HashMap;
 import java.util.Map;
-import java.util.concurrent.Executors;
-import java.util.concurrent.ScheduledExecutorService;
-import java.util.concurrent.ScheduledFuture;
-import java.util.concurrent.TimeUnit;
 
 /**
  * Serves the ambient music model in software, forwarding every other model to the real HAL.
@@ -63,7 +61,7 @@ import java.util.concurrent.TimeUnit;
  * <p>No detection happens here or anywhere else on such a device. Waking the app on a timer means
  * it also listens to empty rooms, which a real always-on model would have skipped. The gate below
  * is what keeps that bounded: it is user consent, and nothing listens without it. The timer also
- * sits out screen off and battery saver.
+ * sits out battery saver and slows down in Doze.
  *
  * <p>That consent is read here, from the Secure setting, because this is what owns the
  * microphone. It used to arrive as a system property written by the app that renders the
@@ -81,8 +79,12 @@ class SoftwareMusicHal implements ISoundTriggerHal {
     private static final String GATE_SETTING = "now_playing_enabled";
 
     private static final String POLL_INTERVAL_PROP = "sys.now_playing.poll_ms";
-    private static final int DEFAULT_POLL_INTERVAL_MILLIS = 120_000;
+    private static final int DEFAULT_POLL_INTERVAL_MILLIS = 45_000;
     private static final int MIN_POLL_INTERVAL_MILLIS = 10_000;
+    /** Doze means the phone has lain still with the screen off for a while; songs last minutes. */
+    private static final int IDLE_POLL_INTERVAL_MILLIS = 180_000;
+    /** Keeps the phone awake from a trigger until the app has the mic open. */
+    private static final long TRIGGER_WAKE_MILLIS = 10_000;
 
     /** Kept clear of the vendor's handle space, which counts up from zero. */
     private static final int HANDLE_BASE = 0x10000000;
@@ -98,13 +100,13 @@ class SoftwareMusicHal implements ISoundTriggerHal {
     private int mNextHandle = HANDLE_BASE;
 
     @GuardedBy("mLock")
-    private ScheduledExecutorService mExecutor;
+    private PowerManager.WakeLock mWakeLock;
 
     @GuardedBy("mLock")
     private ContentObserver mGateObserver;
 
     @GuardedBy("mLock")
-    private BroadcastReceiver mScreenReceiver;
+    private BroadcastReceiver mPowerReceiver;
 
     @GuardedBy("mLock")
     private boolean mGateArmed;
@@ -122,7 +124,7 @@ class SoftwareMusicHal implements ISoundTriggerHal {
         final @NonNull ModelCallback callback;
         boolean started;
         boolean captureRequested;
-        @Nullable ScheduledFuture<?> future;
+        @Nullable TriggerAlarm alarm;
 
         Model(@NonNull ModelCallback callback) {
             this.callback = callback;
@@ -139,13 +141,11 @@ class SoftwareMusicHal implements ISoundTriggerHal {
     }
 
     private int pollIntervalMillis() {
-        return Math.max(MIN_POLL_INTERVAL_MILLIS,
+        final int interval = Math.max(MIN_POLL_INTERVAL_MILLIS,
                 SystemProperties.getInt(POLL_INTERVAL_PROP, DEFAULT_POLL_INTERVAL_MILLIS));
-    }
-
-    private boolean isScreenOff() {
         final PowerManager pm = mContext.getSystemService(PowerManager.class);
-        return pm != null && !pm.isInteractive();
+        return pm != null && pm.isDeviceIdleMode()
+                ? Math.max(IDLE_POLL_INTERVAL_MILLIS, interval) : interval;
     }
 
     private boolean isPowerSaving() {
@@ -283,12 +283,13 @@ class SoftwareMusicHal implements ISoundTriggerHal {
     @GuardedBy("mLock")
     private void scheduleLocked(int modelHandle, @NonNull Model model) {
         cancelLocked(model);
-        if (!model.started || !mGateArmed) {
+        // Battery saver stops the timer rather than waking the phone only to skip.
+        if (!model.started || !mGateArmed || isPowerSaving()) {
             return;
         }
-        if (mExecutor == null) {
-            mExecutor = Executors.newSingleThreadScheduledExecutor(
-                    r -> new Thread(r, "SoftwareMusicHal"));
+        final AlarmManager alarms = mContext.getSystemService(AlarmManager.class);
+        if (alarms == null) {
+            return;
         }
         final int interval = pollIntervalMillis();
         // A session that has never triggered has no cadence to hold yet, so it starts listening
@@ -297,16 +298,57 @@ class SoftwareMusicHal implements ISoundTriggerHal {
         if (mLastTriggerElapsed >= 0) {
             delay = Math.max(0, interval - (SystemClock.elapsedRealtime() - mLastTriggerElapsed));
         }
-        model.future = mExecutor.schedule(
-                () -> trigger(modelHandle), delay, TimeUnit.MILLISECONDS);
+        // A wakeup alarm keeps the cadence with the screen off, and the system's own alarms
+        // aren't held back by Doze.
+        model.alarm = new TriggerAlarm(modelHandle);
+        alarms.setExact(AlarmManager.ELAPSED_REALTIME_WAKEUP,
+                SystemClock.elapsedRealtime() + delay, TAG, model.alarm,
+                BackgroundThread.getHandler());
     }
 
     @GuardedBy("mLock")
     private void cancelLocked(@NonNull Model model) {
-        if (model.future != null) {
-            model.future.cancel(false);
-            model.future = null;
+        if (model.alarm != null) {
+            final AlarmManager alarms = mContext.getSystemService(AlarmManager.class);
+            if (alarms != null) {
+                alarms.cancel(model.alarm);
+            }
+            model.alarm = null;
         }
+    }
+
+    private final class TriggerAlarm implements AlarmManager.OnAlarmListener {
+        private final int mModelHandle;
+
+        TriggerAlarm(int modelHandle) {
+            mModelHandle = modelHandle;
+        }
+
+        @Override
+        public void onAlarm() {
+            synchronized (mLock) {
+                final Model model = mModels.get(mModelHandle);
+                // An alarm that fired just before it was cancelled still arrives.
+                if (model == null || model.alarm != this) {
+                    return;
+                }
+                model.alarm = null;
+            }
+            trigger(mModelHandle);
+        }
+    }
+
+    @GuardedBy("mLock")
+    private void holdWakeLocked() {
+        if (mWakeLock == null) {
+            final PowerManager pm = mContext.getSystemService(PowerManager.class);
+            if (pm == null) {
+                return;
+            }
+            mWakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, TAG);
+            mWakeLock.setReferenceCounted(false);
+        }
+        mWakeLock.acquire(TRIGGER_WAKE_MILLIS);
     }
 
     private boolean isPhonePlaying() {
@@ -317,7 +359,6 @@ class SoftwareMusicHal implements ISoundTriggerHal {
     private void trigger(int modelHandle) {
         final boolean playing = isPhonePlaying();
         final boolean saving = isPowerSaving();
-        final boolean screenOff = isScreenOff();
         final ModelCallback callback;
         final boolean captureRequested;
         synchronized (mLock) {
@@ -325,16 +366,17 @@ class SoftwareMusicHal implements ISoundTriggerHal {
             if (model == null || !model.started || !mGateArmed) {
                 return;
             }
-            model.future = null;
             callback = model.callback;
             captureRequested = model.captureRequested;
             mLastTriggerElapsed = SystemClock.elapsedRealtime();
-            if (playing || saving || screenOff) {
+            if (playing || saving) {
                 // The mic would only hear the phone's own speaker; in battery saver this is the
-                // background work the user asked to stop. Look again next interval.
+                // background work the user asked to stop, and the timer waits for it to end.
                 scheduleLocked(modelHandle, model);
                 return;
             }
+            // With the screen off the phone would fall back asleep before the app opens the mic.
+            holdWakeLocked();
         }
 
         final RecognitionEvent event = new RecognitionEvent();
@@ -389,27 +431,20 @@ class SoftwareMusicHal implements ISoundTriggerHal {
         mContext.getContentResolver().registerContentObserver(
                 Settings.Secure.getUriFor(GATE_SETTING), false, mGateObserver,
                 UserHandle.USER_ALL);
-        mScreenReceiver = new BroadcastReceiver() {
+        mPowerReceiver = new BroadcastReceiver() {
             @Override
             public void onReceive(Context context, Intent intent) {
-                final boolean on = Intent.ACTION_SCREEN_ON.equals(intent.getAction());
+                // Doze sets the interval and battery saver stops the timer; follow either now.
                 synchronized (mLock) {
-                    if (on) {
-                        mLastTriggerElapsed = SystemClock.elapsedRealtime();
-                    }
                     for (Map.Entry<Integer, Model> entry : mModels.entrySet()) {
-                        if (on) {
-                            scheduleLocked(entry.getKey(), entry.getValue());
-                        } else {
-                            cancelLocked(entry.getValue());
-                        }
+                        scheduleLocked(entry.getKey(), entry.getValue());
                     }
                 }
             }
         };
-        final IntentFilter screenFilter = new IntentFilter(Intent.ACTION_SCREEN_ON);
-        screenFilter.addAction(Intent.ACTION_SCREEN_OFF);
-        mContext.registerReceiver(mScreenReceiver, screenFilter, Context.RECEIVER_NOT_EXPORTED);
+        final IntentFilter filter = new IntentFilter(PowerManager.ACTION_DEVICE_IDLE_MODE_CHANGED);
+        filter.addAction(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED);
+        mContext.registerReceiver(mPowerReceiver, filter, Context.RECEIVER_NOT_EXPORTED);
     }
 
     @GuardedBy("mLock")
@@ -419,12 +454,8 @@ class SoftwareMusicHal implements ISoundTriggerHal {
         }
         mContext.getContentResolver().unregisterContentObserver(mGateObserver);
         mGateObserver = null;
-        mContext.unregisterReceiver(mScreenReceiver);
-        mScreenReceiver = null;
-        if (mExecutor != null) {
-            mExecutor.shutdown();
-            mExecutor = null;
-        }
+        mContext.unregisterReceiver(mPowerReceiver);
+        mPowerReceiver = null;
     }
 
     // -- Pass-through --------------------------------------------------------------------------
