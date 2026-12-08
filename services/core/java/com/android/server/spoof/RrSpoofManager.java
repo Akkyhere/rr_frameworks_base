@@ -41,7 +41,9 @@ import android.util.Log;
 
 import com.android.internal.util.rr.PixelDeviceRepository;
 import com.android.internal.util.rr.PixelPropsUtils;
+import com.android.server.LocalServices;
 import com.android.server.NtServiceInjector;
+import com.android.server.pm.UserManagerInternal;
 
 import java.net.HttpURLConnection;
 import java.net.URL;
@@ -1325,9 +1327,10 @@ public class RrSpoofManager implements IRrSpoofManager {
     private boolean canReadTrickyStoreKeybox() {
         int uid = Binder.getCallingUid();
         if (uid == android.os.Process.SYSTEM_UID || uid == android.os.Process.ROOT_UID) return true;
-        final int callingUserId = UserHandle.getUserId(uid);
-        if (callingUserId != currentForegroundUserId()
-                && callingUserId != UserHandle.USER_SYSTEM) return false;
+        // Private space and work profiles count as their parent user.
+        final int userId = LocalServices.getService(UserManagerInternal.class)
+                .getProfileParentId(UserHandle.getUserId(uid));
+        if (userId != currentForegroundUserId() && userId != UserHandle.USER_SYSTEM) return false;
         String[] packages = mContext.getPackageManager().getPackagesForUid(uid);
         if (packages == null) return false;
         for (String pkg : packages) {
