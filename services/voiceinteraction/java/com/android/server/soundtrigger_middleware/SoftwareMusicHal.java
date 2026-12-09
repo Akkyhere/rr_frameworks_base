@@ -18,6 +18,7 @@ package com.android.server.soundtrigger_middleware;
 
 import android.annotation.NonNull;
 import android.annotation.Nullable;
+import android.app.AlarmManager;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
@@ -42,6 +43,7 @@ import android.provider.Settings;
 import android.util.Slog;
 
 import com.android.internal.annotations.GuardedBy;
+import com.android.internal.os.BackgroundThread;
 
 import java.io.IOException;
 import java.util.HashMap;
@@ -65,6 +67,10 @@ import java.util.concurrent.TimeUnit;
  * is what keeps that bounded: it is user consent, and nothing listens without it. The timer also
  * slows down with the screen off and sits out battery saver.
  *
+ * <p>Where the audio DSP can tell music from other sound, {@link QcMusicDetector} takes the
+ * timer's place: nothing triggers until it hears music, so silence and talk cost no wakeups.
+ * Without it, or once it fails, the timer listens as before.
+ *
  * <p>That consent is read here, from the Secure setting, because this is what owns the
  * microphone. It used to arrive as a system property written by the app that renders the
  * results, which made a display surface the thing deciding whether the mic ran -- its teardown
@@ -85,11 +91,18 @@ class SoftwareMusicHal implements ISoundTriggerHal {
     private static final int MIN_POLL_INTERVAL_MILLIS = 10_000;
     /** Screen off, the phone is pocketed or parked: this much rarer still catches a song. */
     private static final int SCREEN_OFF_INTERVAL_FACTOR = 3;
+    /** The detector's reports flap for a moment after a recording; a look waits them out. */
+    private static final long DSP_SETTLE_MILLIS = 2_000;
+    /** Keeps the phone awake from a trigger until the app has the mic open. */
+    private static final long TRIGGER_WAKE_MILLIS = 10_000;
 
     /** Kept clear of the vendor's handle space, which counts up from zero. */
     private static final int HANDLE_BASE = 0x10000000;
 
     private final @NonNull ISoundTriggerHal mDelegate;
+
+    /** Null unless the device overlays config_backgroundMusicRecognitionUsesQcAcd. */
+    private final @Nullable QcMusicDetector mDetector;
 
     private final Object mLock = new Object();
 
@@ -111,6 +124,9 @@ class SoftwareMusicHal implements ISoundTriggerHal {
     @GuardedBy("mLock")
     private boolean mGateArmed;
 
+    @GuardedBy("mLock")
+    private PowerManager.WakeLock mWakeLock;
+
     /**
      * The app unloads and reloads the model around every recognition, so each cycle arrives as a
      * fresh session. Tracking the last trigger across all of them is what holds the cadence
@@ -125,6 +141,7 @@ class SoftwareMusicHal implements ISoundTriggerHal {
         boolean started;
         boolean captureRequested;
         @Nullable ScheduledFuture<?> future;
+        @Nullable TriggerAlarm alarm;
 
         Model(@NonNull ModelCallback callback) {
             this.callback = callback;
@@ -134,6 +151,13 @@ class SoftwareMusicHal implements ISoundTriggerHal {
     SoftwareMusicHal(@NonNull Context context, @NonNull ISoundTriggerHal delegate) {
         mContext = context;
         mDelegate = delegate;
+        mDetector = context.getResources().getBoolean(
+                        com.android.internal.R.bool.config_backgroundMusicRecognitionUsesQcAcd)
+                ? new QcMusicDetector(context, delegate, mLock, () -> {
+                    synchronized (mLock) {
+                        rescheduleAllLocked();
+                    }
+                }) : null;
     }
 
     private static boolean isMusicModel(@Nullable SoundModel model) {
@@ -179,6 +203,7 @@ class SoftwareMusicHal implements ISoundTriggerHal {
             final int handle = mNextHandle++;
             mModels.put(handle, new Model(callback));
             ensureGateWatchedLocked();
+            syncDetectorLocked();
             Slog.i(TAG, "Serving ambient music model in software, handle " + handle);
             return handle;
         }
@@ -193,6 +218,11 @@ class SoftwareMusicHal implements ISoundTriggerHal {
                 model.started = true;
                 model.captureRequested = config != null && config.captureRequested;
                 mGateArmed = gateArmed();
+                syncDetectorLocked();
+                if (mDetector != null) {
+                    // The app is back from any recording.
+                    mDetector.recheck();
+                }
                 scheduleLocked(modelHandle, model);
                 return;
             }
@@ -220,6 +250,7 @@ class SoftwareMusicHal implements ISoundTriggerHal {
             if (model != null) {
                 model.started = false;
                 cancelLocked(model);
+                syncDetectorLocked();
                 return;
             }
         }
@@ -240,6 +271,10 @@ class SoftwareMusicHal implements ISoundTriggerHal {
             final Model model = mModels.get(modelHandle);
             if (model == null || !model.started || !mGateArmed) {
                 Slog.v(TAG, "Ignoring forced recognition on idle handle " + modelHandle);
+                return;
+            }
+            // The DSP is the better judge of whether there's anything to hear.
+            if (dspGatedLocked() && !mDetector.heard()) {
                 return;
             }
             if (mLastTriggerElapsed >= 0
@@ -285,9 +320,10 @@ class SoftwareMusicHal implements ISoundTriggerHal {
         if (!model.started || !mGateArmed) {
             return;
         }
-        if (mExecutor == null) {
-            mExecutor = Executors.newSingleThreadScheduledExecutor(
-                    r -> new Thread(r, "SoftwareMusicHal"));
+        final boolean dsp = dspGatedLocked();
+        // With the DSP listening, nothing needs a look until it hears music.
+        if (dsp && !mDetector.heard()) {
+            return;
         }
         final int interval = pollIntervalMillis();
         // A session that has never triggered has no cadence to hold yet, so it starts listening
@@ -295,6 +331,19 @@ class SoftwareMusicHal implements ISoundTriggerHal {
         long delay = 0;
         if (mLastTriggerElapsed >= 0) {
             delay = Math.max(0, interval - (SystemClock.elapsedRealtime() - mLastTriggerElapsed));
+        }
+        final AlarmManager alarms = dsp ? mContext.getSystemService(AlarmManager.class) : null;
+        if (alarms != null) {
+            // Music can start with the phone asleep, and only an alarm wakes it for the look.
+            model.alarm = new TriggerAlarm(modelHandle);
+            alarms.setExact(AlarmManager.ELAPSED_REALTIME_WAKEUP,
+                    SystemClock.elapsedRealtime() + Math.max(delay, DSP_SETTLE_MILLIS), TAG,
+                    model.alarm, BackgroundThread.getHandler());
+            return;
+        }
+        if (mExecutor == null) {
+            mExecutor = Executors.newSingleThreadScheduledExecutor(
+                    r -> new Thread(r, "SoftwareMusicHal"));
         }
         model.future = mExecutor.schedule(
                 () -> trigger(modelHandle), delay, TimeUnit.MILLISECONDS);
@@ -306,6 +355,68 @@ class SoftwareMusicHal implements ISoundTriggerHal {
             model.future.cancel(false);
             model.future = null;
         }
+        if (model.alarm != null) {
+            final AlarmManager alarms = mContext.getSystemService(AlarmManager.class);
+            if (alarms != null) {
+                alarms.cancel(model.alarm);
+            }
+            model.alarm = null;
+        }
+    }
+
+    private final class TriggerAlarm implements AlarmManager.OnAlarmListener {
+        private final int mModelHandle;
+
+        TriggerAlarm(int modelHandle) {
+            mModelHandle = modelHandle;
+        }
+
+        @Override
+        public void onAlarm() {
+            synchronized (mLock) {
+                final Model model = mModels.get(mModelHandle);
+                // An alarm that fired just before it was cancelled still arrives.
+                if (model == null || model.alarm != this) {
+                    return;
+                }
+                model.alarm = null;
+            }
+            trigger(mModelHandle);
+        }
+    }
+
+    @GuardedBy("mLock")
+    private void rescheduleAllLocked() {
+        for (Map.Entry<Integer, Model> entry : mModels.entrySet()) {
+            scheduleLocked(entry.getKey(), entry.getValue());
+        }
+    }
+
+    /** Whether the DSP decides when to listen, in place of the timer. */
+    @GuardedBy("mLock")
+    private boolean dspGatedLocked() {
+        return mDetector != null && mDetector.alive();
+    }
+
+    /** The detector listens while the gate is armed and the app has its model loaded. */
+    @GuardedBy("mLock")
+    private void syncDetectorLocked() {
+        if (mDetector != null) {
+            mDetector.setWanted(mGateArmed && !mModels.isEmpty());
+        }
+    }
+
+    @GuardedBy("mLock")
+    private void holdWakeLocked() {
+        if (mWakeLock == null) {
+            final PowerManager pm = mContext.getSystemService(PowerManager.class);
+            if (pm == null) {
+                return;
+            }
+            mWakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, TAG);
+            mWakeLock.setReferenceCounted(false);
+        }
+        mWakeLock.acquire(TRIGGER_WAKE_MILLIS);
     }
 
     private boolean isPhonePlaying() {
@@ -324,6 +435,11 @@ class SoftwareMusicHal implements ISoundTriggerHal {
                 return;
             }
             model.future = null;
+            final boolean dsp = dspGatedLocked();
+            // The music stopped before the look came due.
+            if (dsp && !mDetector.heard()) {
+                return;
+            }
             callback = model.callback;
             captureRequested = model.captureRequested;
             mLastTriggerElapsed = SystemClock.elapsedRealtime();
@@ -332,6 +448,14 @@ class SoftwareMusicHal implements ISoundTriggerHal {
                 // background work the user asked to stop. Look again next interval.
                 scheduleLocked(modelHandle, model);
                 return;
+            }
+            if (dsp) {
+                // One report buys one recording; the detector says afterwards if the music
+                // is still playing.
+                mDetector.spend();
+                // With the screen off the phone would fall back asleep before the app opens the
+                // mic.
+                holdWakeLocked();
             }
         }
 
@@ -381,6 +505,7 @@ class SoftwareMusicHal implements ISoundTriggerHal {
                             cancelLocked(entry.getValue());
                         }
                     }
+                    syncDetectorLocked();
                 }
             }
         };
@@ -392,9 +517,7 @@ class SoftwareMusicHal implements ISoundTriggerHal {
             public void onReceive(Context context, Intent intent) {
                 // Back on the screen-on cadence without sitting out a screen-off interval.
                 synchronized (mLock) {
-                    for (Map.Entry<Integer, Model> entry : mModels.entrySet()) {
-                        scheduleLocked(entry.getKey(), entry.getValue());
-                    }
+                    rescheduleAllLocked();
                 }
             }
         };
@@ -478,6 +601,9 @@ class SoftwareMusicHal implements ISoundTriggerHal {
             }
             mModels.clear();
             releaseGateWatchLocked();
+            if (mDetector != null) {
+                mDetector.detach();
+            }
         }
         mDelegate.detach();
     }
