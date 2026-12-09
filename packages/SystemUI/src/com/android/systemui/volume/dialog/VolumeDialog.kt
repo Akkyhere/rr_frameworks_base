@@ -96,7 +96,7 @@ constructor(
         } else {
             win.setLayout(
                 ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.MATCH_PARENT,
             )
             win.setGravity(Gravity.TOP or side)
         }

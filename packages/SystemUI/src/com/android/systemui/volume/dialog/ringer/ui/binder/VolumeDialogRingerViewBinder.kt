@@ -44,6 +44,7 @@ import com.android.internal.util.catalyxx.GlassSettings
 import com.android.systemui.glass.ui.OwnGlass
 import com.android.systemui.res.R
 import com.android.systemui.volume.dialog.dagger.scope.VolumeDialogScope
+import com.android.systemui.volume.dialog.ringer.ui.util.RINGER_DRAWER_DOWNWARD
 import com.android.systemui.volume.dialog.ringer.ui.util.VolumeDialogRingerDrawerTransitionListener
 import com.android.systemui.volume.dialog.ringer.ui.util.updateCloseState
 import com.android.systemui.volume.dialog.ringer.ui.util.updateOpenState
@@ -216,7 +217,9 @@ constructor(
                     is RingerViewModelState.Available -> {
                         val uiModel = ringerState.uiModel
                         val orientation =
-                            if (
+                            if (!viewModel.isVolumeDialogVertical) {
+                                RINGER_DRAWER_DOWNWARD
+                            } else if (
                                 view.context.resources.getBoolean(
                                     R.bool.volume_dialog_ringer_drawer_should_open_to_the_side
                                 )

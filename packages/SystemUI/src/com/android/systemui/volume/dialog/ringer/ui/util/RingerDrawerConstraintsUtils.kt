@@ -25,6 +25,9 @@ import androidx.constraintlayout.widget.ConstraintSet
 import com.android.systemui.res.R
 import com.android.systemui.util.children
 
+/** The drawer beside the volume dialog that lies across the top opens downward. */
+const val RINGER_DRAWER_DOWNWARD = -1
+
 fun updateOpenState(ringerDrawer: MotionLayout, orientation: Int, ringerBackground: View) {
     val openSet = ringerDrawer.cloneConstraintSet(R.id.volume_dialog_ringer_drawer_open)
     openSet.setVisibility(ringerBackground.id, View.VISIBLE)
@@ -67,6 +70,65 @@ private fun ConstraintSet.setButtonPositionPortraitConstraints(
             R.dimen.volume_dialog_background_margin
         ),
     )
+}
+
+private fun ConstraintSet.setButtonPositionDownwardConstraints(
+    motionLayout: MotionLayout,
+    index: Int,
+    button: View,
+) {
+    if (motionLayout.getChildAt(index + 1) == null) {
+        connect(button.id, ConstraintSet.TOP, motionLayout.id, ConstraintSet.TOP)
+        setMargin(
+            button.id,
+            ConstraintSet.TOP,
+            motionLayout.downwardBackgroundTopMargin() +
+                motionLayout.context.resources.getDimensionPixelSize(
+                    R.dimen.volume_dialog_background_margin
+                ),
+        )
+    } else {
+        connect(
+            button.id,
+            ConstraintSet.TOP,
+            motionLayout.getChildAt(index + 1).id,
+            ConstraintSet.BOTTOM,
+        )
+    }
+    connect(button.id, ConstraintSet.END, motionLayout.id, ConstraintSet.END)
+    setMargin(
+        button.id,
+        ConstraintSet.END,
+        motionLayout.context.resources.getDimensionPixelSize(
+            R.dimen.volume_dialog_background_margin
+        ),
+    )
+}
+
+/** Centres the closed drawer's background on the horizontal dialog's background. */
+private fun MotionLayout.downwardBackgroundTopMargin(): Int =
+    (context.resources.getDimensionPixelSize(R.dimen.volume_dialog_horizontal_height) -
+        context.resources.getDimensionPixelSize(R.dimen.volume_dialog_width)) / 2
+
+private fun ConstraintSet.anchorBackground(
+    motionLayout: MotionLayout,
+    background: View,
+    orientation: Int,
+) {
+    connect(background.id, ConstraintSet.END, motionLayout.id, ConstraintSet.END)
+    if (orientation == RINGER_DRAWER_DOWNWARD) {
+        connect(background.id, ConstraintSet.TOP, motionLayout.id, ConstraintSet.TOP)
+        setMargin(background.id, ConstraintSet.TOP, motionLayout.downwardBackgroundTopMargin())
+    } else {
+        connect(background.id, ConstraintSet.BOTTOM, motionLayout.id, ConstraintSet.BOTTOM)
+        setMargin(
+            background.id,
+            ConstraintSet.BOTTOM,
+            motionLayout.context.resources.getDimensionPixelSize(
+                R.dimen.volume_dialog_background_margin_negative
+            ),
+        )
+    }
 }
 
 private fun ConstraintSet.setButtonPositionLandscapeConstraints(
@@ -127,6 +189,10 @@ private fun ConstraintSet.adjustOpenConstraintsForDrawer(
                 ORIENTATION_PORTRAIT -> {
                     setButtonPositionPortraitConstraints(motionLayout, index, view)
                 }
+
+                RINGER_DRAWER_DOWNWARD -> {
+                    setButtonPositionDownwardConstraints(motionLayout, index, view)
+                }
             }
         } else {
             constrainWidth(
@@ -139,7 +205,7 @@ private fun ConstraintSet.adjustOpenConstraintsForDrawer(
                             (motionLayout.context.resources.getDimensionPixelSize(
                                 R.dimen.volume_dialog_background_margin
                             ) * 2)
-                    ORIENTATION_PORTRAIT ->
+                    ORIENTATION_PORTRAIT, RINGER_DRAWER_DOWNWARD ->
                         motionLayout.context.resources.getDimensionPixelSize(
                             R.dimen.volume_dialog_width
                         )
@@ -154,7 +220,7 @@ private fun ConstraintSet.adjustOpenConstraintsForDrawer(
                         motionLayout.context.resources.getDimensionPixelSize(
                             R.dimen.volume_dialog_width
                         )
-                    ORIENTATION_PORTRAIT ->
+                    ORIENTATION_PORTRAIT, RINGER_DRAWER_DOWNWARD ->
                         (motionLayout.context.resources.getDimensionPixelSize(
                             R.dimen.volume_dialog_ringer_drawer_button_size
                         ) * (motionLayout.childCount - 1)) +
@@ -164,15 +230,7 @@ private fun ConstraintSet.adjustOpenConstraintsForDrawer(
                     else -> 0
                 },
             )
-            connect(view.id, ConstraintSet.BOTTOM, motionLayout.id, ConstraintSet.BOTTOM)
-            connect(view.id, ConstraintSet.END, motionLayout.id, ConstraintSet.END)
-            setMargin(
-                view.id,
-                ConstraintSet.BOTTOM,
-                motionLayout.context.resources.getDimensionPixelSize(
-                    R.dimen.volume_dialog_background_margin_negative
-                ),
-            )
+            anchorBackground(motionLayout, view, lastOrientation)
         }
     }
 }
@@ -224,8 +282,12 @@ private fun ConstraintSet.adjustClosedConstraintsForDrawer(
                     )
                 }
 
-                ORIENTATION_PORTRAIT -> {
-                    setButtonPositionPortraitConstraints(motionLayout, index, view)
+                ORIENTATION_PORTRAIT, RINGER_DRAWER_DOWNWARD -> {
+                    if (lastOrientation == RINGER_DRAWER_DOWNWARD) {
+                        setButtonPositionDownwardConstraints(motionLayout, index, view)
+                    } else {
+                        setButtonPositionPortraitConstraints(motionLayout, index, view)
+                    }
                     if (selectedIndex != motionLayout.childCount - index - 1) {
                         setAlpha(view.id, 0.0F)
                         constrainHeight(
@@ -263,15 +325,7 @@ private fun ConstraintSet.adjustClosedConstraintsForDrawer(
                 view.id,
                 motionLayout.context.resources.getDimensionPixelSize(R.dimen.volume_dialog_width),
             )
-            connect(view.id, ConstraintSet.BOTTOM, motionLayout.id, ConstraintSet.BOTTOM)
-            connect(view.id, ConstraintSet.END, motionLayout.id, ConstraintSet.END)
-            setMargin(
-                view.id,
-                ConstraintSet.BOTTOM,
-                motionLayout.context.resources.getDimensionPixelSize(
-                    R.dimen.volume_dialog_background_margin_negative
-                ),
-            )
+            anchorBackground(motionLayout, view, lastOrientation)
         }
     }
 }

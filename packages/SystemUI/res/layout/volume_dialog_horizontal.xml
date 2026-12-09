@@ -45,7 +45,7 @@
         android:clipChildren="false"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintEnd_toStartOf="@+id/volume_dialog_main_slider_container"
-        app:layout_constraintTop_toTopOf="parent"
+        app:layout_constraintTop_toTopOf="@+id/volume_dialog_background"
         app:layout_constraintBottom_toBottomOf="@+id/volume_dialog_background"
         app:layout_constraintWidth_default="spread"
         app:layout_constraintHeight_default="spread">
