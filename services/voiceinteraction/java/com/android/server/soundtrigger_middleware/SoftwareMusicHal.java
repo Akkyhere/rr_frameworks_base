@@ -101,7 +101,7 @@ class SoftwareMusicHal implements ISoundTriggerHal {
 
     private final @NonNull ISoundTriggerHal mDelegate;
 
-    /** Null unless the device overlays config_backgroundMusicRecognitionUsesQcAcd. */
+    /** Null without a HAL, or the config_backgroundMusicRecognitionUsesQcAcd overlay. */
     private final @Nullable QcMusicDetector mDetector;
 
     private final Object mLock = new Object();
@@ -151,7 +151,7 @@ class SoftwareMusicHal implements ISoundTriggerHal {
     SoftwareMusicHal(@NonNull Context context, @NonNull ISoundTriggerHal delegate) {
         mContext = context;
         mDelegate = delegate;
-        mDetector = context.getResources().getBoolean(
+        mDetector = !(delegate instanceof NoSoundTriggerHal) && context.getResources().getBoolean(
                         com.android.internal.R.bool.config_backgroundMusicRecognitionUsesQcAcd)
                 ? new QcMusicDetector(context, delegate, mLock, () -> {
                     synchronized (mLock) {

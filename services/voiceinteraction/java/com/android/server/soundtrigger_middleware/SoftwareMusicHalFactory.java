@@ -18,6 +18,8 @@ package com.android.server.soundtrigger_middleware;
 
 import android.annotation.NonNull;
 import android.content.Context;
+import android.os.RemoteException;
+import android.util.Slog;
 
 /**
  * Wraps another factory's HAL in {@link SoftwareMusicHal}.
@@ -26,10 +28,15 @@ import android.content.Context;
  * {@code SoundTriggerManager}, which skips anything reporting {@code FAKE_HAL_ARCH} and attaches to
  * the first real one. A separate software module would be listed and never chosen.
  *
+ * <p>A device with no sound trigger HAL lists no module to choose at all. There
+ * {@link NoSoundTriggerHal} is what gets wrapped, and ambient music is all the module serves.
+ *
  * <p>A device whose {@code config_supportsBackgroundMusicRecognition} overlay is false gets the
  * delegate untouched, so opting out costs it not even the interception.
  */
 class SoftwareMusicHalFactory implements HalFactory {
+    private static final String TAG = "SoftwareMusicHal";
+
     private final @NonNull Context mContext;
     private final @NonNull HalFactory mDelegate;
 
@@ -40,10 +47,20 @@ class SoftwareMusicHalFactory implements HalFactory {
 
     @Override
     public ISoundTriggerHal create() {
-        final ISoundTriggerHal delegate = mDelegate.create();
         if (!mContext.getResources().getBoolean(
                 com.android.internal.R.bool.config_supportsBackgroundMusicRecognition)) {
-            return delegate;
+            return mDelegate.create();
+        }
+        ISoundTriggerHal delegate;
+        try {
+            delegate = mDelegate.create();
+        } catch (RuntimeException e) {
+            // A HAL that is only out of reach for now is the module's to try again.
+            if (e.getCause() instanceof RemoteException) {
+                throw e;
+            }
+            Slog.i(TAG, "No sound trigger HAL, serving ambient music without one: " + e);
+            delegate = new NoSoundTriggerHal();
         }
         return new SoftwareMusicHal(mContext, delegate);
     }

@@ -106,6 +106,7 @@ import com.android.server.SoundTriggerInternal;
 import com.android.server.SystemService;
 import com.android.server.soundtrigger.SoundTriggerEvent.ServiceEvent;
 import com.android.server.soundtrigger.SoundTriggerEvent.SessionEvent;
+import com.android.server.soundtrigger_middleware.NoSoundTriggerHal;
 import com.android.server.utils.EventLogger;
 
 import java.io.FileDescriptor;
@@ -1830,7 +1831,12 @@ public class SoundTriggerService extends SystemService {
                     ServiceEvent.Type.LIST_MODULE, originatorIdentity.packageName));
             try (SafeCloseable ignored = PermissionUtil.establishIdentityDirect(
                     originatorIdentity)) {
-                return listUnderlyingModuleProperties(originatorIdentity);
+                // This is asked for a DSP to detect a hotword on. A device without one has a
+                // module that serves only ambient music, which would be taken for it.
+                return listUnderlyingModuleProperties(originatorIdentity).stream()
+                        .filter(module -> !NoSoundTriggerHal.ARCH.equals(
+                                module.getSupportedModelArch()))
+                        .collect(Collectors.toList());
             }
         }
     }
