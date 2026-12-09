@@ -34,7 +34,21 @@ object IslandLens {
                     (b.right - winX).toFloat(), (b.bottom - winY).toFloat())
             }
         }
+        roundTopBox(out, winY)
         return true
+    }
+
+    /**
+     * Some trees draw a box from the top edge down past the camera (M -34,0 L -34,100 ...)
+     * instead of its outline. Read as a tall hole, the pill grows to the box's whole height, so
+     * a tall box that starts at the edge becomes a round hole as wide as the box, at its middle.
+     * A real punch hole never touches the edge.
+     */
+    private fun roundTopBox(hole: RectF, winY: Int) {
+        if (hole.top + winY > 1f || hole.height() - hole.width() <= ROUND_SLACK) return
+        val r = hole.width() / 2f
+        val cy = hole.centerY()
+        hole.set(hole.left, cy - r, hole.right, cy + r)
     }
 
     fun radius(hole: RectF): Float = min(hole.width(), hole.height()) / 2f
