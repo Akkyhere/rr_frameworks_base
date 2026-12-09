@@ -157,6 +157,9 @@ public class VoiceInteractionManagerService extends SystemService {
     static final String TAG = "VoiceInteractionManager";
     static final boolean DEBUG = false;
 
+    private static final String ASI_PACKAGE = "com.google.android.as";
+    private static final String RR_RECOGNIZER_MIGRATED = "rr_asi_recognizer_migrated";
+
     /** Static constants used by Contextual Search helper. */
     private static final String CS_KEY_FLAG_SECURE_FOUND =
             "com.android.contextualsearch.flag_secure_found";
@@ -755,7 +758,8 @@ public class VoiceInteractionManagerService extends SystemService {
             String curInteractorStr = Settings.Secure.getStringForUser(
                     mContext.getContentResolver(),
                     Settings.Secure.VOICE_INTERACTION_SERVICE, userHandle);
-            ComponentName curRecognizer = getCurRecognizer(userHandle);
+            ComponentName curRecognizer = migrateAsiRecognizer(getCurRecognizer(userHandle),
+                    userHandle);
             VoiceInteractionServiceInfo curInteractorInfo = null;
             if (DEBUG) {
                 Slog.d(TAG, "curInteractorStr=" + curInteractorStr
@@ -1157,6 +1161,36 @@ public class VoiceInteractionManagerService extends SystemService {
         public String getDefaultRecognizer() {
             String recognizer = mContext.getString(R.string.config_systemSpeechRecognizer);
             return TextUtils.isEmpty(recognizer) ? null : recognizer;
+        }
+
+        /**
+         * Builds without config_systemSpeechRecognizer saved ASI's offline-only recognizer. Move
+         * those users to the configured one, once.
+         */
+        private ComponentName migrateAsiRecognizer(ComponentName cur, int userHandle) {
+            ContentResolver cr = mContext.getContentResolver();
+            if (cur == null || Settings.Secure.getIntForUser(cr, RR_RECOGNIZER_MIGRATED, 0,
+                    userHandle) != 0) {
+                return cur;
+            }
+            if (!ASI_PACKAGE.equals(cur.getPackageName())) {
+                Settings.Secure.putIntForUser(cr, RR_RECOGNIZER_MIGRATED, 1, userHandle);
+                return cur;
+            }
+            String def = getDefaultRecognizer();
+            if (def == null || def.equals(ASI_PACKAGE)) {
+                return cur;
+            }
+            // Not visible yet while the user is locked; retried at unlock
+            ComponentName next = findAvailRecognizer(def, userHandle);
+            if (next == null || !def.equals(next.getPackageName())) {
+                return cur;
+            }
+            Settings.Secure.putIntForUser(cr, RR_RECOGNIZER_MIGRATED, 1, userHandle);
+            setCurRecognizer(next, userHandle);
+            Slog.i(TAG, "Recognizer " + cur.flattenToShortString() + " -> "
+                    + next.flattenToShortString() + " for user " + userHandle);
+            return next;
         }
 
         ComponentName getCurRecognizer(int userHandle) {
