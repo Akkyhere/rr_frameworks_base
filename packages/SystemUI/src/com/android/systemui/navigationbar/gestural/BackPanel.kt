@@ -3,20 +3,22 @@ package com.android.systemui.navigationbar.gestural
 import android.content.Context
 import android.content.res.Configuration
 import android.graphics.Canvas
-import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
 import android.util.MathUtils.min
-import android.view.ContextThemeWrapper
 import android.view.View
 import androidx.dynamicanimation.animation.FloatPropertyCompat
 import androidx.dynamicanimation.animation.SpringAnimation
 import androidx.dynamicanimation.animation.SpringForce
 import com.android.internal.util.LatencyTracker
-import com.android.settingslib.Utils
 import com.android.systemui.navigationbar.gestural.BackPanelController.DelayedOnAnimationEndListener
-import com.android.systemui.res.R
+import com.android.systemui.rr.backarrow.BackArrowFrame
+import com.android.systemui.rr.backarrow.BackArrowPalette
+import com.android.systemui.rr.backarrow.BackArrowRenderer
+import com.android.systemui.rr.backarrow.BackArrowSettings
+import com.android.systemui.rr.backarrow.BackArrowStyle
+import com.android.systemui.rr.backarrow.BackArrowTint
 
 private const val TAG = "BackPanel"
 private const val DEBUG = false
@@ -39,10 +41,30 @@ class BackPanel(context: Context, private val latencyTracker: LatencyTracker) : 
     private var arrowBackgroundRect = RectF()
     private var arrowBackgroundPaint = Paint()
 
-    private val arrowColorLight: Int
-    private val arrowColorDark: Int
+    private val styleRenderer = BackArrowRenderer()
+    private val styleFrame = BackArrowFrame()
+    private val palette = BackArrowPalette()
+    private val arrowBounds = RectF()
+    private var style = BackArrowStyle.STOCK
+    private var tint = BackArrowTint.AUTO
+    private var size = BackArrowSettings.DEFAULT_SIZE
+    private var backdropDark = true
 
-    var dotTrail = false
+    val styled: Boolean
+        get() = !style.stock(tint, size)
+
+    val sampleBackdrop: Boolean
+        get() = styled && style.needsBackdrop(tint)
+
+    var committed = false
+
+    var pull = 0f
+        set(value) {
+            if (field != value) {
+                field = value
+                invalidate()
+            }
+        }
 
     // True if the panel is currently on the left of the screen
     var isLeftPanel = false
@@ -132,8 +154,17 @@ class BackPanel(context: Context, private val latencyTracker: LatencyTracker) : 
 
     var triggerLongSwipe = false
 
+    private val arm =
+        AnimatedFloat(
+            name = "arm",
+            minimumVisibleChange = SpringAnimation.MIN_VISIBLE_CHANGE_ALPHA,
+            minimumValue = 0f,
+            maximumValue = 1f,
+        )
+
     private val allAnimatedFloat =
         setOf(
+            arm,
             arrowLength,
             arrowHeight,
             backgroundWidth,
@@ -182,6 +213,7 @@ class BackPanel(context: Context, private val latencyTracker: LatencyTracker) : 
                     com.android.internal.R.color.materialColorSecondaryFixedDim
                 }
             )
+        updatePalette()
     }
 
     inner class AnimatedFloat(
@@ -288,14 +320,8 @@ class BackPanel(context: Context, private val latencyTracker: LatencyTracker) : 
     }
 
     init {
-        val lightThemeWrapper =
-            ContextThemeWrapper(context, Utils.getThemeAttr(context, R.attr.lightIconTheme))
-        arrowColorLight = Utils.getColorAttrDefaultColor(lightThemeWrapper, R.attr.singleToneColor)
-
-        val darkThemeWrapper =
-            ContextThemeWrapper(context, Utils.getThemeAttr(context, R.attr.darkIconTheme))
-        arrowColorDark = Utils.getColorAttrDefaultColor(darkThemeWrapper, R.attr.singleToneColor)
         visibility = GONE
+        arm.spring = SpringForce().setStiffness(500f).setDampingRatio(0.8f)
         arrowPaint.apply {
             style = Paint.Style.STROKE
             strokeCap = Paint.Cap.SQUARE
@@ -404,6 +430,9 @@ class BackPanel(context: Context, private val latencyTracker: LatencyTracker) : 
     }
 
     fun resetStretch() {
+        arm.snapTo(0f)
+        committed = false
+        pull = 0f
         backgroundAlpha.snapTo(1f)
         verticalTranslation.snapTo(0f)
         scale.snapTo(1f)
@@ -474,6 +503,15 @@ class BackPanel(context: Context, private val latencyTracker: LatencyTracker) : 
     override fun hasOverlappingRendering() = false
 
     override fun onDraw(canvas: Canvas) {
+        if (styled) {
+            drawStyled(canvas)
+            if (trackingBackArrowLatency) {
+                latencyTracker.onActionEnd(LatencyTracker.ACTION_SHOW_BACK_ARROW)
+                trackingBackArrowLatency = false
+            }
+            return
+        }
+
         val edgeCorner = backgroundEdgeCornerRadius.pos
         val farCorner = backgroundFarCornerRadius.pos
         val halfHeight = backgroundHeight.pos / 2
@@ -505,9 +543,7 @@ class BackPanel(context: Context, private val latencyTracker: LatencyTracker) : 
                 )
         canvas.drawPath(
             arrowBackground,
-            arrowBackgroundPaint.apply {
-                alpha = if (dotTrail) 0 else (255 * backgroundAlpha.pos).toInt()
-            },
+            arrowBackgroundPaint.apply { alpha = (255 * backgroundAlpha.pos).toInt() },
         )
 
         val dx = arrowLength.pos
@@ -529,13 +565,10 @@ class BackPanel(context: Context, private val latencyTracker: LatencyTracker) : 
             }
         }
 
+        val arrowPath = calculateArrowPath(dx = dx, dy = dy)
         val arrowPaint =
             arrowPaint.apply { alpha = (255 * min(arrowAlpha.pos, backgroundAlpha.pos)).toInt() }
-        if (dotTrail) {
-            canvas.drawPath(calculateArrowPathEx(arrowPath, arrowPaint, x = dx, y = dy), arrowPaint)
-        } else {
-            canvas.drawPath(calculateArrowPath(dx = dx, dy = dy), arrowPaint)
-        }
+        canvas.drawPath(arrowPath, arrowPaint)
         canvas.restore()
 
         if (trackingBackArrowLatency) {
@@ -573,79 +606,58 @@ class BackPanel(context: Context, private val latencyTracker: LatencyTracker) : 
         }
 
     fun setIsDark(isDark: Boolean) {
-        arrowPaint.setColor(getArrowColor(isDark))
+        if (backdropDark == !isDark) return
+        backdropDark = !isDark
+        updatePalette()
         invalidate()
     }
 
-    fun getArrowColor(isDark: Boolean): Int {
-        return if (isDark) arrowColorDark else arrowColorLight
-    }
-
     fun getArrowBoundingBox(): RectF {
-        return getArrowBoundingBox(width, height, backgroundWidth.pos, scale.pos,
-            scalePivotX.pos, arrowLength.pos, arrowHeight.pos, horizontalTranslation.pos,
-            verticalTranslation.pos, isLeftPanel, arrowsPointLeft, arrowPath)
+        val unit = resources.displayMetrics.density * size / 100f
+        val half = 24f * unit
+        var x = (horizontalTranslation.pos + backgroundWidth.pos / 2) * size / 100f
+        if (!isLeftPanel) x = width - x
+        val y = height * 0.5f + verticalTranslation.pos
+        arrowBounds.set(x - half, y - half, x + half, y + half)
+        return arrowBounds
     }
 
-    fun getArrowBoundingBox(
-        width: Int,
-        height: Int,
-        backgroundWidth: Float,
-        scale: Float,
-        scalePivotX: Float,
-        dx: Float,
-        dy: Float,
-        hTranslation: Float,
-        vTranslation: Float,
-        isLeftPanel: Boolean,
-        arrowsPointLeft: Boolean,
-        arrowPath: Path
-    ): RectF {
-        val matrix = Matrix()
-
-        if (!isLeftPanel) {
-            matrix.preScale(-1f, 1f, width / 2f, 0f)
-        }
-
-        matrix.preTranslate(hTranslation, (height * 0.5f) + vTranslation)
-        matrix.preScale(scale, scale, scalePivotX, 0f)
-
-        val adjustedBackgroundWidth = if (dx > 0) backgroundWidth - dx else backgroundWidth
-        matrix.preTranslate(adjustedBackgroundWidth / 2, 0f)
-
-        if (arrowsPointLeft xor isLeftPanel) {
-            matrix.preScale(-1f, 1f, 0f, 0f)
-            matrix.preTranslate(-dx, 0f)
-        }
-
-        val rectF = RectF()
-        arrowPath.computeBounds(rectF, true)
-        matrix.mapRect(rectF)
-        return rectF
+    fun setStyle(style: String?, tint: String?, size: Int) {
+        this.style = BackArrowStyle.of(style)
+        this.tint = BackArrowTint.of(tint)
+        this.size = BackArrowSettings.size(size)
+        updatePalette()
     }
 
-    fun calculateArrowPathEx(
-        arrowPath: Path,
-        paint: Paint,
-        x: Float,
-        y: Float
-    ): Path {
-        arrowPath.reset()
-        val strokeWidth = paint.strokeWidth
-        val adjustedX = if (x < strokeWidth) 0f else x
+    fun setArmed(armed: Boolean) = arm.stretchTo(if (armed) 1f else 0f)
 
-        arrowPath.addCircle(0f, 0f, strokeWidth, Path.Direction.CW)
+    private fun updatePalette() = palette.set(context, style, tint, backdropDark)
 
-        for (i in 0 until 3) {
-            val ratio = (i + 1).toFloat() / 3
-            val xPos = (adjustedX * ratio)
-            val yPos = (y * ratio)
+    private fun drawStyled(canvas: Canvas) {
+        val dp = resources.displayMetrics.density
+        val unit = dp * size / 100f
+        val frame = styleFrame
+        frame.translation = horizontalTranslation.pos / dp
+        frame.scale = scale.pos
+        frame.arrowLength = arrowLength.pos / dp
+        frame.arrowHeight = arrowHeight.pos / dp
+        frame.arrowAlpha = arrowAlpha.pos
+        frame.width = backgroundWidth.pos / dp
+        frame.height = backgroundHeight.pos / dp
+        frame.edgeRadius = backgroundEdgeCornerRadius.pos / dp
+        frame.farRadius = backgroundFarCornerRadius.pos / dp
+        frame.alpha = backgroundAlpha.pos
+        frame.arm = arm.pos
+        frame.pull = pull / dp
+        frame.out = if (committed) 1f - backgroundAlpha.pos else 0f
+        frame.room = width / unit
+        frame.twin = triggerLongSwipe
 
-            arrowPath.addCircle(xPos, yPos, strokeWidth, Path.Direction.CW)
-            arrowPath.addCircle(xPos, -yPos, strokeWidth, Path.Direction.CW)
-        }
-
-        paint.style = Paint.Style.FILL
-        return arrowPath
+        canvas.save()
+        if (!isLeftPanel) canvas.scale(-1f, 1f, width / 2.0f, 0f)
+        canvas.translate(0f, height * 0.5f + verticalTranslation.pos)
+        canvas.scale(unit, unit)
+        styleRenderer.draw(canvas, style, frame, palette, arrowsPointLeft.xor(isLeftPanel))
+        canvas.restore()
     }
 }

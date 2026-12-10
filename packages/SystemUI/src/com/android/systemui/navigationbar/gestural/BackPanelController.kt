@@ -23,6 +23,8 @@ import android.graphics.Point
 import android.graphics.Rect
 import android.os.Handler
 import android.os.HandlerExecutor
+import android.os.UserHandle
+import android.provider.Settings
 import android.util.Log
 import android.util.MathUtils
 import android.view.Gravity
@@ -41,6 +43,7 @@ import com.android.internal.jank.InteractionJankMonitor
 import com.android.internal.util.LatencyTracker
 import com.android.systemui.dagger.qualifiers.Background
 import com.android.systemui.plugins.NavigationEdgeBackPlugin
+import com.android.systemui.rr.backarrow.BackArrowSettings
 import com.android.systemui.statusbar.VibratorHelper
 import com.android.systemui.statusbar.policy.ConfigurationController
 import com.android.systemui.util.ViewController
@@ -286,7 +289,7 @@ constructor(
                     return samplingRect
                 }
                 override fun isSamplingEnabled(): Boolean {
-                    return mView.dotTrail && context.displayId == 0
+                    return mView.sampleBackdrop && context.displayId == 0
                 }
             },
             HandlerExecutor(mainHandler),
@@ -308,6 +311,7 @@ constructor(
         velocityTracker!!.addMovement(event)
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
+                updateArrowStyle()
                 cancelAllPendingAnimations()
                 startX = event.x
                 startY = event.y
@@ -408,8 +412,23 @@ constructor(
         regionSamplingHelper?.stop()
     }
 
+    private fun updateArrowStyle() {
+        val resolver = context.contentResolver
+        val user = UserHandle.USER_CURRENT
+        mView.setStyle(
+            Settings.System.getStringForUser(resolver, BackArrowSettings.STYLE, user),
+            Settings.System.getStringForUser(resolver, BackArrowSettings.TINT, user),
+            Settings.System.getIntForUser(
+                resolver,
+                BackArrowSettings.SIZE,
+                BackArrowSettings.DEFAULT_SIZE,
+                user,
+            ),
+        )
+    }
+
     fun updateSamplingRect() {
-        if (!mView.dotTrail) return
+        if (!mView.sampleBackdrop) return
         val inset: Int = if (mView.isLeftPanel) {
             leftInset
         } else {
@@ -419,9 +438,7 @@ constructor(
     }
 
     fun updateSamplingRect(left: Int, top: Int, width: Int) {
-        val rect = Rect()
-        mView.getArrowBoundingBox().round(rect)
-        samplingRect.set(rect)
+        mView.getArrowBoundingBox().round(samplingRect)
         samplingRect.offset(left, top)
         if (samplingRect.right > width) {
             samplingRect.offset(width - samplingRect.right, 0)
@@ -567,6 +584,13 @@ constructor(
         if (isLongSwipeEnabled) {
             setTriggerLongSwipe(abs(xTranslation) > longSwipeThreshold)
         }
+
+        mView.pull =
+            if (currentState == GestureState.ACTIVE) {
+                max(0f, xTranslation - previousXTranslationOnActiveOffset)
+            } else {
+                0f
+            }
 
         setArrowStrokeAlpha(gestureProgress)
         setVerticalTranslation(yOffset)
@@ -979,6 +1003,11 @@ constructor(
 
         previousState = currentState
         currentState = newState
+
+        val committed =
+            currentState == GestureState.FLUNG || currentState == GestureState.COMMITTED
+        mView.setArmed(committed || currentState == GestureState.ACTIVE)
+        mView.committed = committed
 
         // First, update the jank tracker
         when (currentState) {
