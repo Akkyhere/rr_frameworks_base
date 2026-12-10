@@ -173,6 +173,14 @@ public class ThemeOverlayController implements CoreStartable, Dumpable {
     private static final String ACCENT_SATURATION = "rr_accent_saturation";
     private static final int SATURATION_MAX = 200;
     private double mSaturation = 1.0;
+    // RR: Remixer vivid accent, for presets and custom accents: accent fills at full strength,
+    // pastels and greys without the seed's tint
+    private static final String ACCENT_VIVID = "rr_accent_vivid";
+    private static final List<String> VIVID_FILLS = Arrays.asList("primary", "primary_dim",
+            "surface_tint", "shade_active", "clock_hour", "weather_temp", "brand_a");
+    private static final double VIVID_LIGHT_TONE = 44;
+    private boolean mVivid;
+    private double mVividTone;
     // Theme variant: Vibrant, Tonal, Expressive, etc
     @VisibleForTesting
     @ThemeStyle.Type
@@ -575,6 +583,8 @@ public class ThemeOverlayController implements CoreStartable, Dumpable {
                 UserHandle.USER_ALL);
         mSecureSettings.registerContentObserverForUserSync(ACCENT_SATURATION, false, accentObserver,
                 UserHandle.USER_ALL);
+        mSecureSettings.registerContentObserverForUserSync(ACCENT_VIVID, false, accentObserver,
+                UserHandle.USER_ALL);
 
         // All wallpaper color and keyguard logic only applies when Monet is enabled.
         if (!mIsMonetEnabled) {
@@ -752,6 +762,9 @@ public class ThemeOverlayController implements CoreStartable, Dumpable {
         int saturation = mSecureSettings.getIntForUser(ACCENT_SATURATION, 100,
                 mUserTracker.getUserId());
         mSaturation = Math.max(0, Math.min(SATURATION_MAX, saturation)) / 100.0;
+        mVivid = mThemeStyle == ThemeStyle.CONTENT
+                && mSecureSettings.getIntForUser(ACCENT_VIVID, 1, mUserTracker.getUserId()) != 0;
+        mVividTone = vividTone(mDarkColorScheme.getMaterialScheme());
 
         mAccentOverlay = newFabricatedOverlay("accent");
         assignColorsToOverlay(mAccentOverlay, DynamicColors.getAllAccentPalette());
@@ -781,40 +794,84 @@ public class ThemeOverlayController implements CoreStartable, Dumpable {
     }
 
     /**
-     * Applies the accent shade as a tone curve and the accent saturation as a chroma scale on
-     * the accent palettes. Foregrounds on accent backgrounds keep their original contrast.
+     * Applies the vivid accent, then the accent shade as a tone curve and the accent saturation
+     * as a chroma scale on the accent palettes. Foregrounds on accent backgrounds keep their
+     * original contrast, up to 4.5:1.
      */
     private int shadedArgb(DynamicColor color, DynamicScheme scheme) {
         int argb = color.getArgb(scheme);
         boolean accent = isAccent(color, scheme);
         double saturation = accent ? mSaturation : 1.0;
-        if (mShadeGamma == 1.0 && saturation == 1.0) {
+        if (mShadeGamma == 1.0 && saturation == 1.0 && !mVivid) {
             return argb;
         }
         double tone = color.getTone(scheme);
         double shaded = tone;
-        if (mShadeGamma != 1.0) {
-            DynamicColor background = color.isBackground || color.background == null
-                    ? null : color.background.apply(scheme);
-            if (background != null && isAccent(background, scheme)) {
-                double backgroundTone = background.getTone(scheme);
-                double target = Math.min(Contrast.RATIO_45,
-                        Contrast.ratioOfTones(tone, backgroundTone));
-                double shadedBackground = shadeTone(backgroundTone);
-                shaded = Contrast.ratioOfTones(tone, shadedBackground) >= target
-                        ? tone : DynamicColor.foregroundTone(shadedBackground, target);
-            } else if (accent) {
-                shaded = shadeTone(tone);
-            }
-        }
-        if (shaded == tone && saturation == 1.0) {
-            return argb;
+        DynamicColor background = color.isBackground || color.background == null
+                ? null : color.background.apply(scheme);
+        if (background != null && isAccent(background, scheme)
+                && !vividFill(color, scheme, tone)) {
+            double backgroundTone = background.getTone(scheme);
+            double drawn = drawnTone(background, scheme, backgroundTone);
+            double target = Math.min(Contrast.RATIO_45,
+                    Contrast.ratioOfTones(tone, backgroundTone));
+            shaded = Contrast.ratioOfTones(tone, drawn) >= target
+                    ? tone : DynamicColor.foregroundTone(drawn, target);
+        } else if (accent) {
+            shaded = drawnTone(color, scheme, tone);
         }
         TonalPalette palette = color.palette.apply(scheme);
-        double chroma = palette.getChroma() * saturation
+        double hue = palette.getHue();
+        double chroma = palette.getChroma()
                 * (color.chromaMultiplier == null ? 1 : color.chromaMultiplier.apply(scheme));
-        return (Hct.from(palette.getHue(), chroma, shaded).toInt() & 0x00FFFFFF)
+        double vivid = chroma;
+        if (mVivid) {
+            if (palette == scheme.primaryPalette) {
+                if (hue >= 5 && hue <= 30) {
+                    hue += 4;
+                }
+                if (scheme.isDark && "surface_effect_0".equals(color.name)) {
+                    vivid = Math.min(chroma, 18);
+                } else if (shaded >= 85) {
+                    vivid = Math.min(chroma, 4);
+                }
+            } else if (palette == scheme.secondaryPalette) {
+                vivid = Math.min(chroma, 6);
+            } else if (palette == scheme.neutralPalette
+                    || palette == scheme.neutralVariantPalette) {
+                vivid = Math.min(chroma, 1);
+            }
+        }
+        if (shaded == tone && hue == palette.getHue() && vivid == chroma && saturation == 1.0) {
+            return argb;
+        }
+        return (Hct.from(hue, vivid * saturation, shaded).toInt() & 0x00FFFFFF)
                 | (argb & 0xFF000000);
+    }
+
+    /** The tone an accent color is drawn at: vivid fills move to full strength, then shade. */
+    private double drawnTone(DynamicColor color, DynamicScheme scheme, double tone) {
+        if (vividFill(color, scheme, tone)) {
+            tone = scheme.isDark ? mVividTone : VIVID_LIGHT_TONE;
+        }
+        return mShadeGamma == 1.0 ? tone : shadeTone(tone);
+    }
+
+    /** Accent fills that move to full strength: tone 65 and up in dark, the shade's in light. */
+    private boolean vividFill(DynamicColor color, DynamicScheme scheme, double tone) {
+        return mVivid && VIVID_FILLS.contains(color.name)
+                && color.palette.apply(scheme) == scheme.primaryPalette
+                && (scheme.isDark ? tone >= 65 : "shade_active".equals(color.name));
+    }
+
+    /** From red's peak at tone 53, the first tone that still reads as text on dark cards. */
+    private static double vividTone(DynamicScheme scheme) {
+        double card = new MaterialDynamicColors().surfaceContainerHigh().getTone(scheme);
+        double tone = 53;
+        while (tone < 75 && Contrast.ratioOfTones(tone, card) < Contrast.RATIO_45) {
+            tone += 0.5;
+        }
+        return tone;
     }
 
     private double shadeTone(double tone) {
@@ -1110,5 +1167,6 @@ public class ThemeOverlayController implements CoreStartable, Dumpable {
         pw.println("mThemeStyle=" + mThemeStyle);
         pw.println("mShadeGamma=" + mShadeGamma);
         pw.println("mSaturation=" + mSaturation);
+        pw.println("mVivid=" + mVivid + " mVividTone=" + mVividTone);
     }
 }
