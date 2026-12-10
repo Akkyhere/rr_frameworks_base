@@ -7,6 +7,7 @@ import android.content.Context
 import android.database.ContentObserver
 import android.os.Handler
 import android.os.PowerManager
+import android.os.UserHandle
 import android.provider.Settings
 import android.view.Display
 import android.view.WindowManager.fixScale
@@ -14,6 +15,7 @@ import com.android.app.animation.Interpolators
 import com.android.app.tracing.namedRunnable
 import com.android.internal.jank.InteractionJankMonitor
 import com.android.internal.jank.InteractionJankMonitor.CUJ_KEYGUARD_AOD_ENTER_ANIMATION
+import com.android.internal.rr.ScreenOffShaders
 import com.android.server.power.feature.flags.Flags as powerManagerFlags
 import com.android.systemui.DejankUtils
 import com.android.systemui.dagger.SysUISingleton
@@ -77,6 +79,7 @@ constructor(
     private lateinit var revealEffect: LightRevealEffect
 
     private var animatorDurationScale = 1f
+    private var displayServerAnimates = false
     private var shouldAnimateInKeyguard = false
     private var lightRevealAnimationPlaying = false
 
@@ -127,6 +130,13 @@ constructor(
             }
         }
 
+    private val displayStyleObserver =
+        object : ContentObserver(handler) {
+            override fun onChange(selfChange: Boolean) {
+                updateDisplayStyle()
+            }
+        }
+
     override fun initialize(
         centralSurfaces: CentralSurfaces,
         shadeViewController: ShadeViewController,
@@ -143,7 +153,26 @@ constructor(
             /* notify for descendants */ false,
             animatorDurationScaleObserver,
         )
+        displayServerAnimates = ScreenOffShaders.replacesAodAnimation(context.contentResolver)
+        for (key in
+            arrayOf(
+                Settings.System.SCREEN_OFF_ANIMATION,
+                ScreenOffShaders.SHUFFLE,
+                ScreenOffShaders.WITH_AOD,
+            )) {
+            context.contentResolver.registerContentObserver(
+                Settings.System.getUriFor(key),
+                false,
+                displayStyleObserver,
+                UserHandle.USER_ALL,
+            )
+        }
         wakefulnessLifecycle.addObserver(this)
+    }
+
+    fun updateDisplayStyle() {
+        displayServerAnimates = ScreenOffShaders.replacesAodAnimation(context.contentResolver)
+        dozeParameters.get().updateControlScreenOff()
     }
 
     fun updateAnimatorDurationScale() {
@@ -236,6 +265,10 @@ constructor(
         // If the device isn't in a state where we can control unlocked screen off (no AOD enabled,
         // power save, etc.) then we shouldn't try to do so.
         if (!dozeParameters.get().canControlUnlockedScreenOff()) {
+            return false
+        }
+
+        if (displayServerAnimates) {
             return false
         }
 

@@ -120,6 +120,7 @@ public class DozeParameters implements
                 @Override
                 public void onUserSwitchComplete(int newUserId) {
                     updateQuickPickupEnabled();
+                    mUnlockedScreenOffAnimationController.updateDisplayStyle();
                 }
             };
 
