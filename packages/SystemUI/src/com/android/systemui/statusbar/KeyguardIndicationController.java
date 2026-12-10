@@ -800,10 +800,14 @@ public class KeyguardIndicationController {
     }
 
     private void updateNowPlayingIndication() {
-        if (mDozing) {
-            updateDeviceEntryIndication(false);
-            return;
-        }
+        updateNowPlayingIndication(true);
+    }
+
+    /**
+     * Songs are mostly matched with the screen off. The rotating text keeps what it gets while
+     * dozing and shows it on wake, so the song goes to it in every state.
+     */
+    private void updateNowPlayingIndication(boolean showAsap) {
         if (mRotateTextViewController == null) {
             return;
         }
@@ -816,7 +820,7 @@ public class KeyguardIndicationController {
                             .setTextColor(getInitialTextColorState())
                             .setMinVisibilityMillis(IMPORTANT_MSG_MIN_DURATION)
                             .build(),
-                    true);
+                    showAsap);
         } else {
             mRotateTextViewController.hideIndication(INDICATION_TYPE_NOW_PLAYING);
         }
@@ -872,6 +876,8 @@ public class KeyguardIndicationController {
         updateLockScreenUserLockedMsg(userId);
         updateLockScreenTrustMsg(userId, getTrustGrantedIndication(), getTrustManagedIndication());
         updateLockScreenAlignmentMsg();
+        // Unlocking clears every message; the song stays until ASI hides it.
+        updateNowPlayingIndication(false);
         updateLockScreenLogoutView();
         updateLockScreenPersistentUnlockMsg();
         updateLockScreenAdaptiveAuthMsg(userId);
