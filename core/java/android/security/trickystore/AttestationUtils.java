@@ -65,6 +65,7 @@ public final class AttestationUtils {
     private static volatile boolean sTeeBootProbed;
     private static volatile byte[] sModuleHash;
     private static volatile boolean sTeeBroken = false;
+    private static volatile boolean sBootHashExtractionInProgress = false;
     private static boolean sBackgroundProbeStarted;
     // True while the cached boot key/hash was derived from the keybox, so it must be
     // re-derived when the keybox changes. Persisted random values are not affected.
@@ -253,6 +254,11 @@ public final class AttestationUtils {
     }
 
     public static byte[] getBootHash() {
+        if (sBootHashExtractionInProgress) {
+            byte[] fallback = deriveFromKeybox(true);
+            if (fallback != null) return fallback;
+            return generateRandomBytes(DIGEST_SIZE_BYTES);
+        }
         if (!measureVbmetaFromPartition()) {
             return getBootHashLegacy();
         }
@@ -378,6 +384,11 @@ public final class AttestationUtils {
     }
 
     private static byte[] getBootHashLegacy() {
+        if (sBootHashExtractionInProgress) {
+            byte[] fallback = deriveFromKeybox(true);
+            if (fallback != null) return fallback;
+            return generateRandomBytes(DIGEST_SIZE_BYTES);
+        }
         byte[] hash = sBootHash;
         if (!isNullOrZeroBootHash(hash)) return hash;
         synchronized (AttestationUtils.class) {
@@ -588,12 +599,16 @@ public final class AttestationUtils {
     }
 
     private static synchronized byte[] extractBootHashFromTee() {
+        if (sBootHashExtractionInProgress) {
+            return null;
+        }
         if (sTeeBootProbed) return sTeeBootHash;
         if (sTeeBroken && !PixelPropsUtils.isMainlinePixelDevice()) return null;
         if (deferQualcommMainThreadProbe()) {
             startBackgroundProbe();
             return null;
         }
+        sBootHashExtractionInProgress = true;
         final String alias = "trickystore_attestation_key";
         KeyStore ks = null;
         try {
@@ -697,6 +712,7 @@ public final class AttestationUtils {
             }
             return null;
         } finally {
+            sBootHashExtractionInProgress = false;
             if (ks != null) {
                 try {
                     if (ks.containsAlias(alias)) ks.deleteEntry(alias);
@@ -713,8 +729,10 @@ public final class AttestationUtils {
 
     public static int getOsVersion() {
         // Track the (spoofed) platform release so the attested OS version matches the
-        // build the device reports rather than the real SDK level.
-        Integer fromRelease = osVersionFromRelease(Build.VERSION.RELEASE);
+        // build the device reports. Prefer the PIF-spoofed field: the post-processor
+        // builds this leaf in system_server, where Build.VERSION is unspoofed.
+        Integer fromRelease = osVersionFromRelease(
+                spoofedBuildField("RELEASE", Build.VERSION.RELEASE));
         if (fromRelease != null) return fromRelease;
         switch (Build.VERSION.SDK_INT) {
             case Build.VERSION_CODES.Q: return 100000;
@@ -736,6 +754,16 @@ public final class AttestationUtils {
         int major = Integer.parseInt(m.group(1));
         int minor = m.group(2) != null ? Integer.parseInt(m.group(2)) : 0;
         return major < 1 || major > 99 ? null : major * 10000 + minor * 100;
+    }
+
+    private static String spoofedBuildField(String key, String fallback) {
+        try {
+            String spoofed = android.security.pif.PlayIntegritySpoofService
+                    .getInstance().getSpoofedBuildField(key);
+            if (spoofed != null && !spoofed.isEmpty()) return spoofed;
+        } catch (Throwable ignored) {
+        }
+        return fallback;
     }
 
     public static int getAttestVersion() {
@@ -1143,9 +1171,11 @@ public final class AttestationUtils {
 
     private static int getFallbackPatchLevel(boolean isLong) {
         // Match the (spoofed) build security patch so the attested level agrees with the
-        // OS the device reports; the current month is only a last resort.
-        String patch = SystemProperties.get("ro.build.version.security_patch", "");
-        if (!patch.isEmpty()) {
+        // OS the device reports; the current month is only a last resort. Prefer the PIF
+        // field: the post-processor runs in system_server where props are unspoofed.
+        String patch = spoofedBuildField("SECURITY_PATCH",
+                SystemProperties.get("ro.build.version.security_patch", ""));
+        if (patch != null && !patch.isEmpty()) {
             Integer parsed = parsePatchLevel(patch, isLong);
             if (parsed != null) return parsed;
         }

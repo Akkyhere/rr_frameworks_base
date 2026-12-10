@@ -906,38 +906,21 @@ public abstract class AndroidKeyStoreKeyPairGeneratorSpi extends KeyPairGenerato
                             ? SecurityLevel.TRUSTED_ENVIRONMENT
                             : securityLevel;
 
-            if (needGenerate) {
-                SoftwareAttestedKeyResult swResult = buildSoftwareAttestedKey(
-                        descriptor, iSecurityLevel, securityLevel, attestSecurityLevel, flags,
-                        requesterUid, packages);
-                metadata = swResult.metadata;
-                iSecurityLevel = swResult.securityLevel;
-            } else if (needHack) {
-                KeyMetadata hardwareMetadata = null;
-                try {
-                    hardwareMetadata = iSecurityLevel.generateKey(descriptor,
-                            mAttestKeyDescriptor,
-                            constructKeyGenerationArguments(), flags, additionalEntropy);
-                } catch (KeyStoreException e) {
-                    Log.w(TAG, "Hardware key generation failed; falling back to "
-                            + "software keybox for " + mEntryAlias, e);
-                    if (e.getErrorCode()
-                            == KeymasterDefs.KM_ERROR_ATTESTATION_KEYS_NOT_PROVISIONED) {
-                        TrickyStoreService.getInstance().noteAttestationKeysMissing();
-                    }
-                }
-                if (hardwareMetadata == null || hardwareMetadata.certificate == null) {
-                    Log.i(TAG, "Hardware produced no usable attestation; using "
-                            + "software keybox for " + mEntryAlias);
-                    deleteKeyQuietly(descriptor);
+            if (needGenerate || needHack) {
+                // Prefer keystore2 generateKey so its reply carries the leaf;
+                // fall back to the software import only if it does not.
+                metadata = tryGenerateAttestedKey(
+                        descriptor, iSecurityLevel, flags, additionalEntropy);
+                if (metadata == null) {
                     SoftwareAttestedKeyResult swResult = buildSoftwareAttestedKey(
                             descriptor, iSecurityLevel, securityLevel, attestSecurityLevel, flags,
                             requesterUid, packages);
                     metadata = swResult.metadata;
                     iSecurityLevel = swResult.securityLevel;
                 } else {
+                    // No-op when the keystore2 post-processor already re-signed it.
                     metadata = maybeUpdateAttestedCertificate(
-                            descriptor, hardwareMetadata, packages);
+                            descriptor, metadata, packages);
                 }
             } else {
                 try {
@@ -1009,6 +992,29 @@ public abstract class AndroidKeyStoreKeyPairGeneratorSpi extends KeyPairGenerato
                         mKeyStore, descriptor.domain, descriptor.nspace, mEntryAlias);
             }
         }
+    }
+
+    // keystore2-attested key if its reply carries a leaf, else null to fall back.
+    private KeyMetadata tryGenerateAttestedKey(
+            KeyDescriptor descriptor, KeyStoreSecurityLevel iSecurityLevel,
+            int flags, byte[] additionalEntropy) throws Exception {
+        try {
+            KeyMetadata metadata = iSecurityLevel.generateKey(descriptor,
+                    mAttestKeyDescriptor,
+                    constructKeyGenerationArguments(), flags, additionalEntropy);
+            if (metadata != null && metadata.certificate != null
+                    && metadata.certificate.length > 0) {
+                return metadata;
+            }
+        } catch (KeyStoreException e) {
+            Log.i(TAG, "Keystore attestation unavailable for " + mEntryAlias
+                    + "; using software fallback");
+            if (e.getErrorCode() == KeymasterDefs.KM_ERROR_ATTESTATION_KEYS_NOT_PROVISIONED) {
+                TrickyStoreService.getInstance().noteAttestationKeysMissing();
+            }
+        }
+        deleteKeyQuietly(descriptor);
+        return null;
     }
 
     private void deleteKeyQuietly(KeyDescriptor descriptor) {
