@@ -24,12 +24,15 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.onLayoutRectChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -44,6 +47,7 @@ import com.android.systemui.statusbar.phone.domain.interactor.IsAreaDark
 import com.android.systemui.statusbar.pipeline.battery.data.repository.BatteryRepository
 import com.android.systemui.statusbar.pipeline.battery.shared.ui.BatteryColors
 import com.android.systemui.statusbar.pipeline.battery.ui.viewmodel.BatteryViewModel
+import com.android.systemui.statusbar.pipeline.shared.ui.view.StatusBarIconColor
 import com.android.systemui.statusbar.pipeline.shared.ui.view.StatusBarIconSize
 
 @Composable
@@ -53,8 +57,10 @@ fun BatteryWithPercent(
     modifier: Modifier = Modifier,
     showPercent: Boolean = true,
     showEstimate: Boolean = false,
+    place: Int = 0,
 ) {
     val scale = StatusBarIconSize.rememberScale(StatusBarIconSize.BATTERY)
+    val iconColors by StatusBarIconColor.colors.collectAsState()
 
     val batteryHeight =
         with(LocalDensity.current) {
@@ -79,11 +85,10 @@ fun BatteryWithPercent(
     var bounds by remember { mutableStateOf(Rect()) }
 
     val colorProducer = {
-        if (isDarkProvider().isDarkTheme(bounds)) {
-            BatteryColors.DarkTheme.Default.fill
-        } else {
-            BatteryColors.LightTheme.Default.fill
-        }
+        val dark = isDarkProvider().isDarkTheme(bounds)
+        val stock =
+            if (dark) BatteryColors.DarkTheme.Default.fill else BatteryColors.LightTheme.Default.fill
+        Color(iconColors.color(StatusBarIconColor.BATTERY or place, dark, stock.toArgb()))
     }
 
     Row(
@@ -100,6 +105,7 @@ fun BatteryWithPercent(
             UnifiedBattery(
                 viewModel = viewModel,
                 isDarkProvider = isDarkProvider,
+                place = place,
                 modifier =
                     Modifier.height(
                             if (isCircleBatteryStyle(viewModel.batteryIconStyle)) {

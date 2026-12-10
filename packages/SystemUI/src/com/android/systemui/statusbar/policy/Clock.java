@@ -68,6 +68,7 @@ import com.android.systemui.plugins.DarkIconDispatcher.DarkReceiver;
 import com.android.systemui.res.R;
 import com.android.systemui.settings.UserTracker;
 import com.android.systemui.statusbar.phone.ui.StatusBarIconController;
+import com.android.systemui.statusbar.pipeline.shared.ui.view.StatusBarIconColor;
 import com.android.systemui.tuner.TunerService;
 import com.android.systemui.tuner.TunerService.Tunable;
 
@@ -495,7 +496,9 @@ public class Clock extends TextView implements
 
     @Override
     public void onDarkChanged(ArrayList<Rect> areas, float darkIntensity, int tint) {
-        mNonAdaptedColor = DarkIconDispatcher.getTint(areas, this, tint);
+        mNonAdaptedColor = StatusBarIconColor.get().tint(mIsQsHeader
+                ? StatusBarIconColor.CLOCK | StatusBarIconColor.SHADE_HEADER
+                : StatusBarIconColor.CLOCK, DarkIconDispatcher.getTint(areas, this, tint));
         lastDynamicColor = mNonAdaptedColor;
         mDarkIntensity = darkIntensity;
         if (useStaticColor) return;

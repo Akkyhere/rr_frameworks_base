@@ -36,6 +36,7 @@ open class ModernStatusBarView(context: Context, attrs: AttributeSet?) :
     BaseStatusBarFrameLayout(context, attrs) {
 
     private lateinit var slot: String
+    private val colorKind by lazy { StatusBarIconColor.forSlot(context, slot) }
     internal lateinit var binding: ModernStatusBarViewBinding
 
     @StatusBarIconView.VisibleState
@@ -55,7 +56,8 @@ open class ModernStatusBarView(context: Context, attrs: AttributeSet?) :
     }
 
     override fun onDarkChangedWithContrast(areas: ArrayList<Rect>, tint: Int, contrastTint: Int) {
-        val newTint = DarkIconDispatcher.getTint(areas, this, tint)
+        val newTint =
+            StatusBarIconColor.get().tint(colorKind, DarkIconDispatcher.getTint(areas, this, tint))
         val contrast = DarkIconDispatcher.getInverseTint(areas, this, contrastTint)
 
         binding.onIconTintChanged(newTint, contrast)

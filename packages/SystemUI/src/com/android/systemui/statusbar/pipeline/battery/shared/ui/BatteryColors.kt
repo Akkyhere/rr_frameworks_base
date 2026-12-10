@@ -41,6 +41,10 @@ sealed interface BatteryColors {
     /** The layered attribution. Should match the tint of other status bar icons */
     val attribution: Color
 
+    /** RR: false when the status bar icon color replaces the charging, low and saver colors */
+    val stateColors: Boolean
+        get() = true
+
     /**
      * Light theme: light background, dark icons
      *
@@ -73,6 +77,19 @@ sealed interface BatteryColors {
 
         data object PowerSave : LightTheme() {
             override val fill = Color(0xFFFFC917)
+        }
+
+        /** RR: [base] in the status bar icon color */
+        data class Tinted(
+            val base: LightTheme,
+            val color: Color,
+            override val stateColors: Boolean,
+        ) : LightTheme() {
+            override val fill = if (stateColors && base != Default) base.fill else color
+            override val attribution = color
+            override val glyph = base.glyph
+            override val backgroundOnly = color.copy(alpha = base.backgroundOnly.alpha)
+            override val backgroundWithGlyph = color.copy(alpha = base.backgroundWithGlyph.alpha)
         }
 
         companion object {
@@ -111,9 +128,29 @@ sealed interface BatteryColors {
             override val fill = Color(0xFFFFC917)
         }
 
+        /** RR: [base] in the status bar icon color */
+        data class Tinted(
+            val base: DarkTheme,
+            val color: Color,
+            override val stateColors: Boolean,
+        ) : DarkTheme() {
+            override val fill = if (stateColors && base != Default) base.fill else color
+            override val attribution = color
+            override val glyph = base.glyph
+            override val backgroundOnly = color.copy(alpha = base.backgroundOnly.alpha)
+            override val backgroundWithGlyph = color.copy(alpha = base.backgroundWithGlyph.alpha)
+        }
+
         companion object {
             private val lowAlphaBg = Color.White.copy(alpha = 0.45f)
             private val highAlphaBg = Color.White.copy(alpha = 0.55f)
         }
     }
 }
+
+/** RR: these colors in the status bar icon [color] */
+fun BatteryColors.tinted(color: Color, stateColors: Boolean): BatteryColors =
+    when (this) {
+        is BatteryColors.LightTheme -> BatteryColors.LightTheme.Tinted(this, color, stateColors)
+        is BatteryColors.DarkTheme -> BatteryColors.DarkTheme.Tinted(this, color, stateColors)
+    }

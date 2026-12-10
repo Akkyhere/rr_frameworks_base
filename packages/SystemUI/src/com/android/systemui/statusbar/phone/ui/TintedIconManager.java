@@ -16,6 +16,7 @@
 
 package com.android.systemui.statusbar.phone.ui;
 
+import android.graphics.Color;
 import android.view.View;
 import android.view.ViewGroup;
 
@@ -30,6 +31,7 @@ import com.android.systemui.statusbar.phone.StatusBarIconHolder;
 import com.android.systemui.statusbar.phone.StatusBarLocation;
 import com.android.systemui.statusbar.pipeline.mobile.ui.MobileUiAdapter;
 import com.android.systemui.statusbar.pipeline.mobile.ui.MobileUiAdapterKairos;
+import com.android.systemui.statusbar.pipeline.shared.ui.view.StatusBarIconColor;
 import com.android.systemui.statusbar.pipeline.wifi.ui.WifiUiAdapter;
 
 import dagger.Lazy;
@@ -48,6 +50,7 @@ public class TintedIconManager extends IconManager {
     private int mColor;
     // To be used as the main tint in drawables that wish to have a layer
     private int mForegroundColor;
+    private final int mColorPlace;
 
     public TintedIconManager(
             ViewGroup group,
@@ -65,14 +68,14 @@ public class TintedIconManager extends IconManager {
                 mobileUiAdapter,
                 mobileUiAdapterKairos,
                 mobileContextProvider, kairosNetwork, appScope);
+        mColorPlace = location == StatusBarLocation.KEYGUARD ? StatusBarIconColor.LOCK_SCREEN
+                : location == StatusBarLocation.HOME ? 0 : StatusBarIconColor.SHADE_HEADER;
     }
 
     @Override
     protected void onIconAdded(int index, String slot, boolean blocked,
             StatusBarIconHolder holder) {
-        StatusIconDisplayable view = addHolder(index, slot, blocked, holder);
-        view.setStaticDrawableColor(mColor, mForegroundColor);
-        view.setDecorColor(mColor);
+        tint(addHolder(index, slot, blocked, holder));
     }
 
     /**
@@ -91,14 +94,21 @@ public class TintedIconManager extends IconManager {
         for (int i = 0; i < mGroup.getChildCount(); i++) {
             View child = mGroup.getChildAt(i);
             if (child instanceof StatusIconDisplayable icon) {
-                icon.setStaticDrawableColor(mColor, mForegroundColor);
-                icon.setDecorColor(mColor);
+                tint(icon);
             }
         }
 
         if (mDemoStatusIcons != null) {
             mDemoStatusIcons.setColor(tintColor, foregroundColor);
         }
+    }
+
+    private void tint(StatusIconDisplayable icon) {
+        int color = StatusBarIconColor.get().color(
+                StatusBarIconColor.forSlot(mContext, icon.getSlot()) | mColorPlace,
+                Color.luminance(mColor) > 0.5f, mColor);
+        icon.setStaticDrawableColor(color, mForegroundColor);
+        icon.setDecorColor(color);
     }
 
     @Override

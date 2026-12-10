@@ -26,6 +26,7 @@ import com.android.systemui.res.R
 import com.android.systemui.shade.domain.interactor.ShadeInteractor
 import com.android.systemui.statusbar.notification.icon.domain.interactor.StatusBarNotificationIconsInteractor
 import com.android.systemui.statusbar.phone.domain.interactor.DarkIconInteractor
+import com.android.systemui.statusbar.pipeline.shared.ui.view.StatusBarIconColor
 import com.android.systemui.util.kotlin.FlowDumperImpl
 import javax.inject.Inject
 import kotlin.coroutines.CoroutineContext
@@ -64,9 +65,18 @@ constructor(
 
     /** The colors with which to display the notification icons. */
     fun iconColors(displayId: Int): Flow<NotificationIconColors> {
-        return darkIconInteractor
-            .darkState(displayId)
-            .map { (areas: Collection<Rect>, tint: Int) -> IconColorsImpl(tint, areas) }
+        return combine(darkIconInteractor.darkState(displayId), StatusBarIconColor.colors) {
+                (areas: Collection<Rect>, tint: Int),
+                colors ->
+                IconColorsImpl(
+                    colors.tint(StatusBarIconColor.NOTIFICATIONS, tint),
+                    colors.tint(
+                        StatusBarIconColor.NOTIFICATIONS,
+                        DarkIconDispatcher.DEFAULT_ICON_TINT,
+                    ),
+                    areas,
+                )
+            }
             .flowOn(bgContext)
             .conflate()
             .distinctUntilChanged()
@@ -86,13 +96,16 @@ constructor(
             .distinctUntilChanged()
             .dumpWhileCollecting("icons")
 
-    private class IconColorsImpl(override val tint: Int, private val areas: Collection<Rect>) :
-        NotificationIconColors {
+    private class IconColorsImpl(
+        override val tint: Int,
+        private val outsideTint: Int,
+        private val areas: Collection<Rect>,
+    ) : NotificationIconColors {
         override fun staticDrawableColor(viewBounds: Rect): Int {
             return if (DarkIconDispatcher.isInAreas(areas, viewBounds)) {
                 tint
             } else {
-                DarkIconDispatcher.DEFAULT_ICON_TINT
+                outsideTint
             }
         }
     }

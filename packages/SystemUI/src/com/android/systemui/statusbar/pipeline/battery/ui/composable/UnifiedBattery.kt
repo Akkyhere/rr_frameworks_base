@@ -75,7 +75,9 @@ import com.android.systemui.statusbar.pipeline.battery.shared.ui.BatteryColors
 import com.android.systemui.statusbar.pipeline.battery.shared.ui.BatteryFrame
 import com.android.systemui.statusbar.pipeline.battery.shared.ui.BatteryGlyph
 import com.android.systemui.statusbar.pipeline.battery.shared.ui.PathSpec
+import com.android.systemui.statusbar.pipeline.battery.shared.ui.tinted
 import com.android.systemui.statusbar.pipeline.battery.ui.viewmodel.BatteryViewModel
+import com.android.systemui.statusbar.pipeline.shared.ui.view.StatusBarIconColor
 import kotlin.math.ceil
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
@@ -184,14 +186,18 @@ fun UnifiedBattery(
     viewModel: BatteryViewModel,
     isDarkProvider: () -> IsAreaDark,
     modifier: Modifier,
+    place: Int = 0,
 ) {
     var bounds by remember { mutableStateOf(Rect()) }
+    val iconColors by StatusBarIconColor.colors.collectAsState()
 
     val colorProvider = {
-        if (isDarkProvider().isDarkTheme(bounds)) {
-            viewModel.colorProfile.dark
+        val dark = isDarkProvider().isDarkTheme(bounds)
+        val colors = if (dark) viewModel.colorProfile.dark else viewModel.colorProfile.light
+        if (iconColors.colors(StatusBarIconColor.BATTERY or place)) {
+            colors.tinted(Color(iconColors.color(dark)), iconColors.stateColors)
         } else {
-            viewModel.colorProfile.light
+            colors
         }
     }
 
@@ -477,7 +483,9 @@ fun CircleBatteryBody(
         // Draw colored arc representing charge level
         if (level != null && level > 0) {
             drawArc(
-                if (attr is BatteryGlyph.Bolt || attr is BatteryGlyph.Defend) {
+                if (!colors.stateColors) {
+                    colors.attribution
+                } else if (attr is BatteryGlyph.Bolt || attr is BatteryGlyph.Defend) {
                     BatteryColors.DarkTheme.Charging.fill
                 } else if (attr is BatteryGlyph.Plus) {
                     BatteryColors.DarkTheme.PowerSave.fill
@@ -702,6 +710,7 @@ fun PillBattery(
         val fillWidth = (size.width - inner * 2) * level / 100f
         if (fillWidth > 0) {
             val fill = when {
+                !colors.stateColors -> colors.attribution
                 attr is BatteryGlyph.Bolt || attr is BatteryGlyph.Defend -> accent
                 level <= 20 -> Color(0xFFFF3030)
                 else -> colors.attribution

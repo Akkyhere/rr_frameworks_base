@@ -87,6 +87,7 @@ import com.android.systemui.statusbar.phone.ui.StatusBarIconController;
 import com.android.systemui.statusbar.phone.ui.TintedIconManager;
 import com.android.systemui.statusbar.pipeline.battery.ui.binder.UnifiedBatteryViewBinder;
 import com.android.systemui.statusbar.pipeline.battery.ui.viewmodel.BatteryViewModel;
+import com.android.systemui.statusbar.pipeline.shared.ui.view.StatusBarIconColor;
 import com.android.systemui.statusbar.pipeline.shared.ui.view.SystemStatusIconsLayoutHelper;
 import com.android.systemui.statusbar.policy.ConfigurationController;
 import com.android.systemui.statusbar.policy.KeyguardStateController;
@@ -317,6 +318,7 @@ public class KeyguardStatusBarViewController extends ViewController<KeyguardStat
     private final int mNotificationsHeaderCollideDistance;
 
     private TintedIconManager mTintedIconManager;
+    private final Runnable mIconColorListener = this::onThemeChanged;
 
     private float mKeyguardStatusBarAnimateAlpha = 1f;
     /**
@@ -518,6 +520,8 @@ public class KeyguardStatusBarViewController extends ViewController<KeyguardStat
         mTunerService.addTunable(this, STATUSBAR_EXTRA_PADDING_TOP);
         mTunerService.addTunable(this, STATUSBAR_EXTRA_PADDING_END);
         updateUserSwitcher();
+        StatusBarIconColor.init(mContext);
+        StatusBarIconColor.addListener(mIconColorListener);
         onThemeChanged();
         if (!Flags.glanceableHubV2()) {
             collectFlow(mView, mCommunalSceneInteractor.isCommunalVisible(), mCommunalConsumer,
@@ -557,7 +561,8 @@ public class KeyguardStatusBarViewController extends ViewController<KeyguardStat
         UnifiedBatteryViewBinder.bind(
                 batteryComposeView,
                 mBatteryViewModel,
-                DarkIconInteractor.toIsAreaDark(mView.darkChangeFlow()));
+                DarkIconInteractor.toIsAreaDark(mView.darkChangeFlow()),
+                StatusBarIconColor.LOCK_SCREEN);
 
         return batteryComposeView;
     }
@@ -585,6 +590,7 @@ public class KeyguardStatusBarViewController extends ViewController<KeyguardStat
             }
         }
         mTunerService.removeTunable(this);
+        StatusBarIconColor.removeListener(mIconColorListener);
     }
 
     @Override

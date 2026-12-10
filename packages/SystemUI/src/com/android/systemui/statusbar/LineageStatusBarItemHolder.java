@@ -26,6 +26,7 @@ import com.android.systemui.Dependency;
 import com.android.systemui.plugins.DarkIconDispatcher;
 import com.android.systemui.plugins.DarkIconDispatcher.DarkReceiver;
 import com.android.systemui.res.R;
+import com.android.systemui.statusbar.pipeline.shared.ui.view.StatusBarIconColor;
 
 import org.lineageos.internal.statusbar.LineageStatusBarItem;
 
@@ -86,9 +87,9 @@ public class LineageStatusBarItemHolder extends RelativeLayout
         public void onDarkChanged(ArrayList<Rect> areas, float darkIntensity, int tint) {
             mLastAreas = areas;
             mLastDarkIntensity = darkIntensity;
-            mLastTint = tint;
+            mLastTint = StatusBarIconColor.get().tint(StatusBarIconColor.TRAFFIC, tint);
             for (LineageStatusBarItem.DarkReceiver r : mDarkReceivers) {
-                r.onDarkChanged(areas, darkIntensity, tint);
+                r.onDarkChanged(areas, darkIntensity, mLastTint);
             }
         }
     };

@@ -30,6 +30,7 @@ import com.android.systemui.display.dagger.SystemUIDisplaySubcomponent.DisplayAw
 import com.android.systemui.display.dagger.SystemUIDisplaySubcomponent.LifecycleListener;
 import com.android.systemui.display.dagger.SystemUIDisplaySubcomponent.PerDisplaySingleton;
 import com.android.systemui.dump.DumpManager;
+import com.android.systemui.statusbar.pipeline.shared.ui.view.StatusBarIconColor;
 
 import kotlinx.coroutines.flow.FlowKt;
 import kotlinx.coroutines.flow.MutableStateFlow;
@@ -67,6 +68,8 @@ public class DarkIconDispatcherImpl implements SysuiDarkIconDispatcher,
 
     private final String mDumpableName;
 
+    private final Runnable mIconColorListener = this::applyIconTint;
+
     @Inject
     public DarkIconDispatcherImpl(
             @DisplayAware int displayId,
@@ -88,11 +91,14 @@ public class DarkIconDispatcherImpl implements SysuiDarkIconDispatcher,
 
         mDumpableName = getDumpableName(displayId);
         dumpManager.registerNormalDumpable(mDumpableName, this);
+        StatusBarIconColor.init(context);
+        StatusBarIconColor.addListener(mIconColorListener);
     }
 
     @Override
     public void stop() {
         mDumpManager.unregisterDumpable(mDumpableName);
+        StatusBarIconColor.removeListener(mIconColorListener);
     }
 
     private String getDumpableName(int displayId) {

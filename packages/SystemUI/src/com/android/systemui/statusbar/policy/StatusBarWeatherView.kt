@@ -19,6 +19,7 @@ import com.android.internal.util.android.OmniJawsClient
 import com.android.systemui.Dependency
 import com.android.systemui.plugins.DarkIconDispatcher
 import com.android.systemui.res.R
+import com.android.systemui.statusbar.pipeline.shared.ui.view.StatusBarIconColor
 
 /**
  * OmniJaws temperature and condition icon in the status bar. The layout has one next to the
@@ -124,7 +125,10 @@ class StatusBarWeatherView @JvmOverloads constructor(
     }
 
     override fun onDarkChanged(areas: ArrayList<Rect>, darkIntensity: Float, tint: Int) {
-        temp.setTextColor(DarkIconDispatcher.getTint(areas, this, tint))
+        temp.setTextColor(
+            StatusBarIconColor.get()
+                .tint(StatusBarIconColor.OTHER, DarkIconDispatcher.getTint(areas, this, tint))
+        )
     }
 
     companion object {

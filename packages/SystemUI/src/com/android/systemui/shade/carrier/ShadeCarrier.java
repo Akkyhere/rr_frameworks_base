@@ -46,6 +46,9 @@ public class ShadeCarrier extends LinearLayout {
     private ImageView mMobileRoaming;
     private ModernShadeCarrierGroupMobileView mModernMobileView;
     private View mSpacer;
+    @StyleRes private int mStyle;
+    private int mFgColor;
+    private int mBgColor;
     @Nullable
     private CellSignalState mLastSignalState;
     private boolean mMobileSignalInitialized = false;
@@ -93,6 +96,9 @@ public class ShadeCarrier extends LinearLayout {
         mSpacer.setVisibility(View.GONE);
         mCarrierText.setVisibility(View.GONE);
         addView(mobileView);
+        if (mStyle != 0) {
+            mobileView.setStyleAndTint(mStyle, mFgColor, mBgColor);
+        }
     }
 
     /**
@@ -162,6 +168,9 @@ public class ShadeCarrier extends LinearLayout {
 
     /** Update the text appearance of the text and the tint of the icon */
     public void updateTextAppearanceAndTint(@StyleRes int resId, int fgColor, int bgColor) {
+        mStyle = resId;
+        mFgColor = fgColor;
+        mBgColor = bgColor;
         mCarrierText.setTextAppearance(resId);
         if (mModernMobileView != null) {
             mModernMobileView.setStyleAndTint(resId, fgColor, bgColor);

@@ -65,6 +65,7 @@ import com.android.systemui.statusbar.notification.NotificationContentDescriptio
 import com.android.systemui.statusbar.notification.NotificationDozeHelper;
 import com.android.systemui.statusbar.notification.NotificationUtils;
 import com.android.systemui.statusbar.notification.collection.BundleEntry;
+import com.android.systemui.statusbar.pipeline.shared.ui.view.StatusBarIconColor;
 import com.android.systemui.util.drawable.DrawableSize;
 
 import java.lang.annotation.Retention;
@@ -972,7 +973,9 @@ public class StatusBarIconView extends AnimatedImageView implements StatusIconDi
 
     @Override
     public void onDarkChanged(ArrayList<Rect> areas, float darkIntensity, int tint) {
-        int areaTint = getTint(areas, this, tint);
+        int areaTint = StatusBarIconColor.get().tint(isShownWithNotifications()
+                ? StatusBarIconColor.NOTIFICATIONS : StatusBarIconColor.OTHER,
+                getTint(areas, this, tint));
         ColorStateList color = ColorStateList.valueOf(areaTint);
         setImageTintList(color);
         setDecorColor(areaTint);

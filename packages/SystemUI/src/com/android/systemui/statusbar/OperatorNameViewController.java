@@ -28,6 +28,7 @@ import com.android.systemui.demomode.DemoModeCommandReceiver;
 import com.android.systemui.plugins.DarkIconDispatcher;
 import com.android.systemui.statusbar.pipeline.airplane.domain.interactor.AirplaneModeInteractor;
 import com.android.systemui.statusbar.pipeline.mobile.util.SubscriptionManagerProxy;
+import com.android.systemui.statusbar.pipeline.shared.ui.view.StatusBarIconColor;
 import com.android.systemui.tuner.TunerService;
 import com.android.systemui.util.CarrierConfigTracker;
 import com.android.systemui.util.ViewController;
@@ -177,7 +178,8 @@ public class OperatorNameViewController extends ViewController<OperatorNameView>
 
     private final DarkIconDispatcher.DarkReceiver mDarkReceiver =
             (area, darkIntensity, tint) ->
-                    mView.setTextColor(DarkIconDispatcher.getTint(area, mView, tint));
+                    mView.setTextColor(StatusBarIconColor.get().tint(StatusBarIconColor.CLOCK,
+                            DarkIconDispatcher.getTint(area, mView, tint)));
 
     private final TunerService.Tunable mTunable = (key, newValue) -> update();
 

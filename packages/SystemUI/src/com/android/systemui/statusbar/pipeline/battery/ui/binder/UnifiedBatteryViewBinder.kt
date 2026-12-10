@@ -46,6 +46,7 @@ object UnifiedBatteryViewBinder {
         view: ComposeView,
         viewModelFactory: BatteryViewModel.Factory,
         isAreaDark: Flow<IsAreaDark>,
+        place: Int,
     ) {
         view.repeatWhenAttached {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
@@ -74,6 +75,7 @@ object UnifiedBatteryViewBinder {
                                 viewModel = viewModel,
                                 isDarkProvider = { isDark },
                                 showPercent = viewModel.isBatteryPercentSettingEnabled,
+                                place = place,
                             )
                         }
                     }

@@ -24,6 +24,7 @@ import android.app.StatusBarManager
 import android.content.Context
 import android.content.Intent
 import android.content.res.Configuration
+import android.graphics.Color
 import android.graphics.Insets
 import android.os.Bundle
 import android.os.Trace
@@ -79,6 +80,7 @@ import com.android.systemui.statusbar.phone.ui.StatusBarIconController
 import com.android.systemui.statusbar.phone.ui.TintedIconManager
 import com.android.systemui.statusbar.pipeline.battery.ui.composable.BatteryWithPercent
 import com.android.systemui.statusbar.pipeline.battery.ui.viewmodel.BatteryViewModel
+import com.android.systemui.statusbar.pipeline.shared.ui.view.StatusBarIconColor
 import com.android.systemui.statusbar.pipeline.shared.ui.view.SystemStatusIconsLayoutHelper
 import com.android.systemui.statusbar.policy.Clock
 import com.android.systemui.statusbar.policy.ConfigurationController
@@ -177,6 +179,8 @@ constructor(
     private var nextAlarmIntent: PendingIntent? = null
 
     private val showBatteryEstimate = MutableStateFlow(false)
+
+    private val iconColorListener = Runnable { updateIconColors() }
 
     private var qsDisabled = false
     private var visible = false
@@ -322,11 +326,7 @@ constructor(
                 clock.setTextAppearance(R.style.TextAppearance_QS_Status)
                 clock.onTextAppearanceApplied()
                 date.setTextAppearance(R.style.TextAppearance_QS_Status)
-                mShadeCarrierGroup.updateTextAppearanceAndTint(
-                    R.style.TextAppearance_QS_Status,
-                    getFgColor(),
-                    getBgColor(),
-                )
+                updateIconColors()
                 loadConstraints()
                 header.minHeight =
                     resources.getDimensionPixelSize(R.dimen.large_screen_shade_header_min_height)
@@ -361,7 +361,8 @@ constructor(
         iconManager.setTint(fgColor, bgColor)
         header.requireViewById<NetworkTraffic>(R.id.shade_header_traffic)
             .setViewPosition(NetworkTraffic.POSITION_SHADE_HEADER)
-        trafficHolder.setTint(fgColor)
+        StatusBarIconColor.init(header.context)
+        updateIconColors()
 
         // Configure the correct margins for the system icon container
         val statusIcons = mView.requireViewById<AlphaOptimizedLinearLayout>(R.id.statusIcons)
@@ -417,6 +418,7 @@ constructor(
                         isDarkProvider = { IsAreaDark { dark } },
                         showPercent = viewModel.isBatteryPercentSettingEnabled,
                         showEstimate = showBatteryEstimate,
+                        place = StatusBarIconColor.SHADE_HEADER,
                     )
                 }
             }
@@ -442,6 +444,7 @@ constructor(
         configurationController.addCallback(configurationControllerListener)
         demoModeController.addCallback(demoModeReceiver)
         statusBarIconController.addIconGroup(iconManager)
+        StatusBarIconColor.addListener(iconColorListener)
         nextAlarmController.addCallback(nextAlarmCallback)
         systemIconsHoverContainer.setOnHoverListener(
             statusOverlayHoverListenerFactory.createListener(systemIconsHoverContainer)
@@ -455,6 +458,7 @@ constructor(
         configurationController.removeCallback(configurationControllerListener)
         demoModeController.removeCallback(demoModeReceiver)
         statusBarIconController.removeIconGroup(iconManager)
+        StatusBarIconColor.removeListener(iconColorListener)
         nextAlarmController.removeCallback(nextAlarmCallback)
         systemIconsHoverContainer.setOnHoverListener(null)
     }
@@ -508,13 +512,23 @@ constructor(
         clock.setTextAppearance(R.style.TextAppearance_QS_Status)
         clock.onTextAppearanceApplied()
         date.setTextAppearance(R.style.TextAppearance_QS_Status)
+        updateIconColors()
+    }
+
+    private fun updateIconColors() {
+        val fg = getFgColor()
+        val bg = getBgColor()
+        val colors = StatusBarIconColor.get()
+        val dark = Color.luminance(fg) > 0.5f
+        fun color(what: Int) = colors.color(what or StatusBarIconColor.SHADE_HEADER, dark, fg)
+        clock.onDarkChanged(ArrayList(), if (dark) 0f else 1f, fg)
         mShadeCarrierGroup.updateTextAppearanceAndTint(
             R.style.TextAppearance_QS_Status,
-            getFgColor(),
-            getBgColor(),
+            color(StatusBarIconColor.SIGNAL),
+            bg,
         )
-        iconManager.setTint(getFgColor(), getBgColor())
-        trafficHolder.setTint(getFgColor())
+        iconManager.setTint(fg, bg)
+        trafficHolder.setTint(color(StatusBarIconColor.TRAFFIC))
     }
 
     private fun updateCarrierGroupPadding() {
