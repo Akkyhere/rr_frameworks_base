@@ -46,6 +46,7 @@ import android.view.SurfaceControl.Transaction;
 import android.window.ScreenCaptureInternal;
 
 import com.android.internal.annotations.VisibleForTesting;
+import com.android.internal.rr.ScreenOffShaders;
 import com.android.server.LocalServices;
 import com.android.server.display.utils.DebugUtils;
 import com.android.server.policy.WindowManagerPolicy;
@@ -298,6 +299,12 @@ final class ElectronBeam implements ScreenStateAnimator {
     private int mBhSwirlLoc, mBhChromaLoc, mBhHorizonLoc, mBhGlowLoc, mBhFeatherLoc;
     private int mBhBrightnessLoc;
 
+    private int mShaderProgram;
+    private int mShPosLoc, mShUvLoc, mShProjLoc, mShTexUnitLoc, mShTexMatrixLoc, mShResLoc;
+    private int mShTimeLoc, mShAnchorLoc, mShAccentLoc, mShSeedLoc;
+    private float[] mShaderAccent = new float[3];
+    private float mShaderSeed;
+
     // Vertex and corresponding texture coordinates.
     // We have 4 2D vertices, so 8 elements.  The vertices form a quad.
     private final FloatBuffer mVertexBuffer = createNativeFloatBuffer(8);
@@ -344,8 +351,11 @@ final class ElectronBeam implements ScreenStateAnimator {
         mDisplayHeight = displayInfo.getNaturalHeight();
         mSwapAxes = displayInfo.rotation == Surface.ROTATION_90
                 || displayInfo.rotation == Surface.ROTATION_270;
-        if (mMode == MODE_BLACKHOLE) {
+        if (mMode == MODE_BLACKHOLE || ScreenOffShaders.isStyle(mMode)) {
             resolvePowerButtonY(context, displayInfo);
+        }
+        if (ScreenOffShaders.isStyle(mMode)) {
+            resolveShaderInputs(context);
         }
 
         final boolean isWideColor = displayInfo.colorMode == Display.COLOR_MODE_DISPLAY_P3;
@@ -474,6 +484,31 @@ final class ElectronBeam implements ScreenStateAnimator {
     }
 
     private boolean initGLShaders() {
+        if (ScreenOffShaders.isStyle(mMode)) {
+            mShaderProgram = createProgram(ScreenOffShaders.VERTEX,
+                    ScreenOffShaders.fragment(mMode, true));
+            if (mShaderProgram != 0) {
+                GLES20.glReleaseShaderCompiler();
+                mShPosLoc = GLES20.glGetAttribLocation(mShaderProgram, "a_pos");
+                mShUvLoc = GLES20.glGetAttribLocation(mShaderProgram, "a_uv");
+                mShProjLoc = GLES20.glGetUniformLocation(mShaderProgram, "u_proj");
+                mShTexUnitLoc = GLES20.glGetUniformLocation(mShaderProgram, "u_tex");
+                mShTexMatrixLoc = GLES20.glGetUniformLocation(mShaderProgram, "u_u2t");
+                mShResLoc = GLES20.glGetUniformLocation(mShaderProgram, "u_res");
+                mShTimeLoc = GLES20.glGetUniformLocation(mShaderProgram, "u_t");
+                mShAnchorLoc = GLES20.glGetUniformLocation(mShaderProgram, "u_anchor");
+                mShAccentLoc = GLES20.glGetUniformLocation(mShaderProgram, "u_accent");
+                mShSeedLoc = GLES20.glGetUniformLocation(mShaderProgram, "u_seed");
+
+                GLES20.glUseProgram(mShaderProgram);
+                GLES20.glUniform1i(mShTexUnitLoc, 0);
+                GLES20.glUseProgram(0);
+                return true;
+            }
+            Slog.w(TAG, "Shader style " + mMode + " failed, falling back to MODE_SCALE_DOWN");
+            mMode = MODE_SCALE_DOWN;
+        }
+
         if (mMode == MODE_BLACKHOLE) {
             mBlackholeProgram = createProgram(BLACKHOLE_VERTEX_SHADER, BLACKHOLE_FRAGMENT_SHADER);
             GLES20.glReleaseShaderCompiler();
@@ -544,6 +579,10 @@ final class ElectronBeam implements ScreenStateAnimator {
             GLES20.glDeleteProgram(mBlackholeProgram);
             mBlackholeProgram = 0;
         }
+        if (mShaderProgram != 0) {
+            GLES20.glDeleteProgram(mShaderProgram);
+            mShaderProgram = 0;
+        }
         checkGlErrors("glDeleteProgram");
     }
 
@@ -577,6 +616,7 @@ final class ElectronBeam implements ScreenStateAnimator {
         mTexProgram = 0;
         mSolidProgram = 0;
         mBlackholeProgram = 0;
+        mShaderProgram = 0;
         mCreatedResources = false;
     }
 
@@ -671,6 +711,11 @@ final class ElectronBeam implements ScreenStateAnimator {
                     break;
                 case MODE_BLACKHOLE:
                     drawBlackhole(level);
+                    break;
+                default:
+                    if (ScreenOffShaders.isStyle(mMode)) {
+                        drawShader(level);
+                    }
                     break;
             }
 
@@ -833,6 +878,56 @@ final class ElectronBeam implements ScreenStateAnimator {
         GLES20.glDisableVertexAttribArray(mBhPosLoc);
         GLES20.glBindTexture(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, 0);
         GLES20.glUseProgram(0);
+    }
+
+    private void drawShader(float level) {
+        final float t = 1.0f - Math.max(0.0f, Math.min(1.0f, level));
+        final float anchorX = 1.0f;
+        final float anchorY = (mPowerButtonY >= 0f)
+                ? mPowerButtonY / mDisplayHeight : 1.0f - DEFAULT_POWER_BUTTON_Y_FRACTION;
+        final float userX = mScreenRotMatrix[0] * anchorX + mScreenRotMatrix[4] * anchorY
+                + mScreenRotMatrix[12];
+        final float userY = mScreenRotMatrix[1] * anchorX + mScreenRotMatrix[5] * anchorY
+                + mScreenRotMatrix[13];
+
+        if (DEBUG) {
+            Slog.d(TAG, "drawShader: level=" + level + ", mode=" + mMode);
+        }
+
+        setQuad(mVertexBuffer, 0, 0, mDisplayWidth, mDisplayHeight);
+
+        GLES20.glUseProgram(mShaderProgram);
+        GLES20.glUniformMatrix4fv(mShProjLoc, 1, false, mProjMatrix, 0);
+        GLES20.glUniformMatrix4fv(mShTexMatrixLoc, 1, false, mTexMatrix, 0);
+        GLES20.glUniform2f(mShResLoc, mSwapAxes ? mDisplayHeight : mDisplayWidth,
+                mSwapAxes ? mDisplayWidth : mDisplayHeight);
+        GLES20.glUniform1f(mShTimeLoc, t);
+        GLES20.glUniform2f(mShAnchorLoc, userX, 1.0f - userY);
+        GLES20.glUniform3f(mShAccentLoc, mShaderAccent[0], mShaderAccent[1], mShaderAccent[2]);
+        GLES20.glUniform1f(mShSeedLoc, mShaderSeed);
+
+        GLES20.glActiveTexture(GLES20.GL_TEXTURE0);
+        GLES20.glBindTexture(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, mTexNames[0]);
+
+        GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, 0);
+        mVertexBuffer.position(0);
+        mTexCoordBuffer.position(0);
+        GLES20.glEnableVertexAttribArray(mShPosLoc);
+        GLES20.glVertexAttribPointer(mShPosLoc, 2, GLES20.GL_FLOAT, false, 0, mVertexBuffer);
+        GLES20.glEnableVertexAttribArray(mShUvLoc);
+        GLES20.glVertexAttribPointer(mShUvLoc, 2, GLES20.GL_FLOAT, false, 0, mTexCoordBuffer);
+
+        GLES20.glDrawArrays(GLES20.GL_TRIANGLE_FAN, 0, 4);
+
+        GLES20.glDisableVertexAttribArray(mShPosLoc);
+        GLES20.glDisableVertexAttribArray(mShUvLoc);
+        GLES20.glBindTexture(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, 0);
+        GLES20.glUseProgram(0);
+    }
+
+    private void resolveShaderInputs(Context context) {
+        mShaderAccent = ScreenOffShaders.accent(context);
+        mShaderSeed = (float) Math.random();
     }
 
     /**
