@@ -29,6 +29,7 @@ import static com.android.server.display.config.DisplayBrightnessMappingConfig.a
 
 import android.animation.Animator;
 import android.animation.ObjectAnimator;
+import android.animation.TimeInterpolator;
 import android.annotation.FloatRange;
 import android.annotation.Nullable;
 import android.annotation.SuppressLint;
@@ -74,6 +75,7 @@ import android.util.MutableInt;
 import android.util.Slog;
 import android.util.SparseArray;
 import android.view.Display;
+import android.view.animation.LinearInterpolator;
 
 import com.android.internal.R;
 import com.android.internal.annotations.GuardedBy;
@@ -83,6 +85,7 @@ import com.android.internal.app.IBatteryStats;
 import com.android.internal.display.BrightnessSynchronizer;
 import com.android.internal.logging.MetricsLogger;
 import com.android.internal.logging.nano.MetricsProto.MetricsEvent;
+import com.android.internal.rr.ScreenOffShaders;
 import com.android.internal.util.FrameworkStatsLog;
 import com.android.internal.util.NamedLock;
 import com.android.internal.util.RingBuffer;
@@ -454,6 +457,10 @@ final class DisplayPowerController implements AutomaticBrightnessController.Call
     static final int SCREEN_OFF_SHUTTER = 5;
     static final int SCREEN_OFF_BLACKHOLE = 6;
     private int mScreenOffAnimation = SCREEN_OFF_FADE;
+    private boolean mScreenOffShuffle;
+    private int mScreenOffSpeed = 100;
+    private TimeInterpolator mColorFadeOffInterpolator;
+    private final TimeInterpolator mScreenOffShaderInterpolator = new LinearInterpolator();
 
     // True if this DisplayPowerController has been stopped and should no longer be running.
     private boolean mStopped;
@@ -993,8 +1000,16 @@ final class DisplayPowerController implements AutomaticBrightnessController.Call
     }
 
     private int readScreenOffAnimationSetting() {
+        mScreenOffSpeed = ScreenOffShaders.speed(mContext.getContentResolver());
+        mScreenOffShuffle = ScreenOffShaders.shuffles(mContext.getContentResolver());
+        if (mScreenOffShuffle) {
+            return shuffleScreenOffAnimation();
+        }
         final int style = Settings.System.getIntForUser(mContext.getContentResolver(),
                 Settings.System.SCREEN_OFF_ANIMATION, SCREEN_OFF_FADE, UserHandle.USER_CURRENT);
+        if (ScreenOffShaders.isStyle(style)) {
+            return style;
+        }
         switch (style) {
             case SCREEN_OFF_CRT:
             case SCREEN_OFF_SCALE:
@@ -1006,6 +1021,17 @@ final class DisplayPowerController implements AutomaticBrightnessController.Call
             default:
                 return SCREEN_OFF_FADE;
         }
+    }
+
+    private int shuffleScreenOffAnimation() {
+        int style;
+        do {
+            final int pick = (int) (Math.random()
+                    * (SCREEN_OFF_BLACKHOLE + ScreenOffShaders.COUNT));
+            style = pick < SCREEN_OFF_BLACKHOLE
+                    ? pick + 1 : ScreenOffShaders.FIRST + pick - SCREEN_OFF_BLACKHOLE;
+        } while (style == mScreenOffAnimation);
+        return style;
     }
 
     @Nullable
@@ -1059,6 +1085,9 @@ final class DisplayPowerController implements AutomaticBrightnessController.Call
                 // A plain black cover is all that is needed while turning on.
                 return ScreenStateAnimator.MODE_FADE;
             }
+            if (ScreenOffShaders.isStyle(mScreenOffAnimation)) {
+                return mScreenOffAnimation;
+            }
             switch (mScreenOffAnimation) {
                 case SCREEN_OFF_CRT:
                     return ScreenStateAnimator.MODE_COOL_DOWN;
@@ -1084,10 +1113,19 @@ final class DisplayPowerController implements AutomaticBrightnessController.Call
     }
 
     private boolean prepareScreenOffAnimation() {
+        if (mScreenOffShuffle) {
+            mScreenOffAnimation = shuffleScreenOffAnimation();
+        }
         // Nothing is prepared at this point (screen is on, level is 1), so a pending
         // animator switch can be applied safely now.
         updateScreenStateAnimator();
-        return mPowerState.prepareColorFade(mContext, getScreenAnimationMode(true));
+        final int mode = getScreenAnimationMode(true);
+        final boolean shader = ScreenOffShaders.isStyle(mode);
+        mColorFadeOffAnimator.setDuration((shader ? ScreenOffShaders.duration(mode)
+                : COLOR_FADE_OFF_ANIMATION_DURATION_MILLIS) * mScreenOffSpeed / 100);
+        mColorFadeOffAnimator.setInterpolator(
+                shader ? mScreenOffShaderInterpolator : mColorFadeOffInterpolator);
+        return mPowerState.prepareColorFade(mContext, mode);
     }
 
     private void initialize(int displayState) {
@@ -1100,6 +1138,7 @@ final class DisplayPowerController implements AutomaticBrightnessController.Call
                     mPowerState, DisplayPowerState.COLOR_FADE_LEVEL, 1.0f, 0.0f);
             mColorFadeOffAnimator.setDuration(COLOR_FADE_OFF_ANIMATION_DURATION_MILLIS);
             mColorFadeOffAnimator.addListener(mAnimatorListener);
+            mColorFadeOffInterpolator = mColorFadeOffAnimator.getInterpolator();
         }
 
         mScreenBrightnessRampAnimator = mInjector.getDualRampAnimator(mPowerState,
@@ -1140,6 +1179,12 @@ final class DisplayPowerController implements AutomaticBrightnessController.Call
                 false /*notifyForDescendants*/, mSettingsObserver, UserHandle.USER_ALL);
         mContext.getContentResolver().registerContentObserver(
                 Settings.System.getUriFor(Settings.System.SCREEN_OFF_ANIMATION),
+                false /*notifyForDescendants*/, mSettingsObserver, UserHandle.USER_ALL);
+        mContext.getContentResolver().registerContentObserver(
+                Settings.System.getUriFor(ScreenOffShaders.SPEED),
+                false /*notifyForDescendants*/, mSettingsObserver, UserHandle.USER_ALL);
+        mContext.getContentResolver().registerContentObserver(
+                Settings.System.getUriFor(ScreenOffShaders.SHUFFLE),
                 false /*notifyForDescendants*/, mSettingsObserver, UserHandle.USER_ALL);
         handleBrightnessModeChange();
     }
@@ -2704,6 +2749,8 @@ final class DisplayPowerController implements AutomaticBrightnessController.Call
         pw.println("  mSkipScreenOnBrightnessRamp=" + mSkipScreenOnBrightnessRamp);
         pw.println("  mColorFadeFadesConfig=" + mColorFadeFadesConfig);
         pw.println("  mColorFadeEnabled=" + mColorFadeEnabled);
+        pw.println("  mScreenOffAnimation=" + mScreenOffAnimation
+                + " shuffle=" + mScreenOffShuffle + " speed=" + mScreenOffSpeed);
         pw.println("  mIsDisplayInternal=" + mIsDisplayInternal);
         synchronized (mCachedBrightnessInfo) {
             pw.println("  mCachedBrightnessInfo.brightness="
@@ -3172,7 +3219,9 @@ final class DisplayPowerController implements AutomaticBrightnessController.Call
                         + mIsWearChargingExperienceEnabled);
                 sendUpdatePowerState();
             } else if (uri.equals(
-                    Settings.System.getUriFor(Settings.System.SCREEN_OFF_ANIMATION))) {
+                    Settings.System.getUriFor(Settings.System.SCREEN_OFF_ANIMATION))
+                    || uri.equals(Settings.System.getUriFor(ScreenOffShaders.SPEED))
+                    || uri.equals(Settings.System.getUriFor(ScreenOffShaders.SHUFFLE))) {
                 handleScreenOffAnimationChange();
             } else {
                 handleSettingsChange();
