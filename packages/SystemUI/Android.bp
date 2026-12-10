@@ -1181,6 +1181,11 @@ filegroup {
 }
 
 filegroup {
+    name: "RRBackArrow-srcs",
+    srcs: ["src/com/android/systemui/rr/backarrow/*.kt"],
+}
+
+filegroup {
     name: "RRWorkbench-srcs",
     srcs: ["src/com/android/systemui/rr/workbench/*.kt"],
 }
