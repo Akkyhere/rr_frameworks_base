@@ -724,63 +724,14 @@ public final class AttestationUtils {
     }
 
     public static int getAttestVersion() {
-        final int sdkVersion = getSdkAttestVersion();
-        final int firstApiLevel = SystemProperties.getInt("ro.product.first_api_level", -1);
-        if (isSpoofingForeignDevice() && firstApiLevel > 0) {
-            return apiLevelToAttestVersion(firstApiLevel);
-        }
-        int best = firstApiLevel > 0 ? apiLevelToAttestVersion(firstApiLevel) : -1;
-        final int featureVersion = findFeatureKeyMintAttestVersion();
-        if (featureVersion > best) {
-            best = featureVersion;
-        }
+        // Only reached when fabricating a keybox-backed, KeyMint-shaped leaf: report
+        // the KeyMint version a genuine, updated device would, never the real
+        // hardware's legacy Keymaster or frozen launch-era (first_api_level) version.
         final int halVersion = getKeyMintAidlVersion();
-        if (halVersion > 0 && halVersion * 100 > best) {
-            best = halVersion * 100;
+        if (halVersion > 0) {
+            return halVersion * 100;
         }
-        if (best > 0 && sdkVersion >= 100) {
-            return Math.min(sdkVersion, best);
-        }
-        return best > 0 ? best : sdkVersion;
-    }
-
-    private static boolean isSpoofingForeignDevice() {
-        try {
-            android.security.pif.PlayIntegritySpoofService pif =
-                    android.security.pif.PlayIntegritySpoofService.getInstance();
-            if (!pif.isSpoofBuildEnabled()) {
-                return false;
-            }
-            if (!com.android.internal.util.rr.PixelPropsUtils.isMainlinePixelDevice()) {
-                return true;
-            }
-            return "true".equalsIgnoreCase(pif.getBuildFields().get("manually_imported"));
-        } catch (Exception e) {
-            return false;
-        }
-    }
-
-    private static int findFeatureKeyMintAttestVersion() {
-        try {
-            android.content.pm.IPackageManager pm =
-                    android.app.ActivityThread.getPackageManager();
-            if (pm == null) return -1;
-            for (int v : new int[] {500, 400, 300, 200, 100}) {
-                if (pm.hasSystemFeature(
-                        android.content.pm.PackageManager.FEATURE_HARDWARE_KEYSTORE, v)) {
-                    return v;
-                }
-            }
-            if (pm.hasSystemFeature(
-                    android.content.pm.PackageManager.FEATURE_HARDWARE_KEYSTORE, 41)
-                    || pm.hasSystemFeature(
-                            android.content.pm.PackageManager.FEATURE_HARDWARE_KEYSTORE, 40)) {
-                return 4;
-            }
-        } catch (Exception e) {
-            Log.d(TAG, "Unable to query FEATURE_HARDWARE_KEYSTORE version", e);
-        }
-        return -1;
+        return Math.max(100, Math.min(getSdkAttestVersion(), 400));
     }
 
     public static int getKeymasterVersion() {
