@@ -102,7 +102,8 @@ class GenericCard : IslandCard() {
 
     override fun bind(old: IslandItem?, item: IslandItem) {
         bindText(item)
-        if (old == null || old.photo !== item.photo || old.art !== item.art || old.appIcon !== item.appIcon) {
+        if (old == null || old.photo !== item.photo || old.art !== item.art ||
+            old.appIcon !== item.appIcon || old.icon !== item.icon) {
             bindPicture(icon, item, person = false)
         }
         val pic = if (item.sensitive) null else item.bigPicture

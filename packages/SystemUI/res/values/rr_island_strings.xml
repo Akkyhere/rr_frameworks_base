@@ -32,6 +32,9 @@
     <string name="rr_island_vpn">VPN</string>
     <string name="rr_island_vpn_active">Connected</string>
     <string name="rr_island_now_playing">Now Playing</string>
+    <string name="rr_island_like">Like</string>
+    <string name="rr_island_liked">Liked</string>
+    <string name="rr_island_play">Play</string>
     <string name="rr_island_cast">Casting</string>
     <string name="rr_island_cast_connected">Casting screen</string>
     <string name="rr_island_cast_stop">Stop casting</string>

@@ -76,6 +76,7 @@ class IslandPreviewView @JvmOverloads constructor(
     private val span = RectF()
     private var mode = IslandScene.MODE_CENTER
     private var face: IslandFace? = null
+    private var held: IslandFace? = null
     private var clockLeft = 0f
     private var clockRight = 0f
     private var batteryLeft = 0f
@@ -196,6 +197,14 @@ class IslandPreviewView @JvmOverloads constructor(
     fun setSample(sample: Int) {
         fixed = if (sample in 0 until SAMPLE_COUNT) sample else SAMPLE_LOOP
         show(if (fixed == SAMPLE_LOOP) showing else fixed)
+    }
+
+    fun setFace(face: IslandFace?) {
+        held = face
+        if (running) {
+            removeCallbacks(next)
+            advance()
+        }
     }
 
     /** The sample on stage now. */
@@ -340,6 +349,11 @@ class IslandPreviewView @JvmOverloads constructor(
 
     private fun advance() {
         if (!running) return
+        held?.let {
+            face = it
+            scene.setState(it, null, false)
+            return
+        }
         var now = SystemClock.uptimeMillis()
         if (now - sampleStart >= duration(showing)) {
             val upcoming = if (fixed == SAMPLE_LOOP) (showing + 1) % SAMPLE_COUNT else fixed

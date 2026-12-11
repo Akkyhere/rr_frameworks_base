@@ -59,12 +59,14 @@ import com.android.systemui.plugins.ActivityStarter
 import com.android.systemui.plugins.statusbar.StatusBarStateController
 import com.android.systemui.power.domain.interactor.PowerInteractor
 import com.android.systemui.res.R
+import com.android.systemui.rr.island.render.NowPlayingIcons
 import com.android.systemui.rr.media.MediaTaskGate
 import com.android.systemui.rr.nowbar.NowBarAction
 import com.android.systemui.rr.nowbar.NowBarItem
 import com.android.systemui.rr.nowbar.NowBarRepository
 import com.android.systemui.rr.nowbar.NowBarScore
 import com.android.systemui.rr.nowbar.NowBarType
+import com.android.systemui.rr.nowplaying.NowPlayingCover
 import com.android.systemui.shared.system.ActivityManagerWrapper
 import com.android.systemui.shared.system.TaskStackChangeListener
 import com.android.systemui.shared.system.TaskStackChangeListeners
@@ -310,6 +312,9 @@ constructor(
     private var nowPlayingIntent: PendingIntent? = null
     private var nowPlayingAt = 0L
     private var lastNowPlayingSig: String? = null
+    private val nowPlaying by lazy { NowPlayingCover.get(context) }
+    private val nowPlayingListener = NowPlayingCover.Listener { recompute() }
+    private var nowPlayingGlyph: Pair<Int, Drawable>? = null
     private var unlockPendingAt = 0L
     private var unlockAt = 0L
     private var slider: Slider? = null
@@ -491,7 +496,8 @@ constructor(
                     val artist = intent.getCharSequenceExtra(EXTRA_AMBIENT_ARTIST_NAME)?.toString()?.trim()
                     val text = intent.getCharSequenceExtra(EXTRA_AMBIENT_TEXT)?.toString()?.trim()
                     val title = song?.takeIf { it.isNotEmpty() } ?: text?.takeIf { it.isNotEmpty() } ?: return
-                    onNowPlaying(title, artist?.takeIf { it.isNotEmpty() }, null)
+                    onNowPlaying(title, artist?.takeIf { it.isNotEmpty() },
+                        intent.getParcelableExtra(EXTRA_AMBIENT_OPEN_INTENT, PendingIntent::class.java))
                 }
             }
         }
@@ -812,6 +818,7 @@ constructor(
         val wantAmbient = listening && settings.shows(IslandSettings.ID_NOW_PLAYING)
         if (wantAmbient != ambientListening) {
             ambientListening = wantAmbient
+            nowPlaying.setWanted(KEY_NOW_PLAYING, wantAmbient)
             if (wantAmbient) {
                 val ambientFilter = IntentFilter().apply {
                     addAction(ACTION_AMBIENT_INDICATION_SHOW)
@@ -819,8 +826,10 @@ constructor(
                 }
                 context.registerReceiverAsUser(ambientReceiver, UserHandle.ALL, ambientFilter,
                     PERMISSION_AMBIENT_INDICATION, handler, Context.RECEIVER_EXPORTED)
+                nowPlaying.addListener(nowPlayingListener)
             } else {
                 runCatching { context.unregisterReceiver(ambientReceiver) }
+                nowPlaying.removeListener(nowPlayingListener)
                 nowPlayingTitle = null
                 nowPlayingArtist = null
                 nowPlayingIntent = null
@@ -1013,6 +1022,7 @@ constructor(
 
     /** The caller's or sender's photo, or album art, at [IslandPhotos.CARD] px; null and [onLoaded] later. */
     fun cardImage(item: IslandItem, onLoaded: (Bitmap?) -> Unit): Bitmap? {
+        if (item.kind == IslandKind.NOW_PLAYING) return item.art?.let { nowPlaying.coverFor(item.title) }
         if (item.kind == IslandKind.MUSIC || item.kind == IslandKind.NAVIGATION) {
             val raw = item.source?.art ?: return null
             val id = "card:${item.key}:${raw.generationId}:${raw.width}x${raw.height}"
@@ -1309,6 +1319,25 @@ constructor(
         nowPlayingIntent = intent
         nowPlayingAt = SystemClock.elapsedRealtime()
         recompute()
+    }
+
+    private fun nowPlayingGlyph(style: Int): Drawable {
+        nowPlayingGlyph?.takeIf { it.first == style }?.let { return it.second }
+        val size = (GLYPH_DP * context.resources.displayMetrics.density).toInt()
+        return NowPlayingIcons.glyph(style, size).also { nowPlayingGlyph = style to it }
+    }
+
+    private fun nowPlayingActions(song: String): List<IslandAction> {
+        if (!nowPlaying.matches(song)) return emptyList()
+        val like = nowPlaying.favoritingIntent?.let {
+            IslandAction(context.getString(
+                if (nowPlaying.favorite) R.string.rr_island_liked else R.string.rr_island_like),
+                run = { nowPlaying.like() })
+        }
+        val play = nowPlaying.playIntent?.let {
+            IslandAction(context.getString(R.string.rr_island_play), intent = it)
+        }
+        return listOfNotNull(like, play)
     }
 
     private fun syncBluetoothDevices(enabled: Boolean, initial: Boolean = false) {
@@ -2093,14 +2122,22 @@ constructor(
         if (npTitle != null && settings.shows(IslandSettings.ID_NOW_PLAYING)) {
             if (now < nowPlayingAt + NOW_PLAYING_MS || KEY_NOW_PLAYING in openCards) {
                 if (now < nowPlayingAt + NOW_PLAYING_MS) wake(nowPlayingAt + NOW_PLAYING_MS)
+                val follows = NowPlayingIcons.islandFollows(context)
+                val style = NowPlayingIcons.style(context)
+                val cover = nowPlaying.coverFor(npTitle)
+                    ?.takeIf { !follows || style == NowPlayingIcons.ART }
+                val art = smallArt(KEY_NOW_PLAYING, cover)
                 out += IslandItem(
                     kind = IslandKind.NOW_PLAYING,
                     key = KEY_NOW_PLAYING,
                     packageName = null,
+                    icon = if (follows && art == null) nowPlayingGlyph(style) else null,
+                    art = art,
                     title = npTitle,
                     text = nowPlayingArtist ?: context.getString(R.string.rr_island_now_playing),
                     shortText = npTitle,
                     contentIntent = nowPlayingIntent,
+                    actions = nowPlayingActions(npTitle),
                     at = nowPlayingAt,
                 )
             } else {
@@ -2550,6 +2587,9 @@ constructor(
             "com.google.android.ambientindication.extra.SONG_TITLE"
         private const val EXTRA_AMBIENT_ARTIST_NAME =
             "com.google.android.ambientindication.extra.ARTIST_NAME"
+        private const val EXTRA_AMBIENT_OPEN_INTENT =
+            "com.google.android.ambientindication.extra.OPEN_INTENT"
+        private const val GLYPH_DP = 24f
         private const val OPAQUE = 0xFF000000.toInt()
         private const val APP_ICONS = 32
         const val CHARGING_MS = 3000L

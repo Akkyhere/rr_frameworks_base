@@ -12,6 +12,7 @@ import android.graphics.drawable.Drawable
 import android.graphics.drawable.Icon
 import android.media.session.MediaController
 import android.media.session.PlaybackState
+import com.android.systemui.rr.island.render.NowPlayingIcons
 import com.android.systemui.rr.nowbar.NowBarGoal
 import com.android.systemui.rr.nowbar.NowBarItem
 import com.android.systemui.rr.nowbar.NowBarLive
@@ -31,7 +32,7 @@ enum class IslandKind(val id: String, val color: Int) {
     LOW_BATTERY(IslandSettings.ID_LOW_BATTERY, 0xFFFF453A.toInt()),
     DND(IslandSettings.ID_DND, 0xFFA78BFA.toInt()),
     CLIPBOARD(IslandSettings.ID_CLIPBOARD, 0xFF38BDF8.toInt()),
-    NOW_PLAYING(IslandSettings.ID_NOW_PLAYING, 0xFFA78BFA.toInt()),
+    NOW_PLAYING(IslandSettings.ID_NOW_PLAYING, NowPlayingIcons.COLOR),
     MESSAGE(IslandSettings.ID_MESSAGES, 0xFF60A5FA.toInt()),
     SCREEN_RECORD(IslandSettings.ID_SCREENRECORD, 0xFFFF453A.toInt()),
     CAST(IslandSettings.ID_CAST, 0xFF38BDF8.toInt()),

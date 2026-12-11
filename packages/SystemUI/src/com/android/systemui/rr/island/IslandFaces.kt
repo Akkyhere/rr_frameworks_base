@@ -10,6 +10,7 @@ import android.os.SystemClock
 import com.android.systemui.rr.island.render.IslandFace
 import com.android.systemui.rr.island.render.IslandGlyphs
 import com.android.systemui.rr.island.render.IslandRenderer
+import com.android.systemui.rr.island.render.NowPlayingIcons
 
 /** What each island item looks like in the pill and the bubble. */
 class IslandFaces(context: Context) {
@@ -110,12 +111,8 @@ class IslandFaces(context: Context) {
             IslandKind.VPN -> IslandFace(key, color, lead = IslandFace.LEAD_GLYPH,
                 glyph = IslandGlyphs.VPN, trail = text(item.shortText), text = item.shortText,
                 textColor = VPN_TEXT, description = description)
-            IslandKind.NOW_PLAYING -> {
-                val label = item.shortText ?: item.title
-                IslandFace(key, color, lead = IslandFace.LEAD_GLYPH, glyph = IslandGlyphs.NOW_PLAYING,
-                    trail = text(label), text = label, textColor = NOW_PLAYING_TEXT,
-                    description = description)
-            }
+            IslandKind.NOW_PLAYING -> NowPlayingIcons.face(key, color, item.shortText ?: item.title,
+                description, item.art, item.icon)
             IslandKind.CAST -> IslandFace(key, color, lead = IslandFace.LEAD_GLYPH,
                 glyph = IslandGlyphs.CAST, trail = text(item.shortText), text = item.shortText,
                 textColor = CAST_TEXT, description = description)
