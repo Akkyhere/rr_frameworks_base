@@ -242,7 +242,7 @@ private val RemixOffMuted = Color(0xFF9DA1A7)
 internal val OriginOn = Color.White.copy(alpha = .95f)
 internal val OriginVeil = Color(0x40EBEBEB)
 private val OriginGlassVeil = Color(0x8CEBEBEB)
-private val OriginChip = 56.dp
+internal val OriginChip = 56.dp
 private val OriginGap = 4.dp
 private val OriginLine = 14.sp
 private val OriginLabelSizes =
@@ -519,14 +519,18 @@ internal fun TileColors.withFills(
                 null -> this
             }
         }
-        STATE_INACTIVE ->
+        STATE_INACTIVE -> {
+            fun off(fill: Color) =
+                if (chipFills) copy(background = Color.Transparent, iconBackground = fill)
+                else copy(background = fill)
             when (tweaks.offFill) {
-                QsOffFill.SURFACE -> copy(background = surface)
+                QsOffFill.SURFACE -> off(surface)
                 QsOffFill.CLEAR,
                 QsOffFill.OUTLINE -> copy(background = Color.Transparent)
-                QsOffFill.DARK -> copy(background = TweakOffDark)
+                QsOffFill.DARK -> off(TweakOffDark)
                 null -> this
             }
+        }
         else -> this
     }
 }
@@ -879,6 +883,7 @@ internal fun OriginTileContent(
     glass: Modifier,
     modifier: Modifier = Modifier,
     iconModifier: Modifier = Modifier,
+    decor: Modifier = Modifier,
 ) {
     val chip by animateColorAsState(colors.iconBackground, label = "QSTileOriginChip")
     val line = with(LocalDensity.current) { OriginLine.toDp() }
@@ -897,6 +902,7 @@ internal fun OriginTileContent(
                 iconModifier
                     .sizeIn(maxWidth = size, maxHeight = size)
                     .aspectRatio(1f)
+                    .then(decor)
                     .clip(CircleShape)
                     .drawBehind { drawRect(chip) }
                     .then(glass),

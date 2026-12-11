@@ -250,23 +250,25 @@ fun ContentScope.Tile(
 
         // TODO(b/361789146): Draw the shapes instead of clipping
         val tileShape by TileDefaults.animateTileShapeAsState(paintState, look)
+        val decorShape = if (originChip) CircleShape else tileShape
+        val decorRadius = if (originChip) OriginChip / 2 else look.activeRadius
         // A picked fill replaces the theme's outline and glow.
         val repainted =
             if (active) tweaks.onFill != null || ownColor != null else tweaks.offFill != null
         val styleModifier =
             when {
                 tweaks.glow != null ->
-                    Modifier.tweakGlow(active, look.activeRadius, tweaks.glow, tone)
+                    Modifier.tweakGlow(active, decorRadius, tweaks.glow, tone)
                 repainted -> Modifier
-                paint == QsStyle.GLASS -> Modifier.glassGlow(active, look.activeRadius, tone)
-                paint == QsStyle.NEON -> Modifier.neonGlow(active, look.activeRadius, tone)
+                paint == QsStyle.GLASS -> Modifier.glassGlow(active, decorRadius, tone)
+                paint == QsStyle.NEON -> Modifier.neonGlow(active, decorRadius, tone)
                 else -> Modifier
             }.then(
                 when {
                     tweaks.depth == QsTileDepth.FLAT -> Modifier
-                    tweaks.depth == QsTileDepth.RAISED -> Modifier.softRaise(active, tileShape)
+                    tweaks.depth == QsTileDepth.RAISED -> Modifier.softRaise(active, decorShape)
                     repainted -> Modifier
-                    paint == QsStyle.SOFT -> Modifier.softRaise(active, tileShape)
+                    paint == QsStyle.SOFT -> Modifier.softRaise(active, decorShape)
                     else -> Modifier
                 }
             )
@@ -276,22 +278,22 @@ fun ContentScope.Tile(
                 active && tweaks.onFill == QsOnFill.GRADIENT && !chipFills ->
                     Modifier.remixFill(true, see, tone)
                 active && tweaks.onFill == QsOnFill.OUTLINE ->
-                    Modifier.styleOutline(true, tileShape, Color.Transparent, 1.5.dp, tone)
+                    Modifier.styleOutline(true, decorShape, Color.Transparent, 1.5.dp, tone)
                 !active && tweaks.offFill == QsOffFill.OUTLINE ->
-                    Modifier.styleOutline(false, tileShape, Color.White.copy(alpha = .18f), 1.dp)
+                    Modifier.styleOutline(false, decorShape, Color.White.copy(alpha = .18f), 1.dp)
                 repainted -> Modifier
                 paint == QsStyle.REMIX -> Modifier.remixFill(active, see, tone)
                 // Liquid Glass draws its own rim.
                 paint == QsStyle.GLASS && glass != QsGlass.LIQUID ->
-                    Modifier.glassBorder(active, tileShape, tone)
+                    Modifier.glassBorder(active, decorShape, tone)
                 paint == QsStyle.NEON ->
-                    Modifier.styleOutline(active, tileShape, Color.White.copy(alpha = .12f),
+                    Modifier.styleOutline(active, decorShape, Color.White.copy(alpha = .12f),
                         if (active) 1.5.dp else 1.dp, tone)
                 paint == QsStyle.BLUEPRINT ->
-                    Modifier.styleOutline(active, tileShape, Color.White.copy(alpha = .18f), 1.dp,
+                    Modifier.styleOutline(active, decorShape, Color.White.copy(alpha = .18f), 1.dp,
                         tone)
                 paint == QsStyle.SOFT && tweaks.depth != QsTileDepth.FLAT ->
-                    Modifier.softInset(active, tileShape)
+                    Modifier.softInset(active, decorShape)
                 else -> Modifier
             }
         val levelModifier =
@@ -403,7 +405,7 @@ fun ContentScope.Tile(
                     modifier
                         .then(if (mirrored) Modifier.drawInOverlay() else Modifier)
                         .then(surfaceRevealModifier)
-                        .then(styleModifier)
+                        .then(if (originChip) Modifier else styleModifier)
                         .borderOnFocus(
                             color = MaterialTheme.colorScheme.secondary,
                             tileShape.topEnd,
@@ -498,7 +500,7 @@ fun ContentScope.Tile(
                     height = height ?: look.height,
                     // The light under a finger goes behind the icon and label
                     modifier =
-                        fillModifier
+                        (if (originChip) Modifier else fillModifier)
                             .then(contentRevealModifier)
                             .then(levelModifier)
                             .thenIf(!originChip) {
@@ -569,8 +571,9 @@ fun ContentScope.Tile(
                                         colors = colors,
                                         iconSize = look.smallIconSize,
                                         room = height ?: look.height,
-                                        glass = chipGlass,
+                                        glass = chipGlass.then(fillModifier),
                                         iconModifier = iconBounce,
+                                        decor = styleModifier,
                                     )
                                 else ->
                                     ClassicTileContent(
@@ -622,8 +625,9 @@ fun ContentScope.Tile(
                                     colors = colors,
                                     iconSize = look.smallIconSize,
                                     room = height ?: look.height,
-                                    glass = chipGlass,
+                                    glass = chipGlass.then(fillModifier),
                                     iconModifier = iconBounce,
+                                    decor = styleModifier,
                                 )
                             } else {
                                 SmallTileContent(
