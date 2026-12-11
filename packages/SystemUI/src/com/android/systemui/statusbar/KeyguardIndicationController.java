@@ -68,6 +68,7 @@ import android.content.IntentFilter;
 import android.content.pm.UserInfo;
 import android.content.res.ColorStateList;
 import android.content.res.Resources;
+import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.graphics.drawable.Drawable;
 import android.hardware.biometrics.BiometricSourceType;
@@ -130,6 +131,8 @@ import com.android.systemui.plugins.FalsingManager;
 import com.android.systemui.plugins.statusbar.StatusBarStateController;
 import com.android.systemui.power.ScreenOnTime;
 import com.android.systemui.res.R;
+import com.android.systemui.rr.island.render.NowPlayingIcons;
+import com.android.systemui.rr.nowplaying.NowPlayingCover;
 import com.android.systemui.securelockdevice.domain.interactor.SecureLockDeviceInteractor;
 import com.android.systemui.settings.UserTracker;
 import com.android.systemui.statusbar.phone.FaceUnlockImageView;
@@ -198,6 +201,8 @@ public class KeyguardIndicationController {
     private static final int MSG_SHOW_RECOGNIZING_FACE = 3;
     private static final int MSG_HIDE_RECOGNIZING_FACE = 4;
     private static final long TRANSIENT_BIOMETRIC_ERROR_TIMEOUT = 1300;
+    private static final float NOW_PLAYING_ICON_DP = 16f;
+    private static final float NOW_PLAYING_COVER_DP = 18f;
     public static final long DEFAULT_MESSAGE_TIME = 3500;
     public static final long DEFAULT_HIDE_DELAY_MS =
             DEFAULT_MESSAGE_TIME + KeyguardIndicationTextView.Y_TRANSLATE_DURATION;
@@ -248,7 +253,9 @@ public class KeyguardIndicationController {
     private CharSequence mTransientIndication;
     /** Song title for Ambient Now Playing, shown in the keyguard indication area (Charged). */
     private CharSequence mNowPlayingText;
+    private CharSequence mNowPlayingSong;
     private BroadcastReceiver mAmbientIndicationReceiver;
+    private NowPlayingCover.Listener mNowPlayingCoverListener;
     private CommonNotifCollection mNotifCollection;
     private NotifCollectionListener mNowPlayingNotifListener;
     /** Active Now Playing notification keys — strip clears when this set empties after dismiss. */
@@ -552,6 +559,7 @@ public class KeyguardIndicationController {
         }
         registerAmbientIndicationReceiver();
         registerNowPlayingNotifListener();
+        registerNowPlayingCoverListener();
 
         collectFlow(mIndicationArea,
                 mBiometricMessageInteractor.getCoExFaceAcquisitionMsgIdsToShow(),
@@ -593,6 +601,22 @@ public class KeyguardIndicationController {
             mNowPlayingNotifListener = null;
         }
         mNowPlayingNotifKeys.clear();
+        if (mNowPlayingCoverListener != null) {
+            NowPlayingCover.get(mContext).removeListener(mNowPlayingCoverListener);
+            mNowPlayingCoverListener = null;
+        }
+    }
+
+    private void registerNowPlayingCoverListener() {
+        if (mNowPlayingCoverListener != null) {
+            return;
+        }
+        mNowPlayingCoverListener = () -> mHandler.post(() -> {
+            if (!TextUtils.isEmpty(mNowPlayingText)) {
+                updateNowPlayingIndication(false);
+            }
+        });
+        NowPlayingCover.get(mContext).addListener(mNowPlayingCoverListener);
     }
 
     /**
@@ -755,6 +779,7 @@ public class KeyguardIndicationController {
     private void handleAmbientIndication(String action, Intent intent) {
         if (ACTION_AMBIENT_INDICATION_HIDE.equals(action)) {
             mNowPlayingText = null;
+            mNowPlayingSong = null;
             updateNowPlayingIndication();
             return;
         }
@@ -774,24 +799,28 @@ public class KeyguardIndicationController {
         } else if (!TextUtils.isEmpty(artist)) {
             message = artist;
         }
+        mNowPlayingSong = !TextUtils.isEmpty(title) ? title : text;
         mNowPlayingText = TextUtils.isEmpty(message) ? null : message;
         updateNowPlayingIndication();
     }
 
     /**
-     * Inline leading glyph next to the song. Covers belong on the stack and
-     * keyguard cards only; this strip stays a note.
+     * Inline leading glyph next to the song.
      */
     private CharSequence withNowPlayingIcon(CharSequence text, int tintColor) {
-        Drawable icon = mContext.getDrawable(R.drawable.ic_now_playing_note);
-        if (icon != null) {
-            icon = icon.mutate();
-            icon.setBounds(0, 0, icon.getIntrinsicWidth(), icon.getIntrinsicHeight());
+        final float density = mContext.getResources().getDisplayMetrics().density;
+        final int style = NowPlayingIcons.style(mContext);
+        final Bitmap cover = style == NowPlayingIcons.ART
+                ? NowPlayingCover.get(mContext).coverFor(mNowPlayingSong) : null;
+        final Drawable icon;
+        if (cover != null) {
+            final int size = Math.round(NOW_PLAYING_COVER_DP * density);
+            icon = NowPlayingIcons.cover(cover, size, size * 0.22f);
+        } else {
+            icon = NowPlayingIcons.glyph(style, Math.round(NOW_PLAYING_ICON_DP * density));
             icon.setTint(tintColor);
         }
-        if (icon == null) {
-            return text;
-        }
+        icon.setBounds(0, 0, icon.getIntrinsicWidth(), icon.getIntrinsicHeight());
         final SpannableStringBuilder builder = new SpannableStringBuilder("  ");
         builder.setSpan(new ImageSpan(icon, ImageSpan.ALIGN_CENTER), 0, 1,
                 Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
