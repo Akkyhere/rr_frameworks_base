@@ -268,7 +268,7 @@ constructor(
             return false
         }
 
-        if (displayServerAnimates) {
+        if (displayServerAnimates && !dozeParameters.get().isMinModeActive()) {
             return false
         }
 

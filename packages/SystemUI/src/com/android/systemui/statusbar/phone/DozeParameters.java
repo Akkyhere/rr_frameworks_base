@@ -195,6 +195,11 @@ public class DozeParameters implements
                     dispatchAlwaysOnEvent();
                 }
             });
+
+        mMinModeManager.ifPresent(manager -> manager.addListener(event -> uiExecutor.execute(() -> {
+            updateControlScreenOff();
+            dispatchAlwaysOnEvent();
+        })));
     }
 
     private void updateQuickPickupEnabled() {
