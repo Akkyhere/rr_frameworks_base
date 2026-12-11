@@ -17,6 +17,7 @@
 package com.android.systemui.rr.pulse;
 
 import android.app.ActivityManager;
+import android.app.UiModeManager;
 import android.content.BroadcastReceiver;
 import android.content.ContentResolver;
 import android.content.Context;
@@ -132,6 +133,10 @@ public final class PulseRenderer implements CoreStartable {
     private boolean mScreenOn = true;
     private boolean mPowerSave;
     private boolean mPlaying;
+    // Audio session of the playing media player, 0 if unknown.
+    private int mMediaSession;
+    // Android Auto plays media into its own capture mix, which the output mix never hears.
+    private boolean mProjecting;
     // The top app hid the nav bar (immersive). The overlay sits above the nav bar window, so
     // its own insets never carry a nav bar source; CommandQueue does.
     private boolean mNavHidden;
@@ -146,6 +151,7 @@ public final class PulseRenderer implements CoreStartable {
     private long mLastFft;
     // Audio thread only.
     private Visualizer mVisualizer;
+    private int mLinkedSession;
 
     private final BroadcastReceiver mReceiver = new BroadcastReceiver() {
         @Override
@@ -212,14 +218,24 @@ public final class PulseRenderer implements CoreStartable {
         audio.registerAudioPlaybackCallback(new AudioManager.AudioPlaybackCallback() {
             @Override
             public void onPlaybackConfigChanged(List<AudioPlaybackConfiguration> configs) {
-                boolean playing = isPlaying(configs);
-                if (playing != mPlaying) {
-                    mPlaying = playing;
+                if (readPlayback(configs)) {
                     update();
                 }
             }
         }, mMain);
-        mPlaying = isPlaying(audio.getActivePlaybackConfigurations());
+        readPlayback(audio.getActivePlaybackConfigurations());
+
+        UiModeManager uiMode = mContext.getSystemService(UiModeManager.class);
+        mProjecting = (uiMode.getActiveProjectionTypes()
+                & UiModeManager.PROJECTION_TYPE_AUTOMOTIVE) != 0;
+        uiMode.addOnProjectionStateChangedListener(UiModeManager.PROJECTION_TYPE_AUTOMOTIVE,
+                mContext.getMainExecutor(), (types, packages) -> {
+                    boolean projecting = !packages.isEmpty();
+                    if (projecting != mProjecting) {
+                        mProjecting = projecting;
+                        update();
+                    }
+                });
 
         mKeyguard.addCallback(new KeyguardStateController.Callback() {
             @Override
@@ -283,7 +299,8 @@ public final class PulseRenderer implements CoreStartable {
                 && (mLockscreen || !mKeyguard.isShowing());
         if (show) {
             showWindow();
-            mAudio.post(this::linkVisualizer);
+            int session = mProjecting ? mMediaSession : 0;
+            mAudio.post(() -> linkVisualizer(session));
         } else {
             mAudio.post(this::releaseVisualizer);
             synchronized (mLock) {
@@ -340,13 +357,16 @@ public final class PulseRenderer implements CoreStartable {
         mView = null;
     }
 
-    private void linkVisualizer() {
+    private void linkVisualizer(int session) {
         if (mVisualizer != null) {
-            return;
+            if (mLinkedSession == session) {
+                return;
+            }
+            releaseVisualizer();
         }
         Visualizer created = null;
         try {
-            created = new Visualizer(0);
+            created = new Visualizer(session);
             created.setEnabled(false);
             int[] range = Visualizer.getCaptureSizeRange();
             created.setCaptureSize(range[1]);
@@ -367,6 +387,7 @@ public final class PulseRenderer implements CoreStartable {
             }
             created.setEnabled(true);
             mVisualizer = created;
+            mLinkedSession = session;
         } catch (RuntimeException e) {
             Log.w(TAG, "Visualizer unavailable", e);
             if (created != null) {
@@ -410,19 +431,31 @@ public final class PulseRenderer implements CoreStartable {
         });
     }
 
-    private static boolean isPlaying(List<AudioPlaybackConfiguration> configs) {
+    /** Returns whether playback or the playing session changed. */
+    private boolean readPlayback(List<AudioPlaybackConfiguration> configs) {
+        AudioPlaybackConfiguration media = activeMedia(configs);
+        boolean playing = media != null;
+        int session = playing ? media.getSessionId() : 0;
+        boolean changed = playing != mPlaying || session != mMediaSession;
+        mPlaying = playing;
+        mMediaSession = session;
+        return changed;
+    }
+
+    private static AudioPlaybackConfiguration activeMedia(
+            List<AudioPlaybackConfiguration> configs) {
         if (configs == null) {
-            return false;
+            return null;
         }
         for (AudioPlaybackConfiguration config : configs) {
             int usage = config.getAudioAttributes().getUsage();
             if (config.isActive() && (usage == AudioAttributes.USAGE_MEDIA
                     || usage == AudioAttributes.USAGE_GAME
                     || usage == AudioAttributes.USAGE_UNKNOWN)) {
-                return true;
+                return config;
             }
         }
-        return false;
+        return null;
     }
 
     /** Log-spaced bands over the lower two thirds of the FFT, tilted up for the treble. */
