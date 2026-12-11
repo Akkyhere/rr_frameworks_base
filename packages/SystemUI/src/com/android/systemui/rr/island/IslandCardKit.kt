@@ -206,7 +206,7 @@ abstract class IslandCard : IslandCardWindow.Content() {
                 view.setPadding(pad, pad, pad, pad)
                 view.background = GradientDrawable().apply { setColor(BUTTON) }
             }
-            else -> view.setImageDrawable(InitialsDrawable("", item.color, null))
+            else -> view.setImageDrawable(InitialsDrawable("", item.color, CardGlyphs.of(item)))
         }
     }
 
@@ -353,6 +353,34 @@ internal object CardGlyphs {
     val lowBattery: Path? get() = IslandGlyphs.path(IslandGlyphs.LOW_BATTERY)
     val dnd: Path? get() = IslandGlyphs.path(IslandGlyphs.DND)
     val clipboard: Path? get() = IslandGlyphs.path(IslandGlyphs.CLIPBOARD)
+
+    fun of(item: IslandItem): Path? = IslandGlyphs.path(when (item.kind) {
+        IslandKind.INCOMING_CALL, IslandKind.CALL -> IslandGlyphs.PHONE
+        IslandKind.SLIDER -> when (item.sliderMode) {
+            IslandItem.SLIDER_RING -> IslandGlyphs.BELL
+            IslandItem.SLIDER_VIBRATE -> IslandGlyphs.VIBRATE
+            IslandItem.SLIDER_SILENT -> IslandGlyphs.BELL_OFF
+            else -> IslandGlyphs.NONE
+        }
+        IslandKind.CHARGING -> IslandGlyphs.BOLT
+        IslandKind.LOW_BATTERY -> IslandGlyphs.LOW_BATTERY
+        IslandKind.DND -> IslandGlyphs.DND
+        IslandKind.CLIPBOARD -> IslandGlyphs.CLIPBOARD
+        IslandKind.NOW_PLAYING -> IslandGlyphs.NOW_PLAYING
+        IslandKind.MESSAGE -> IslandGlyphs.MESSAGE
+        IslandKind.SCREEN_RECORD -> IslandGlyphs.SCREEN_RECORD
+        IslandKind.CAST -> IslandGlyphs.CAST
+        IslandKind.NAVIGATION -> IslandGlyphs.TURN
+        IslandKind.TIMER -> IslandGlyphs.TIMER
+        IslandKind.STOPWATCH -> IslandGlyphs.STOPWATCH
+        IslandKind.MUSIC -> IslandGlyphs.NOTE
+        IslandKind.DOWNLOAD -> IslandGlyphs.DOWNLOAD
+        IslandKind.BUDS -> IslandGlyphs.BUDS
+        IslandKind.FLASHLIGHT -> IslandGlyphs.TORCH
+        IslandKind.HOTSPOT -> IslandGlyphs.HOTSPOT
+        IslandKind.VPN -> IslandGlyphs.VPN
+        else -> IslandGlyphs.NONE
+    })
 
     /** Strokes [path] [size] px wide from ([x], [y]), 2.2 units thick like the pill's. */
     fun draw(canvas: Canvas, path: Path, x: Float, y: Float, size: Float, paint: Paint) {
