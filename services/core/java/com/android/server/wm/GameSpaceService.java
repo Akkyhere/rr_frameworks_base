@@ -120,6 +120,7 @@ public final class GameSpaceService extends SystemService {
             return;
         }
         mStarted = true;
+        mGameStateDispatcher.clearHeldRefreshRate();
         mHandler.post(mGameStateDispatcher::clearGameState);
         mProfileController.init();
         mGamePackageHandler.registerPackageReceiver();

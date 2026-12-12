@@ -39,6 +39,7 @@ class GameStateDispatcher {
     private static final String ACTION_GAME_START = "game_start";
     private static final String EXTRA_PACKAGE_NAME = "package_name";
     private static final String KEY_GAMING_MODE_ACTIVE = "ax_gaming_mode_active";
+    private static final String KEY_GAME_REFRESH_ACTIVE = "rr_game_refresh_active";
 
     private final Context mContext;
     private final IActivityManager mActivityManager;
@@ -52,6 +53,17 @@ class GameStateDispatcher {
         Settings.Secure.putIntForUser(mContext.getContentResolver(), KEY_GAMING_MODE_ACTIVE,
                 active ? 1 : 0, UserHandle.USER_CURRENT);
         updateGameSession(active, packageName);
+    }
+
+    void clearHeldRefreshRate() {
+        final ContentResolver resolver = mContext.getContentResolver();
+        try {
+            if (Settings.Global.getInt(resolver, KEY_GAME_REFRESH_ACTIVE, 0) != 0) {
+                Settings.Global.putInt(resolver, KEY_GAME_REFRESH_ACTIVE, 0);
+            }
+        } catch (RuntimeException e) {
+            Slog.w(TAG, "Failed to clear the held refresh rate", e);
+        }
     }
 
     void clearGameState() {
