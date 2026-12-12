@@ -146,6 +146,7 @@ class IslandScene(context: Context, private val invalidate: () -> Unit) {
     private var batteryWant = false
     private var batteryLevel = -1
     private var batteryPlugged = false
+    private var batteryWasPlugged = false
     private var batteryShown = false
     private var batteryFadeFrom = 0f
     private var batteryFadeAt = 0L
@@ -505,8 +506,14 @@ class IslandScene(context: Context, private val invalidate: () -> Unit) {
         }
         if (batteryLevel < 0) return
         val to = batteryLevel.coerceIn(0, 100) / 100f
-        if (to == batteryTo) return
-        batteryFrom = if (batteryTo < 0f || batteryAlpha(now) <= 0f) to else batteryValue(now)
+        val plugIn = show && batteryPlugged && !batteryWasPlugged
+        if (show) batteryWasPlugged = batteryPlugged
+        if (to == batteryTo && !plugIn) return
+        batteryFrom = when {
+            plugIn -> 0f
+            batteryTo < 0f || batteryAlpha(now) <= 0f -> to
+            else -> batteryValue(now)
+        }
         batteryTo = to
         batteryAt = now
     }
