@@ -24,6 +24,7 @@ import android.util.TypedValue
 import android.view.View
 import android.view.WindowInsets
 import android.view.WindowManager
+import com.android.internal.policy.SystemBarUtils
 import java.lang.ref.WeakReference
 import java.util.Locale
 import kotlin.math.max
@@ -80,6 +81,7 @@ class IslandPreviewView @JvmOverloads constructor(
     private var clockLeft = 0f
     private var clockRight = 0f
     private var batteryLeft = 0f
+    private var barCy = 0f
 
     init {
         scene.drawLens = true
@@ -263,8 +265,10 @@ class IslandPreviewView @JvmOverloads constructor(
     private fun updateGeometry() {
         if (width == 0) return
         val w = width.toFloat()
-        val barCy = paddingTop + BAR_HEIGHT * density / 2f
+        val bar = SystemBarUtils.getStatusBarHeight(resources, display?.cutout).toFloat()
+        barCy = paddingTop + bar / 2f
         var lensX = w / 2f
+        var camY = bar / 2f
         mode = IslandScene.MODE_CENTER
         var cutout: RectF? = null
         val screen = context.getSystemService(WindowManager::class.java)?.maximumWindowMetrics?.bounds
@@ -276,6 +280,7 @@ class IslandPreviewView @JvmOverloads constructor(
         if (screen != null && kind != IslandLens.NONE) {
             val x = hole.centerX() - screen.left
             lensX = paddingLeft + x / screen.width() * (w - paddingLeft - paddingRight)
+            camY = hole.centerY() - screen.top
             mode = IslandLens.mode(x, screen.width().toFloat())
             cutout = hole
         }
@@ -289,6 +294,15 @@ class IslandPreviewView @JvmOverloads constructor(
         val lensR = fit.lensR
         val lensDx = fit.lensDx
         val lensDy = fit.lensDy
+        val placed = if (cutout != null) {
+            IslandLens.place(camY, bar, 0f, renderer.pillHeight,
+                lensR + lensDy + renderer.ringStroke + dp(1f), lensR + lensDy + dp(1f))
+        } else {
+            val least = renderer.designPillHeight * 0.3f
+            IslandLens.place(camY, bar, 0f, renderer.pillHeight, least, least)
+        }
+        renderer.pillHeight = placed.pillHeight
+        renderer.spanHeight = min(renderer.spanHeight, placed.pillHeight)
         // At rest they stay clear of a corner hole, as the status bar's cutout insets keep them.
         val clear = lensDx + lensR + renderer.clearance
         clockLeft = paddingLeft + dp(24f)
@@ -300,7 +314,8 @@ class IslandPreviewView @JvmOverloads constructor(
         var maxX = if (statusBar) batteryLeft - renderer.clearance else w - paddingRight - renderer.clearance
         if (statusBar && mode == IslandScene.MODE_LEFT) maxX -= clockRight - clockLeft + renderer.clearance
         if (statusBar && mode == IslandScene.MODE_RIGHT) minX += dp(BATTERY_WIDTH) + renderer.clearance
-        scene.setGeometry(lensX, barCy, lensR, lensDx, lensDy, mode, minX, maxX, height.toFloat())
+        scene.setGeometry(lensX, paddingTop + placed.lensY, lensR, lensDx, lensDy, mode, minX, maxX,
+            height.toFloat(), pillY = paddingTop + placed.pillY)
     }
 
     override fun onDraw(canvas: Canvas) {
@@ -313,7 +328,7 @@ class IslandPreviewView @JvmOverloads constructor(
     }
 
     private fun drawStatusBar(c: Canvas) {
-        val cy = paddingTop + BAR_HEIGHT * density / 2f
+        val cy = barCy
         val time = DateFormat.format(if (DateFormat.is24HourFormat(context)) "H:mm" else "h:mm",
             System.currentTimeMillis()).toString()
         var clockX = clockLeft
@@ -565,7 +580,6 @@ class IslandPreviewView @JvmOverloads constructor(
         private const val GOAL_AT = 1500L
         private const val UNLOCK_SHOWN = 1200L
         private const val SWAP_AT = 3500L
-        private const val BAR_HEIGHT = 40f
         private const val LENS_RADIUS = 6f
         private const val BATTERY_WIDTH = 22f
         private const val ASSET_PX = 72
