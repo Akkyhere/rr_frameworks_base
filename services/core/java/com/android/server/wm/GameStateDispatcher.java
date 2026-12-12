@@ -20,14 +20,11 @@ import android.app.IActivityManager;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
-import android.os.BatteryManager;
 import android.os.RemoteException;
 import android.os.SystemProperties;
 import android.os.UserHandle;
 import android.provider.Settings;
 import android.util.Slog;
-
-import lineageos.health.HealthInterface;
 
 class GameStateDispatcher {
     private static final String TAG = "GameStateDispatcher";
@@ -39,17 +36,11 @@ class GameStateDispatcher {
     private static final String ACTION_GAME_START = "game_start";
     private static final String EXTRA_PACKAGE_NAME = "package_name";
     private static final String KEY_GAMING_MODE_ACTIVE = "ax_gaming_mode_active";
-    private static final String KEY_BYPASS_CHARGE_ENABLED = "bypass_charge_enabled";
     private static final String KEY_POWER_MODE_PERF_BY_USER = "power_mode_perf_by_user";
     private static final String KEY_POWER_MODE_PERF = "persist.sys.power_mode_perf";
-    private static final int DEFAULT_CHARGE_LIMIT = 100;
 
     private final Context mContext;
     private final IActivityManager mActivityManager;
-
-    private int mChargeControlLimit = DEFAULT_CHARGE_LIMIT;
-    private boolean mWasChargingControlEnabled;
-    private boolean mBypassChargeActive;
 
     GameStateDispatcher(Context context) {
         mContext = context;
@@ -60,7 +51,6 @@ class GameStateDispatcher {
         Settings.Secure.putIntForUser(mContext.getContentResolver(), KEY_GAMING_MODE_ACTIVE,
                 active ? 1 : 0, UserHandle.USER_CURRENT);
         updateGameSession(active, packageName);
-        updateBypassCharge(active);
     }
 
     void boostGame(boolean enable) {
@@ -108,74 +98,6 @@ class GameStateDispatcher {
             mActivityManager.stopService(null, intent, null, UserHandle.USER_CURRENT);
         } catch (RemoteException | RuntimeException e) {
             Slog.w(TAG, "Failed to stop GameSpace session", e);
-        }
-    }
-
-    private void updateBypassCharge(boolean active) {
-        if (active) {
-            if (!bypassChargeEnabled()) {
-                return;
-            }
-            mChargeControlLimit = getChargingLimit();
-            setBypassActive(true);
-            setSmartChargeLevel(batteryLevel());
-            mBypassChargeActive = true;
-            return;
-        }
-
-        if (!mBypassChargeActive) {
-            return;
-        }
-        setBypassActive(false);
-        setSmartChargeLevel(mChargeControlLimit);
-        mBypassChargeActive = false;
-    }
-
-    private boolean bypassChargeEnabled() {
-        return Settings.System.getIntForUser(mContext.getContentResolver(),
-                KEY_BYPASS_CHARGE_ENABLED, 0, UserHandle.USER_CURRENT) == 1;
-    }
-
-    private int getChargingLimit() {
-        try {
-            final HealthInterface health = HealthInterface.getInstance(mContext);
-            mWasChargingControlEnabled = health.getEnabled();
-            if (mWasChargingControlEnabled) {
-                return health.getLimit();
-            }
-        } catch (Exception e) {
-            Slog.w(TAG, "Failed to get charging limit", e);
-        }
-        return DEFAULT_CHARGE_LIMIT;
-    }
-
-    private int batteryLevel() {
-        final BatteryManager batteryManager = mContext.getSystemService(BatteryManager.class);
-        if (batteryManager == null) {
-            return -1;
-        }
-        return batteryManager.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY);
-    }
-
-    private void setSmartChargeLevel(int value) {
-        if (value < 0) {
-            return;
-        }
-        try {
-            final HealthInterface health = HealthInterface.getInstance(mContext);
-            health.setMode(HealthInterface.MODE_LIMIT);
-            health.setLimit(value);
-        } catch (Exception e) {
-            Slog.w(TAG, "Failed to set charging limit", e);
-        }
-    }
-
-    private void setBypassActive(boolean value) {
-        try {
-            final HealthInterface health = HealthInterface.getInstance(mContext);
-            health.setEnabled(value || mWasChargingControlEnabled);
-        } catch (Exception e) {
-            Slog.w(TAG, "Failed to set charging bypass", e);
         }
     }
 }
