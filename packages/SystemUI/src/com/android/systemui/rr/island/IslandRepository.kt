@@ -163,6 +163,8 @@ constructor(
          * whether and how the island shows.
          */
         fun onConditionsChanged() {}
+
+        fun onBatteryChanged() {}
     }
 
     private class Slider(
@@ -208,6 +210,10 @@ constructor(
     /** The app in front hid the status bar: fullscreen video and games. */
     var fullscreen = false
         private set
+
+    var batteryLevel = -1
+        private set
+    val batteryPlugged: Boolean get() = plugged == true
 
     /** A swipe brought the hidden status bar back for a moment. */
     var revealed = false
@@ -354,6 +360,10 @@ constructor(
         override fun onBatteryLevelChanged(level: Int, pluggedIn: Boolean, charging: Boolean) {
             val was = plugged
             plugged = pluggedIn
+            if (level != batteryLevel || pluggedIn != was) {
+                batteryLevel = level
+                listeners.toList().forEach { it.onBatteryChanged() }
+            }
             var changed = false
             // The first report is how it was, not a plug-in or crossing.
             if (was == false && pluggedIn) {

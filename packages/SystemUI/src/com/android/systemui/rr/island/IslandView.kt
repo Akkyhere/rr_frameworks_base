@@ -42,6 +42,7 @@ import com.android.internal.graphics.drawable.BackgroundBlurDrawable
 import com.android.systemui.Dependency
 import com.android.systemui.animation.ActivityTransitionAnimator
 import com.android.systemui.animation.TransitionAnimator
+import com.android.systemui.plugins.DarkIconDispatcher
 import com.android.systemui.plugins.statusbar.StatusBarStateController
 import com.android.systemui.res.R
 import com.android.systemui.rr.island.render.IslandFace
@@ -52,6 +53,7 @@ import com.android.systemui.statusbar.StatusBarState
 import com.android.systemui.statusbar.StatusIconDisplayable
 import com.android.systemui.statusbar.phone.NotificationIconContainer
 import com.android.systemui.statusbar.phone.StatusIconContainer
+import com.android.systemui.statusbar.pipeline.shared.ui.view.StatusBarIconColor
 import java.io.PrintWriter
 import java.util.function.Consumer
 import kotlin.math.abs
@@ -70,7 +72,8 @@ import org.lineageos.internal.statusbar.NetworkTraffic
 class IslandView @JvmOverloads constructor(
     context: Context,
     attrs: AttributeSet? = null,
-) : View(context, attrs), IslandRepository.Listener, StatusBarStateController.StateListener {
+) : View(context, attrs), IslandRepository.Listener, StatusBarStateController.StateListener,
+    DarkIconDispatcher.DarkReceiver {
 
     private var scene = IslandScene(context) { postInvalidateOnAnimation() }
     private val renderer get() = scene.renderer
@@ -166,6 +169,7 @@ class IslandView @JvmOverloads constructor(
     private var lensCy = 0f
     private var placed: IslandLens.Placed? = null
     private var cutoutBottom = 0f
+    private var batteryTint = IslandRenderer.BAR_TINT
     private val box = RectF()
     private val span = RectF()
     private val hole = RectF()
@@ -229,6 +233,7 @@ class IslandView @JvmOverloads constructor(
         startSide?.addOnLayoutChangeListener(sideListener)
         endSide?.addOnLayoutChangeListener(sideListener)
         repo.addListener(this)
+        Dependency.get(DarkIconDispatcher::class.java).addDarkReceiver(this)
         cacheBarDimens()
         sweepPrimed = true
         updateGeometry()
@@ -240,6 +245,7 @@ class IslandView @JvmOverloads constructor(
         active = false
         val repo = repository
         repo?.removeListener(this)
+        Dependency.get(DarkIconDispatcher::class.java).removeDarkReceiver(this)
         barController?.removeCallback(this)
         context.getSystemService(WindowManager::class.java)
             ?.removeCrossWindowBlurEnabledListener(blurListener)
@@ -390,6 +396,17 @@ class IslandView @JvmOverloads constructor(
         openCard(item, focusable = false)
     }
 
+    override fun onBatteryChanged() = updateBattery()
+
+    override fun onDarkChanged(areas: ArrayList<Rect>, darkIntensity: Float, tint: Int) {
+        val next = StatusBarIconColor.get()
+            .tint(StatusBarIconColor.BATTERY, DarkIconDispatcher.getTint(areas, this, tint))
+        if (next == batteryTint) return
+        batteryTint = next
+        renderer.batteryTint = next
+        if (settings.batteryRingStyle == IslandRenderer.BATTERY_MONO) invalidate()
+    }
+
     override fun onStateChanged(newState: Int) {
         barState = newState
         update()
@@ -428,7 +445,11 @@ class IslandView @JvmOverloads constructor(
             renderer.glass == mode && renderer.surface == settings.surface &&
             renderer.rimStrengthScale == rimScale &&
             renderer.sweepColorMode == settings.sweepColor &&
-            renderer.sweepStyle == settings.sweepStyle) {
+            renderer.sweepStyle == settings.sweepStyle &&
+            renderer.batteryStyle == settings.batteryRingStyle &&
+            renderer.batteryWidth == renderer.dp(settings.batteryRingWidth.toFloat()) &&
+            renderer.batteryGap == renderer.dp(settings.batteryRingGap.toFloat()) &&
+            renderer.batteryTint == batteryTint) {
             return
         }
         renderer.look = effectiveLook
@@ -440,6 +461,10 @@ class IslandView @JvmOverloads constructor(
         renderer.rimStrengthScale = rimScale
         renderer.sweepColorMode = settings.sweepColor
         renderer.sweepStyle = settings.sweepStyle
+        renderer.batteryStyle = settings.batteryRingStyle
+        renderer.batteryWidth = renderer.dp(settings.batteryRingWidth.toFloat())
+        renderer.batteryGap = renderer.dp(settings.batteryRingGap.toFloat())
+        renderer.batteryTint = batteryTint
         invalidate()
     }
 
@@ -492,6 +517,7 @@ class IslandView @JvmOverloads constructor(
                     (!settings.hideFullscreen && repo.revealed) ||
                     (quietFullscreen && settings.fullscreenMode != IslandSettings.FULLSCREEN_HIDE_ALL))
                 scene.setVisible(visible)
+                updateBattery()
                 // A glass card shows the pill or bubble it grew out of: leave that one out.
                 val covering = repo.covering
                 scene.setCovered(pill = covering != null && covering == state.primary?.key,
@@ -507,6 +533,17 @@ class IslandView @JvmOverloads constructor(
         } finally {
             updating = false
         }
+    }
+
+    private fun updateBattery() {
+        val repo = repository ?: return
+        if (!active) return
+        val mode = settings.batteryRing
+        scene.setBattery(mode != IslandRenderer.BATTERY_OFF &&
+            (mode == IslandRenderer.BATTERY_ALWAYS || repo.batteryPlugged) &&
+            barState == StatusBarState.SHADE && !expanded && repo.interactive &&
+            (!repo.fullscreen || repo.revealed) && repo.openCards.isEmpty(),
+            repo.batteryLevel, repo.batteryPlugged)
     }
 
     /** New faces for new items, or for every item on the second's tick. */
@@ -585,6 +622,8 @@ class IslandView @JvmOverloads constructor(
         renderer.pillHeight = placed.pillHeight
         renderer.spanHeight = min(renderer.spanHeight, placed.pillHeight)
         this.placed = placed
+        scene.batteryRoom = min(min(placed.lensY, height - placed.lensY) - lensR - lensDy,
+            min(lensX, width - lensX) - lensR - lensDx)
         // The clock's half and the icons' half, by where their containers are. The pill grows
         // its text into the room they leave with all they hold (minX to maxX). What it can't do
         // without takes more (hardMin to hardMax): the notification and status icons nearest it

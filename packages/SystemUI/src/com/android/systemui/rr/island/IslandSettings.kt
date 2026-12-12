@@ -8,6 +8,7 @@ import android.content.Context
 import android.os.UserHandle
 import android.provider.Settings
 import com.android.systemui.rr.island.render.IslandLens
+import com.android.systemui.rr.island.render.IslandRenderer
 
 /** RR Island switches, kept in Settings.System per user and set from Remixer › Status bar › Island. */
 class IslandSettings(private val context: Context) {
@@ -91,6 +92,14 @@ class IslandSettings(private val context: Context) {
         private set
     var offsetY = 0
         private set
+    var batteryRing = IslandRenderer.BATTERY_OFF
+        private set
+    var batteryRingStyle = IslandRenderer.BATTERY_LEVEL
+        private set
+    var batteryRingWidth = IslandRenderer.BATTERY_WIDTH_DEFAULT
+        private set
+    var batteryRingGap = IslandRenderer.BATTERY_GAP_DEFAULT
+        private set
 
     val pillScale: Float get() = pill / 100f
     val thicknessScale: Float get() = thickness / 100f
@@ -155,6 +164,14 @@ class IslandSettings(private val context: Context) {
         fullscreenMode = int(KEY_FULLSCREEN_MODE, FULLSCREEN_HIDE_ALL)
             .coerceIn(FULLSCREEN_HIDE_ALL, FULLSCREEN_GHOST_RING)
         offsetY = int(KEY_OFFSET_Y, 0).coerceIn(IslandLens.OFFSET_MIN, IslandLens.OFFSET_MAX)
+        batteryRing = int(KEY_BATTERY_RING, IslandRenderer.BATTERY_OFF)
+            .coerceIn(IslandRenderer.BATTERY_OFF, IslandRenderer.BATTERY_CHARGING)
+        batteryRingStyle = int(KEY_BATTERY_RING_STYLE, IslandRenderer.BATTERY_LEVEL)
+            .coerceIn(IslandRenderer.BATTERY_LEVEL, IslandRenderer.BATTERY_MONO)
+        batteryRingWidth = int(KEY_BATTERY_RING_WIDTH, IslandRenderer.BATTERY_WIDTH_DEFAULT)
+            .coerceIn(IslandRenderer.BATTERY_WIDTH_MIN, IslandRenderer.BATTERY_WIDTH_MAX)
+        batteryRingGap = int(KEY_BATTERY_RING_GAP, IslandRenderer.BATTERY_GAP_DEFAULT)
+            .coerceIn(IslandRenderer.BATTERY_GAP_MIN, IslandRenderer.BATTERY_GAP_MAX)
     }
 
     /** The island is on and [id] is allowed (opt-in ids default off). */
@@ -206,6 +223,10 @@ class IslandSettings(private val context: Context) {
         const val KEY_CARD_TIMEOUT = "rr_island_card_timeout"
         const val KEY_FULLSCREEN_MODE = "rr_island_fullscreen_mode"
         const val KEY_OFFSET_Y = "rr_island_offset_y"
+        const val KEY_BATTERY_RING = "rr_island_battery_ring"
+        const val KEY_BATTERY_RING_STYLE = "rr_island_battery_ring_style"
+        const val KEY_BATTERY_RING_WIDTH = "rr_island_battery_ring_width"
+        const val KEY_BATTERY_RING_GAP = "rr_island_battery_ring_gap"
         const val SCALE_MIN = 70
         const val SCALE_MAX = 140
         const val SCALE_DEFAULT = 100
@@ -230,6 +251,7 @@ class IslandSettings(private val context: Context) {
             KEY_CARD_SWIPE, KEY_SWEEP_COLOR, KEY_SWEEP_STYLE, KEY_SWEEP_EVENTS,
             KEY_SURFACE, KEY_RIM_STRENGTH, KEY_CARD_DENSITY,
             KEY_TAP_ACTION, KEY_HOLD_ACTION, KEY_CARD_TIMEOUT, KEY_FULLSCREEN_MODE, KEY_OFFSET_Y,
+            KEY_BATTERY_RING, KEY_BATTERY_RING_STYLE, KEY_BATTERY_RING_WIDTH, KEY_BATTERY_RING_GAP,
         )
 
         const val ID_MUSIC = "music"

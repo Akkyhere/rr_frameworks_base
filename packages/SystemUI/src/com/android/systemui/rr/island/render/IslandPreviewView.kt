@@ -5,6 +5,8 @@
 package com.android.systemui.rr.island.render
 
 import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.Canvas
@@ -17,6 +19,7 @@ import android.graphics.Shader
 import android.graphics.Typeface
 import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
+import android.os.BatteryManager
 import android.os.SystemClock
 import android.text.format.DateFormat
 import android.util.AttributeSet
@@ -84,6 +87,10 @@ class IslandPreviewView @JvmOverloads constructor(
     private var barCy = 0f
     private var offset = 0
     private val contentTop by lazy { IslandLens.contentTop(context) }
+    private var camera = false
+    private var batteryMode = IslandRenderer.BATTERY_OFF
+    private var batteryLevel = 75
+    private var batteryPlugged = false
 
     init {
         scene.drawLens = true
@@ -192,6 +199,38 @@ class IslandPreviewView @JvmOverloads constructor(
         invalidate()
     }
 
+    fun setBatteryRing(mode: Int, style: Int, width: Int, gap: Int) {
+        val nextMode = mode.coerceIn(IslandRenderer.BATTERY_OFF, IslandRenderer.BATTERY_CHARGING)
+        val nextStyle = style.coerceIn(IslandRenderer.BATTERY_LEVEL, IslandRenderer.BATTERY_MONO)
+        val nextWidth =
+            dp(width.coerceIn(IslandRenderer.BATTERY_WIDTH_MIN, IslandRenderer.BATTERY_WIDTH_MAX).toFloat())
+        val nextGap = dp(gap.coerceIn(IslandRenderer.BATTERY_GAP_MIN, IslandRenderer.BATTERY_GAP_MAX).toFloat())
+        if (nextMode == batteryMode && nextStyle == renderer.batteryStyle &&
+            nextWidth == renderer.batteryWidth && nextGap == renderer.batteryGap) {
+            return
+        }
+        batteryMode = nextMode
+        renderer.batteryStyle = nextStyle
+        renderer.batteryWidth = nextWidth
+        renderer.batteryGap = nextGap
+        readBattery()
+        applyBattery()
+        invalidate()
+    }
+
+    private fun readBattery() {
+        val sticky = context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED)) ?: return
+        val level = sticky.getIntExtra(BatteryManager.EXTRA_LEVEL, -1)
+        val scale = sticky.getIntExtra(BatteryManager.EXTRA_SCALE, 100)
+        if (level >= 0 && scale > 0) batteryLevel = level * 100 / scale
+        batteryPlugged = sticky.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) != 0
+    }
+
+    private fun applyBattery() {
+        scene.setBattery(batteryMode != IslandRenderer.BATTERY_OFF && camera, batteryLevel,
+            batteryPlugged || batteryMode == IslandRenderer.BATTERY_CHARGING)
+    }
+
     fun setPhotoFirst(photoFirst: Boolean) {
         if (this.photoFirst == photoFirst) return
         this.photoFirst = photoFirst
@@ -255,6 +294,10 @@ class IslandPreviewView @JvmOverloads constructor(
         scene.setVisible(run)
         if (run) {
             activePreview = WeakReference(this)
+            if (batteryMode != IslandRenderer.BATTERY_OFF) {
+                readBattery()
+                applyBattery()
+            }
             sampleStart = SystemClock.uptimeMillis()
             advance()
         } else if (activePreview?.get() === this) {
@@ -308,6 +351,10 @@ class IslandPreviewView @JvmOverloads constructor(
             if (cutout != null) lensR else 0f, if (cutout != null) lensDy else 0f, density)
         renderer.pillHeight = placed.pillHeight
         renderer.spanHeight = min(renderer.spanHeight, placed.pillHeight)
+        camera = cutout != null
+        scene.batteryRoom = min(min(placed.lensY, bar - placed.lensY) - lensR - lensDy,
+            min(lensX - paddingLeft, w - paddingRight - lensX) - lensR - lensDx)
+        applyBattery()
         // At rest they stay clear of a corner hole, as the status bar's cutout insets keep them.
         val clear = lensDx + lensR + renderer.clearance
         clockLeft = paddingLeft + dp(24f)

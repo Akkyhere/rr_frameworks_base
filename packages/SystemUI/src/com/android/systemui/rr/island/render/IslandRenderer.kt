@@ -31,6 +31,7 @@ import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
+import kotlin.math.sin
 
 /**
  * Draws RR Island: the pill and its rim in each look, the two slots, the ring around the lens,
@@ -63,6 +64,10 @@ class IslandRenderer(context: Context) {
     var sweepColorMode = EdgeSweep.SWEEP_COLOR_ACTIVITY
     /** EdgeSweep speed/style preset (0=crisp, 1=balanced, 2=silky, 3=double). */
     var sweepStyle = EdgeSweep.SWEEP_STYLE_BALANCED
+    var batteryStyle = BATTERY_LEVEL
+    var batteryWidth = dp(BATTERY_WIDTH_DEFAULT.toFloat())
+    var batteryGap = dp(BATTERY_GAP_DEFAULT.toFloat())
+    var batteryTint = BAR_TINT
 
     /** The capsule at a scale of 1, before a camera hole asks for more. */
     val designPillHeight = dp(30f)
@@ -140,6 +145,11 @@ class IslandRenderer(context: Context) {
         strokeCap = Paint.Cap.ROUND
         strokeWidth = ringStroke
     }
+    private val battery = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeCap = Paint.Cap.ROUND
+    }
+    private val head = FloatArray(2)
     private val text = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
         textSize = sp(13f)
         typeface = semibold
@@ -560,6 +570,72 @@ class IslandRenderer(context: Context) {
         c.drawPath(arc, ring)
     }
 
+    fun batteryColor(level: Float, plugged: Boolean): Int = when {
+        batteryStyle == BATTERY_MONO -> batteryTint
+        level <= BATTERY_LOW && !plugged -> CRIMSON
+        batteryStyle == BATTERY_ACCENT -> accent
+        batteryStyle == BATTERY_EMERALD -> if (plugged) EMERALD_PLUGGED else EMERALD
+        level <= 20f -> CRIMSON
+        level <= 35f -> blend(CRIMSON, AMBER, (level - 20f) / 15f)
+        level <= 55f -> blend(AMBER, CHECK_GREEN, (level - 35f) / 20f)
+        else -> CHECK_GREEN
+    }
+
+    fun drawBatteryRing(
+        c: Canvas, cx: Float, cy: Float, radius: Float, dx: Float, dy: Float, width: Float,
+        color: Int, value: Float, alpha: Float, headRoom: Float,
+    ) {
+        if (alpha <= 0f || radius <= 0f || width <= 0f) return
+        val v = value.coerceIn(0f, 1f)
+        val full = v >= BATTERY_FULL
+        battery.strokeWidth = width
+        battery.color = withAlpha(color, if (full) alpha else BATTERY_TRACK * alpha)
+        if (dx <= 0f && dy <= 0f) {
+            box.set(cx - radius, cy - radius, cx + radius, cy + radius)
+            c.drawOval(box, battery)
+            if (full || v <= 0f) return
+            battery.color = withAlpha(color, alpha)
+            c.drawArc(box, -90f, 360f * v, false, battery)
+            val a = (2.0 * Math.PI * v - Math.PI / 2.0)
+            head[0] = cx + radius * cos(a).toFloat()
+            head[1] = cy + radius * sin(a).toFloat()
+        } else {
+            val halfW = radius + dx
+            val halfH = radius + dy
+            val d = 2f * min(halfW, halfH)
+            track.rewind()
+            track.moveTo(cx, cy - halfH)
+            box.set(cx + halfW - d, cy - halfH, cx + halfW, cy - halfH + d)
+            track.arcTo(box, -90f, 90f)
+            box.offsetTo(cx + halfW - d, cy + halfH - d)
+            track.arcTo(box, 0f, 90f)
+            box.offsetTo(cx - halfW, cy + halfH - d)
+            track.arcTo(box, 90f, 90f)
+            box.offsetTo(cx - halfW, cy - halfH)
+            track.arcTo(box, 180f, 90f)
+            track.close()
+            c.drawPath(track, battery)
+            if (full || v <= 0f) return
+            measure.setPath(track, false)
+            arc.rewind()
+            measure.getSegment(0f, measure.length * v, arc, true)
+            battery.color = withAlpha(color, alpha)
+            c.drawPath(arc, battery)
+            measure.getPosTan(measure.length * v, head, null)
+        }
+        val halo = min(1.9f * width, headRoom)
+        val dot = min(0.95f * width, headRoom)
+        fill.shader = null
+        if (halo > dot) {
+            fill.color = withAlpha(color, 0.28f * alpha)
+            c.drawCircle(head[0], head[1], halo, fill)
+        }
+        if (dot > width / 2f) {
+            fill.color = withAlpha(color, alpha)
+            c.drawCircle(head[0], head[1], dot, fill)
+        }
+    }
+
     /** Ghost: no pill, only the ring around the lens and a dot for who or what, scaled by [p]. */
     fun drawGhost(
         c: Canvas, lensX: Float, lensY: Float, lensR: Float, lensDx: Float, f: IslandFace,
@@ -892,6 +968,28 @@ class IslandRenderer(context: Context) {
         const val SURFACE_GLASS = 0
         const val SURFACE_MONET = 1
         const val SURFACE_AMOLED = 2
+
+        const val BATTERY_OFF = 0
+        const val BATTERY_ALWAYS = 1
+        const val BATTERY_CHARGING = 2
+        const val BATTERY_LEVEL = 0
+        const val BATTERY_ACCENT = 1
+        const val BATTERY_EMERALD = 2
+        const val BATTERY_MONO = 3
+        const val BATTERY_WIDTH_MIN = 1
+        const val BATTERY_WIDTH_MAX = 4
+        const val BATTERY_WIDTH_DEFAULT = 2
+        const val BATTERY_GAP_MIN = 0
+        const val BATTERY_GAP_MAX = 8
+        const val BATTERY_GAP_DEFAULT = 2
+        const val BAR_TINT = 0xFFF0DEE0.toInt()
+        private const val BATTERY_LOW = 15f
+        private const val BATTERY_TRACK = 0.22f
+        private const val BATTERY_FULL = 0.995f
+        private const val CRIMSON = 0xFFFF003F.toInt()
+        private const val AMBER = 0xFFF5A524.toInt()
+        private const val EMERALD = 0xFF1ED69A.toInt()
+        private const val EMERALD_PLUGGED = 0xFF3DF5B5.toInt()
 
         /** RR's red, for previews that have no theme to read. */
         const val DEFAULT_ACCENT = 0xFFFF0A4E.toInt()

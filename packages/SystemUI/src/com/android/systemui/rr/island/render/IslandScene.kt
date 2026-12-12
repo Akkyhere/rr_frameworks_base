@@ -143,6 +143,17 @@ class IslandScene(context: Context, private val invalidate: () -> Unit) {
     private var moonTo = 0f
     private var moonAt = 0L
 
+    private var batteryWant = false
+    private var batteryLevel = -1
+    private var batteryPlugged = false
+    private var batteryShown = false
+    private var batteryFadeFrom = 0f
+    private var batteryFadeAt = 0L
+    private var batteryFrom = 0f
+    private var batteryTo = -1f
+    private var batteryAt = 0L
+    var batteryRoom = 0f
+
     private var naturalFace: IslandFace? = null
     private var naturalWidth = 0f
     private var essentialFace: IslandFace? = null
@@ -229,6 +240,15 @@ class IslandScene(context: Context, private val invalidate: () -> Unit) {
         naturalFace = null
         essentialFace = null
         invalidate()
+    }
+
+    fun setBattery(show: Boolean, level: Int, plugged: Boolean) {
+        if (show == batteryWant && level == batteryLevel && plugged == batteryPlugged) return
+        val seen = show || batteryWant
+        batteryWant = show
+        batteryLevel = level
+        batteryPlugged = plugged
+        if (seen) invalidate()
     }
 
     fun setVisible(visible: Boolean) {
@@ -435,10 +455,12 @@ class IslandScene(context: Context, private val invalidate: () -> Unit) {
     fun draw(c: Canvas, now: Long): Long {
         if (!hasGeometry) return -1L
         step(now)
+        stepBattery(now)
         if (phase == HIDDEN && bubblePhase == HIDDEN) {
             pill.setEmpty()
             bubble.setEmpty()
-            return -1L
+            drawBattery(c, now, 0f)
+            return if (batteryMoving(now)) 0L else -1L
         }
         val r = renderer
         val cy = pillY
@@ -470,7 +492,56 @@ class IslandScene(context: Context, private val invalidate: () -> Unit) {
             if (drawLens && lensR > 0f) r.drawLens(c, lensX, lensY, lensR, lensDx, lensDy)
         }
         c.restore()
-        return nextFrame(now)
+        drawBattery(c, now, if (launching) 0f else p)
+        return if (batteryMoving(now)) 0L else nextFrame(now)
+    }
+
+    private fun stepBattery(now: Long) {
+        val show = batteryWant && batteryLevel >= 0 && lensR > 0f
+        if (show != batteryShown) {
+            batteryFadeFrom = batteryAlpha(now)
+            batteryShown = show
+            batteryFadeAt = now
+        }
+        if (batteryLevel < 0) return
+        val to = batteryLevel.coerceIn(0, 100) / 100f
+        if (to == batteryTo) return
+        batteryFrom = if (batteryTo < 0f || batteryAlpha(now) <= 0f) to else batteryValue(now)
+        batteryTo = to
+        batteryAt = now
+    }
+
+    private fun batteryAlpha(now: Long): Float {
+        val k = ((now - batteryFadeAt) / BATTERY_FADE_MS.toFloat()).coerceIn(0f, 1f)
+        return lerp(batteryFadeFrom, if (batteryShown) 1f else 0f, k)
+    }
+
+    private fun batteryValue(now: Long): Float {
+        val k = ((now - batteryAt) / RING_MS.toFloat()).coerceIn(0f, 1f)
+        return batteryFrom + (batteryTo - batteryFrom) * (1f - (1f - k) * (1f - k))
+    }
+
+    private fun batteryMoving(now: Long): Boolean =
+        now - batteryFadeAt < BATTERY_FADE_MS || (batteryFrom != batteryTo && now - batteryAt < RING_MS)
+
+    private fun drawBattery(c: Canvas, now: Long, p: Float) {
+        val fade = batteryAlpha(now)
+        if (fade <= 0f || lensR <= 0f || batteryTo < 0f) return
+        val r = renderer
+        val q = p.coerceIn(0f, 1f)
+        val f = face
+        val alpha = if (ghost || (f != null && f.ring >= 0f)) fade * (1f - q) else fade
+        if (alpha <= 0f) return
+        var w = r.batteryWidth
+        var g = r.batteryGap
+        if (g + w > batteryRoom) {
+            g = max(0f, batteryRoom - w)
+            if (w > batteryRoom) w = max(dp(1f), batteryRoom)
+        }
+        val value = batteryValue(now)
+        r.drawBatteryRing(c, lensX, lensY, lerp(lensR + g + w / 2f, r.pillRingRadius(lensR), q), lensDx,
+            lerp(lensDy, r.pillRingDy(lensR, lensDy), q), lerp(w, r.ringStroke, q),
+            r.batteryColor(value * 100f, batteryPlugged), value, alpha, (batteryRoom - g - w / 2f) * (1f - q))
     }
 
     /** A landed pill bulges (Fly-in) or squashes and stretches (Lift) for a moment, as on the Motion board. */
@@ -1042,6 +1113,7 @@ class IslandScene(context: Context, private val invalidate: () -> Unit) {
         private const val FADE_IN = 150L
         private const val ENTER_DELAY = 100L
         private const val RING_MS = 600L
+        private const val BATTERY_FADE_MS = 200L
         private const val SQUISH_MS = 320L
         private const val FLASH_MS = 1200L
         private const val LAND_WINDOW_MS = 300L
