@@ -75,7 +75,6 @@ class EdgeMomentView(context: Context) : View(context) {
     private val point = FloatArray(2)
     private val hsv = floatArrayOf(0f, 1f, 1f)
     private var shader: RuntimeShader? = null
-    private var shaderFailed = false
 
     init {
         importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
@@ -147,11 +146,7 @@ class EdgeMomentView(context: Context) : View(context) {
     override fun onDraw(canvas: Canvas) {
         if (animator == null) return
         val stroke = strokeWidthDp * density
-        val shader = shaderFor(canvas)
-        if (shader != null) {
-            drawShader(canvas, shader, stroke)
-            return
-        }
+        if (drawShader(canvas, stroke)) return
         if (strokePaint.strokeWidth != stroke) {
             strokePaint.strokeWidth = stroke
             glowPaint.strokeWidth = stroke * 2f
@@ -170,25 +165,28 @@ class EdgeMomentView(context: Context) : View(context) {
         }
     }
 
-    private fun shaderFor(canvas: Canvas): RuntimeShader? {
+    private fun drawShader(canvas: Canvas, stroke: Float): Boolean {
         if (shaderFailed || Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
             !canvas.isHardwareAccelerated) {
-            return null
+            return false
         }
-        shader?.let { return it }
         return try {
-            RuntimeShader(EdgeMomentShader.SOURCE).also {
+            val built = shader ?: RuntimeShader(EdgeMomentShader.SOURCE).also {
                 shader = it
                 shaderPaint.shader = it
             }
+            shade(canvas, built, stroke)
+            true
         } catch (e: RuntimeException) {
-            Log.w(TAG, "Edge shader not built", e)
+            Log.w(TAG, "Edge shader failed, drawing with paint", e)
             shaderFailed = true
-            null
+            shader = null
+            shaderPaint.shader = null
+            false
         }
     }
 
-    private fun drawShader(canvas: Canvas, shader: RuntimeShader, stroke: Float) {
+    private fun shade(canvas: Canvas, shader: RuntimeShader, stroke: Float) {
         val w = width.toFloat()
         val h = height.toFloat()
         val half = stroke / 2f
@@ -433,5 +431,6 @@ class EdgeMomentView(context: Context) : View(context) {
         private const val PRISM_TURNS = 2f
         private const val PRISM_STOPS = 12
         private val EASE = PathInterpolator(0.2f, 0.7f, 0.2f, 1f)
+        private var shaderFailed = false
     }
 }
