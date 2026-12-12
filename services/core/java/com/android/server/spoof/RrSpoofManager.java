@@ -25,6 +25,8 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.pm.PackageManager;
+import android.database.Cursor;
+import android.database.sqlite.SQLiteDatabase;
 import android.database.ContentObserver;
 import android.net.ConnectivityManager;
 import android.net.Uri;
@@ -32,6 +34,7 @@ import android.os.Binder;
 import android.os.Handler;
 import android.os.HandlerThread;
 import android.os.UserHandle;
+import android.os.UserManager;
 import android.provider.Settings;
 import android.security.pif.PlayIntegritySpoofService;
 import android.security.trickystore.AttestationUtils;
@@ -46,6 +49,9 @@ import com.android.server.LocalServices;
 import com.android.server.NtServiceInjector;
 import com.android.server.pm.UserManagerInternal;
 
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.IOException;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
@@ -100,6 +106,15 @@ public class RrSpoofManager implements IRrSpoofManager {
     // 0 = done; decided on the first boot. SMS and MMS don't use Messages' own network
     // access.
     private static final String HOLD_KEY = "spoof_messages_hold";
+    // One-shot. A failed tap-to-pay check is stored in Play services, so
+    // uninstalling Wallet does not clear it and the rooted-device sheet comes
+    // back. Cleared once, and only while that saved result is a failure.
+    private static final String WALLET_RESET_KEY = "spoof_wallet_reset";
+    private static final String GMS_PACKAGE = "com.google.android.gms";
+    private static final String WALLET_PACKAGE = "com.google.android.apps.walletnfcrel";
+    private static final File GMS_DATA = new File("/data/user/0/com.google.android.gms");
+    private static final String EMPTY_PREFS =
+            "<?xml version='1.0' encoding='utf-8' standalone='yes' ?>\n<map>\n</map>\n";
     private static final List<String> HOLD_PACKAGES = List.of(
             "com.google.android.apps.messaging",
             "com.google.android.apps.walletnfcrel");
@@ -177,6 +192,7 @@ public class RrSpoofManager implements IRrSpoofManager {
     private final Runnable mHoldTimeout = () -> releaseAppHold("time limit");
     private final ArraySet<Integer> mHeldUids = new ArraySet<>();
     private boolean mHolding;
+    private boolean mWalletResetQueued;
 
     private final Map<String, String> mCache = new ConcurrentHashMap<>();
     private final HandlerThread mHandlerThread;
@@ -976,12 +992,18 @@ public class RrSpoofManager implements IRrSpoofManager {
             Log.w(TAG, "Failed to restart GMS family after refresh", e);
         }
         if (!isBootstrapPending()) releaseAppHold("spoofing is ready");
+        clearStuckWalletOnce();
     }
 
     private void startAppHold() {
         int hold = Settings.Secure.getIntForUser(
                 mResolver, HOLD_KEY, -1, UserHandle.USER_SYSTEM);
-        if (hold == 0) return;
+        if (hold == 0) {
+            // The hold already finished on an earlier boot. A failure saved in
+            // Play services is still cleared once, below.
+            clearStuckWalletOnce();
+            return;
+        }
         if (hold < 0) {
             // An install that's already set up keeps its RCS and cards as they are.
             hold = isDeviceProvisioned() ? 0 : 1;
@@ -990,6 +1012,7 @@ public class RrSpoofManager implements IRrSpoofManager {
         // this boot starts.
         if (hold == 0 || (mActivated && !isBootstrapPending())) {
             Settings.Secure.putIntForUser(mResolver, HOLD_KEY, 0, UserHandle.USER_SYSTEM);
+            clearStuckWalletOnce();
             return;
         }
         Settings.Secure.putIntForUser(mResolver, HOLD_KEY, 1, UserHandle.USER_SYSTEM);
@@ -1038,6 +1061,111 @@ public class RrSpoofManager implements IRrSpoofManager {
         }
         mHeldUids.clear();
         Log.i(TAG, "Held apps back online: " + why);
+    }
+
+    /**
+     * Drops a saved tap-to-pay failure once the keybox and Play Integrity
+     * profile are both loaded. The record lives in Play services, so it
+     * survives uninstalling Wallet. A passing record is left alone, and the
+     * clear does not run again after that.
+     */
+    private void clearStuckWalletOnce() {
+        if (mResolver == null || !mActivated || isBootstrapPending()) return;
+        if (Settings.Secure.getIntForUser(
+                mResolver, WALLET_RESET_KEY, 0, UserHandle.USER_SYSTEM) != 0) {
+            return;
+        }
+        UserManager users = mContext.getSystemService(UserManager.class);
+        if (users != null && !users.isUserUnlocked()) {
+            if (!mWalletResetQueued) {
+                mWalletResetQueued = true;
+                mContext.registerReceiver(new BroadcastReceiver() {
+                    @Override
+                    public void onReceive(Context context, Intent intent) {
+                        mHandler.post(() -> clearStuckWalletOnce());
+                    }
+                }, new IntentFilter(Intent.ACTION_USER_UNLOCKED), null, mHandler);
+            }
+            return;
+        }
+        if (!GMS_DATA.isDirectory()) return;
+
+        File prefs = new File(GMS_DATA,
+                "shared_prefs/com.google.android.gms.tapandpay.service.TapAndPayServiceStorage.xml");
+        File settings = new File(GMS_DATA,
+                "shared_prefs/com.google.android.gms.tapandpay.settings.TapAndPaySettingsStorage.xml");
+        File payDb = new File(GMS_DATA, "databases/android_pay");
+        if (!walletAttestationFailed(prefs, payDb)) {
+            markWalletReset();
+            return;
+        }
+        try {
+            ActivityManager am = mContext.getSystemService(ActivityManager.class);
+            am.forceStopPackage(WALLET_PACKAGE);
+            am.forceStopPackage(GMS_PACKAGE);
+            try {
+                Thread.sleep(300);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+            rewritePrefs(prefs);
+            rewritePrefs(settings);
+            truncate(payDb);
+            truncate(new File(GMS_DATA, "databases/pay"));
+            truncate(new File(payDb.getPath() + "-journal"));
+            truncate(new File(payDb.getPath() + "-wal"));
+            truncate(new File(GMS_DATA, "databases/pay-journal"));
+            truncate(new File(GMS_DATA, "databases/pay-wal"));
+            Log.i(TAG, "Cleared the stuck tap-to-pay record so Wallet can set up again");
+            markWalletReset();
+        } catch (Exception e) {
+            Log.w(TAG, "Couldn't clear the stuck tap-to-pay record", e);
+        }
+    }
+
+    private boolean walletAttestationFailed(File prefs, File payDb) {
+        try {
+            if (prefs.isFile()) {
+                String text = new String(java.nio.file.Files.readAllBytes(prefs.toPath()),
+                        StandardCharsets.UTF_8);
+                if (text.contains("name=\"last_attestation_result\" value=\"false\"")) return true;
+            }
+        } catch (Exception e) {
+            Log.w(TAG, "Couldn't read the tap-to-pay record", e);
+        }
+        if (!payDb.isFile() || payDb.length() == 0) return false;
+        SQLiteDatabase db = null;
+        try {
+            db = SQLiteDatabase.openDatabase(
+                    payDb.getPath(), null, SQLiteDatabase.OPEN_READONLY);
+            try (Cursor cursor = db.rawQuery(
+                    "SELECT fails_attestation FROM Wallets LIMIT 1", null)) {
+                return cursor.moveToFirst() && cursor.getInt(0) != 0;
+            }
+        } catch (Exception e) {
+            return false;
+        } finally {
+            if (db != null) db.close();
+        }
+    }
+
+    private static void rewritePrefs(File file) throws IOException {
+        if (!file.isFile()) return;
+        try (FileOutputStream out = new FileOutputStream(file, false)) {
+            out.write(EMPTY_PREFS.getBytes(StandardCharsets.UTF_8));
+        }
+    }
+
+    private static void truncate(File file) throws IOException {
+        if (!file.isFile()) return;
+        try (FileOutputStream out = new FileOutputStream(file, false)) {
+            // Truncate in place. The file keeps its owner, and Play services
+            // builds a new database the next time Wallet opens.
+        }
+    }
+
+    private void markWalletReset() {
+        Settings.Secure.putIntForUser(mResolver, WALLET_RESET_KEY, 1, UserHandle.USER_SYSTEM);
     }
 
     private boolean isDeviceProvisioned() {
