@@ -15,18 +15,25 @@ import android.graphics.LinearGradient
 import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Path
+import android.graphics.PathMeasure
 import android.graphics.RectF
+import android.graphics.RuntimeShader
 import android.graphics.Shader
 import android.graphics.SweepGradient
+import android.os.Build
+import android.util.Log
 import android.view.View
 import android.view.animation.LinearInterpolator
 import android.view.animation.PathInterpolator
 import com.android.internal.graphics.ColorUtils
+import kotlin.math.atan2
+import kotlin.math.max
+import kotlin.math.min
 
-/** Draws one edge light moment: a pulse, a run up both sides, a double flash or a sweep. */
+/** Draws one edge light moment: a pulse, a run up both sides, a double flash, a sweep or a lap. */
 class EdgeMomentView(context: Context) : View(context) {
 
-    enum class Kind { PULSE, RUN_UP, DOUBLE, SWEEP }
+    enum class Kind { PULSE, RUN_UP, DOUBLE, SWEEP, LAP }
 
     var strokeWidthDp = 8
         set(value) {
@@ -56,9 +63,16 @@ class EdgeMomentView(context: Context) : View(context) {
         style = Paint.Style.STROKE
         strokeCap = Paint.Cap.ROUND
     }
+    private val shaderPaint = Paint()
     private val path = Path()
+    private val segment = Path()
+    private val measure = PathMeasure()
     private val rect = RectF()
+    private val inner = RectF()
     private val matrix = Matrix()
+    private val point = FloatArray(2)
+    private var shader: RuntimeShader? = null
+    private var shaderFailed = false
 
     init {
         importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
@@ -67,8 +81,11 @@ class EdgeMomentView(context: Context) : View(context) {
     val isPlaying: Boolean
         get() = animator?.isRunning == true
 
-    /** Plays [kind] in [color]; a pulse repeats until [stop], the others end on their own. */
-    fun play(kind: Kind, color: Int, onDone: () -> Unit) {
+    /**
+     * Plays [kind] in [color]. A pulse repeats until [stop], or [pulses] times when that is set;
+     * the others end on their own.
+     */
+    fun play(kind: Kind, color: Int, pulses: Int = 0, onDone: () -> Unit) {
         animator?.cancel()
         this.kind = kind
         this.color = color or 0xFF000000.toInt()
@@ -79,9 +96,12 @@ class EdgeMomentView(context: Context) : View(context) {
                 Kind.RUN_UP -> RUN_UP_MS
                 Kind.DOUBLE -> DOUBLE_MS
                 Kind.SWEEP -> SWEEP_MS
+                Kind.LAP -> LAP_MS
             }
             interpolator = LinearInterpolator()
-            if (kind == Kind.PULSE) repeatCount = ValueAnimator.INFINITE
+            if (kind == Kind.PULSE) {
+                repeatCount = if (pulses > 0) pulses - 1 else ValueAnimator.INFINITE
+            }
             addUpdateListener {
                 progress = it.animatedValue as Float
                 invalidate()
@@ -117,6 +137,11 @@ class EdgeMomentView(context: Context) : View(context) {
     override fun onDraw(canvas: Canvas) {
         if (animator == null) return
         val stroke = strokeWidthDp * density
+        val shader = shaderFor(canvas)
+        if (shader != null) {
+            drawShader(canvas, shader, stroke)
+            return
+        }
         if (strokePaint.strokeWidth != stroke) {
             strokePaint.strokeWidth = stroke
             glowPaint.strokeWidth = stroke * 2f
@@ -131,7 +156,101 @@ class EdgeMomentView(context: Context) : View(context) {
             Kind.DOUBLE -> drawOutline(canvas, doubleFlash(progress))
             Kind.SWEEP -> drawSweep(canvas)
             Kind.RUN_UP -> drawRunUp(canvas, half)
+            Kind.LAP -> drawLap(canvas)
         }
+    }
+
+    private fun shaderFor(canvas: Canvas): RuntimeShader? {
+        if (shaderFailed || Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+            !canvas.isHardwareAccelerated) {
+            return null
+        }
+        shader?.let { return it }
+        return try {
+            RuntimeShader(EdgeMomentShader.SOURCE).also {
+                shader = it
+                shaderPaint.shader = it
+            }
+        } catch (e: RuntimeException) {
+            Log.w(TAG, "Edge shader not built", e)
+            shaderFailed = true
+            null
+        }
+    }
+
+    private fun drawShader(canvas: Canvas, shader: RuntimeShader, stroke: Float) {
+        val w = width.toFloat()
+        val h = height.toFloat()
+        val half = stroke / 2f
+        val sigma = stroke * GLOW_SIGMA
+        val reach = half + sigma * GLOW_REACH
+        var mode = EdgeMomentShader.OUTLINE
+        var alpha = 1f
+        var glow = GLOW_PEAK
+        var hot = 0f
+        var first = 0f
+        var second = 0f
+        var third = 0f
+        when (kind) {
+            Kind.PULSE -> alpha = PULSE_MIN + (1f - PULSE_MIN) * wave(progress)
+            Kind.DOUBLE -> alpha = doubleFlash(progress)
+            Kind.SWEEP -> {
+                mode = EdgeMomentShader.SWEEP
+                alpha = fadeAfter(SWEEP_TURN)
+                first = 0.25f + EASE.getInterpolation((progress / SWEEP_TURN).coerceAtMost(1f))
+            }
+            Kind.RUN_UP -> {
+                mode = EdgeMomentShader.RUN_UP
+                alpha = fadeAfter(RUN_UP_GROW)
+                first = h - h * RUN_UP_LENGTH *
+                    EASE.getInterpolation((progress / RUN_UP_GROW).coerceAtMost(1f))
+                second = RUN_UP_BASE / 255f
+                if (first >= h) return
+            }
+            Kind.LAP -> {
+                mode = EdgeMomentShader.LAP
+                alpha = (progress / LAP_IN).coerceAtMost(1f)
+                glow = LAP_GLOW
+                hot = LAP_HOT
+                first = lapHead(progress)
+                second = LAP_TAIL
+                third = LAP_LEAD
+            }
+        }
+        if (alpha <= 0f) return
+        shader.setFloatUniform("iSize", w, h)
+        shader.setFloatUniform("iInset", half)
+        shader.setFloatUniform("iRadius", cornerRadius)
+        shader.setFloatUniform("iCore", half)
+        shader.setFloatUniform("iSigma", sigma)
+        shader.setFloatUniform("iGlow", glow)
+        shader.setFloatUniform("iHot", hot)
+        shader.setFloatUniform("iKind", mode)
+        shader.setFloatUniform("iArgs", first, second, third, 0f)
+        shader.setFloatUniform("iAlpha", alpha)
+        shader.setColorUniform("iColor", color)
+        if (kind == Kind.RUN_UP) {
+            val top = max(first - reach, 0f)
+            canvas.drawRect(0f, top, reach, h, shaderPaint)
+            canvas.drawRect(w - reach, top, w, h, shaderPaint)
+            return
+        }
+        rect.set(0f, 0f, w, h)
+        inner.set(reach, reach, w - reach, h - reach)
+        if (inner.isEmpty) {
+            canvas.drawRect(rect, shaderPaint)
+        } else {
+            val radius = max(cornerRadius - sigma * GLOW_REACH, 0f)
+            canvas.drawDoubleRoundRect(rect, 0f, 0f, inner, radius, radius, shaderPaint)
+        }
+    }
+
+    private fun fadeAfter(start: Float) =
+        if (progress <= start) 1f else 1f - (progress - start) / (1f - start)
+
+    private fun lapHead(t: Float): Float {
+        val smooth = t * t * (3f - 2f * t)
+        return (1f + LAP_TAIL) * (t + (smooth - t) * LAP_EASE)
     }
 
     private fun drawOutline(canvas: Canvas, alpha: Float) {
@@ -148,7 +267,7 @@ class EdgeMomentView(context: Context) : View(context) {
     private fun drawSweep(canvas: Canvas) {
         // One turn starting at the bottom, then a quick fade.
         val turn = (progress / SWEEP_TURN).coerceAtMost(1f)
-        val fade = if (progress <= SWEEP_TURN) 1f else 1f - (progress - SWEEP_TURN) / (1f - SWEEP_TURN)
+        val fade = fadeAfter(SWEEP_TURN)
         val shader = SweepGradient(
             width / 2f, height / 2f,
             intArrayOf(Color.TRANSPARENT, Color.TRANSPARENT, color, Color.TRANSPARENT),
@@ -166,13 +285,13 @@ class EdgeMomentView(context: Context) : View(context) {
 
     private fun drawRunUp(canvas: Canvas, half: Float) {
         val grow = EASE.getInterpolation((progress / RUN_UP_GROW).coerceAtMost(1f))
-        val fade = if (progress <= RUN_UP_GROW) 1f else 1f - (progress - RUN_UP_GROW) / (1f - RUN_UP_GROW)
+        val fade = fadeAfter(RUN_UP_GROW)
         val bottom = height.toFloat()
         val tip = bottom - bottom * RUN_UP_LENGTH * grow
         if (tip >= bottom) return
         val shader = LinearGradient(
             0f, bottom, 0f, tip,
-            ColorUtils.setAlphaComponent(color, 50), color, Shader.TileMode.CLAMP,
+            ColorUtils.setAlphaComponent(color, RUN_UP_BASE), color, Shader.TileMode.CLAMP,
         )
         strokePaint.shader = shader
         glowPaint.shader = shader
@@ -182,6 +301,49 @@ class EdgeMomentView(context: Context) : View(context) {
             canvas.drawLine(x, bottom, x, tip, glowPaint)
             canvas.drawLine(x, bottom, x, tip, strokePaint)
         }
+    }
+
+    private fun drawLap(canvas: Canvas) {
+        val radius = min(cornerRadius, min(rect.width(), rect.height()) / 2f)
+        val across = radius * 2f
+        path.rewind()
+        path.moveTo(rect.centerX(), rect.top)
+        path.arcTo(rect.right - across, rect.top, rect.right, rect.top + across, -90f, 90f, false)
+        path.arcTo(rect.right - across, rect.bottom - across, rect.right, rect.bottom, 0f, 90f, false)
+        path.arcTo(rect.left, rect.bottom - across, rect.left + across, rect.bottom, 90f, 90f, false)
+        path.arcTo(rect.left, rect.top, rect.left + across, rect.top + across, 180f, 90f, false)
+        path.lineTo(rect.centerX(), rect.top)
+        measure.setPath(path, false)
+        val length = measure.length
+        val head = lapHead(progress)
+        val from = max(head - LAP_TAIL, 0f) * length
+        val to = min(head, 1f) * length
+        if (length <= 0f || to <= from) return
+        segment.rewind()
+        measure.getSegment(from, to, segment, true)
+        val start = angleAt(from)
+        val span = (((angleAt(to) - start) % 360f + 360f) % 360f / 360f).coerceIn(0.002f, 0.99f)
+        val shader = SweepGradient(
+            width / 2f, height / 2f,
+            intArrayOf(Color.TRANSPARENT, color, Color.TRANSPARENT, Color.TRANSPARENT),
+            floatArrayOf(0f, span, min(span + 0.004f, 1f), 1f),
+        )
+        matrix.setRotate(start, width / 2f, height / 2f)
+        shader.setLocalMatrix(matrix)
+        val fade = (progress / LAP_IN).coerceAtMost(1f)
+        strokePaint.shader = shader
+        glowPaint.shader = shader
+        strokePaint.alpha = (255 * fade).toInt()
+        glowPaint.alpha = (GLOW_ALPHA * fade).toInt()
+        canvas.drawPath(segment, glowPaint)
+        canvas.drawPath(segment, strokePaint)
+    }
+
+    private fun angleAt(distance: Float): Float {
+        measure.getPosTan(distance, point, null)
+        return Math.toDegrees(
+            atan2((point[1] - height / 2f).toDouble(), (point[0] - width / 2f).toDouble())
+        ).toFloat()
     }
 
     /** 0 to 1 and back once per cycle. */
@@ -197,6 +359,7 @@ class EdgeMomentView(context: Context) : View(context) {
     }
 
     companion object {
+        private const val TAG = "EdgeMomentView"
         private const val PULSE_MS = 1200L
         private const val PULSE_MIN = 0.25f
         private const val DOUBLE_MS = 2400L
@@ -205,7 +368,18 @@ class EdgeMomentView(context: Context) : View(context) {
         private const val RUN_UP_MS = 2400L
         private const val RUN_UP_GROW = 0.7f
         private const val RUN_UP_LENGTH = 0.92f
+        private const val RUN_UP_BASE = 50
+        private const val LAP_MS = 1200L
+        private const val LAP_IN = 0.06f
+        private const val LAP_TAIL = 0.34f
+        private const val LAP_LEAD = 0.012f
+        private const val LAP_EASE = 0.35f
+        private const val LAP_GLOW = 0.5f
+        private const val LAP_HOT = 0.6f
         private const val GLOW_ALPHA = 170
+        private const val GLOW_SIGMA = 1.555f
+        private const val GLOW_PEAK = 0.341f
+        private const val GLOW_REACH = 3.2f
         private val EASE = PathInterpolator(0.2f, 0.7f, 0.2f, 1f)
     }
 }
