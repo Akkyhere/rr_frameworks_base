@@ -46,6 +46,7 @@ import com.android.systemui.plugins.DarkIconDispatcher
 import com.android.systemui.plugins.statusbar.StatusBarStateController
 import com.android.systemui.res.R
 import com.android.systemui.rr.island.render.IslandFace
+import com.android.systemui.rr.island.render.IslandGlyphs
 import com.android.systemui.rr.island.render.IslandLens
 import com.android.systemui.rr.island.render.IslandRenderer
 import com.android.systemui.rr.island.render.IslandScene
@@ -170,6 +171,13 @@ class IslandView @JvmOverloads constructor(
     private var placed: IslandLens.Placed? = null
     private var cutoutBottom = 0f
     private var batteryTint = IslandRenderer.BAR_TINT
+    private var shape: String? = null
+    private var sample: IslandFace? = null
+    private val endSample = Runnable {
+        sample = null
+        update()
+    }
+    private val pillFace: IslandFace? get() = primaryFace ?: sample
     private val box = RectF()
     private val span = RectF()
     private val hole = RectF()
@@ -268,6 +276,9 @@ class IslandView @JvmOverloads constructor(
         removeCallbacks(barFrame)
         removeCallbacks(longPress)
         removeCallbacks(endLaunch)
+        removeCallbacks(endSample)
+        sample = null
+        shape = null
         recycleVelocity()
         scene.cancelSweep()
         sweepSigs.clear()
@@ -383,6 +394,14 @@ class IslandView @JvmOverloads constructor(
     }
 
     override fun onConditionsChanged() {
+        val next = "${settings.pill},${settings.thickness},${settings.lens},${settings.offsetY}"
+        if (shape != null && shape != next) {
+            sample = sample ?: IslandFace(SAMPLE_KEY, renderer.accent, lead = IslandFace.LEAD_GLYPH,
+                glyph = IslandGlyphs.NOTE, trail = IslandFace.TRAIL_BARS)
+            removeCallbacks(endSample)
+            postDelayed(endSample, SAMPLE_MS)
+        }
+        shape = next
         applyStyle()
         updateGeometry()
         update()
@@ -559,7 +578,7 @@ class IslandView @JvmOverloads constructor(
             secondaryItem = s
             secondaryFace = s?.let { faces.face(it, now) }
         }
-        scene.setState(primaryFace, secondaryFace, state.more > 0, state.minimized)
+        scene.setState(pillFace, secondaryFace, state.more > 0, state.minimized)
         setTicking(visible && (ticks(p) || ticks(s)))
     }
 
@@ -836,7 +855,7 @@ class IslandView @JvmOverloads constructor(
     private fun makeRoom() {
         var spans = false
         if (visible && scene.hasGeometry) {
-            scene.span(primaryFace, span)
+            scene.span(pillFace, span)
             spans = !span.isEmpty
         }
         // Rounded down: rounding up would take a pixel from icons that just fit, and fold one.
@@ -1349,6 +1368,8 @@ class IslandView @JvmOverloads constructor(
         private const val LAND_MS = 700L
         /** How long the pill stays hidden after an app grew out of it. */
         private const val LAUNCH_HOLD_MS = 600L
+        private const val SAMPLE_MS = 2500L
+        private const val SAMPLE_KEY = "rr_island_sample"
         private const val RETRY_MS = 1000L
         /** StatusIconContainer.MAX_ICONS. */
         private const val MAX_STATUS_ICONS = 7
