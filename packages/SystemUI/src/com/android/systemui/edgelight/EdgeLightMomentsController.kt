@@ -25,12 +25,17 @@ import android.telephony.TelephonyManager
 import android.util.Log
 import android.view.Display
 import android.view.WindowManager
+import com.android.internal.util.ContrastColorUtil
 import com.android.settingslib.Utils
 import com.android.systemui.CoreStartable
 import com.android.systemui.broadcast.BroadcastDispatcher
 import com.android.systemui.dagger.SysUISingleton
 import com.android.systemui.statusbar.NotificationLockscreenUserManager
 import com.android.systemui.statusbar.notification.collection.NotifPipeline
+import com.android.systemui.statusbar.notification.collection.NotificationEntry
+import com.android.systemui.statusbar.notification.interruption.VisualInterruptionDecisionProvider
+import com.android.systemui.statusbar.notification.interruption.VisualInterruptionFilter
+import com.android.systemui.statusbar.notification.interruption.VisualInterruptionType
 import com.android.systemui.statusbar.policy.BatteryController
 import com.android.systemui.statusbar.policy.KeyguardStateController
 import dagger.Lazy
@@ -38,8 +43,9 @@ import javax.inject.Inject
 
 /**
  * Edge light moments: incoming calls, alarms and timers, plugging in, low battery, unlocking,
- * alerting notifications and new tracks. Each one plays in its own overlay window, so it shows
- * over the lock screen, the always-on display and full screen call and alarm screens.
+ * alerting notifications, new tracks and the notification glow in a game. Each one plays in its
+ * own overlay window, so it shows over the lock screen, the always-on display and full screen
+ * call and alarm screens.
  */
 @SysUISingleton
 class EdgeLightMomentsController
@@ -51,6 +57,7 @@ constructor(
     private val broadcastDispatcher: BroadcastDispatcher,
     notifPipeline: Lazy<NotifPipeline>,
     users: Lazy<NotificationLockscreenUserManager>,
+    private val interruptions: Lazy<VisualInterruptionDecisionProvider>,
 ) : CoreStartable {
 
     private enum class Moment(
@@ -60,6 +67,7 @@ constructor(
         val defaultOn: Boolean,
         /** 0 follows the accent. */
         val defaultColor: Int,
+        val edge: Boolean = true,
     ) {
         CALL("call", "edge_light_moment_calls", EdgeMomentView.Kind.PULSE, true, 0),
         ALARM("alarm", "edge_light_moment_alarms", EdgeMomentView.Kind.PULSE, true, AMBER),
@@ -69,15 +77,16 @@ constructor(
         ),
         UNLOCK("unlock", "edge_light_moment_unlock", EdgeMomentView.Kind.SWEEP, false, 0),
         ALERT("alert", "edge_light_moment_alerts", EdgeMomentView.Kind.SWEEP, false, 0),
-        MEDIA("media", "edge_light_moment_media", EdgeMomentView.Kind.SWEEP, false, 0);
+        MEDIA("media", "edge_light_moment_media", EdgeMomentView.Kind.SWEEP, false, 0),
+        GLOW("game", "rr_game_glow", EdgeMomentView.Kind.LAP, false, 0, edge = false);
 
-        val colorKey = key + "_color"
+        val colorKey = if (edge) key + "_color" else null
         val ringing get() = kind == EdgeMomentView.Kind.PULSE
     }
 
     private val handler = Handler(Looper.getMainLooper())
     private val resolver = context.contentResolver
-    private val alerts = EdgeMomentAlerts(notifPipeline, users) { onAlert() }
+    private val alerts = EdgeMomentAlerts(notifPipeline, users, ::onAlert)
     private val media = EdgeMomentMedia(context, handler) { onTrack() }
     private lateinit var display: Display
     private lateinit var windowManager: WindowManager
@@ -99,6 +108,13 @@ constructor(
     private var level = -1
     private var pluggedIn = false
     private var gaming = false
+    private var filtering = false
+
+    private val peekFilter =
+        object : VisualInterruptionFilter(setOf(VisualInterruptionType.PEEK), "RR game glow") {
+            override fun shouldSuppress(entry: NotificationEntry) =
+                glowing() && !alerts.rings(entry.sbn.notification)
+        }
 
     private val receiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
@@ -206,7 +222,7 @@ constructor(
 
     private fun settingKeys() =
         listOf(KEY_ENABLED, KEY_STROKE_WIDTH, KEY_PALETTE, KEY_PREVIEW) +
-            Moment.values().flatMap { listOf(it.key, it.colorKey) }
+            Moment.values().flatMap { listOfNotNull(it.key, it.colorKey) }
 
     private fun readSettings() {
         fun int(key: String, def: Int) =
@@ -217,16 +233,23 @@ constructor(
             ?: PALETTE_ACTIVITY
         for (moment in Moment.values()) {
             momentOn[moment] = int(moment.key, if (moment.defaultOn) 1 else 0) == 1
-            momentColor[moment] = int(moment.colorKey, 0)
+            momentColor[moment] = moment.colorKey?.let { int(it, 0) } ?: 0
         }
         gaming =
             Settings.Secure.getIntForUser(resolver, KEY_GAMING, 0, UserHandle.USER_CURRENT) == 1
         view?.strokeWidthDp = strokeWidth
-        alerts.listening = isOn(Moment.ALERT)
+        alerts.listening = isOn(Moment.ALERT) || (gaming && isOn(Moment.GLOW))
         media.listening = isOn(Moment.MEDIA)
+        if (isOn(Moment.GLOW) && !filtering) {
+            filtering = true
+            interruptions.get().addFilter(peekFilter)
+        }
     }
 
-    private fun isOn(moment: Moment) = enabled && momentOn[moment] == true
+    private fun isOn(moment: Moment) = (enabled || !moment.edge) && momentOn[moment] == true
+
+    private fun glowing() = gaming && isOn(Moment.GLOW) &&
+        Settings.Global.getInt(resolver, Settings.Global.ZEN_MODE, 0) == 0
 
     /** Only while the screen is on or the always-on display can still draw. */
     private fun canShow() = display.state == Display.STATE_ON || display.state == Display.STATE_DOZE
@@ -261,8 +284,16 @@ constructor(
         show(moment)
     }
 
-    private fun onAlert() {
-        if (!gaming && screenOn() && current != Moment.ALERT) oneShot(Moment.ALERT)
+    private fun onAlert(entry: NotificationEntry) {
+        if (!screenOn()) return
+        if (!gaming) {
+            if (current != Moment.ALERT) oneShot(Moment.ALERT)
+        } else if (glowing()) {
+            entry.setInterruption()
+            if (!held && current != Moment.GLOW) {
+                show(Moment.GLOW, tint = entry.sbn.notification.color)
+            }
+        }
     }
 
     private fun onTrack() {
@@ -283,25 +314,26 @@ constructor(
             filter != NotificationManager.INTERRUPTION_FILTER_UNKNOWN
     }
 
-    private fun colorFor(moment: Moment): Int {
+    private fun colorFor(moment: Moment, tint: Int): Int {
         when (palette) {
             PALETTE_CRIMSON -> return CRIMSON
             PALETTE_MONET, PALETTE_PRISM -> return Utils.getColorAccentDefaultColor(context)
         }
+        if (tint != 0 && !ContrastColorUtil.isColorDark(tint)) return tint
         val color = momentColor[moment] ?: 0
         if (color != 0) return color
         return if (moment.defaultColor != 0) moment.defaultColor
         else Utils.getColorAccentDefaultColor(context)
     }
 
-    private fun show(moment: Moment, hold: Boolean = false) {
+    private fun show(moment: Moment, hold: Boolean = false, tint: Int = 0) {
         val view = view ?: addWindow() ?: return
         current = moment
         held = hold
         view.strokeWidthDp = strokeWidth
         view.play(
             moment.kind,
-            colorFor(moment),
+            colorFor(moment, tint),
             prism = palette == PALETTE_PRISM,
             pulses = if (moment.ringing && !hold) PREVIEW_PULSES else 0,
         ) {
