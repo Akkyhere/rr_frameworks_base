@@ -572,9 +572,14 @@ class IslandView @JvmOverloads constructor(
             IslandLens.place(lensY, height.toFloat(), 0f, renderer.pillHeight,
                 lensR + lensDy + renderer.ringStroke + renderer.dp(1f), lensR + lensDy + renderer.dp(1f))
         } else {
+            val side = startSide
+            var lineY = height / 2f
+            if (side != null && side.height > 0) {
+                side.getLocationInWindow(other)
+                lineY = other[1] - loc[1] + side.height / 2f
+            }
             val least = renderer.designPillHeight * 0.3f
-            IslandLens.place(renderer.topInset + renderer.pillHeight / 2f, height.toFloat(), 0f,
-                renderer.pillHeight, least, least)
+            IslandLens.place(lineY, height.toFloat(), 0f, renderer.pillHeight, least, least)
         }
         renderer.pillHeight = placed.pillHeight
         renderer.spanHeight = min(renderer.spanHeight, placed.pillHeight)

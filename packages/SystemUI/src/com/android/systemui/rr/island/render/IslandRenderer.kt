@@ -91,8 +91,6 @@ class IslandRenderer(context: Context) {
     val maxCornerWidth: Float get() = dp(168f) * pillScale
     /** A corner pill starts this far before the hole. */
     val cornerInset = dp(4f)
-    /** Without a hole the pill sits this far from the top. */
-    val topInset = dp(4f)
     val bubbleSize: Float get() = spanHeight.coerceIn(dp(18f), dp(42f))
     val bubbleGap = dp(6f)
     val moonWidth = dp(4f)
