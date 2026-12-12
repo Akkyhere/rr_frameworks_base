@@ -82,6 +82,8 @@ class IslandPreviewView @JvmOverloads constructor(
     private var clockRight = 0f
     private var batteryLeft = 0f
     private var barCy = 0f
+    private var offset = 0
+    private val contentTop by lazy { IslandLens.contentTop(context) }
 
     init {
         scene.drawLens = true
@@ -182,6 +184,14 @@ class IslandPreviewView @JvmOverloads constructor(
         invalidate()
     }
 
+    fun setOffset(dp: Int) {
+        val next = dp.coerceIn(IslandLens.OFFSET_MIN, IslandLens.OFFSET_MAX)
+        if (offset == next) return
+        offset = next
+        updateGeometry()
+        invalidate()
+    }
+
     fun setPhotoFirst(photoFirst: Boolean) {
         if (this.photoFirst == photoFirst) return
         this.photoFirst = photoFirst
@@ -266,9 +276,9 @@ class IslandPreviewView @JvmOverloads constructor(
         if (width == 0) return
         val w = width.toFloat()
         val bar = SystemBarUtils.getStatusBarHeight(resources, display?.cutout).toFloat()
-        barCy = paddingTop + bar / 2f
+        var camY = (bar + contentTop) / 2f
+        barCy = paddingTop + camY
         var lensX = w / 2f
-        var camY = bar / 2f
         mode = IslandScene.MODE_CENTER
         var cutout: RectF? = null
         val screen = context.getSystemService(WindowManager::class.java)?.maximumWindowMetrics?.bounds
@@ -294,13 +304,8 @@ class IslandPreviewView @JvmOverloads constructor(
         val lensR = fit.lensR
         val lensDx = fit.lensDx
         val lensDy = fit.lensDy
-        val placed = if (cutout != null) {
-            IslandLens.place(camY, bar, 0f, renderer.pillHeight,
-                lensR + lensDy + renderer.ringStroke + dp(1f), lensR + lensDy + dp(1f))
-        } else {
-            val least = renderer.designPillHeight * 0.3f
-            IslandLens.place(camY, bar, 0f, renderer.pillHeight, least, least)
-        }
+        val placed = IslandLens.place(camY, bar, offset * density, renderer.pillHeight,
+            if (cutout != null) lensR else 0f, if (cutout != null) lensDy else 0f, density)
         renderer.pillHeight = placed.pillHeight
         renderer.spanHeight = min(renderer.spanHeight, placed.pillHeight)
         // At rest they stay clear of a corner hole, as the status bar's cutout insets keep them.

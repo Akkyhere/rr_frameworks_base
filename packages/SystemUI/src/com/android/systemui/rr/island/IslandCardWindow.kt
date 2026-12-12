@@ -65,6 +65,7 @@ class IslandCardWindow private constructor(
     private val focusable: Boolean,
     /** The black ring glass keeps around the camera, in screen pixels; empty without a hole. */
     private val well: RectF,
+    private val cutoutBottom: Float,
 ) : IslandRepository.Listener {
 
     /**
@@ -983,7 +984,10 @@ class IslandCardWindow private constructor(
 
     /** Minimum top clearance required to stay clear of the physical camera well. */
     internal val wellClearanceFloorPx: Int
-        get() = if (well.isEmpty) 0 else (well.bottom - dp(TOP) + dp(10f)).roundToInt()
+        get() {
+            val bottom = max(if (well.isEmpty) 0f else well.bottom, cutoutBottom)
+            return if (bottom <= 0f) 0 else (bottom - dp(TOP) + dp(10f)).roundToInt()
+        }
 
     /** Top content clearance in px scaling with card density while never overlapping the well. */
     internal val topClearancePx: Int
@@ -1615,9 +1619,11 @@ class IslandCardWindow private constructor(
             rim: Int,
             focusable: Boolean = true,
             well: RectF = RectF(),
+            cutoutBottom: Float = 0f,
         ): IslandCardWindow? {
             current?.dismissNow()
-            val card = IslandCardWindow(context, repository, item, RectF(from), rim, focusable, RectF(well))
+            val card = IslandCardWindow(context, repository, item, RectF(from), rim, focusable, RectF(well),
+                cutoutBottom)
             if (!card.show()) return null
             current = card
             return card

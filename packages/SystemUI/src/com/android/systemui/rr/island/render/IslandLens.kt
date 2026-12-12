@@ -4,9 +4,15 @@
  */
 package com.android.systemui.rr.island.render
 
+import android.content.Context
+import android.content.pm.PackageManager
 import android.graphics.RectF
 import android.graphics.Region
+import android.provider.Settings
 import android.view.DisplayCutout
+import com.android.internal.policy.SystemBarUtils
+import kotlin.math.ceil
+import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
 
@@ -18,9 +24,14 @@ object IslandLens {
     private const val THICKNESS_MIN = 0.5f
     private const val THICKNESS_MAX = 1.4f
     private const val MIN_HEIGHT_RATIO = 0.6f
+    private const val KEEP = 3f
+    private const val BARE = 9f
+    private const val SYSTEMUI = "com.android.systemui"
     const val NONE = 0
     const val HOLE = 1
     const val GUESS = 2
+    const val OFFSET_MIN = -12
+    const val OFFSET_MAX = 12
 
     fun hole(cutout: DisplayCutout?, winX: Int, winY: Int, out: RectF): Int {
         val top = cutout?.boundingRectTop
@@ -103,7 +114,10 @@ object IslandLens {
     /** [lensR] is the round radius, [lensDx] and [lensDy] the flat extra of a wide or tall hole. */
     data class Fitted(val lensR: Float, val lensDx: Float, val lensDy: Float, val pillHeight: Float)
 
-    fun place(camY: Float, barHeight: Float, offset: Float, pillHeight: Float, keep: Float, cover: Float): Placed {
+    fun place(camY: Float, barHeight: Float, offset: Float, pillHeight: Float, lensR: Float, lensDy: Float,
+        density: Float): Placed {
+        val keep = if (lensR > 0f) lensR + lensDy + KEEP * density else BARE * density
+        val cover = if (lensR > 0f) lensR + lensDy + density else BARE * density
         val low = min(0f, keep - camY)
         val high = max(0f, barHeight - keep - camY)
         val lensY = camY + offset.coerceIn(low, high)
@@ -118,6 +132,34 @@ object IslandLens {
     }
 
     data class Placed(val lensY: Float, val pillY: Float, val pillHeight: Float, val low: Float, val high: Float)
+
+    @JvmStatic
+    fun offsetRange(context: Context): IntArray {
+        val res = context.resources
+        val density = res.displayMetrics.density
+        val cutout = context.display?.cutout
+        val bar = SystemBarUtils.getStatusBarHeight(res, cutout).toFloat()
+        val hole = RectF()
+        val has = hole(cutout, 0, 0, hole) != NONE
+        val p = place(if (has) hole.centerY() else (bar + contentTop(context)) / 2f, bar, 0f, 0f,
+            if (has) radius(hole) else 0f, if (has) rise(hole) else 0f, density)
+        return intArrayOf(max(OFFSET_MIN, ceil(p.low / density).toInt()),
+            min(OFFSET_MAX, floor(p.high / density).toInt()))
+    }
+
+    @JvmStatic
+    fun contentTop(context: Context): Float {
+        val extra = Settings.System.getInt(context.contentResolver,
+            Settings.System.STATUSBAR_EXTRA_PADDING_TOP, 0)
+        val sysui = try {
+            context.packageManager.getResourcesForApplication(SYSTEMUI)
+        } catch (e: PackageManager.NameNotFoundException) {
+            null
+        }
+        val id = sysui?.getIdentifier("status_bar_padding_top", "dimen", SYSTEMUI) ?: 0
+        val pad = if (sysui != null && id != 0) sysui.getDimensionPixelSize(id) else 0
+        return pad + extra * context.resources.displayMetrics.density
+    }
 
     fun mode(x: Float, width: Float): Int = when {
         x < width * CORNER -> IslandScene.MODE_LEFT

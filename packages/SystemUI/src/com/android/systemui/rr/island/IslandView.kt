@@ -165,6 +165,7 @@ class IslandView @JvmOverloads constructor(
     /** The lens's centre height, for a card opened before the pill is drawn. */
     private var lensCy = 0f
     private var placed: IslandLens.Placed? = null
+    private var cutoutBottom = 0f
     private val box = RectF()
     private val span = RectF()
     private val hole = RectF()
@@ -557,6 +558,7 @@ class IslandView @JvmOverloads constructor(
             mode = IslandLens.mode(lensX, width.toFloat())
             cutout = hole
         }
+        cutoutBottom = if (cutout != null) hole.bottom + winY else 0f
         renderer.pillScale = settings.pillScale
         renderer.thicknessScale = settings.thicknessScale
         renderer.lensScale = settings.lensScale
@@ -570,19 +572,16 @@ class IslandView @JvmOverloads constructor(
         val lensR = fit.lensR
         val lensDx = fit.lensDx
         val lensDy = fit.lensDy
-        val placed = if (lensR > 0f) {
-            IslandLens.place(lensY, height.toFloat(), 0f, renderer.pillHeight,
-                lensR + lensDy + renderer.ringStroke + renderer.dp(1f), lensR + lensDy + renderer.dp(1f))
-        } else {
+        if (lensR <= 0f) {
             val side = startSide
-            var lineY = height / 2f
+            lensY = height / 2f
             if (side != null && side.height > 0) {
                 side.getLocationInWindow(other)
-                lineY = other[1] - loc[1] + side.height / 2f
+                lensY = other[1] - loc[1] + side.height / 2f
             }
-            val least = renderer.designPillHeight * 0.3f
-            IslandLens.place(lineY, height.toFloat(), 0f, renderer.pillHeight, least, least)
         }
+        val placed = IslandLens.place(lensY, height.toFloat(), settings.offsetY * density,
+            renderer.pillHeight, lensR, lensDy, density)
         renderer.pillHeight = placed.pillHeight
         renderer.spanHeight = min(renderer.spanHeight, placed.pillHeight)
         this.placed = placed
@@ -1154,7 +1153,8 @@ class IslandView @JvmOverloads constructor(
         val well = RectF()
         scene.well(well)
         if (!well.isEmpty) well.offset(other[0].toFloat(), other[1].toFloat())
-        IslandCardWindow.open(context, repo, item, from, renderer.rimColor(faces.face(item)), focusable, well)
+        IslandCardWindow.open(context, repo, item, from, renderer.rimColor(faces.face(item)), focusable, well,
+            cutoutBottom)
     }
 
     /** Screen bounds of the body [item] folds into, and its rim colour in the current look. */

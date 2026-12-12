@@ -7,6 +7,7 @@ package com.android.systemui.rr.island
 import android.content.Context
 import android.os.UserHandle
 import android.provider.Settings
+import com.android.systemui.rr.island.render.IslandLens
 
 /** RR Island switches, kept in Settings.System per user and set from Remixer › Status bar › Island. */
 class IslandSettings(private val context: Context) {
@@ -88,6 +89,8 @@ class IslandSettings(private val context: Context) {
         private set
     var fullscreenMode = FULLSCREEN_HIDE_ALL
         private set
+    var offsetY = 0
+        private set
 
     val pillScale: Float get() = pill / 100f
     val thicknessScale: Float get() = thickness / 100f
@@ -151,6 +154,7 @@ class IslandSettings(private val context: Context) {
         }
         fullscreenMode = int(KEY_FULLSCREEN_MODE, FULLSCREEN_HIDE_ALL)
             .coerceIn(FULLSCREEN_HIDE_ALL, FULLSCREEN_GHOST_RING)
+        offsetY = int(KEY_OFFSET_Y, 0).coerceIn(IslandLens.OFFSET_MIN, IslandLens.OFFSET_MAX)
     }
 
     /** The island is on and [id] is allowed (opt-in ids default off). */
@@ -201,6 +205,7 @@ class IslandSettings(private val context: Context) {
         const val KEY_HOLD_ACTION = "rr_island_hold_action"
         const val KEY_CARD_TIMEOUT = "rr_island_card_timeout"
         const val KEY_FULLSCREEN_MODE = "rr_island_fullscreen_mode"
+        const val KEY_OFFSET_Y = "rr_island_offset_y"
         const val SCALE_MIN = 70
         const val SCALE_MAX = 140
         const val SCALE_DEFAULT = 100
@@ -224,7 +229,7 @@ class IslandSettings(private val context: Context) {
             KEY_CARD_PAGER, KEY_SWEEP_GLOW, KEY_MUSIC_ART_BLUR,
             KEY_CARD_SWIPE, KEY_SWEEP_COLOR, KEY_SWEEP_STYLE, KEY_SWEEP_EVENTS,
             KEY_SURFACE, KEY_RIM_STRENGTH, KEY_CARD_DENSITY,
-            KEY_TAP_ACTION, KEY_HOLD_ACTION, KEY_CARD_TIMEOUT, KEY_FULLSCREEN_MODE,
+            KEY_TAP_ACTION, KEY_HOLD_ACTION, KEY_CARD_TIMEOUT, KEY_FULLSCREEN_MODE, KEY_OFFSET_Y,
         )
 
         const val ID_MUSIC = "music"
