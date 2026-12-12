@@ -90,7 +90,7 @@
     <string name="now_bar_hide">終了まで非表示</string>
     <string name="now_bar_settings">Now Bar の設定</string>
     <string name="now_bar_pin">常時表示ディスプレイに固定</string>
-    <string name="stage_battery_description">バッテリー <xliff:g id="percent" example="74">%1$d</xliff:g>%</string>
+    <string name="stage_battery_description">バッテリー <xliff:g id="percent" example="74">%1$d</xliff:g>%%</string>
     <string name="stage_alarm_description">次のアラーム <xliff:g id="time" example="Tue 6:30">%1$s</xliff:g></string>
     <string name="flatline_playing">再生中</string>
     <string name="flatline_call">着信中</string>
