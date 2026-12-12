@@ -22,7 +22,6 @@ import android.content.ContentResolver;
 import android.content.Context;
 import android.content.Intent;
 import android.os.RemoteException;
-import android.os.SystemProperties;
 import android.os.UserHandle;
 import android.provider.Settings;
 import android.util.Slog;
@@ -40,8 +39,6 @@ class GameStateDispatcher {
     private static final String ACTION_GAME_START = "game_start";
     private static final String EXTRA_PACKAGE_NAME = "package_name";
     private static final String KEY_GAMING_MODE_ACTIVE = "ax_gaming_mode_active";
-    private static final String KEY_POWER_MODE_PERF_BY_USER = "power_mode_perf_by_user";
-    private static final String KEY_POWER_MODE_PERF = "persist.sys.power_mode_perf";
 
     private final Context mContext;
     private final IActivityManager mActivityManager;
@@ -74,18 +71,6 @@ class GameStateDispatcher {
         } catch (RuntimeException e) {
             Slog.w(TAG, "Failed to clear the game state", e);
         }
-    }
-
-    void boostGame(boolean enable) {
-        final int perfByUser = Settings.System.getIntForUser(mContext.getContentResolver(),
-                KEY_POWER_MODE_PERF_BY_USER, 0, UserHandle.USER_CURRENT);
-        if (perfByUser == 1) {
-            return;
-        }
-
-        Settings.System.putIntForUser(mContext.getContentResolver(), KEY_POWER_MODE_PERF,
-                enable ? 1 : 0, UserHandle.USER_CURRENT);
-        SystemProperties.set(KEY_POWER_MODE_PERF, enable ? "1" : "0");
     }
 
     private void updateGameSession(boolean active, String packageName) {

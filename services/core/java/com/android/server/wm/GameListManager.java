@@ -37,7 +37,7 @@ class GameListManager {
 
     private static final String GAME_LIST_KEY = "gamespace_game_list";
     private static final String DENIED_LIST_KEY = "gamespace_denied_list";
-    private static final String PERF_MODE_VALUE = "2";
+    private static final String DEFAULT_MODE_VALUE = "0";
 
     private final Context mContext;
     private final Map<String, String> mGameList = Collections.synchronizedMap(new HashMap<>());
@@ -123,9 +123,18 @@ class GameListManager {
         }
     }
 
-    boolean isGameInPerfMode(String packageName) {
+    int getGameMode(String packageName) {
+        final String mode;
         synchronized (mGameList) {
-            return PERF_MODE_VALUE.equals(mGameList.get(packageName));
+            mode = mGameList.get(packageName);
+        }
+        if (mode == null) {
+            return 0;
+        }
+        try {
+            return Integer.parseInt(mode);
+        } catch (NumberFormatException e) {
+            return 0;
         }
     }
 
@@ -175,9 +184,9 @@ class GameListManager {
 
         final boolean modified;
         if (add) {
-            modified = !PERF_MODE_VALUE.equals(gameMap.get(packageName));
+            modified = !gameMap.containsKey(packageName);
             if (modified) {
-                gameMap.put(packageName, PERF_MODE_VALUE);
+                gameMap.put(packageName, DEFAULT_MODE_VALUE);
             }
         } else {
             modified = gameMap.remove(packageName) != null;
@@ -191,7 +200,7 @@ class GameListManager {
                 UserHandle.USER_CURRENT);
         synchronized (mGameList) {
             if (add) {
-                mGameList.put(packageName, PERF_MODE_VALUE);
+                mGameList.put(packageName, DEFAULT_MODE_VALUE);
             } else {
                 mGameList.remove(packageName);
             }

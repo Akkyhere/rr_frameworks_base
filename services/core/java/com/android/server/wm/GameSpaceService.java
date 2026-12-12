@@ -30,17 +30,18 @@ import com.android.server.SystemService;
 
 public final class GameSpaceService extends SystemService {
     private static final String TAG = "GameSpaceService";
-    private static final long BOOST_DELAY_MS = 500L;
+    private static final long PROFILE_DELAY_MS = 500L;
 
     private final GameListManager mGameListManager;
     private final GameStateDispatcher mGameStateDispatcher;
     private final GamePackageHandler mGamePackageHandler;
+    private final GameProfileController mProfileController;
     private final ServiceThread mThread;
     private final Handler mHandler;
 
     private boolean mStarted;
     private String mCurrentGame;
-    private Runnable mPendingBoost;
+    private Runnable mPendingProfile;
 
     public GameSpaceService(Context context) {
         super(context);
@@ -50,6 +51,7 @@ public final class GameSpaceService extends SystemService {
         mGameListManager = new GameListManager(context);
         mGameStateDispatcher = new GameStateDispatcher(context);
         mGamePackageHandler = new GamePackageHandler(context, mGameListManager, mHandler);
+        mProfileController = new GameProfileController(context, mGameListManager, mHandler);
     }
 
     @Override
@@ -119,13 +121,10 @@ public final class GameSpaceService extends SystemService {
         }
         mStarted = true;
         mHandler.post(mGameStateDispatcher::clearGameState);
+        mProfileController.init();
         mGamePackageHandler.registerPackageReceiver();
         mGameListManager.registerGameListObserver(mHandler);
-        mGameListManager.addListener(() -> mHandler.post(() -> {
-            if (mCurrentGame != null && mGameListManager.isGame(mCurrentGame)) {
-                mGameStateDispatcher.boostGame(mGameListManager.isGameInPerfMode(mCurrentGame));
-            }
-        }));
+        mGameListManager.addListener(() -> mHandler.post(mProfileController::refresh));
         Slog.i(TAG, "GameSpaceService initialized");
     }
 
@@ -173,25 +172,23 @@ public final class GameSpaceService extends SystemService {
         if (currentGame == null) {
             return;
         }
-        cancelPendingBoost();
-        if (mGameListManager.isGameInPerfMode(currentGame)) {
-            mPendingBoost = () -> mGameStateDispatcher.boostGame(true);
-            mHandler.postDelayed(mPendingBoost, BOOST_DELAY_MS);
-        }
+        cancelPendingProfile();
+        mPendingProfile = () -> mProfileController.start(currentGame);
+        mHandler.postDelayed(mPendingProfile, PROFILE_DELAY_MS);
         mGameStateDispatcher.dispatchGameState(true, currentGame);
     }
 
     private void stopOverlay() {
-        cancelPendingBoost();
+        cancelPendingProfile();
         mGameStateDispatcher.dispatchGameState(false, null);
-        mGameStateDispatcher.boostGame(false);
+        mProfileController.stop();
     }
 
-    private void cancelPendingBoost() {
-        if (mPendingBoost == null) {
+    private void cancelPendingProfile() {
+        if (mPendingProfile == null) {
             return;
         }
-        mHandler.removeCallbacks(mPendingBoost);
-        mPendingBoost = null;
+        mHandler.removeCallbacks(mPendingProfile);
+        mPendingProfile = null;
     }
 }
