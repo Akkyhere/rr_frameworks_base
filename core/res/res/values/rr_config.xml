@@ -49,4 +49,8 @@
          every reading. -->
     <integer-array name="config_displayWhiteBalanceColorTemperatureSensorValidRange">
     </integer-array>
+
+    <string name="config_bypassChargingPath" translatable="false"></string>
+    <string name="config_bypassChargingOnValue" translatable="false">0</string>
+    <string name="config_bypassChargingOffValue" translatable="false">1</string>
 </resources>

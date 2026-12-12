@@ -42,4 +42,8 @@
 
     <!-- Valid range of the display white balance color temperature sensor -->
     <java-symbol type="array" name="config_displayWhiteBalanceColorTemperatureSensorValidRange" />
+
+    <java-symbol type="string" name="config_bypassChargingPath" />
+    <java-symbol type="string" name="config_bypassChargingOnValue" />
+    <java-symbol type="string" name="config_bypassChargingOffValue" />
 </resources>
