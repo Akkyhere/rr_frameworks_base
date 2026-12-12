@@ -118,6 +118,7 @@ public final class GameSpaceService extends SystemService {
             return;
         }
         mStarted = true;
+        mHandler.post(mGameStateDispatcher::clearGameState);
         mGamePackageHandler.registerPackageReceiver();
         mGameListManager.registerGameListObserver(mHandler);
         mGameListManager.addListener(() -> mHandler.post(() -> {

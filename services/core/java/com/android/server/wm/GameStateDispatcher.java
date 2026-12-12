@@ -18,6 +18,7 @@ package com.android.server.wm;
 import android.app.ActivityManager;
 import android.app.IActivityManager;
 import android.content.ComponentName;
+import android.content.ContentResolver;
 import android.content.Context;
 import android.content.Intent;
 import android.os.RemoteException;
@@ -25,6 +26,9 @@ import android.os.SystemProperties;
 import android.os.UserHandle;
 import android.provider.Settings;
 import android.util.Slog;
+
+import com.android.server.LocalServices;
+import com.android.server.pm.UserManagerInternal;
 
 class GameStateDispatcher {
     private static final String TAG = "GameStateDispatcher";
@@ -51,6 +55,25 @@ class GameStateDispatcher {
         Settings.Secure.putIntForUser(mContext.getContentResolver(), KEY_GAMING_MODE_ACTIVE,
                 active ? 1 : 0, UserHandle.USER_CURRENT);
         updateGameSession(active, packageName);
+    }
+
+    void clearGameState() {
+        final UserManagerInternal userManager =
+                LocalServices.getService(UserManagerInternal.class);
+        if (userManager == null) {
+            return;
+        }
+        final ContentResolver resolver = mContext.getContentResolver();
+        try {
+            for (int userId : userManager.getUserIds()) {
+                if (Settings.Secure.getIntForUser(resolver, KEY_GAMING_MODE_ACTIVE, 0,
+                        userId) != 0) {
+                    Settings.Secure.putIntForUser(resolver, KEY_GAMING_MODE_ACTIVE, 0, userId);
+                }
+            }
+        } catch (RuntimeException e) {
+            Slog.w(TAG, "Failed to clear the game state", e);
+        }
     }
 
     void boostGame(boolean enable) {
