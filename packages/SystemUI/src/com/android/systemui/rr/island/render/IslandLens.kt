@@ -27,7 +27,10 @@ object IslandLens {
         // decorations use it. The path is in display coordinates, the rect in the window's.
         cutout.cutoutPath?.let { path ->
             val region = Region()
-            val clip = Region(top.left + winX, top.top + winY, top.right + winX, top.bottom + winY)
+            val w = top.width()
+            val h = top.height()
+            val clip = Region(top.left - w + winX, top.top - h / 2 + winY, top.right + w + winX,
+                top.bottom + h / 2 + winY)
             if (region.setPath(path, clip)) {
                 val b = region.bounds
                 out.set((b.left - winX).toFloat(), (b.top - winY).toFloat(),
