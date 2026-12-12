@@ -268,7 +268,12 @@ class IslandPreviewView @JvmOverloads constructor(
         mode = IslandScene.MODE_CENTER
         var cutout: RectF? = null
         val screen = context.getSystemService(WindowManager::class.java)?.maximumWindowMetrics?.bounds
-        if (screen != null && screen.width() > 0 && IslandLens.hole(display?.cutout, 0, 0, hole)) {
+        val kind = if (screen != null && screen.width() > 0) {
+            IslandLens.hole(display?.cutout, 0, 0, hole)
+        } else {
+            IslandLens.NONE
+        }
+        if (screen != null && kind != IslandLens.NONE) {
             val x = hole.centerX() - screen.left
             lensX = paddingLeft + x / screen.width() * (w - paddingLeft - paddingRight)
             mode = IslandLens.mode(x, screen.width().toFloat())
@@ -276,7 +281,8 @@ class IslandPreviewView @JvmOverloads constructor(
         }
         val fit = IslandLens.fit(cutout, renderer.pillScale,
             renderer.designPillHeight, renderer.dp(6f),
-            if (cutout == null) dp(LENS_RADIUS) else 0f, renderer.thicknessScale)
+            if (cutout == null) dp(LENS_RADIUS) else 0f, renderer.thicknessScale,
+            if (kind == IslandLens.HOLE) dp(1f) else 0f)
         renderer.spanHeight = fit.pillHeight
         renderer.pillHeight = fit.pillHeight
         renderer.holdLens(fit.lensR)

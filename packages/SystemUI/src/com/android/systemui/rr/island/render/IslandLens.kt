@@ -18,10 +18,13 @@ object IslandLens {
     private const val THICKNESS_MIN = 0.5f
     private const val THICKNESS_MAX = 1.4f
     private const val MIN_HEIGHT_RATIO = 0.6f
+    const val NONE = 0
+    const val HOLE = 1
+    const val GUESS = 2
 
-    fun hole(cutout: DisplayCutout?, winX: Int, winY: Int, out: RectF): Boolean {
+    fun hole(cutout: DisplayCutout?, winX: Int, winY: Int, out: RectF): Int {
         val top = cutout?.boundingRectTop
-        if (cutout == null || top == null || top.isEmpty) return false
+        if (cutout == null || top == null || top.isEmpty) return NONE
         out.set(top)
         // The bounding rect is coarse; the cutout's own path gives the real hole, as AOSP's
         // decorations use it. The path is in display coordinates, the rect in the window's.
@@ -37,8 +40,7 @@ object IslandLens {
                     (b.right - winX).toFloat(), (b.bottom - winY).toFloat())
             }
         }
-        roundTopBox(out, winY)
-        return true
+        return if (roundTopBox(out, winY)) GUESS else HOLE
     }
 
     /**
@@ -47,11 +49,12 @@ object IslandLens {
      * a tall box that starts at the edge becomes a round hole as wide as the box, at its middle.
      * A real punch hole never touches the edge.
      */
-    private fun roundTopBox(hole: RectF, winY: Int) {
-        if (hole.top + winY > 1f || hole.height() - hole.width() <= ROUND_SLACK) return
+    private fun roundTopBox(hole: RectF, winY: Int): Boolean {
+        if (hole.top + winY > 1f || hole.height() - hole.width() <= ROUND_SLACK) return false
         val r = hole.width() / 2f
         val cy = hole.centerY()
         hole.set(hole.left, cy - r, hole.right, cy + r)
+        return true
     }
 
     fun radius(hole: RectF): Float = min(hole.width(), hole.height()) / 2f
@@ -81,6 +84,7 @@ object IslandLens {
         pad: Float,
         fallbackR: Float = 0f,
         thicknessScale: Float = 1f,
+        edge: Float = 0f,
     ): Fitted {
         val ts = thicknessScale.coerceIn(THICKNESS_MIN, THICKNESS_MAX)
         val has = hole != null && hole.width() > 0f && hole.height() > 0f
@@ -92,7 +96,8 @@ object IslandLens {
         val holeCover = if (r > 0f) 2f * (r + dy) + ringExtra else 0f
         val base = if (r > 0f) max(designHeight, holeCover) else designHeight
         val minHeight = designHeight * MIN_HEIGHT_RATIO
-        return Fitted(r, dx, dy, max(minHeight, base * ts))
+        val floor = if (has && edge > 0f) 2f * (r + dy + edge) else 0f
+        return Fitted(r, dx, dy, maxOf(minHeight, base * ts, floor))
     }
 
     /** [lensR] is the round radius, [lensDx] and [lensDy] the flat extra of a wide or tall hole. */

@@ -228,14 +228,14 @@ class IslandRenderer(context: Context) {
     /** Raises the drawn pill so [ringRadius] fits, unless the user explicitly thinned the pill. */
     fun holdLens(lensR: Float) {
         if (lensR <= 0f) return
-        if (thicknessScale < 1f && lensScale <= 1f) return
+        if (thicknessScale < 1f) return
         val need = 2f * (ringRadius(lensR) + ringStroke / 2f + dp(1f))
         if (pillHeight < need) pillHeight = need
     }
 
     /** Half the width the lens and its ring keep clear in the middle of the pill. */
     fun lensHalf(lensR: Float): Float {
-        val r = if (thicknessScale < 1f && lensScale <= 1f) {
+        val r = if (thicknessScale < 1f) {
             max(pillRingRadius(lensR), lensR * thicknessScale)
         } else {
             max(ringRadius(lensR), lensR)

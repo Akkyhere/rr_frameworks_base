@@ -550,7 +550,8 @@ class IslandView @JvmOverloads constructor(
         var lensY = 0f
         mode = IslandScene.MODE_CENTER
         var cutout: RectF? = null
-        if (IslandLens.hole(rootWindowInsets?.displayCutout, winX, winY, hole)) {
+        val kind = IslandLens.hole(rootWindowInsets?.displayCutout, winX, winY, hole)
+        if (kind != IslandLens.NONE) {
             lensX = hole.centerX() - loc[0]
             lensY = hole.centerY() - loc[1]
             mode = IslandLens.mode(lensX, width.toFloat())
@@ -561,7 +562,8 @@ class IslandView @JvmOverloads constructor(
         renderer.lensScale = settings.lensScale
         val fit = IslandLens.fit(cutout, settings.pillScale,
             renderer.designPillHeight, renderer.dp(6f),
-            thicknessScale = settings.thicknessScale)
+            thicknessScale = settings.thicknessScale,
+            edge = if (kind == IslandLens.HOLE) renderer.dp(1f) else 0f)
         renderer.spanHeight = fit.pillHeight
         renderer.pillHeight = fit.pillHeight
         renderer.holdLens(fit.lensR)
