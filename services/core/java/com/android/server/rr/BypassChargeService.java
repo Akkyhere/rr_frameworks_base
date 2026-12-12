@@ -141,28 +141,11 @@ public final class BypassChargeService extends SystemService {
         if (phase != PHASE_BOOT_COMPLETED) {
             return;
         }
-        try {
-            final ServiceThread thread =
-                    new ServiceThread(TAG, Process.THREAD_PRIORITY_BACKGROUND, true);
-            thread.start();
-            mHandler = new Handler(thread.getLooper());
-            mHandler.post(() -> {
-                if (!init()) {
-                    thread.quitSafely();
-                }
-            });
-        } catch (Throwable t) {
-            Slog.e(TAG, "Failed to start", t);
-        }
-    }
-
-    private boolean init() {
         boolean supported = false;
         try {
             mResolver = mContext.getContentResolver();
             resolveNode();
             resolveHealth();
-            recover();
             supported = mNode != null || mHalUsable;
         } catch (Throwable t) {
             Slog.e(TAG, "Failed to resolve a backend", t);
@@ -170,21 +153,32 @@ public final class BypassChargeService extends SystemService {
         try {
             Settings.Global.putInt(mResolver, KEY_STATE, STATE_OFF);
             Settings.Global.putInt(mResolver, KEY_SUPPORTED, supported ? 1 : 0);
+            if (!supported) {
+                return;
+            }
+            Slog.i(TAG, "node=" + mNode + " chargingControl=" + mHalUsable);
+            final ServiceThread thread =
+                    new ServiceThread(TAG, Process.THREAD_PRIORITY_BACKGROUND, true);
+            thread.start();
+            mHandler = new Handler(thread.getLooper());
+            mHandler.post(this::init);
         } catch (Throwable t) {
-            Slog.e(TAG, "Failed to publish support", t);
-            return false;
+            Slog.e(TAG, "Failed to start", t);
         }
-        if (!supported) {
-            return false;
+    }
+
+    private void init() {
+        try {
+            recover();
+        } catch (Throwable t) {
+            Slog.e(TAG, "Failed to recover", t);
         }
-        Slog.i(TAG, "node=" + mNode + " chargingControl=" + mHalUsable);
         try {
             register();
         } catch (Throwable t) {
             Slog.e(TAG, "Failed to register", t);
         }
         update();
-        return true;
     }
 
     private void resolveNode() {
