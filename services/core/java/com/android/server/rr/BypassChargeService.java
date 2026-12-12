@@ -151,6 +151,9 @@ public final class BypassChargeService extends SystemService {
             Slog.e(TAG, "Failed to resolve a backend", t);
         }
         try {
+            if (Settings.Global.getInt(mResolver, KEY_EXTERNAL, 0) != 0) {
+                Settings.Global.putInt(mResolver, KEY_EXTERNAL, 0);
+            }
             Settings.Global.putInt(mResolver, KEY_STATE, STATE_OFF);
             Settings.Global.putInt(mResolver, KEY_SUPPORTED, supported ? 1 : 0);
             if (!supported) {
