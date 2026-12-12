@@ -35,6 +35,7 @@ object RrChargingStyles {
     const val HYPEROS = "hyperos"
     const val ORIGINOS = "originos"
     const val SUPERCHARGE = "supercharge"
+    const val LIGHTNING = "rr_lightning"
 
     val OVERLAYS =
         mapOf(
@@ -62,6 +63,7 @@ object RrChargingStyles {
             HYPEROS -> HyperBubblesView(context)
             ORIGINOS -> OriginOrbView(context)
             SUPERCHARGE -> SuperChargeView(context)
+            LIGHTNING -> LightningView(context)
             else -> null
         }
 
