@@ -52,6 +52,7 @@ import com.android.systemui.statusbar.StatusBarState
 import com.android.systemui.statusbar.StatusIconDisplayable
 import com.android.systemui.statusbar.phone.NotificationIconContainer
 import com.android.systemui.statusbar.phone.StatusIconContainer
+import java.io.PrintWriter
 import java.util.function.Consumer
 import kotlin.math.abs
 import kotlin.math.ceil
@@ -163,6 +164,7 @@ class IslandView @JvmOverloads constructor(
     private val other = IntArray(2)
     /** The lens's centre height, for a card opened before the pill is drawn. */
     private var lensCy = 0f
+    private var placed: IslandLens.Placed? = null
     private val box = RectF()
     private val span = RectF()
     private val hole = RectF()
@@ -566,6 +568,17 @@ class IslandView @JvmOverloads constructor(
         val lensR = fit.lensR
         val lensDx = fit.lensDx
         val lensDy = fit.lensDy
+        val placed = if (lensR > 0f) {
+            IslandLens.place(lensY, height.toFloat(), 0f, renderer.pillHeight,
+                lensR + lensDy + renderer.ringStroke + renderer.dp(1f), lensR + lensDy + renderer.dp(1f))
+        } else {
+            val least = renderer.designPillHeight * 0.3f
+            IslandLens.place(renderer.topInset + renderer.pillHeight / 2f, height.toFloat(), 0f,
+                renderer.pillHeight, least, least)
+        }
+        renderer.pillHeight = placed.pillHeight
+        renderer.spanHeight = min(renderer.spanHeight, placed.pillHeight)
+        this.placed = placed
         // The clock's half and the icons' half, by where their containers are. The pill grows
         // its text into the room they leave with all they hold (minX to maxX). What it can't do
         // without takes more (hardMin to hardMax): the notification and status icons nearest it
@@ -608,9 +621,9 @@ class IslandView @JvmOverloads constructor(
                 hardMin = max(hardMin, half.left + hard + clear)
             }
         }
-        lensCy = if (lensR > 0f) lensY else NO_LENS_CY * resources.displayMetrics.density
-        scene.setGeometry(lensX, lensY, lensR, lensDx, lensDy, mode, minX, maxX, height.toFloat(),
-            hardMin, hardMax)
+        lensCy = placed.lensY
+        scene.setGeometry(lensX, placed.lensY, lensR, lensDx, lensDy, mode, minX, maxX, height.toFloat(),
+            hardMin, hardMax, placed.pillY)
         updateOwner()
         publishRoom()
         makeRoom()
@@ -1291,8 +1304,6 @@ class IslandView @JvmOverloads constructor(
         /** How long the pill stays hidden after an app grew out of it. */
         private const val LAUNCH_HOLD_MS = 600L
         private const val RETRY_MS = 1000L
-        /** Without a hole the pill sits 4 dp down, 30 dp tall. */
-        private const val NO_LENS_CY = 19f
         /** StatusIconContainer.MAX_ICONS. */
         private const val MAX_STATUS_ICONS = 7
         /** A corner radius past half of any height: SurfaceFlinger trims it to a pill or a circle. */
@@ -1303,5 +1314,11 @@ class IslandView @JvmOverloads constructor(
 
         internal fun anchorFor(item: IslandItem, outFrom: RectF): Int? =
             current?.cardAnchor(item, outFrom)
+
+        internal fun dump(pw: PrintWriter) {
+            val v = current ?: return
+            pw.println("  geometry: bar=${v.height} hole=${v.hole.toShortString()} lensX=${v.scene.lensX} " +
+                "lensR=${v.scene.lensR} placed=${v.placed}")
+        }
     }
 }

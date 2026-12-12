@@ -2536,6 +2536,7 @@ constructor(
             "drafts=${drafts.keys} fakes=${fakes.keys} ticks=${tick.size} photos=${photos.size}")
         pw.println("  owner=$owner bounds=$bounds listeners=${listeners.size} revealed=$revealed " +
             "pillRoom=$pillRoom bubbleRoom=$bubbleRoom chips=${chips.value}")
+        IslandView.dump(pw)
     }
 
     companion object {

@@ -98,6 +98,22 @@ object IslandLens {
     /** [lensR] is the round radius, [lensDx] and [lensDy] the flat extra of a wide or tall hole. */
     data class Fitted(val lensR: Float, val lensDx: Float, val lensDy: Float, val pillHeight: Float)
 
+    fun place(camY: Float, barHeight: Float, offset: Float, pillHeight: Float, keep: Float, cover: Float): Placed {
+        val low = min(0f, keep - camY)
+        val high = max(0f, barHeight - keep - camY)
+        val lensY = camY + offset.coerceIn(low, high)
+        val room = min(lensY, barHeight - lensY)
+        val half = min(pillHeight / 2f, max(room, cover))
+        val pillY = when {
+            half <= room -> lensY
+            2f * half >= barHeight -> barHeight / 2f
+            else -> lensY.coerceIn(half, barHeight - half)
+        }
+        return Placed(lensY, pillY, 2f * half, low, high)
+    }
+
+    data class Placed(val lensY: Float, val pillY: Float, val pillHeight: Float, val low: Float, val high: Float)
+
     fun mode(x: Float, width: Float): Int = when {
         x < width * CORNER -> IslandScene.MODE_LEFT
         x > width * (1f - CORNER) -> IslandScene.MODE_RIGHT
