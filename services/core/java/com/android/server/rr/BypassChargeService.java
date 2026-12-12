@@ -331,11 +331,12 @@ public final class BypassChargeService extends SystemService {
 
     private void evaluate() {
         int state = decide();
-        if (state != STATE_OFF && mScreenOffSince >= 0 && systemInt(KEY_SCREEN_OFF, 1) != 0) {
+        if (state != STATE_OFF && state != STATE_EXTERNAL && mScreenOffSince >= 0
+                && systemInt(KEY_SCREEN_OFF, 1) != 0) {
             final long releaseAt = mScreenOffSince + SCREEN_OFF_RELEASE_MS;
             if (SystemClock.elapsedRealtime() >= releaseAt) {
                 cancelRelease();
-                state = STATE_OFF;
+                state = isExternalRequested() ? STATE_EXTERNAL : STATE_OFF;
             } else {
                 scheduleRelease(releaseAt);
             }
@@ -361,7 +362,7 @@ public final class BypassChargeService extends SystemService {
                 KEY_GAMING_MODE_ACTIVE, 0, UserHandle.USER_CURRENT) != 0) {
             return STATE_GAME;
         }
-        if (Settings.Global.getInt(mResolver, KEY_EXTERNAL, 0) != 0) {
+        if (isExternalRequested()) {
             return STATE_EXTERNAL;
         }
         if (systemInt(KEY_ENABLED, 0) != 0 && mLevel >= Math.max(LEVEL_MIN,
@@ -369,6 +370,10 @@ public final class BypassChargeService extends SystemService {
             return STATE_LEVEL;
         }
         return STATE_OFF;
+    }
+
+    private boolean isExternalRequested() {
+        return Settings.Global.getInt(mResolver, KEY_EXTERNAL, 0) != 0;
     }
 
     private int systemInt(String key, int def) {
