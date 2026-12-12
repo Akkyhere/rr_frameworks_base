@@ -27,6 +27,7 @@ import android.view.animation.LinearInterpolator
 import android.view.animation.PathInterpolator
 import com.android.internal.graphics.ColorUtils
 import kotlin.math.atan2
+import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
 
@@ -43,6 +44,7 @@ class EdgeMomentView(context: Context) : View(context) {
 
     private var kind = Kind.PULSE
     private var color = Color.WHITE
+    private var prism = false
     private var progress = 0f
     private var animator: ValueAnimator? = null
 
@@ -71,6 +73,7 @@ class EdgeMomentView(context: Context) : View(context) {
     private val inner = RectF()
     private val matrix = Matrix()
     private val point = FloatArray(2)
+    private val hsv = floatArrayOf(0f, 1f, 1f)
     private var shader: RuntimeShader? = null
     private var shaderFailed = false
 
@@ -82,13 +85,20 @@ class EdgeMomentView(context: Context) : View(context) {
         get() = animator?.isRunning == true
 
     /**
-     * Plays [kind] in [color]. A pulse repeats until [stop], or [pulses] times when that is set;
-     * the others end on their own.
+     * Plays [kind] in [color], or in the spectrum along the edge with [prism]. A pulse repeats
+     * until [stop], or [pulses] times when that is set; the others end on their own.
      */
-    fun play(kind: Kind, color: Int, pulses: Int = 0, onDone: () -> Unit) {
+    fun play(
+        kind: Kind,
+        color: Int,
+        prism: Boolean = false,
+        pulses: Int = 0,
+        onDone: () -> Unit,
+    ) {
         animator?.cancel()
         this.kind = kind
         this.color = color or 0xFF000000.toInt()
+        this.prism = prism
         progress = 0f
         animator = ValueAnimator.ofFloat(0f, 1f).apply {
             duration = when (kind) {
@@ -228,6 +238,8 @@ class EdgeMomentView(context: Context) : View(context) {
         shader.setFloatUniform("iKind", mode)
         shader.setFloatUniform("iArgs", first, second, third, 0f)
         shader.setFloatUniform("iAlpha", alpha)
+        shader.setFloatUniform("iPrism", if (prism) 1f else 0f)
+        shader.setFloatUniform("iPhase", progress)
         shader.setColorUniform("iColor", color)
         if (kind == Kind.RUN_UP) {
             val top = max(first - reach, 0f)
@@ -253,9 +265,28 @@ class EdgeMomentView(context: Context) : View(context) {
         return (1f + LAP_TAIL) * (t + (smooth - t) * LAP_EASE)
     }
 
+    private fun spectral(position: Float): Int {
+        val turns = position * PRISM_TURNS + progress
+        hsv[0] = (turns - floor(turns)) * 360f
+        return Color.HSVToColor(hsv)
+    }
+
+    private fun tint(position: Float) = if (prism) spectral(position) else color
+
     private fun drawOutline(canvas: Canvas, alpha: Float) {
-        strokePaint.shader = null
-        glowPaint.shader = null
+        val shader = if (prism) {
+            SweepGradient(
+                width / 2f, height / 2f,
+                IntArray(PRISM_STOPS + 1) { spectral(it / PRISM_STOPS.toFloat()) }, null,
+            ).also {
+                matrix.setRotate(-90f, width / 2f, height / 2f)
+                it.setLocalMatrix(matrix)
+            }
+        } else {
+            null
+        }
+        strokePaint.shader = shader
+        glowPaint.shader = shader
         glowPaint.color = color
         glowPaint.alpha = (GLOW_ALPHA * alpha).toInt()
         strokePaint.color = color
@@ -268,12 +299,15 @@ class EdgeMomentView(context: Context) : View(context) {
         // One turn starting at the bottom, then a quick fade.
         val turn = (progress / SWEEP_TURN).coerceAtMost(1f)
         val fade = fadeAfter(SWEEP_TURN)
+        val angle = 90f + 360f * EASE.getInterpolation(turn)
         val shader = SweepGradient(
             width / 2f, height / 2f,
-            intArrayOf(Color.TRANSPARENT, Color.TRANSPARENT, color, Color.TRANSPARENT),
+            intArrayOf(
+                Color.TRANSPARENT, Color.TRANSPARENT, tint(angle / 360f + 0.17f), Color.TRANSPARENT,
+            ),
             floatArrayOf(0f, 0.7f, 0.92f, 1f),
         )
-        matrix.setRotate(90f + 360f * EASE.getInterpolation(turn), width / 2f, height / 2f)
+        matrix.setRotate(angle, width / 2f, height / 2f)
         shader.setLocalMatrix(matrix)
         strokePaint.shader = shader
         glowPaint.shader = shader
@@ -289,10 +323,24 @@ class EdgeMomentView(context: Context) : View(context) {
         val bottom = height.toFloat()
         val tip = bottom - bottom * RUN_UP_LENGTH * grow
         if (tip >= bottom) return
-        val shader = LinearGradient(
-            0f, bottom, 0f, tip,
-            ColorUtils.setAlphaComponent(color, RUN_UP_BASE), color, Shader.TileMode.CLAMP,
-        )
+        val shader = if (prism) {
+            LinearGradient(
+                0f, bottom, 0f, tip,
+                IntArray(PRISM_STOPS + 1) {
+                    val rise = it / PRISM_STOPS.toFloat()
+                    ColorUtils.setAlphaComponent(
+                        spectral(rise / PRISM_TURNS),
+                        (RUN_UP_BASE + (255 - RUN_UP_BASE) * rise).toInt(),
+                    )
+                },
+                null, Shader.TileMode.CLAMP,
+            )
+        } else {
+            LinearGradient(
+                0f, bottom, 0f, tip,
+                ColorUtils.setAlphaComponent(color, RUN_UP_BASE), color, Shader.TileMode.CLAMP,
+            )
+        }
         strokePaint.shader = shader
         glowPaint.shader = shader
         strokePaint.alpha = (255 * fade).toInt()
@@ -325,7 +373,9 @@ class EdgeMomentView(context: Context) : View(context) {
         val span = (((angleAt(to) - start) % 360f + 360f) % 360f / 360f).coerceIn(0.002f, 0.99f)
         val shader = SweepGradient(
             width / 2f, height / 2f,
-            intArrayOf(Color.TRANSPARENT, color, Color.TRANSPARENT, Color.TRANSPARENT),
+            intArrayOf(
+                Color.TRANSPARENT, tint(min(head, 1f)), Color.TRANSPARENT, Color.TRANSPARENT,
+            ),
             floatArrayOf(0f, span, min(span + 0.004f, 1f), 1f),
         )
         matrix.setRotate(start, width / 2f, height / 2f)
@@ -380,6 +430,8 @@ class EdgeMomentView(context: Context) : View(context) {
         private const val GLOW_SIGMA = 1.555f
         private const val GLOW_PEAK = 0.341f
         private const val GLOW_REACH = 3.2f
+        private const val PRISM_TURNS = 2f
+        private const val PRISM_STOPS = 12
         private val EASE = PathInterpolator(0.2f, 0.7f, 0.2f, 1f)
     }
 }

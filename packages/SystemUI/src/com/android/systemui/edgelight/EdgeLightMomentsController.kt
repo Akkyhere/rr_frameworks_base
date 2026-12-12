@@ -74,6 +74,7 @@ constructor(
 
     private var enabled = false
     private var strokeWidth = 8
+    private var palette = PALETTE_ACTIVITY
     private val momentOn = HashMap<Moment, Boolean>()
     private val momentColor = HashMap<Moment, Int>()
 
@@ -182,13 +183,16 @@ constructor(
     }
 
     private fun settingKeys() =
-        listOf(KEY_ENABLED, KEY_STROKE_WIDTH) + Moment.values().flatMap { listOf(it.key, it.colorKey) }
+        listOf(KEY_ENABLED, KEY_STROKE_WIDTH, KEY_PALETTE) +
+            Moment.values().flatMap { listOf(it.key, it.colorKey) }
 
     private fun readSettings() {
         fun int(key: String, def: Int) =
             Settings.System.getIntForUser(resolver, key, def, UserHandle.USER_CURRENT)
         enabled = int(KEY_ENABLED, 0) == 1
         strokeWidth = int(KEY_STROKE_WIDTH, 8)
+        palette = Settings.System.getStringForUser(resolver, KEY_PALETTE, UserHandle.USER_CURRENT)
+            ?: PALETTE_ACTIVITY
         for (moment in Moment.values()) {
             momentOn[moment] = int(moment.key, if (moment.defaultOn) 1 else 0) == 1
             momentColor[moment] = int(moment.colorKey, 0)
@@ -237,6 +241,10 @@ constructor(
     }
 
     private fun colorFor(moment: Moment): Int {
+        when (palette) {
+            PALETTE_CRIMSON -> return CRIMSON
+            PALETTE_MONET, PALETTE_PRISM -> return Utils.getColorAccentDefaultColor(context)
+        }
         val color = momentColor[moment] ?: 0
         if (color != 0) return color
         return if (moment.defaultColor != 0) moment.defaultColor
@@ -247,7 +255,7 @@ constructor(
         val view = view ?: addWindow() ?: return
         current = moment
         view.strokeWidthDp = strokeWidth
-        view.play(moment.kind, colorFor(moment)) {
+        view.play(moment.kind, colorFor(moment), prism = palette == PALETTE_PRISM) {
             if (current == moment) hide()
         }
     }
@@ -298,9 +306,15 @@ constructor(
         private const val TAG = "EdgeLightMoments"
         private const val KEY_ENABLED = Settings.System.EDGE_LIGHT_ENABLED
         private const val KEY_STROKE_WIDTH = Settings.System.EDGE_LIGHT_STROKE_WIDTH
+        private const val KEY_PALETTE = "rr_edge_scene_palette"
+        private const val PALETTE_ACTIVITY = "activity"
+        private const val PALETTE_CRIMSON = "crimson"
+        private const val PALETTE_MONET = "monet"
+        private const val PALETTE_PRISM = "prism"
         private const val AMBER = 0xFFFFB02E.toInt()
         private const val GREEN = 0xFF3DDC84.toInt()
         private const val RED = 0xFFFF3030.toInt()
+        private const val CRIMSON = 0xFFFF003F.toInt()
         private val LOW_LEVELS = intArrayOf(15, 5)
     }
 }
