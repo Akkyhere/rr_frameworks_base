@@ -23,6 +23,7 @@ import android.util.Log
 import androidx.annotation.VisibleForTesting
 import com.android.settingslib.R
 import com.android.settingslib.SignalIcon.MobileIconGroup
+import com.android.settingslib.flags.Flags
 
 /**
  * This class defines a network type (3G, 4G, etc.) override mechanism on a per-carrierId basis.
@@ -74,7 +75,8 @@ class MobileIconCarrierIdOverridesImpl : MobileIconCarrierIdOverrides {
         val ta = resources.obtainTypedArray(resId)
         val map = parseNetworkIconOverrideTypedArray(ta)
         ta.recycle()
-        return map[networkType] ?: 0
+        val icon = map[networkType] ?: return 0
+        return if (Flags.newStatusBarIcons()) UPDATED[icon] ?: icon else icon
     }
 
     override fun carrierIdEntryExists(carrierId: Int) =
@@ -124,6 +126,11 @@ class MobileIconCarrierIdOverridesImpl : MobileIconCarrierIdOverrides {
             }
             return null
         }
+
+        private val UPDATED = mapOf(
+            R.drawable.ic_5g_uc_mobiledata to R.drawable.ic_5g_uc_mobiledata_updated,
+            R.drawable.ic_5g_uw_mobiledata to R.drawable.ic_5g_uw_mobiledata_updated,
+        )
 
         private val TMO_PLMNS = setOf(
             "310026", "310160", "310200", "310210", "310220", "310230", "310240",
