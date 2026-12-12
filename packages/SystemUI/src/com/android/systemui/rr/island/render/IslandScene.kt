@@ -541,7 +541,8 @@ class IslandScene(context: Context, private val invalidate: () -> Unit) {
         val value = batteryValue(now)
         r.drawBatteryRing(c, lensX, lensY, lerp(lensR + g + w / 2f, r.pillRingRadius(lensR), q), lensDx,
             lerp(lensDy, r.pillRingDy(lensR, lensDy), q), lerp(w, r.ringStroke, q),
-            r.batteryColor(value * 100f, batteryPlugged), value, alpha, (batteryRoom - g - w / 2f) * (1f - q))
+            r.batteryColor(value * 100f, batteryPlugged), value, alpha,
+            if (batteryPlugged) (batteryRoom - g - w / 2f) * (1f - q) else 0f)
     }
 
     /** A landed pill bulges (Fly-in) or squashes and stretches (Lift) for a moment, as on the Motion board. */
