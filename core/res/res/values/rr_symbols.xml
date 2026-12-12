@@ -46,4 +46,6 @@
     <java-symbol type="string" name="config_bypassChargingPath" />
     <java-symbol type="string" name="config_bypassChargingOnValue" />
     <java-symbol type="string" name="config_bypassChargingOffValue" />
+
+    <java-symbol type="bool" name="config_gameOverdriveSupported" />
 </resources>
