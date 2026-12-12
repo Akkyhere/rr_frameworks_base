@@ -260,6 +260,7 @@ import com.android.server.resources.ResourcesManagerService;
 import com.android.server.restrictions.RestrictionsManagerService;
 import com.android.server.role.RoleServicePlatformHelper;
 import com.android.server.rollback.RollbackManagerService;
+import com.android.server.rr.BypassChargeService;
 import com.android.server.rr.QuickSwitchService;
 import com.android.server.rotationresolver.RotationResolverManagerService;
 import com.android.server.search.SearchManagerService;
@@ -3415,6 +3416,10 @@ public final class SystemServer implements Dumpable {
 
         t.traceBegin("QuickSwitchService");
         mSystemServiceManager.startService(QuickSwitchService.class);
+        t.traceEnd();
+
+        t.traceBegin("BypassChargeService");
+        mSystemServiceManager.startService(BypassChargeService.class);
         t.traceEnd();
 
         if (mPackageManager.hasSystemFeature(PackageManager.FEATURE_DEVICE_LOCK)) {
