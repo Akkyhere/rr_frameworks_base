@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <string name="kg_knock_code_instructions">Sakatu zure Knock Code-a</string>
+    <string name="kg_knock_code_wrong">Knock Code okerra. Saiatu berriro.</string>
+    <string name="kg_knock_code_duplicate_guess">Knock Code hori jada probatu duzu. Probatu beste bat.</string>
+    <string name="kg_knock_code_prompt_restart">Gailua berrabiarazi da. Idatzi zure Knock Code-a.</string>
+    <string name="kg_knock_code_prompt_timeout">Idatzi zure Knock Code-a desblokeatzeko.</string>
+    <string name="kg_knock_code_prompt_device_admin">Administratzaileak zure Knock Code-a sartzea eskatzen du.</string>
+    <string name="kg_knock_code_prompt_prepare_for_update">Idatzi zure Knock Code-a eguneratzeari prest egoteko.</string>
+    <string name="kg_knock_code_prompt_user_request">Idatzi zure Knock Code-a desblokeatzeko.</string>
+    <string name="kg_knock_code_prompt_non_strong_biometric_timeout">Idatzi zure Knock Code-a desblokeatzeko.</string>
+    <string name="keyguard_accessibility_knock_code_area">Knock Code sakatze-eremua</string>
+    <string name="kg_knock_code_taps"><xliff:g id="count" example="3">%1$d</xliff:g> sakatze sartu dira</string>
+    <string name="kg_too_many_failed_knock_code_attempts_dialog_message">Zure Knock Code-a <xliff:g id="number">%1$d</xliff:g> aldiz gaizki sartu duzu. \n\nSaiatu berriro <xliff:g id="number">%2$d</xliff:g> segundo barru.</string>
+</resources>

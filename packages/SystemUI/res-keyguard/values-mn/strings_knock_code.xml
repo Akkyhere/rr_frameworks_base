@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <string name="kg_knock_code_instructions">Knock Code-оо товш</string>
+    <string name="kg_knock_code_wrong">Knock Code буруу байна. Дахин оролдоно уу.</string>
+    <string name="kg_knock_code_duplicate_guess">Та энэ Knock Code-ыг аль хэдийн оролдсон. Өөр оролдоно уу.</string>
+    <string name="kg_knock_code_prompt_restart">Төхөөрөмж дахин эхэлсэн. Knock Code-оо оруулна уу.</string>
+    <string name="kg_knock_code_prompt_timeout">Түгжээг тайлахын тулд Knock Code-оо оруулна уу.</string>
+    <string name="kg_knock_code_prompt_device_admin">Администратор танаас Knock Code оруулахыг шаарддаг.</string>
+    <string name="kg_knock_code_prompt_prepare_for_update">Шинэчлэлтэд бэлдэхийн тулд Knock Code-оо оруулна уу.</string>
+    <string name="kg_knock_code_prompt_user_request">Түгжээг тайлахын тулд Knock Code-оо оруулна уу.</string>
+    <string name="kg_knock_code_prompt_non_strong_biometric_timeout">Түгжээг тайлахын тулд Knock Code-оо оруулна уу.</string>
+    <string name="keyguard_accessibility_knock_code_area">Knock Code товших талбар</string>
+    <string name="kg_knock_code_taps"><xliff:g id="count" example="3">%1$d</xliff:g> товшилт оруулсан</string>
+    <string name="kg_too_many_failed_knock_code_attempts_dialog_message">Та Knock Code-ыг буруу <xliff:g id="number">%1$d</xliff:g> удаа оруулсан. \n\n<xliff:g id="number">%2$d</xliff:g> секундын дараа дахин оролдоно уу.</string>
+</resources>

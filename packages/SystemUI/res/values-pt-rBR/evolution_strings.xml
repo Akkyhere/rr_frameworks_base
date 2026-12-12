@@ -7,4 +7,18 @@
     <string name="weather_condition_snow">Nevando</string>
     <string name="weather_condition_wind">Ventoso</string>
     <string name="weather_condition_mist">Neblina</string>
+    <string name="quick_settings_preferred_network_label">Rede preferida</string>
+    <string name="quick_settings_preferred_network_unsupported">"Incompatível"</string>
+    <string name="app_volume_panel_title">Volume de aplicativos</string>
+    <string name="app_volume_panel_subtitle_idle">Ajuste o volume de cada app que está reproduzindo áudio</string>
+    <plurals name="app_volume_panel_subtitle_active">
+        <item quantity="one"><xliff:g id="count" example="3">%d</xliff:g> app reproduzindo áudio</item>
+        <item quantity="two"><xliff:g id="count" example="3">%d</xliff:g> apps reproduzindo áudio</item>
+        <item quantity="few"><xliff:g id="count" example="3">%d</xliff:g> apps reproduzindo áudio</item>
+        <item quantity="many"><xliff:g id="count" example="3">%d</xliff:g> apps reproduzindo áudio</item>
+        <item quantity="zero"><xliff:g id="count" example="3">%d</xliff:g> apps reproduzindo áudio</item>
+        <item quantity="other"><xliff:g id="count" example="3">%d</xliff:g> apps reproduzindo áudio</item>
+    </plurals>
+    <string name="app_volume_panel_empty">Nenhum app está reproduzindo áudio no momento</string>
+    <string name="app_volume_panel_percent"><xliff:g id="percent" example="50">%d</xliff:g> por cento</string>
 </resources>

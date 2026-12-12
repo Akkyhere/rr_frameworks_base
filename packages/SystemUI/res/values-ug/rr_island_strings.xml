@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <string name="rr_island_charging_voltage">توك بېسىمى</string>
+    <string name="rr_island_charging_temperature">تېمپېراتۇرا</string>
+    <string name="rr_island_left_earbud">سول</string>
+    <string name="rr_island_right_earbud">ئوڭ</string>
+    <string name="rr_island_stop">توختا</string>
+    <string name="rr_island_stopwatch">دەقىقە سائەت</string>
+    <string name="rr_island_stopwatch_running">ئىجرا قىلىنىۋاتقىنى</string>
+    <string name="rr_island_stopwatch_paused">ۋاقىتلىق توختىدى</string>
+    <string name="rr_island_ringer_vibrate">تىترەت</string>
+    <string name="rr_island_charging_wireless">سىمسىز توكلاش</string>
+    <string name="rr_island_bt_connected">باغلاندى</string>
+    <string name="rr_island_bt_disconnect">ئۈز</string>
+    <string name="rr_island_bt_settings">تەڭشەكلەر</string>
+    <string name="rr_island_hotspot_on">ئوچۇق</string>
+    <string name="rr_island_vpn_active">باغلاندى</string>
+    <string name="rr_island_low_battery">توكدان توكى تۆۋەن</string>
+    <string name="rr_island_dnd">دەخلى قىلماڭ</string>
+    <string name="rr_island_dnd_priority">ئالدىنلىقلا</string>
+    <string name="rr_island_dnd_alarms">قوڭغۇراقلا</string>
+    <string name="rr_island_dnd_total">تامامەن ئۈنسىز</string>
+    <string name="rr_island_dnd_off">تاقاق</string>
+</resources>

@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <string name="rr_island_charging_power">Toide</string>
+    <string name="rr_island_charging_current">Praegune</string>
+    <string name="rr_island_charging_voltage">Pinge</string>
+    <string name="rr_island_charging_temperature">"Temperatuur"</string>
+    <string name="rr_island_left_earbud">"Vasak"</string>
+    <string name="rr_island_right_earbud">"Parem"</string>
+    <string name="rr_island_earbuds_case">"Ümbris"</string>
+    <string name="rr_island_screen_recording">Ekraanisalvestus</string>
+    <string name="rr_island_screen_record_starting">Salvestamise alustamine</string>
+    <string name="rr_island_stop">"Peata"</string>
+    <string name="rr_island_hide_pill">Peida pilliriba</string>
+    <string name="rr_island_stopwatch">Stopper</string>
+    <string name="rr_island_stopwatch_running">"Töötab"</string>
+    <string name="rr_island_stopwatch_paused">"Peatatud"</string>
+    <string name="rr_island_ringer_ring">Helitugevus</string>
+    <string name="rr_island_ringer_vibrate">"Vibreerimine"</string>
+    <string name="rr_island_charging_wireless">Juhtmevaba laadimine</string>
+    <string name="rr_island_bt_connected">"Ühendatud"</string>
+    <string name="rr_island_bt_disconnect">"Katkesta ühendus"</string>
+    <string name="rr_island_bt_settings">"Seaded"</string>
+    <string name="rr_island_hotspot">"Kuumkoht"</string>
+    <string name="rr_island_hotspot_on">"Sees"</string>
+    <string name="rr_island_hotspot_none">Ühtegi seadet pole ühendatud</string>
+    <string name="rr_island_hotspot_one">Ühendatud on 1 seade</string>
+    <string name="rr_island_hotspot_many">Ühendatud on <xliff:g id="count" example="2">%1$d</xliff:g> seadet</string>
+    <string name="rr_island_vpn">VPN</string>
+    <string name="rr_island_vpn_active">"Ühendatud"</string>
+    <string name="rr_island_now_playing">"Hetkel mängimas"</string>
+    <string name="rr_island_like">Meeldib</string>
+    <string name="rr_island_liked">Meeldib</string>
+    <string name="rr_island_play">Esita</string>
+    <string name="rr_island_cast">"Osatäitjad"</string>
+    <string name="rr_island_cast_connected">"Ekraanikuva ülekandmine"</string>
+    <string name="rr_island_cast_stop">"Peata ülekandmine"</string>
+    <string name="rr_island_low_battery">"Akutase on madal"</string>
+    <string name="rr_island_low_battery_desc"><xliff:g id="percent" example="15">%1$d</xliff:g>%% alles</string>
+    <string name="rr_island_battery_saver">"Akusäästja"</string>
+    <string name="rr_island_battery_saver_on">"Akusäästja on sees"</string>
+    <string name="rr_island_dnd">"Mitte segada"</string>
+    <string name="rr_island_dnd_short">Mitte segada</string>
+    <string name="rr_island_dnd_priority">"Ainult prioriteetsed"</string>
+    <string name="rr_island_dnd_alarms">"Ainult äratused"</string>
+    <string name="rr_island_dnd_total">"Täielik vaikus"</string>
+    <string name="rr_island_dnd_off">"Väljas"</string>
+    <string name="rr_island_clipboard">"Kopeeritud"</string>
+    <string name="rr_island_clipboard_sensitive">Tundlik sisu kopeeritud</string>
+</resources>

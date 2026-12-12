@@ -7,4 +7,10 @@
     <string name="weather_condition_storm">عاصف</string>
     <string name="weather_condition_snow">ثلجي</string>
     <string name="weather_condition_mist">ضبابي</string>
+    <string name="quick_settings_preferred_network_label">الشبكة المفضلة</string>
+    <string name="quick_settings_preferred_network_unsupported">"غير متوافق"</string>
+    <string name="app_volume_panel_title">صوت التطبيقات</string>
+    <string name="app_volume_panel_subtitle_idle">اضبط مستوى الصوت لكل تطبيق يُشغّل الصوت</string>
+    <string name="app_volume_panel_empty">لا يوجد تطبيقات تشغّل الصوت حاليًا</string>
+    <string name="app_volume_panel_percent"><xliff:g id="percent" example="50">%d</xliff:g> بالمئة</string>
 </resources>

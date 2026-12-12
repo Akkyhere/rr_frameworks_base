@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <string name="rr_island_charging_power">Kuasa</string>
+    <string name="rr_island_charging_current">Semasa</string>
+    <string name="rr_island_charging_voltage">Voltan</string>
+    <string name="rr_island_charging_temperature">"Suhu"</string>
+    <string name="rr_island_left_earbud">"Kiri"</string>
+    <string name="rr_island_right_earbud">"Kanan"</string>
+    <string name="rr_island_earbuds_case">"Sarung"</string>
+    <string name="rr_island_screen_recording">Rakaman skrin</string>
+    <string name="rr_island_screen_record_starting">Memulakan rakaman</string>
+    <string name="rr_island_stop">"Berhenti"</string>
+    <string name="rr_island_hide_pill">Sembunyikan pil</string>
+    <string name="rr_island_stopwatch">Jam randik</string>
+    <string name="rr_island_stopwatch_running">"Dijalankan"</string>
+    <string name="rr_island_stopwatch_paused">"Dijeda"</string>
+    <string name="rr_island_ringer_ring">Deringan</string>
+    <string name="rr_island_ringer_vibrate">"Getar"</string>
+    <string name="rr_island_charging_wireless">Pengecasan tanpa wayar</string>
+    <string name="rr_island_bt_connected">"Disambungkan"</string>
+    <string name="rr_island_bt_disconnect">"Putuskan sambungan"</string>
+    <string name="rr_island_bt_settings">"Tetapan"</string>
+    <string name="rr_island_hotspot">"Tempat Liputan"</string>
+    <string name="rr_island_hotspot_on">"Hidup"</string>
+    <string name="rr_island_hotspot_none">Tiada peranti disambungkan</string>
+    <string name="rr_island_hotspot_one">1 peranti disambungkan</string>
+    <string name="rr_island_hotspot_many"><xliff:g id="count" example="2">%1$d</xliff:g> peranti disambungkan</string>
+    <string name="rr_island_vpn">VPN</string>
+    <string name="rr_island_vpn_active">"Disambungkan"</string>
+    <string name="rr_island_now_playing">Sedang Dimainkan</string>
+    <string name="rr_island_like">Suka</string>
+    <string name="rr_island_liked">Disukai</string>
+    <string name="rr_island_play">Main</string>
+    <string name="rr_island_cast">"Menghantar"</string>
+    <string name="rr_island_cast_connected">"Menghantar skrin"</string>
+    <string name="rr_island_cast_stop">"Hentikan penghantaran"</string>
+    <string name="rr_island_low_battery">"Bateri lemah"</string>
+    <string name="rr_island_low_battery_desc">Baki <xliff:g id="percent" example="15">%1$d</xliff:g>%%</string>
+    <string name="rr_island_battery_saver">"Penjimat Bateri"</string>
+    <string name="rr_island_battery_saver_on">"Penjimat Bateri dihidupkan"</string>
+    <string name="rr_island_dnd">"Jangan Ganggu"</string>
+    <string name="rr_island_dnd_short">JG</string>
+    <string name="rr_island_dnd_priority">"Keutamaan sahaja"</string>
+    <string name="rr_island_dnd_alarms">"Penggera sahaja"</string>
+    <string name="rr_island_dnd_total">"Senyap sepenuhnya"</string>
+    <string name="rr_island_dnd_off">"Mati"</string>
+    <string name="rr_island_clipboard">"Disalin"</string>
+    <string name="rr_island_clipboard_sensitive">Kandungan sensitif disalin</string>
+</resources>

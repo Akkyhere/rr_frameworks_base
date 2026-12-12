@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <string name="rr_island_charging_power">Асаалт</string>
+    <string name="rr_island_charging_current">Одоогийн</string>
+    <string name="rr_island_charging_voltage">Хүчдэл</string>
+    <string name="rr_island_charging_temperature">"Температур"</string>
+    <string name="rr_island_left_earbud">"Зүүн"</string>
+    <string name="rr_island_right_earbud">"Баруун"</string>
+    <string name="rr_island_earbuds_case">"Гэр"</string>
+    <string name="rr_island_screen_recording">Дэлгэц бичлэг</string>
+    <string name="rr_island_screen_record_starting">Бичлэг эхэлж байна</string>
+    <string name="rr_island_stop">"Зогсоох"</string>
+    <string name="rr_island_hide_pill">Нүхийг нуух</string>
+    <string name="rr_island_stopwatch">Секунд хэмжигч</string>
+    <string name="rr_island_stopwatch_running">"Ажиллаж байна"</string>
+    <string name="rr_island_stopwatch_paused">"Түр зогсоосон"</string>
+    <string name="rr_island_ringer_ring">Хонх</string>
+    <string name="rr_island_ringer_vibrate">"Чичиргэх"</string>
+    <string name="rr_island_charging_wireless">Утасгүй цэнэглэлт</string>
+    <string name="rr_island_bt_connected">"Холбогдсон"</string>
+    <string name="rr_island_bt_disconnect">"Салгах"</string>
+    <string name="rr_island_bt_settings">"Тохиргоо"</string>
+    <string name="rr_island_hotspot">"Сүлжээний цэг"</string>
+    <string name="rr_island_hotspot_on">"Асаалттай"</string>
+    <string name="rr_island_hotspot_none">Төхөөрөмж холбогдоогүй</string>
+    <string name="rr_island_hotspot_one">1 төхөөрөмж холбогдсон</string>
+    <string name="rr_island_hotspot_many"><xliff:g id="count" example="2">%1$d</xliff:g> төхөөрөмж холбогдсон</string>
+    <string name="rr_island_vpn">VPN</string>
+    <string name="rr_island_vpn_active">"Холбогдсон"</string>
+    <string name="rr_island_now_playing">Одоо тоглуулж буй</string>
+    <string name="rr_island_like">Таалагдсан</string>
+    <string name="rr_island_liked">Таалагдсан</string>
+    <string name="rr_island_play">Тоглуулах</string>
+    <string name="rr_island_cast">"Дамжуулж байна"</string>
+    <string name="rr_island_cast_connected">"Дэлгэцийг дамжуулж байна"</string>
+    <string name="rr_island_cast_stop">"Дамжуулахыг зогсоох"</string>
+    <string name="rr_island_low_battery">"Батарей бага байна"</string>
+    <string name="rr_island_low_battery_desc"><xliff:g id="percent" example="15">%1$d</xliff:g>%% үлдсэн</string>
+    <string name="rr_island_battery_saver">"Батарей хэмнэгч"</string>
+    <string name="rr_island_battery_saver_on">"Батарей хэмнэгчийг асаасан"</string>
+    <string name="rr_island_dnd">"Бүү саад бол"</string>
+    <string name="rr_island_dnd_short">ББС</string>
+    <string name="rr_island_dnd_priority">"Зөвхөн чухал зүйлс"</string>
+    <string name="rr_island_dnd_alarms">"Зөвхөн сэрүүлэг"</string>
+    <string name="rr_island_dnd_total">"Дуугүй болгох"</string>
+    <string name="rr_island_dnd_off">"Унтраалттай"</string>
+    <string name="rr_island_clipboard">"Хууллаа"</string>
+    <string name="rr_island_clipboard_sensitive">Мэдрэмтгий агуулгыг хуулсан</string>
+</resources>

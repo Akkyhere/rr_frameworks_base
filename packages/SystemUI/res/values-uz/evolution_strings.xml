@@ -7,4 +7,10 @@
     <string name="weather_condition_snow">Qorli</string>
     <string name="weather_condition_wind">Shamolli</string>
     <string name="weather_condition_mist">Tumanli</string>
+    <string name="quick_settings_preferred_network_label">Afzal ko‘rilgan tarmoq</string>
+    <string name="quick_settings_preferred_network_unsupported">"Mos kelmaydi"</string>
+    <string name="app_volume_panel_title">Ilova ovozi</string>
+    <string name="app_volume_panel_subtitle_idle">Ovozni har bir audio ijro etayotgan ilova uchun sozlash</string>
+    <string name="app_volume_panel_empty">Hozir hech qanday ilova audio ijro etmayapti</string>
+    <string name="app_volume_panel_percent"><xliff:g id="percent" example="50">%d</xliff:g> foiz</string>
 </resources>

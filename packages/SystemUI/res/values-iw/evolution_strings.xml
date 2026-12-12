@@ -7,4 +7,10 @@
     <string name="weather_condition_snow">מושלג</string>
     <string name="weather_condition_wind">רוח</string>
     <string name="weather_condition_mist">Misty</string>
+    <string name="quick_settings_preferred_network_label">רשת מועדפת</string>
+    <string name="quick_settings_preferred_network_unsupported">"לא נתמך"</string>
+    <string name="app_volume_panel_title">עוצמת שמע של האפליקציה</string>
+    <string name="app_volume_panel_subtitle_idle">כוונון עוצמת הקול לכל אפליקציה שמשמיעה שמע</string>
+    <string name="app_volume_panel_empty">אין כרגע אפליקציות שמנגנות שמע</string>
+    <string name="app_volume_panel_percent"><xliff:g id="percent" example="50">%d</xliff:g> אחוזים</string>
 </resources>

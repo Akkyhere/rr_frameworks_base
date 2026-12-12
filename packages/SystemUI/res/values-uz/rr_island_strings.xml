@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <string name="rr_island_charging_power">Quvvat</string>
+    <string name="rr_island_charging_current">Joriy</string>
+    <string name="rr_island_charging_voltage">Kuchlanish</string>
+    <string name="rr_island_charging_temperature">"Harorat"</string>
+    <string name="rr_island_left_earbud">"Chap"</string>
+    <string name="rr_island_right_earbud">"Oʻng"</string>
+    <string name="rr_island_earbuds_case">"Quvvatlash gʻilofi"</string>
+    <string name="rr_island_screen_recording">Ekranni yozib olish</string>
+    <string name="rr_island_screen_record_starting">Yozib olish boshlanmoqda</string>
+    <string name="rr_island_stop">"To‘xtatish"</string>
+    <string name="rr_island_hide_pill">Pillni yashirish</string>
+    <string name="rr_island_stopwatch">Sekundomer</string>
+    <string name="rr_island_stopwatch_running">"Bajarilmoqda"</string>
+    <string name="rr_island_stopwatch_paused">"Pauzada"</string>
+    <string name="rr_island_ringer_ring">Signal</string>
+    <string name="rr_island_ringer_vibrate">"Tebranish"</string>
+    <string name="rr_island_charging_wireless">Simsiz zaryadlash</string>
+    <string name="rr_island_bt_connected">"Ulangan"</string>
+    <string name="rr_island_bt_disconnect">"Uzish"</string>
+    <string name="rr_island_bt_settings">"Sozlamalar"</string>
+    <string name="rr_island_hotspot">"Hotspot"</string>
+    <string name="rr_island_hotspot_on">"Yoniq"</string>
+    <string name="rr_island_hotspot_none">Hech qanday qurilma ulanmagan</string>
+    <string name="rr_island_hotspot_one">1 ta qurilma ulangan</string>
+    <string name="rr_island_hotspot_many"><xliff:g id="count" example="2">%1$d</xliff:g> ta qurilma ulangan</string>
+    <string name="rr_island_vpn">VPN</string>
+    <string name="rr_island_vpn_active">"Ulangan"</string>
+    <string name="rr_island_now_playing">"Hozir ijro etilmoqda"</string>
+    <string name="rr_island_like">Yoqdi</string>
+    <string name="rr_island_liked">Yoqtirildi</string>
+    <string name="rr_island_play">Ijro etish</string>
+    <string name="rr_island_cast">"Translatsiya qilinmoqda"</string>
+    <string name="rr_island_cast_connected">"Ekran translatsiya qilinmoqda"</string>
+    <string name="rr_island_cast_stop">"Toʻxtatish"</string>
+    <string name="rr_island_low_battery">"Batareya quvvati kam"</string>
+    <string name="rr_island_low_battery_desc"><xliff:g id="percent" example="15">%1$d</xliff:g>%% qoldi</string>
+    <string name="rr_island_battery_saver">"Quvvat tejash"</string>
+    <string name="rr_island_battery_saver_on">"Quvvat tejash yoniq"</string>
+    <string name="rr_island_dnd">"Bezovta qilinmasin"</string>
+    <string name="rr_island_dnd_short">BQ</string>
+    <string name="rr_island_dnd_priority">"Faqat muhimlari"</string>
+    <string name="rr_island_dnd_alarms">"Faqat signallar"</string>
+    <string name="rr_island_dnd_total">"Jimjitlik"</string>
+    <string name="rr_island_dnd_off">"Oʻchiq"</string>
+    <string name="rr_island_clipboard">"Nusxa olindi"</string>
+    <string name="rr_island_clipboard_sensitive">Sezgir kontent nusxalandi</string>
+</resources>

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <string name="kg_knock_code_instructions">ನಿಮ್ಮ ನಾಕ್ ಕೋಡ್ ಅನ್ನು ಟ್ಯಾಪ್ ಮಾಡಿ</string>
+    <string name="kg_knock_code_wrong">ನಾಕ್ ಕೋಡ್ ತಪ್ಪಾಗಿದೆ. ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.</string>
+    <string name="kg_knock_code_duplicate_guess">ಈ ನಾಕ್ ಕೋಡ್ ಅನ್ನು ಈಗಾಗಲೇ ಪ್ರಯತ್ನಿಸಲಾಗಿದೆ. ಬೇರೆ ನಾಕ್ ಕೋಡ್ ಪ್ರಯತ್ನಿಸಿ.</string>
+    <string name="kg_knock_code_prompt_restart">ನಿಮ್ಮ ಸಾಧನ ಮರುಪ್ರಾರಂಭವಾಗಿದೆ. ನಿಮ್ಮ ನಾಕ್ ಕೋಡ್ ನಮೂದಿಸಿ.</string>
+    <string name="kg_knock_code_prompt_timeout">ಅನ್‌ಲಾಕ್ ಮಾಡಲು ನಿಮ್ಮ ನಾಕ್ ಕೋಡ್ ನಮೂದಿಸಿ.</string>
+    <string name="kg_knock_code_prompt_device_admin">ನಿರ್ವಾಹಕರು ನಿಮ್ಮ ನಾಕ್ ಕೋಡ್ ನಮೂದಿಸಲು ಕೇಳಿದ್ದಾರೆ.</string>
+    <string name="kg_knock_code_prompt_prepare_for_update">ಅಪ್‌ಡೇಟ್‌ಗೆ ಸಿದ್ಧವಾಗಲು ನಿಮ್ಮ ನಾಕ್ ಕೋಡ್ ನಮೂದಿಸಿ.</string>
+    <string name="kg_knock_code_prompt_user_request">ಅನ್‌ಲಾಕ್ ಮಾಡಲು ನಿಮ್ಮ ನಾಕ್ ಕೋಡ್ ನಮೂದಿಸಿ.</string>
+    <string name="kg_knock_code_prompt_non_strong_biometric_timeout">ಅನ್‌ಲಾಕ್ ಮಾಡಲು ನಿಮ್ಮ ನಾಕ್ ಕೋಡ್ ನಮೂದಿಸಿ.</string>
+    <string name="keyguard_accessibility_knock_code_area">ನಾಕ್ ಕೋಡ್ ಟ್ಯಾಪ್ ಪ್ರದೇಶ</string>
+    <string name="kg_knock_code_taps"><xliff:g id="count" example="3">%1$d</xliff:g> ಟ್ಯಾಪ್‌ಗಳನ್ನು ನಮೂದಿಸಲಾಗಿದೆ</string>
+    <string name="kg_too_many_failed_knock_code_attempts_dialog_message">ನೀವು ನಿಮ್ಮ ನಾಕ್ ಕೋಡ್ ಅನ್ನು <xliff:g id="number">%1$d</xliff:g> ಬಾರಿ ತಪ್ಪಾಗಿ ನಮೂದಿಸಿದ್ದೀರಿ. \n\n<xliff:g id="number">%2$d</xliff:g> ಸೆಕೆಂಡುಗಳಲ್ಲಿ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.</string>
+</resources>

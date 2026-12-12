@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <string name="kg_knock_code_instructions">Tryk din Knock Code</string>
+    <string name="kg_knock_code_wrong">Forkert Knock Code. Prøv igen.</string>
+    <string name="kg_knock_code_duplicate_guess">Du har allerede prøvet den Knock Code. Prøv en anden.</string>
+    <string name="kg_knock_code_prompt_restart">Enheden er genstartet. Indtast din Knock Code.</string>
+    <string name="kg_knock_code_prompt_timeout">Indtast din Knock Code for at låse op.</string>
+    <string name="kg_knock_code_prompt_device_admin">Din administrator kræver, at du indtaster din Knock Code.</string>
+    <string name="kg_knock_code_prompt_prepare_for_update">Indtast din Knock Code for at forberede opdateringen.</string>
+    <string name="kg_knock_code_prompt_user_request">Indtast din Knock Code for at låse op.</string>
+    <string name="kg_knock_code_prompt_non_strong_biometric_timeout">Indtast din Knock Code for at låse op.</string>
+    <string name="keyguard_accessibility_knock_code_area">Tryk-område til Knock Code</string>
+    <string name="kg_knock_code_taps"><xliff:g id="count" example="3">%1$d</xliff:g> tryk indtastet</string>
+    <string name="kg_too_many_failed_knock_code_attempts_dialog_message">Du har indtastet din Knock Code forkert <xliff:g id="number">%1$d</xliff:g> gange. \n\nPrøv igen om <xliff:g id="number">%2$d</xliff:g> sekunder.</string>
+</resources>

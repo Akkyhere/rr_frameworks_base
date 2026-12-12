@@ -7,4 +7,10 @@
     <string name="weather_condition_snow">Havas</string>
     <string name="weather_condition_wind">Szeles</string>
     <string name="weather_condition_mist">Ködös</string>
+    <string name="quick_settings_preferred_network_label">Előnyben részesített hálózat</string>
+    <string name="quick_settings_preferred_network_unsupported">"Nem támogatott"</string>
+    <string name="app_volume_panel_title">Alkalmazásonkénti hangerő</string>
+    <string name="app_volume_panel_subtitle_idle">Hangerő beállítása az egyes hangot lejátszó alkalmazásokhoz</string>
+    <string name="app_volume_panel_empty">Jelenleg egyetlen alkalmazás sem játszik le hangot</string>
+    <string name="app_volume_panel_percent"><xliff:g id="percent" example="50">%d</xliff:g> százalék</string>
 </resources>

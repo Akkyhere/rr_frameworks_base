@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <string name="kg_knock_code_instructions">Toca el teu Codi de cop</string>
+    <string name="kg_knock_code_wrong">Codi de cop incorrecte. Torna-ho a provar.</string>
+    <string name="kg_knock_code_duplicate_guess">Ja has provat aquest codi de cop. Prova\'n un altre.</string>
+    <string name="kg_knock_code_prompt_restart">El dispositiu s\'ha reiniciat. Introdueix el teu Codi de cop.</string>
+    <string name="kg_knock_code_prompt_timeout">Introdueix el Codi de cop per desbloquejar.</string>
+    <string name="kg_knock_code_prompt_device_admin">L\'administrador requereix que introdueixis el Codi de cop.</string>
+    <string name="kg_knock_code_prompt_prepare_for_update">Introdueix el Codi de cop per preparar l\'actualització.</string>
+    <string name="kg_knock_code_prompt_user_request">Introdueix el Codi de cop per desbloquejar.</string>
+    <string name="kg_knock_code_prompt_non_strong_biometric_timeout">Introdueix el Codi de cop per desbloquejar.</string>
+    <string name="keyguard_accessibility_knock_code_area">Àrea de toc del Codi de cop</string>
+    <string name="kg_knock_code_taps"><xliff:g id="count" example="3">%1$d</xliff:g> tocs introduïts</string>
+    <string name="kg_too_many_failed_knock_code_attempts_dialog_message">Has introduït el Codi de cop incorrectament <xliff:g id="number">%1$d</xliff:g> vegades. \n\nTorna-ho a provar d\'aquí a <xliff:g id="number">%2$d</xliff:g> segons.</string>
+</resources>

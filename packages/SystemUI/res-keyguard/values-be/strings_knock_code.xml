@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <string name="kg_knock_code_instructions">Націсніце свой код стуком</string>
+    <string name="kg_knock_code_wrong">Няправільны код стуком. Паўтарыце спробу.</string>
+    <string name="kg_knock_code_duplicate_guess">Вы ўжо спрабавалі гэты код стуком. Выберыце іншы.</string>
+    <string name="kg_knock_code_prompt_restart">Прылада перазапусцілася. Увядзіце код стуком.</string>
+    <string name="kg_knock_code_prompt_timeout">Увядзіце код стуком, каб разблакіраваць.</string>
+    <string name="kg_knock_code_prompt_device_admin">Адміністратар патрабуе ўвесці код стуком.</string>
+    <string name="kg_knock_code_prompt_prepare_for_update">Увядзіце код стуком, каб падрыхтавацца да абнаўлення.</string>
+    <string name="kg_knock_code_prompt_user_request">Увядзіце код стуком, каб разблакіраваць.</string>
+    <string name="kg_knock_code_prompt_non_strong_biometric_timeout">Увядзіце код стуком, каб разблакіраваць.</string>
+    <string name="keyguard_accessibility_knock_code_area">Вобласць кода стуком</string>
+    <string name="kg_knock_code_taps">Уведзена націсканняў: <xliff:g id="count" example="3">%1$d</xliff:g></string>
+    <string name="kg_too_many_failed_knock_code_attempts_dialog_message">Вы няправільна ўвялі код стуком <xliff:g id="number">%1$d</xliff:g> разоў. \n\nПаўтарыце спробу праз <xliff:g id="number">%2$d</xliff:g> с.</string>
+</resources>

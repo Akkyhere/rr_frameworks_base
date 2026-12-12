@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <string name="rr_island_charging_power">Pornire</string>
+    <string name="rr_island_charging_current">Curent</string>
+    <string name="rr_island_charging_voltage">Tensiune</string>
+    <string name="rr_island_charging_temperature">"Temperatură"</string>
+    <string name="rr_island_left_earbud">"Stânga"</string>
+    <string name="rr_island_right_earbud">"Dreapta"</string>
+    <string name="rr_island_earbuds_case">"Carcasă"</string>
+    <string name="rr_island_screen_recording">Înregistrare ecran</string>
+    <string name="rr_island_screen_record_starting">Se pornește înregistrarea</string>
+    <string name="rr_island_stop">"Oprește"</string>
+    <string name="rr_island_hide_pill">Ascunde pastila</string>
+    <string name="rr_island_stopwatch">Cronometru</string>
+    <string name="rr_island_stopwatch_running">"Rulează"</string>
+    <string name="rr_island_stopwatch_paused">În pauză</string>
+    <string name="rr_island_ringer_ring">Sonerie</string>
+    <string name="rr_island_ringer_vibrate">Vibrare</string>
+    <string name="rr_island_charging_wireless">Încărcare wireless</string>
+    <string name="rr_island_bt_connected">"Conectat"</string>
+    <string name="rr_island_bt_disconnect">"Deconectează"</string>
+    <string name="rr_island_bt_settings">"Setări"</string>
+    <string name="rr_island_hotspot">"Hotspot"</string>
+    <string name="rr_island_hotspot_on">"Activat"</string>
+    <string name="rr_island_hotspot_none">Niciun dispozitiv conectat</string>
+    <string name="rr_island_hotspot_one">1 dispozitiv conectat</string>
+    <string name="rr_island_hotspot_many"><xliff:g id="count" example="2">%1$d</xliff:g> dispozitive conectate</string>
+    <string name="rr_island_vpn">VPN</string>
+    <string name="rr_island_vpn_active">"Conectat"</string>
+    <string name="rr_island_now_playing">Se redă acum</string>
+    <string name="rr_island_like">Apreciază</string>
+    <string name="rr_island_liked">Apreciat</string>
+    <string name="rr_island_play">Redă</string>
+    <string name="rr_island_cast">"Se proiectează"</string>
+    <string name="rr_island_cast_connected">"Se proiectează ecranul"</string>
+    <string name="rr_island_cast_stop">"Oprește proiectarea"</string>
+    <string name="rr_island_low_battery">"Nivel scăzut al bateriei"</string>
+    <string name="rr_island_low_battery_desc"><xliff:g id="percent" example="15">%1$d</xliff:g>%% rămas</string>
+    <string name="rr_island_battery_saver">"Economisirea bateriei"</string>
+    <string name="rr_island_battery_saver_on">"Economisirea bateriei este activată"</string>
+    <string name="rr_island_dnd">"Nu deranja"</string>
+    <string name="rr_island_dnd_short">NtD</string>
+    <string name="rr_island_dnd_priority">"Numai cu prioritate"</string>
+    <string name="rr_island_dnd_alarms">"Numai alarme"</string>
+    <string name="rr_island_dnd_total">"Niciun sunet"</string>
+    <string name="rr_island_dnd_off">"Dezactivat"</string>
+    <string name="rr_island_clipboard">"S-a copiat"</string>
+    <string name="rr_island_clipboard_sensitive">Conținut sensibil copiat</string>
+</resources>

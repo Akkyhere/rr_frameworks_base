@@ -250,4 +250,95 @@
     <string name="quick_settings_clear_voice_label">واضح آواز</string>
     <string name="accessibility_quick_settings_clear_voice_on">واضح آواز آن۔</string>
     <string name="accessibility_quick_settings_clear_voice_off">واضح آواز بند۔</string>
+    <string name="rr_shortcut_calculator">"کیلکولیٹر"</string>
+    <string name="rr_shortcut_timer">ٹائمر</string>
+    <string name="rr_shortcut_recorder">ساؤنڈ ریکارڈر</string>
+    <string name="rr_shortcut_note">نیا نوٹ</string>
+    <string name="now_bar_until"><xliff:g id="time" example="7:00 AM">%1$s</xliff:g> تک</string>
+    <string name="now_bar_battery_charging">"چارج ہو رہی ہے"</string>
+    <string name="now_bar_full_at"><xliff:g id="time" example="6:05 PM">%1$s</xliff:g> پر مکمل</string>
+    <string name="rr_charging_anim_normal">"چارج ہو رہی ہے"</string>
+    <string name="rr_charging_anim_fast">"فاسٹ چارجنگ"</string>
+    <string name="rr_charging_anim_super">تیز رفتار چارجنگ</string>
+    <string name="weather_temp_in_words"><xliff:g id="temperature" example="Sixty-One">%1$s</xliff:g> ڈگری</string>
+    <string name="clock_info_today">"آج"</string>
+    <string name="now_bar_goal">ہدف</string>
+    <string name="now_bar_full_time">پورا وقت</string>
+    <string name="now_bar_final">حتمی</string>
+    <string name="now_bar_wins"><xliff:g id="team" example="MEX">%1$s</xliff:g> جیت</string>
+    <string name="now_bar_draw">ڈرا</string>
+    <string name="now_bar_scores_channel">لائیو اسکور</string>
+    <string name="now_bar_touchdown">ٹچ ڈاؤن</string>
+    <string name="now_bar_field_goal">فیلڈ گول</string>
+    <string name="qs_brightness_tile_label">"چمکیلا پن"</string>
+    <string name="qs_brightness_tile_auto">"خودکار"</string>
+    <string name="qs_brightness_tile_manual">"مینوئل"</string>
+    <string name="qs_sound_tile_label">ساؤنڈ موڈ</string>
+    <string name="qs_sound_tile_ring">رنگ</string>
+    <string name="qs_sound_tile_vibrate">"وائبریٹ"</string>
+    <string name="qs_sound_tile_silent">"خاموش"</string>
+    <string name="qs_network_tile_label">"نیٹ ورک"</string>
+    <string name="qs_focus_tile_label">فوکس</string>
+    <string name="qs_workbench_tile_label">Workbench</string>
+    <string name="qs_usb_tile_label">USB رسائی</string>
+    <string name="qs_usb_tile_always">"ہمیشہ"</string>
+    <string name="qs_usb_tile_unlocked">جب غیر مقفل ہو</string>
+    <string name="qs_usb_tile_blocked">"مسدود"</string>
+    <string name="qs_custom_corner_round">گول</string>
+    <string name="qs_custom_corner_sharp">تیز</string>
+    <string name="qs_custom_corner_smooth">ہموار</string>
+    <string name="qs_custom_corner_style">کونے کا انداز</string>
+    <string name="qs_custom_free_placement">آزاد جگہ</string>
+    <string name="qs_custom_group_apps">"ایپ شارٹ کٹس"</string>
+    <string name="qs_custom_group_connection">کنکشن کی حیثیت</string>
+    <string name="qs_custom_group_display">ڈسپلے اور چمک</string>
+    <string name="qs_custom_group_modules">ماڈیولز</string>
+    <string name="qs_custom_group_permissions">"اجازتیں"</string>
+    <string name="qs_custom_group_tools">"ٹولز"</string>
+    <string name="qs_custom_network_chips">ٹوگلز، اس ترتیب میں جس میں آپ ٹیپ کرتے ہیں</string>
+    <string name="qs_custom_preset_origin">Origin</string>
+    <string name="qs_custom_presets">پری سیٹس</string>
+    <string name="qs_custom_search">ٹائلیں تلاش کریں</string>
+    <string name="qs_custom_search_clear">"تلاش صاف کریں"</string>
+    <string name="qs_custom_search_none">کوئی ٹائل میچ نہیں کرتی</string>
+    <string name="qs_custom_sliders_layout">"لے آؤٹ"</string>
+    <string name="qs_custom_sliders_pair">A · سائیڈ جوڑا</string>
+    <string name="qs_custom_sliders_split">B · تقسیم شدہ قطار</string>
+    <string name="qs_custom_sliders_rails">C · ریلز</string>
+    <string name="qs_custom_sliders_corner">D · کونا</string>
+    <string name="qs_custom_sliders_percent">فیصد</string>
+    <string name="qs_custom_sliders_always">"ہمیشہ"</string>
+    <string name="qs_custom_sliders_dragging">گھسیٹتے وقت</string>
+    <string name="qs_custom_sliders_sound">ساؤنڈ موڈ سوئچ</string>
+    <string name="qs_custom_sliders_bar">چمک کی بار</string>
+    <string name="qs_custom_slider_follow">تھیم کی پیروی کریں</string>
+    <string name="qs_custom_slider_solid">ٹھوس</string>
+    <string name="qs_custom_slider_knob">ناب</string>
+    <string name="qs_custom_slider_liquid">مائع</string>
+    <string name="qs_custom_theme_origin">Origin</string>
+    <string name="quick_settings_screenshot_label">"اسکرین شاٹ"</string>
+    <string name="rr_island_details">تفصیلات دکھائیں</string>
+    <string name="rr_island_open">"ایپ کھولیں"</string>
+    <string name="rr_island_hide">"برخاست کریں"</string>
+    <string name="rr_island_swap">جزیرے کے ساتھ تبدیل کریں</string>
+    <string name="rr_island_minimize">"کم کریں"</string>
+    <string name="rr_island_expand">"پھیلائیں"</string>
+    <string name="rr_island_new"><xliff:g id="count" example="2">%1$d</xliff:g> نئی</string>
+    <string name="rr_island_reply">"جواب دیں"</string>
+    <string name="rr_island_torch_hint">طاقت سیٹ کرنے کے لیے گھسیٹیں</string>
+    <string name="rr_island_position"><xliff:g id="elapsed" example="1:12">%1$s</xliff:g> از <xliff:g id="total" example="4:18">%2$s</xliff:g></string>
+    <string name="rr_island_silent">"خاموش"</string>
+    <string name="rr_workbench_app">"ایپ"</string>
+    <string name="rr_workbench_window"><xliff:g id="app" example="Photos">%1$s</xliff:g>، چھوٹی ونڈو <xliff:g id="slot" example="1">%2$d</xliff:g></string>
+    <string name="rr_workbench_swap">تبدیل کریں</string>
+    <string name="rr_workbench_remove">ہٹائیں</string>
+    <string name="rr_workbench_pin">"پن کریں"</string>
+    <string name="rr_workbench_unpin">ان پن کریں</string>
+    <string name="rr_workbench_close">بند کریں</string>
+    <string name="rr_workbench_add">ایک ایپ شامل کریں</string>
+    <string name="rr_workbench_strip_top">پٹی کو اوپر منتقل کریں</string>
+    <string name="rr_workbench_strip_left">پٹی کو بائیں منتقل کریں</string>
+    <string name="rr_workbench_exit">Workbench بند کریں</string>
+    <string name="accessibility_smartspace_previous_page">پچھلا صفحہ</string>
+    <string name="accessibility_smartspace_next_page">اگلا صفحہ</string>
 </resources>

@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <string name="rr_island_charging_power">Acendido</string>
+    <string name="rr_island_charging_current">Actual</string>
+    <string name="rr_island_charging_voltage">Tensión</string>
+    <string name="rr_island_charging_temperature">"Temperatura"</string>
+    <string name="rr_island_left_earbud">"Esquerdo"</string>
+    <string name="rr_island_right_earbud">"Dereito"</string>
+    <string name="rr_island_earbuds_case">"Estoxo"</string>
+    <string name="rr_island_screen_recording">Gravación de pantalla</string>
+    <string name="rr_island_screen_record_starting">Iniciando a gravación</string>
+    <string name="rr_island_stop">"Deter"</string>
+    <string name="rr_island_hide_pill">Ocultar a pastilla</string>
+    <string name="rr_island_stopwatch">Cronómetro</string>
+    <string name="rr_island_stopwatch_running">"En execución"</string>
+    <string name="rr_island_stopwatch_paused">En pausa</string>
+    <string name="rr_island_ringer_ring">Timbre</string>
+    <string name="rr_island_ringer_vibrate">"Vibrar"</string>
+    <string name="rr_island_charging_wireless">Carga sen fíos</string>
+    <string name="rr_island_bt_connected">"Conectado"</string>
+    <string name="rr_island_bt_disconnect">"Desconectar"</string>
+    <string name="rr_island_bt_settings">"Configuración"</string>
+    <string name="rr_island_hotspot">"Zona wifi"</string>
+    <string name="rr_island_hotspot_on">"Si"</string>
+    <string name="rr_island_hotspot_none">Non hai dispositivos conectados</string>
+    <string name="rr_island_hotspot_one">1 dispositivo conectado</string>
+    <string name="rr_island_hotspot_many"><xliff:g id="count" example="2">%1$d</xliff:g> dispositivos conectados</string>
+    <string name="rr_island_vpn">VPN</string>
+    <string name="rr_island_vpn_active">"Conectado"</string>
+    <string name="rr_island_now_playing">"Está soando"</string>
+    <string name="rr_island_like">Gústame</string>
+    <string name="rr_island_liked">Gustoume</string>
+    <string name="rr_island_play">Reproducir</string>
+    <string name="rr_island_cast">"Emitindo"</string>
+    <string name="rr_island_cast_connected">"Emitindo pantalla"</string>
+    <string name="rr_island_cast_stop">"Deter emisión"</string>
+    <string name="rr_island_low_battery">"Pouca batería"</string>
+    <string name="rr_island_low_battery_desc"><xliff:g id="percent" example="15">%1$d</xliff:g>%% restante</string>
+    <string name="rr_island_battery_saver">"Aforro de batería"</string>
+    <string name="rr_island_battery_saver_on">"A función Aforro de batería está activada"</string>
+    <string name="rr_island_dnd">"Non molestar"</string>
+    <string name="rr_island_dnd_short">NM</string>
+    <string name="rr_island_dnd_priority">"Só prioridade"</string>
+    <string name="rr_island_dnd_alarms">"Só alarmas"</string>
+    <string name="rr_island_dnd_total">"Silencio total"</string>
+    <string name="rr_island_dnd_off">"Desactivado"</string>
+    <string name="rr_island_clipboard">"Copiouse"</string>
+    <string name="rr_island_clipboard_sensitive">Contido sensible copiado</string>
+</resources>

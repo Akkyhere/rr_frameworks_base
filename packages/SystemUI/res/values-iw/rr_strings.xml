@@ -250,4 +250,95 @@
     <string name="quick_settings_clear_voice_label">קול ברור</string>
     <string name="accessibility_quick_settings_clear_voice_on">קול ברור פעיל.</string>
     <string name="accessibility_quick_settings_clear_voice_off">קול ברור כבוי.</string>
+    <string name="rr_shortcut_calculator">"מחשבון"</string>
+    <string name="rr_shortcut_timer">טיימר</string>
+    <string name="rr_shortcut_recorder">מקליט קול</string>
+    <string name="rr_shortcut_note">הערה חדשה</string>
+    <string name="now_bar_until">עד <xliff:g id="time" example="7:00 AM">%1$s</xliff:g></string>
+    <string name="now_bar_battery_charging">"בטעינה"</string>
+    <string name="now_bar_full_at">מלא ב-<xliff:g id="time" example="6:05 PM">%1$s</xliff:g></string>
+    <string name="rr_charging_anim_normal">"בטעינה"</string>
+    <string name="rr_charging_anim_fast">"טעינה מהירה"</string>
+    <string name="rr_charging_anim_super">טעינה מהירה במיוחד</string>
+    <string name="weather_temp_in_words"><xliff:g id="temperature" example="Sixty-One">%1$s</xliff:g> מעלות</string>
+    <string name="clock_info_today">"היום"</string>
+    <string name="now_bar_goal">יעד</string>
+    <string name="now_bar_full_time">זמן מלא</string>
+    <string name="now_bar_final">סופי</string>
+    <string name="now_bar_wins"><xliff:g id="team" example="MEX">%1$s</xliff:g> ניצחונות</string>
+    <string name="now_bar_draw">תיקו</string>
+    <string name="now_bar_scores_channel">תוצאות חיות</string>
+    <string name="now_bar_touchdown">טאצ\'דאון</string>
+    <string name="now_bar_field_goal">שער שדה</string>
+    <string name="qs_brightness_tile_label">"בהירות"</string>
+    <string name="qs_brightness_tile_auto">"אוטומטי"</string>
+    <string name="qs_brightness_tile_manual">"ידני"</string>
+    <string name="qs_sound_tile_label">מצב צליל</string>
+    <string name="qs_sound_tile_ring">צלצול</string>
+    <string name="qs_sound_tile_vibrate">"רטט"</string>
+    <string name="qs_sound_tile_silent">שקט</string>
+    <string name="qs_network_tile_label">"רשת"</string>
+    <string name="qs_focus_tile_label">פוקוס</string>
+    <string name="qs_workbench_tile_label">שולחן עבודה</string>
+    <string name="qs_usb_tile_label">גישה ל-USB</string>
+    <string name="qs_usb_tile_always">"תמיד"</string>
+    <string name="qs_usb_tile_unlocked">בעת ביטול הנעילה</string>
+    <string name="qs_usb_tile_blocked">"חסומה"</string>
+    <string name="qs_custom_corner_round">עגול</string>
+    <string name="qs_custom_corner_sharp">חד</string>
+    <string name="qs_custom_corner_smooth">חלק</string>
+    <string name="qs_custom_corner_style">סגנון פינות</string>
+    <string name="qs_custom_free_placement">מיקום חופשי</string>
+    <string name="qs_custom_group_apps">"מקשי קיצור לאפליקציות"</string>
+    <string name="qs_custom_group_connection">מצב החיבור</string>
+    <string name="qs_custom_group_display">תצוגה ובהירות</string>
+    <string name="qs_custom_group_modules">מודולים</string>
+    <string name="qs_custom_group_permissions">"הרשאות"</string>
+    <string name="qs_custom_group_tools">"כלים"</string>
+    <string name="qs_custom_network_chips">מתגים, לפי סדר הלחיצה עליהם</string>
+    <string name="qs_custom_preset_origin">Origin</string>
+    <string name="qs_custom_presets">הגדרות מוכנות</string>
+    <string name="qs_custom_search">חיפוש כפתורים</string>
+    <string name="qs_custom_search_clear">"נקה חיפוש"</string>
+    <string name="qs_custom_search_none">אין כפתורים תואמים</string>
+    <string name="qs_custom_sliders_layout">"פריסה"</string>
+    <string name="qs_custom_sliders_pair">א · זוג בצד</string>
+    <string name="qs_custom_sliders_split">ב · שורה מפוצלת</string>
+    <string name="qs_custom_sliders_rails">ג · מסילות</string>
+    <string name="qs_custom_sliders_corner">ד · פינה</string>
+    <string name="qs_custom_sliders_percent">אחוזים</string>
+    <string name="qs_custom_sliders_always">"תמיד"</string>
+    <string name="qs_custom_sliders_dragging">בזמן גרירה</string>
+    <string name="qs_custom_sliders_sound">מתג מצב צליל</string>
+    <string name="qs_custom_sliders_bar">מחוון בהירות</string>
+    <string name="qs_custom_slider_follow">עקוב אחר העיצוב</string>
+    <string name="qs_custom_slider_solid">מלא</string>
+    <string name="qs_custom_slider_knob">ידית</string>
+    <string name="qs_custom_slider_liquid">נוזלי</string>
+    <string name="qs_custom_theme_origin">Origin</string>
+    <string name="quick_settings_screenshot_label">"צילום מסך"</string>
+    <string name="rr_island_details">הצג פרטים</string>
+    <string name="rr_island_open">"פתיחת האפליקציה"</string>
+    <string name="rr_island_hide">"סגירה"</string>
+    <string name="rr_island_swap">החלף עם האי</string>
+    <string name="rr_island_minimize">"ברמה מינימלית"</string>
+    <string name="rr_island_expand">"הרחבה"</string>
+    <string name="rr_island_new"><xliff:g id="count" example="2">%1$d</xliff:g> חדשות</string>
+    <string name="rr_island_reply">"תשובה"</string>
+    <string name="rr_island_torch_hint">גרור כדי לקבוע את העוצמה</string>
+    <string name="rr_island_position"><xliff:g id="elapsed" example="1:12">%1$s</xliff:g> מתוך <xliff:g id="total" example="4:18">%2$s</xliff:g></string>
+    <string name="rr_island_silent">שקט</string>
+    <string name="rr_workbench_app">"אפליקציה"</string>
+    <string name="rr_workbench_window"><xliff:g id="app" example="Photos">%1$s</xliff:g>, חלון קטן <xliff:g id="slot" example="1">%2$d</xliff:g></string>
+    <string name="rr_workbench_swap">החלף</string>
+    <string name="rr_workbench_remove">הסרה</string>
+    <string name="rr_workbench_pin">"הצמדה"</string>
+    <string name="rr_workbench_unpin">ביטול הצמדה</string>
+    <string name="rr_workbench_close">סגור</string>
+    <string name="rr_workbench_add">הוסף אפליקציה</string>
+    <string name="rr_workbench_strip_top">הזז את הפס לראש המסך</string>
+    <string name="rr_workbench_strip_left">הזז את הפס לשמאל</string>
+    <string name="rr_workbench_exit">סגור את שולחן העבודה</string>
+    <string name="accessibility_smartspace_previous_page">דף קודם</string>
+    <string name="accessibility_smartspace_next_page">דף הבא</string>
 </resources>

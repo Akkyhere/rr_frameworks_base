@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <string name="rr_island_charging_power">Aan/uit</string>
+    <string name="rr_island_charging_current">Huidig</string>
+    <string name="rr_island_charging_voltage">Spanning</string>
+    <string name="rr_island_charging_temperature">"Temperatuur"</string>
+    <string name="rr_island_left_earbud">"Links"</string>
+    <string name="rr_island_right_earbud">"Rechts"</string>
+    <string name="rr_island_earbuds_case">Hoes</string>
+    <string name="rr_island_screen_recording">Schermopname opnemen</string>
+    <string name="rr_island_screen_record_starting">Opname starten</string>
+    <string name="rr_island_stop">"Stoppen"</string>
+    <string name="rr_island_hide_pill">Pil verbergen</string>
+    <string name="rr_island_stopwatch">Stopwatch</string>
+    <string name="rr_island_stopwatch_running">"Actief"</string>
+    <string name="rr_island_stopwatch_paused">Gepauzeerd</string>
+    <string name="rr_island_ringer_ring">Beltoon</string>
+    <string name="rr_island_ringer_vibrate">"Trillen"</string>
+    <string name="rr_island_charging_wireless">Draadloos opladen</string>
+    <string name="rr_island_bt_connected">"Verbonden"</string>
+    <string name="rr_island_bt_disconnect">"Verbinding verbreken"</string>
+    <string name="rr_island_bt_settings">"Instellingen"</string>
+    <string name="rr_island_hotspot">"Hotspot"</string>
+    <string name="rr_island_hotspot_on">"Aan"</string>
+    <string name="rr_island_hotspot_none">Geen apparaten verbonden</string>
+    <string name="rr_island_hotspot_one">1 apparaat verbonden</string>
+    <string name="rr_island_hotspot_many"><xliff:g id="count" example="2">%1$d</xliff:g> apparaten verbonden</string>
+    <string name="rr_island_vpn">VPN</string>
+    <string name="rr_island_vpn_active">"Verbonden"</string>
+    <string name="rr_island_now_playing">Nu aan het afspelen</string>
+    <string name="rr_island_like">Vind ik leuk</string>
+    <string name="rr_island_liked">Gelikt</string>
+    <string name="rr_island_play">Afspelen</string>
+    <string name="rr_island_cast">"Casten"</string>
+    <string name="rr_island_cast_connected">"Scherm casten"</string>
+    <string name="rr_island_cast_stop">"Casten stoppen"</string>
+    <string name="rr_island_low_battery">"Batterij bijna leeg"</string>
+    <string name="rr_island_low_battery_desc">Nog <xliff:g id="percent" example="15">%1$d</xliff:g>%% over</string>
+    <string name="rr_island_battery_saver">"Batterijbesparing"</string>
+    <string name="rr_island_battery_saver_on">"Batterijbesparing aan"</string>
+    <string name="rr_island_dnd">"Niet storen"</string>
+    <string name="rr_island_dnd_short">NsV</string>
+    <string name="rr_island_dnd_priority">"Alleen prioriteit"</string>
+    <string name="rr_island_dnd_alarms">"Alleen wekkers"</string>
+    <string name="rr_island_dnd_total">"Helemaal stil"</string>
+    <string name="rr_island_dnd_off">"Uit"</string>
+    <string name="rr_island_clipboard">"Gekopieerd"</string>
+    <string name="rr_island_clipboard_sensitive">Gevoelige inhoud gekopieerd</string>
+</resources>

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <string name="kg_knock_code_instructions">የኖክ ኮድዎን ይንኩ</string>
+    <string name="kg_knock_code_wrong">የተሳሳተ የኖክ ኮድ። እንደገና ይሞክሩ።</string>
+    <string name="kg_knock_code_duplicate_guess">ይህን የኖክ ኮድ ሞክረውታል። ሌላ ይሞክሩ።</string>
+    <string name="kg_knock_code_prompt_restart">መሣሪያዎ ዳግም ተነስቷል። የኖክ ኮድዎን ያስገቡ።</string>
+    <string name="kg_knock_code_prompt_timeout">ለመክፈት የኖክ ኮድዎን ያስገቡ።</string>
+    <string name="kg_knock_code_prompt_device_admin">አስተዳዳሪዎ የኖክ ኮድዎን እንዲያስገቡ ይጠይቃል።</string>
+    <string name="kg_knock_code_prompt_prepare_for_update">ለዝማኔው ለማዘጋጀት የኖክ ኮድዎን ያስገቡ።</string>
+    <string name="kg_knock_code_prompt_user_request">ለመክፈት የኖክ ኮድዎን ያስገቡ።</string>
+    <string name="kg_knock_code_prompt_non_strong_biometric_timeout">ለመክፈት የኖክ ኮድዎን ያስገቡ።</string>
+    <string name="keyguard_accessibility_knock_code_area">የኖክ ኮድ የመንኪያ ቦታ</string>
+    <string name="kg_knock_code_taps"><xliff:g id="count" example="3">%1$d</xliff:g> መታዎች ገብተዋል</string>
+    <string name="kg_too_many_failed_knock_code_attempts_dialog_message">የኖክ ኮድዎን <xliff:g id="number">%1$d</xliff:g> ጊዜ በስህተት አስገብተዋል። \n\nከ<xliff:g id="number">%2$d</xliff:g> ሰከንዶች በኋላ እንደገና ይሞክሩ።</string>
+</resources>

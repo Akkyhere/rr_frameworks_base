@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <string name="kg_knock_code_instructions">Toca o teu código de golpes</string>
+    <string name="kg_knock_code_wrong">Código de golpes incorrecto. Téntao de novo.</string>
+    <string name="kg_knock_code_duplicate_guess">Xa probaches ese código de golpes. Proba outro.</string>
+    <string name="kg_knock_code_prompt_restart">O dispositivo reiniciouse. Introduce o teu código de golpes.</string>
+    <string name="kg_knock_code_prompt_timeout">Introduce o teu código de golpes para desbloquear.</string>
+    <string name="kg_knock_code_prompt_device_admin">O administrador require que introduzas o teu código de golpes.</string>
+    <string name="kg_knock_code_prompt_prepare_for_update">Introduce o teu código de golpes para preparar a actualización.</string>
+    <string name="kg_knock_code_prompt_user_request">Introduce o teu código de golpes para desbloquear.</string>
+    <string name="kg_knock_code_prompt_non_strong_biometric_timeout">Introduce o teu código de golpes para desbloquear.</string>
+    <string name="keyguard_accessibility_knock_code_area">Área de toques do código de golpes</string>
+    <string name="kg_knock_code_taps"><xliff:g id="count" example="3">%1$d</xliff:g> toques introducidos</string>
+    <string name="kg_too_many_failed_knock_code_attempts_dialog_message">Introduciches mal o teu código de golpes <xliff:g id="number">%1$d</xliff:g> veces. \n\nTénteo de novo dentro de <xliff:g id="number">%2$d</xliff:g> segundos.</string>
+</resources>

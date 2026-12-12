@@ -250,4 +250,104 @@
     <string name="quick_settings_clear_voice_label">ລຶບສຽງລົບກວນ</string>
     <string name="accessibility_quick_settings_clear_voice_on">ເປີດລຶບສຽງລົບກວນແລ້ວ.</string>
     <string name="accessibility_quick_settings_clear_voice_off">ປິດລຶບສຽງລົບກວນແລ້ວ.</string>
+    <string name="rr_shortcut_calculator">"ຈັກຄິດໄລ່"</string>
+    <string name="rr_shortcut_timer">ໂມງນັບຖອຍຫຼັງ</string>
+    <string name="rr_shortcut_recorder">ເຄື່ອງບັນທຶກສຽງ</string>
+    <string name="rr_shortcut_note">ບັນທຶກໃໝ່</string>
+    <string name="now_bar_until">ຈົນຮອດ <xliff:g id="time" example="7:00 AM">%1$s</xliff:g></string>
+    <string name="now_bar_battery_charging">"ກຳລັງສາກໄຟ"</string>
+    <string name="now_bar_full_at">ເຕັມທີ່ <xliff:g id="time" example="6:05 PM">%1$s</xliff:g></string>
+    <string name="rr_charging_anim_normal">"ກຳລັງສາກໄຟ"</string>
+    <string name="rr_charging_anim_fast">"ກຳລັງສາກໄວ"</string>
+    <string name="rr_charging_anim_super">ສາກໄວຫຼາຍ</string>
+    <string name="weather_temp_in_words"><xliff:g id="temperature" example="Sixty-One">%1$s</xliff:g> ອົງສາ</string>
+    <string name="clock_info_today">"ມື້ນີ້"</string>
+    <plurals name="clock_info_days_left">
+        <item quantity="other">ເຫຼືອ <xliff:g id="days" example="12">%1$d</xliff:g> ມື້</item>
+    </plurals>
+    <plurals name="clock_info_days_ago">
+        <item quantity="other"><xliff:g id="days" example="3">%1$d</xliff:g> ມື້ກ່ອນ</item>
+    </plurals>
+    <string name="now_bar_goal">ເປົ້າໝາຍ</string>
+    <string name="now_bar_full_time">ເວລາເຕັມ</string>
+    <string name="now_bar_final">ສຸດທ້າຍ</string>
+    <string name="now_bar_wins"><xliff:g id="team" example="MEX">%1$s</xliff:g> ຊະນະ</string>
+    <string name="now_bar_draw">ເສມີ</string>
+    <string name="now_bar_scores_channel">ຄະແນນສົດ</string>
+    <string name="now_bar_touchdown">ທັດດາວ</string>
+    <string name="now_bar_field_goal">ເຕະເປົ້າ</string>
+    <plurals name="now_bar_runs">
+        <item quantity="other"><xliff:g id="runs" example="2">%1$d</xliff:g> ແລ່ນ</item>
+    </plurals>
+    <string name="qs_brightness_tile_label">"ຄວາມສະຫວ່າງ"</string>
+    <string name="qs_brightness_tile_auto">"ອັດຕະໂນມັດ"</string>
+    <string name="qs_brightness_tile_manual">"ຕັ້ງຄ່າເອງ"</string>
+    <string name="qs_sound_tile_label">ໂໝດສຽງ</string>
+    <string name="qs_sound_tile_ring">ສຽງຣິງ</string>
+    <string name="qs_sound_tile_vibrate">"ສັ່ນເຕືອນ"</string>
+    <string name="qs_sound_tile_silent">"ປິດສຽງ"</string>
+    <string name="qs_network_tile_label">"ເຄືອຂ່າຍ"</string>
+    <string name="qs_focus_tile_label">ໂຟກັສ</string>
+    <string name="qs_workbench_tile_label">ພື້ນທີ່ເຮັດວຽກ</string>
+    <string name="qs_usb_tile_label">ການເຂົ້າເຖິງ USB</string>
+    <string name="qs_usb_tile_always">"ທຸກເທື່ອ"</string>
+    <string name="qs_usb_tile_unlocked">ເມື່ອປົດລັອກ</string>
+    <string name="qs_usb_tile_blocked">"ບລັອກແລ້ວ"</string>
+    <string name="qs_custom_corner_round">ມົນ</string>
+    <string name="qs_custom_corner_sharp">ຄົມ</string>
+    <string name="qs_custom_corner_smooth">ລຽບ</string>
+    <string name="qs_custom_corner_style">ຮູບແບບມຸມ</string>
+    <string name="qs_custom_free_placement">ຈັດວາງອິດສະຫຼະ</string>
+    <string name="qs_custom_group_apps">"ທາງລັດແອັບ"</string>
+    <string name="qs_custom_group_connection">ສະຖານະການເຊື່ອມຕໍ່</string>
+    <string name="qs_custom_group_display">ການສະແດງຜົນ ແລະຄວາມສະຫວ່າງ</string>
+    <string name="qs_custom_group_modules">ໂມດູນ</string>
+    <string name="qs_custom_group_permissions">"ການອະນຸຍາດ"</string>
+    <string name="qs_custom_group_tools">"ເຄື່ອງມື"</string>
+    <string name="qs_custom_network_chips">ປຸ່ມສະຫຼັບ ຕາມລຳດັບທີ່ທ່ານແຕະ</string>
+    <string name="qs_custom_preset_origin">Origin</string>
+    <string name="qs_custom_presets">ການຕັ້ງຄ່າລ່ວງໜ້າ</string>
+    <string name="qs_custom_search">ຄົ້ນຫາແຜ່ນ</string>
+    <string name="qs_custom_search_clear">"ລຶບ​ການ​ຊອກ​ຫາ"</string>
+    <string name="qs_custom_search_none">ບໍ່ມີແຜ່ນທີ່ກົງກັນ</string>
+    <string name="qs_custom_sliders_layout">"ໂຄງຮ່າງ"</string>
+    <string name="qs_custom_sliders_pair">A · ຄູ່ດ້ານຂ້າງ</string>
+    <string name="qs_custom_sliders_split">B · ແຖວແບ່ງ</string>
+    <string name="qs_custom_sliders_rails">C · ຮາງ</string>
+    <string name="qs_custom_sliders_corner">D · ມຸມ</string>
+    <string name="qs_custom_sliders_percent">ເປີເຊັນ</string>
+    <string name="qs_custom_sliders_always">"ທຸກເທື່ອ"</string>
+    <string name="qs_custom_sliders_dragging">ຂະນະລາກ</string>
+    <string name="qs_custom_sliders_sound">ປຸ່ມສະຫຼັບໂໝດສຽງ</string>
+    <string name="qs_custom_sliders_bar">ແຖບຄວາມສະຫວ່າງ</string>
+    <string name="qs_custom_slider_follow">ຕາມຮູບແບບສີສັນ</string>
+    <string name="qs_custom_slider_solid">ທຶບ</string>
+    <string name="qs_custom_slider_knob">ປຸ່ມຈັບ</string>
+    <string name="qs_custom_slider_liquid">ແບບນ້ຳ</string>
+    <string name="qs_custom_theme_origin">Origin</string>
+    <string name="quick_settings_screenshot_label">"ຮູບໜ້າຈໍ"</string>
+    <string name="rr_island_details">ສະແດງລາຍລະອຽດ</string>
+    <string name="rr_island_open">"ເປີດແອັບ"</string>
+    <string name="rr_island_hide">"ປິດໄວ້"</string>
+    <string name="rr_island_swap">ສະຫຼັບກັບເກາະ</string>
+    <string name="rr_island_minimize">"ຫຍໍ້ລົງ"</string>
+    <string name="rr_island_expand">"ຂະຫຍາຍ"</string>
+    <string name="rr_island_new"><xliff:g id="count" example="2">%1$d</xliff:g> ໃໝ່</string>
+    <string name="rr_island_reply">"ຕອບກັບ"</string>
+    <string name="rr_island_torch_hint">ລາກເພື່ອຕັ້ງຄວາມແຮງ</string>
+    <string name="rr_island_position"><xliff:g id="elapsed" example="1:12">%1$s</xliff:g> ຈາກ <xliff:g id="total" example="4:18">%2$s</xliff:g></string>
+    <string name="rr_island_silent">"ປິດສຽງ"</string>
+    <string name="rr_workbench_app">"ແອັບ"</string>
+    <string name="rr_workbench_window"><xliff:g id="app" example="Photos">%1$s</xliff:g>, ໜ້າຈໍນ້ອຍ <xliff:g id="slot" example="1">%2$d</xliff:g></string>
+    <string name="rr_workbench_swap">ສະຫຼັບ</string>
+    <string name="rr_workbench_remove">ລຶບ</string>
+    <string name="rr_workbench_pin">"ປັກໝຸດ"</string>
+    <string name="rr_workbench_unpin">ຖອນປັກໝຸດ</string>
+    <string name="rr_workbench_close">ປິດ</string>
+    <string name="rr_workbench_add">ເພີ່ມແອັບ</string>
+    <string name="rr_workbench_strip_top">ຍ້າຍແຖບໄປດ້ານເທິງ</string>
+    <string name="rr_workbench_strip_left">ຍ້າຍແຖບໄປດ້ານຊ້າຍ</string>
+    <string name="rr_workbench_exit">ປິດພື້ນທີ່ເຮັດວຽກ</string>
+    <string name="accessibility_smartspace_previous_page">ໜ້າກ່ອນ</string>
+    <string name="accessibility_smartspace_next_page">ໜ້າຖັດໄປ</string>
 </resources>

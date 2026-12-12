@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <string name="kg_knock_code_instructions">Klepněte na svůj kód klepáním</string>
+    <string name="kg_knock_code_wrong">Špatný kód klepáním. Zkuste to znovu.</string>
+    <string name="kg_knock_code_duplicate_guess">Tento kód klepáním jste již zadali. Zkuste jiný.</string>
+    <string name="kg_knock_code_prompt_restart">Zařízení se restartovalo. Zadejte svůj kód klepáním.</string>
+    <string name="kg_knock_code_prompt_timeout">Pro odemknutí zadejte svůj kód klepáním.</string>
+    <string name="kg_knock_code_prompt_device_admin">Správce vyžaduje zadání vašeho kódu klepáním.</string>
+    <string name="kg_knock_code_prompt_prepare_for_update">Pro přípravu aktualizace zadejte svůj kód klepáním.</string>
+    <string name="kg_knock_code_prompt_user_request">Pro odemknutí zadejte svůj kód klepáním.</string>
+    <string name="kg_knock_code_prompt_non_strong_biometric_timeout">Pro odemknutí zadejte svůj kód klepáním.</string>
+    <string name="keyguard_accessibility_knock_code_area">Oblast kódu klepáním</string>
+    <string name="kg_knock_code_taps">Zadáno klepnutí: <xliff:g id="count" example="3">%1$d</xliff:g></string>
+    <string name="kg_too_many_failed_knock_code_attempts_dialog_message">Kód klepáním jste zadali špatně <xliff:g id="number">%1$d</xliff:g>krát. \n\nZkuste to znovu za <xliff:g id="number">%2$d</xliff:g> s.</string>
+</resources>

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <string name="kg_knock_code_instructions">आफ्नो नक कोड ट्याप गर्नुहोस्</string>
+    <string name="kg_knock_code_wrong">नक कोड गलत छ। फेरि प्रयास गर्नुहोस्।</string>
+    <string name="kg_knock_code_duplicate_guess">तपाईंले त्यो नक कोड पहिले नै प्रयास गर्नुभएको छ। अर्को छान्नुहोस्।</string>
+    <string name="kg_knock_code_prompt_restart">तपाईंको यन्त्र पुनः सुरु भयो। आफ्नो नक कोड प्रविष्ट गर्नुहोस्।</string>
+    <string name="kg_knock_code_prompt_timeout">अनलक गर्न आफ्नो नक कोड प्रविष्ट गर्नुहोस्।</string>
+    <string name="kg_knock_code_prompt_device_admin">तपाईंको प्रशासकले नक कोड प्रविष्ट गर्न आवश्यक गरेको छ।</string>
+    <string name="kg_knock_code_prompt_prepare_for_update">अपडेटको तयारीका लागि आफ्नो नक कोड प्रविष्ट गर्नुहोस्।</string>
+    <string name="kg_knock_code_prompt_user_request">अनलक गर्न आफ्नो नक कोड प्रविष्ट गर्नुहोस्।</string>
+    <string name="kg_knock_code_prompt_non_strong_biometric_timeout">अनलक गर्न आफ्नो नक कोड प्रविष्ट गर्नुहोस्।</string>
+    <string name="keyguard_accessibility_knock_code_area">नक कोड ट्याप क्षेत्र</string>
+    <string name="kg_knock_code_taps"><xliff:g id="count" example="3">%1$d</xliff:g> ट्याप प्रविष्ट गरियो</string>
+    <string name="kg_too_many_failed_knock_code_attempts_dialog_message">तपाईंले नक कोड <xliff:g id="number">%1$d</xliff:g> पटक गलत प्रविष्ट गर्नुभएको छ। \n\n<xliff:g id="number">%2$d</xliff:g> सेकेन्डपछि फेरि प्रयास गर्नुहोस्।</string>
+</resources>

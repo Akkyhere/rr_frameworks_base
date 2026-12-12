@@ -7,4 +7,10 @@
     <string name="weather_condition_snow">Снежно</string>
     <string name="weather_condition_wind">Ветрено</string>
     <string name="weather_condition_mist">Туман</string>
+    <string name="quick_settings_preferred_network_label">Предпочтительная сеть</string>
+    <string name="quick_settings_preferred_network_unsupported">"Не поддерживается"</string>
+    <string name="app_volume_panel_title">Громкость приложения</string>
+    <string name="app_volume_panel_subtitle_idle">Настроить громкость для каждого приложения, воспроизводящего звук</string>
+    <string name="app_volume_panel_empty">Сейчас ни одно приложение не воспроизводит звук</string>
+    <string name="app_volume_panel_percent"><xliff:g id="percent" example="50">%d</xliff:g> процентов</string>
 </resources>

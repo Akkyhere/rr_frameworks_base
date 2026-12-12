@@ -7,4 +7,10 @@
     <string name="weather_condition_storm">嵐</string>
     <string name="weather_condition_snow">雪</string>
     <string name="weather_condition_mist">霧</string>
+    <string name="quick_settings_preferred_network_label">優先ネットワーク</string>
+    <string name="quick_settings_preferred_network_unsupported">"対応していません"</string>
+    <string name="app_volume_panel_title">アプリの音量</string>
+    <string name="app_volume_panel_subtitle_idle">音声を再生中の各アプリの音量を調整</string>
+    <string name="app_volume_panel_empty">現在、音声を再生しているアプリはありません</string>
+    <string name="app_volume_panel_percent"><xliff:g id="percent" example="50">%d</xliff:g> パーセント</string>
 </resources>

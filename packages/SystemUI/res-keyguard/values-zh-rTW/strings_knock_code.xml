@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <string name="kg_knock_code_instructions">點按你的敲擊碼</string>
+    <string name="kg_knock_code_wrong">敲擊碼錯誤，請重試。</string>
+    <string name="kg_knock_code_duplicate_guess">你已經嘗試過此敲擊碼，請嘗試其他敲擊碼。</string>
+    <string name="kg_knock_code_prompt_restart">裝置已重啟，請輸入你的敲擊碼。</string>
+    <string name="kg_knock_code_prompt_timeout">輸入你的敲擊碼以解鎖。</string>
+    <string name="kg_knock_code_prompt_device_admin">管理員要求你輸入敲擊碼。</string>
+    <string name="kg_knock_code_prompt_prepare_for_update">請輸入你的敲擊碼以準備更新。</string>
+    <string name="kg_knock_code_prompt_user_request">輸入你的敲擊碼以解鎖。</string>
+    <string name="kg_knock_code_prompt_non_strong_biometric_timeout">輸入你的敲擊碼以解鎖。</string>
+    <string name="keyguard_accessibility_knock_code_area">敲擊碼點按區域</string>
+    <string name="kg_knock_code_taps">已輸入 <xliff:g id="count" example="3">%1$d</xliff:g> 次點按</string>
+    <string name="kg_too_many_failed_knock_code_attempts_dialog_message">你已輸錯敲擊碼 <xliff:g id="number">%1$d</xliff:g> 次。\n\n請在 <xliff:g id="number">%2$d</xliff:g> 秒後重試。</string>
+</resources>

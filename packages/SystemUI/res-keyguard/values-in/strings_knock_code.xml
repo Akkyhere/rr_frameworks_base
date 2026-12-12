@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <string name="kg_knock_code_instructions">Ketuk Knock Code Anda</string>
+    <string name="kg_knock_code_wrong">Knock Code salah. Coba lagi.</string>
+    <string name="kg_knock_code_duplicate_guess">Anda sudah mencoba Knock Code itu. Coba yang lain.</string>
+    <string name="kg_knock_code_prompt_restart">Perangkat Anda dimulai ulang. Masukkan Knock Code Anda.</string>
+    <string name="kg_knock_code_prompt_timeout">Masukkan Knock Code Anda untuk membuka kunci.</string>
+    <string name="kg_knock_code_prompt_device_admin">Administrator Anda mewajibkan Anda memasukkan Knock Code.</string>
+    <string name="kg_knock_code_prompt_prepare_for_update">Masukkan Knock Code Anda untuk bersiap memperbarui.</string>
+    <string name="kg_knock_code_prompt_user_request">Masukkan Knock Code Anda untuk membuka kunci.</string>
+    <string name="kg_knock_code_prompt_non_strong_biometric_timeout">Masukkan Knock Code Anda untuk membuka kunci.</string>
+    <string name="keyguard_accessibility_knock_code_area">Area ketuk Knock Code</string>
+    <string name="kg_knock_code_taps"><xliff:g id="count" example="3">%1$d</xliff:g> ketukan dimasukkan</string>
+    <string name="kg_too_many_failed_knock_code_attempts_dialog_message">Anda telah salah memasukkan Knock Code sebanyak <xliff:g id="number">%1$d</xliff:g> kali. \n\nCoba lagi dalam <xliff:g id="number">%2$d</xliff:g> detik.</string>
+</resources>

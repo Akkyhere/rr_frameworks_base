@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <string name="kg_knock_code_instructions">Knock Code коды үшін түртіңіз</string>
+    <string name="kg_knock_code_wrong">Knock Code коды қате. Қайтадан көріңіз.</string>
+    <string name="kg_knock_code_duplicate_guess">Бұл Knock Code кодын бұрын енгіздіңіз. Басқасын көріңіз.</string>
+    <string name="kg_knock_code_prompt_restart">Құрылғы қайта іске қосылды. Knock Code кодын енгізіңіз.</string>
+    <string name="kg_knock_code_prompt_timeout">Ашу үшін Knock Code кодын енгізіңіз.</string>
+    <string name="kg_knock_code_prompt_device_admin">Әкімшіңіз Knock Code кодын енгізуді талап етеді.</string>
+    <string name="kg_knock_code_prompt_prepare_for_update">Жаңартуға дайындық үшін Knock Code кодын енгізіңіз.</string>
+    <string name="kg_knock_code_prompt_user_request">Ашу үшін Knock Code кодын енгізіңіз.</string>
+    <string name="kg_knock_code_prompt_non_strong_biometric_timeout">Ашу үшін Knock Code кодын енгізіңіз.</string>
+    <string name="keyguard_accessibility_knock_code_area">Knock Code түрту аймағы</string>
+    <string name="kg_knock_code_taps"><xliff:g id="count" example="3">%1$d</xliff:g> түрту енгізілді</string>
+    <string name="kg_too_many_failed_knock_code_attempts_dialog_message">Knock Code кодын <xliff:g id="number">%1$d</xliff:g> рет қате енгіздіңіз. \n\nҚайта көру үшін <xliff:g id="number">%2$d</xliff:g> секунд күтіңіз.</string>
+</resources>

@@ -7,4 +7,10 @@
     <string name="weather_condition_snow">Qarlı</string>
     <string name="weather_condition_wind">Küləkli</string>
     <string name="weather_condition_mist">Dumanlı</string>
+    <string name="quick_settings_preferred_network_label">Üstünlük verilən şəbəkə</string>
+    <string name="quick_settings_preferred_network_unsupported">"Dəstəklənmir"</string>
+    <string name="app_volume_panel_title">Proqram səs səviyyəsi</string>
+    <string name="app_volume_panel_subtitle_idle">Səs çalan hər tətbiq üçün səsi tənzimləyin</string>
+    <string name="app_volume_panel_empty">Hazırda heç bir tətbiq səs çalmır</string>
+    <string name="app_volume_panel_percent"><xliff:g id="percent" example="50">%d</xliff:g> faiz</string>
 </resources>

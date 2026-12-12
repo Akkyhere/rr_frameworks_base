@@ -7,4 +7,10 @@
     <string name="weather_condition_snow">Цастай</string>
     <string name="weather_condition_wind">Салхитай</string>
     <string name="weather_condition_mist">Манантай</string>
+    <string name="quick_settings_preferred_network_label">Давуу сүлжээ</string>
+    <string name="quick_settings_preferred_network_unsupported">"Дэмжээгүй"</string>
+    <string name="app_volume_panel_title">Аппын дуу</string>
+    <string name="app_volume_panel_subtitle_idle">Дуу тоглуулж буй апп бүрийн дууг тохируулах</string>
+    <string name="app_volume_panel_empty">Одоогоор дуу тоглуулж буй апп алга</string>
+    <string name="app_volume_panel_percent"><xliff:g id="percent" example="50">%d</xliff:g> хувь</string>
 </resources>

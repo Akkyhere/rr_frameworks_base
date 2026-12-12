@@ -250,4 +250,95 @@
     <string name="quick_settings_clear_voice_label">Clear Voice</string>
     <string name="accessibility_quick_settings_clear_voice_on">Clear Voice açık.</string>
     <string name="accessibility_quick_settings_clear_voice_off">Clear Voice kapalı.</string>
+    <string name="rr_shortcut_calculator">"Hesap Makinesi"</string>
+    <string name="rr_shortcut_timer">Zamanlayıcı</string>
+    <string name="rr_shortcut_recorder">Ses kaydedici</string>
+    <string name="rr_shortcut_note">Yeni not</string>
+    <string name="now_bar_until"><xliff:g id="time" example="7:00 AM">%1$s</xliff:g> kadar</string>
+    <string name="now_bar_battery_charging">"Şarj oluyor"</string>
+    <string name="now_bar_full_at"><xliff:g id="time" example="6:05 PM">%1$s</xliff:g>\'de dolu</string>
+    <string name="rr_charging_anim_normal">"Şarj oluyor"</string>
+    <string name="rr_charging_anim_fast">"Hızlı şarj"</string>
+    <string name="rr_charging_anim_super">Süper hızlı şarj</string>
+    <string name="weather_temp_in_words"><xliff:g id="temperature" example="Sixty-One">%1$s</xliff:g> derece</string>
+    <string name="clock_info_today">"Bugün"</string>
+    <string name="now_bar_goal">Hedef</string>
+    <string name="now_bar_full_time">Tam süre</string>
+    <string name="now_bar_final">Son</string>
+    <string name="now_bar_wins"><xliff:g id="team" example="MEX">%1$s</xliff:g> galibiyet</string>
+    <string name="now_bar_draw">Beraberlik</string>
+    <string name="now_bar_scores_channel">Canlı skorlar</string>
+    <string name="now_bar_touchdown">Touchdown</string>
+    <string name="now_bar_field_goal">Field goal</string>
+    <string name="qs_brightness_tile_label">"Parlaklık"</string>
+    <string name="qs_brightness_tile_auto">"Otomatik"</string>
+    <string name="qs_brightness_tile_manual">"Manuel"</string>
+    <string name="qs_sound_tile_label">Ses modu</string>
+    <string name="qs_sound_tile_ring">Zil</string>
+    <string name="qs_sound_tile_vibrate">"Titreşim"</string>
+    <string name="qs_sound_tile_silent">"Sessiz"</string>
+    <string name="qs_network_tile_label">"Ağ"</string>
+    <string name="qs_focus_tile_label">Odakla</string>
+    <string name="qs_workbench_tile_label">Çalışma alanı</string>
+    <string name="qs_usb_tile_label">USB erişimi</string>
+    <string name="qs_usb_tile_always">"Her zaman"</string>
+    <string name="qs_usb_tile_unlocked">Kilit açıkken</string>
+    <string name="qs_usb_tile_blocked">"Engellendi"</string>
+    <string name="qs_custom_corner_round">Yuvarlak</string>
+    <string name="qs_custom_corner_sharp">Keskin</string>
+    <string name="qs_custom_corner_smooth">Yumuşak</string>
+    <string name="qs_custom_corner_style">Köşe stili</string>
+    <string name="qs_custom_free_placement">Serbest yerleşim</string>
+    <string name="qs_custom_group_apps">"Uygulama kısayolları"</string>
+    <string name="qs_custom_group_connection">Bağlantı durumu</string>
+    <string name="qs_custom_group_display">Ekran ve parlaklık</string>
+    <string name="qs_custom_group_modules">Modüller</string>
+    <string name="qs_custom_group_permissions">"İzinler"</string>
+    <string name="qs_custom_group_tools">"Araçlar"</string>
+    <string name="qs_custom_network_chips">Geçişler, dokunduğunuz sırayla</string>
+    <string name="qs_custom_preset_origin">Origin</string>
+    <string name="qs_custom_presets">Hazır ayarlar</string>
+    <string name="qs_custom_search">Kutuları ara</string>
+    <string name="qs_custom_search_clear">"Aramayı temizle"</string>
+    <string name="qs_custom_search_none">Eşleşen kutu yok</string>
+    <string name="qs_custom_sliders_layout">"Düzen"</string>
+    <string name="qs_custom_sliders_pair">A · Yan çift</string>
+    <string name="qs_custom_sliders_split">B · Bölünmüş satır</string>
+    <string name="qs_custom_sliders_rails">C · Raylar</string>
+    <string name="qs_custom_sliders_corner">D · Köşe</string>
+    <string name="qs_custom_sliders_percent">Yüzde</string>
+    <string name="qs_custom_sliders_always">"Her zaman"</string>
+    <string name="qs_custom_sliders_dragging">Sürüklerken</string>
+    <string name="qs_custom_sliders_sound">Ses modu anahtarı</string>
+    <string name="qs_custom_sliders_bar">Parlaklık çubuğu</string>
+    <string name="qs_custom_slider_follow">Temayı izle</string>
+    <string name="qs_custom_slider_solid">Düz renk</string>
+    <string name="qs_custom_slider_knob">Düğme</string>
+    <string name="qs_custom_slider_liquid">Sıvı</string>
+    <string name="qs_custom_theme_origin">Origin</string>
+    <string name="quick_settings_screenshot_label">"Ekran görüntüsü"</string>
+    <string name="rr_island_details">Ayrıntıları göster</string>
+    <string name="rr_island_open">"Uygulamayı aç"</string>
+    <string name="rr_island_hide">"Kapat"</string>
+    <string name="rr_island_swap">Adayla yer değiştir</string>
+    <string name="rr_island_minimize">"Küçült"</string>
+    <string name="rr_island_expand">"Genişlet"</string>
+    <string name="rr_island_new"><xliff:g id="count" example="2">%1$d</xliff:g> yeni</string>
+    <string name="rr_island_reply">"Yanıtla"</string>
+    <string name="rr_island_torch_hint">Gücü ayarlamak için sürükleyin</string>
+    <string name="rr_island_position"><xliff:g id="elapsed" example="1:12">%1$s</xliff:g> / <xliff:g id="total" example="4:18">%2$s</xliff:g></string>
+    <string name="rr_island_silent">"Sessiz"</string>
+    <string name="rr_workbench_app">"Uygulama"</string>
+    <string name="rr_workbench_window"><xliff:g id="app" example="Photos">%1$s</xliff:g>, küçük pencere <xliff:g id="slot" example="1">%2$d</xliff:g></string>
+    <string name="rr_workbench_swap">Değiştir</string>
+    <string name="rr_workbench_remove">Kaldır</string>
+    <string name="rr_workbench_pin">"Sabitle"</string>
+    <string name="rr_workbench_unpin">Sabitlemeyi kaldır</string>
+    <string name="rr_workbench_close">Kapat</string>
+    <string name="rr_workbench_add">Uygulama ekle</string>
+    <string name="rr_workbench_strip_top">Şeridi üste taşı</string>
+    <string name="rr_workbench_strip_left">Şeridi sola taşı</string>
+    <string name="rr_workbench_exit">Çalışma alanını kapat</string>
+    <string name="accessibility_smartspace_previous_page">Önceki sayfa</string>
+    <string name="accessibility_smartspace_next_page">Sonraki sayfa</string>
 </resources>

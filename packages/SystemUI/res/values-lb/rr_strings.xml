@@ -35,4 +35,20 @@
     <string name="qs_custom_tab_theme">Design</string>
     <string name="qs_custom_theme">Design</string>
     <string name="qs_custom_tile_width">Breet</string>
+    <string name="rr_shortcut_timer">Sandauer</string>
+    <string name="clock_info_today">Haut</string>
+    <string name="qs_brightness_tile_label">Hellegkeet</string>
+    <string name="qs_brightness_tile_auto">Automatesch</string>
+    <string name="qs_brightness_tile_manual">Manuell</string>
+    <string name="qs_sound_tile_vibrate">Vibréieren</string>
+    <string name="qs_sound_tile_silent">Roueg</string>
+    <string name="qs_network_tile_label">Netzwierk</string>
+    <string name="qs_usb_tile_always">Ëmmer</string>
+    <string name="qs_usb_tile_blocked">Blockéiert</string>
+    <string name="qs_custom_group_permissions">Berechtegungen</string>
+    <string name="qs_custom_sliders_layout">Layout</string>
+    <string name="qs_custom_sliders_always">Ëmmer</string>
+    <string name="quick_settings_screenshot_label">Schiermfoto</string>
+    <string name="rr_island_hide">Verwerfen</string>
+    <string name="rr_island_silent">Roueg</string>
 </resources>

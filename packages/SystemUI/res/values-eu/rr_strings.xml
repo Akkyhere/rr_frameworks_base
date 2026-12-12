@@ -250,4 +250,95 @@
     <string name="quick_settings_clear_voice_label">Ahots argia</string>
     <string name="accessibility_quick_settings_clear_voice_on">Ahots argia aktibatuta.</string>
     <string name="accessibility_quick_settings_clear_voice_off">Ahots-garbiketa itzalita.</string>
+    <string name="rr_shortcut_calculator">"Kalkulagailua"</string>
+    <string name="rr_shortcut_timer">Tenporizadorea</string>
+    <string name="rr_shortcut_recorder">Soinu-grabagailua</string>
+    <string name="rr_shortcut_note">Ohar berria</string>
+    <string name="now_bar_until"><xliff:g id="time" example="7:00 AM">%1$s</xliff:g> arte</string>
+    <string name="now_bar_battery_charging">"Kargatzen"</string>
+    <string name="now_bar_full_at"><xliff:g id="time" example="6:05 PM">%1$s</xliff:g>-n beteta</string>
+    <string name="rr_charging_anim_normal">"Kargatzen"</string>
+    <string name="rr_charging_anim_fast">"Kargatze bizkorra"</string>
+    <string name="rr_charging_anim_super">Karga azkar oso handia</string>
+    <string name="weather_temp_in_words"><xliff:g id="temperature" example="Sixty-One">%1$s</xliff:g> gradu</string>
+    <string name="clock_info_today">"Gaur"</string>
+    <string name="now_bar_goal">Helburua</string>
+    <string name="now_bar_full_time">Denbora osoa</string>
+    <string name="now_bar_final">Azkena</string>
+    <string name="now_bar_wins"><xliff:g id="team" example="MEX">%1$s</xliff:g> irabazi</string>
+    <string name="now_bar_draw">Berdinketa</string>
+    <string name="now_bar_scores_channel">Zuzeneko emaitzak</string>
+    <string name="now_bar_touchdown">Touchdown</string>
+    <string name="now_bar_field_goal">Field goal</string>
+    <string name="qs_brightness_tile_label">"Distira"</string>
+    <string name="qs_brightness_tile_auto">"Automatikoa"</string>
+    <string name="qs_brightness_tile_manual">"Eskuzkoa"</string>
+    <string name="qs_sound_tile_label">Soinu-modua</string>
+    <string name="qs_sound_tile_ring">Tonua</string>
+    <string name="qs_sound_tile_vibrate">"Dardara"</string>
+    <string name="qs_sound_tile_silent">"Isila"</string>
+    <string name="qs_network_tile_label">"Sarea"</string>
+    <string name="qs_focus_tile_label">Fokua</string>
+    <string name="qs_workbench_tile_label">Lan-mahaia</string>
+    <string name="qs_usb_tile_label">USB sarbidea</string>
+    <string name="qs_usb_tile_always">"Beti"</string>
+    <string name="qs_usb_tile_unlocked">Desblokeatuta dagoenean</string>
+    <string name="qs_usb_tile_blocked">"Blokeatuta"</string>
+    <string name="qs_custom_corner_round">Biribila</string>
+    <string name="qs_custom_corner_sharp">Zorrotza</string>
+    <string name="qs_custom_corner_smooth">Leuna</string>
+    <string name="qs_custom_corner_style">Izkinen estiloa</string>
+    <string name="qs_custom_free_placement">Doako kokapena</string>
+    <string name="qs_custom_group_apps">"Aplikazioetarako lasterbideak"</string>
+    <string name="qs_custom_group_connection">Konexioaren egoera</string>
+    <string name="qs_custom_group_display">Pantaila eta distira</string>
+    <string name="qs_custom_group_modules">Moduluak</string>
+    <string name="qs_custom_group_permissions">"Baimenak"</string>
+    <string name="qs_custom_group_tools">"Tresnak"</string>
+    <string name="qs_custom_network_chips">Aldaketak, sakatzen dituzun ordenan</string>
+    <string name="qs_custom_preset_origin">Jatorria</string>
+    <string name="qs_custom_presets">Aurrezarpenak</string>
+    <string name="qs_custom_search">Bilatu lauzak</string>
+    <string name="qs_custom_search_clear">"Garbitu bilaketa"</string>
+    <string name="qs_custom_search_none">Ez dago bat datorren lauzarik</string>
+    <string name="qs_custom_sliders_layout">"Diseinua"</string>
+    <string name="qs_custom_sliders_pair">A · Alboko bikotea</string>
+    <string name="qs_custom_sliders_split">B · Banatutako errenkada</string>
+    <string name="qs_custom_sliders_rails">C · Barrak</string>
+    <string name="qs_custom_sliders_corner">D · Izkina</string>
+    <string name="qs_custom_sliders_percent">Ehunekoa</string>
+    <string name="qs_custom_sliders_always">"Beti"</string>
+    <string name="qs_custom_sliders_dragging">Arrastatzean</string>
+    <string name="qs_custom_sliders_sound">Soinu-moduaren aldagailua</string>
+    <string name="qs_custom_sliders_bar">Distira-barra</string>
+    <string name="qs_custom_slider_follow">Gaiari jarraitu</string>
+    <string name="qs_custom_slider_solid">Solidoa</string>
+    <string name="qs_custom_slider_knob">Pomoa</string>
+    <string name="qs_custom_slider_liquid">Likidoa</string>
+    <string name="qs_custom_theme_origin">Jatorria</string>
+    <string name="quick_settings_screenshot_label">"Pantaila-argazkia"</string>
+    <string name="rr_island_details">Erakutsi xehetasunak</string>
+    <string name="rr_island_open">"Ireki aplikazioa"</string>
+    <string name="rr_island_hide">"Baztertu"</string>
+    <string name="rr_island_swap">Trukatu uhartearekin</string>
+    <string name="rr_island_minimize">"Minimizatu"</string>
+    <string name="rr_island_expand">"Zabaldu"</string>
+    <string name="rr_island_new"><xliff:g id="count" example="2">%1$d</xliff:g> berri</string>
+    <string name="rr_island_reply">"Erantzun"</string>
+    <string name="rr_island_torch_hint">Arrastatu indarra ezartzeko</string>
+    <string name="rr_island_position"><xliff:g id="elapsed" example="1:12">%1$s</xliff:g> / <xliff:g id="total" example="4:18">%2$s</xliff:g></string>
+    <string name="rr_island_silent">"Isila"</string>
+    <string name="rr_workbench_app">"Aplikazioa"</string>
+    <string name="rr_workbench_window"><xliff:g id="app" example="Photos">%1$s</xliff:g>, leiho txikia <xliff:g id="slot" example="1">%2$d</xliff:g></string>
+    <string name="rr_workbench_swap">Trukatu</string>
+    <string name="rr_workbench_remove">Kendu</string>
+    <string name="rr_workbench_pin">"Ainguratu"</string>
+    <string name="rr_workbench_unpin">Desbilotu</string>
+    <string name="rr_workbench_close">Itxi</string>
+    <string name="rr_workbench_add">Gehitu aplikazio bat</string>
+    <string name="rr_workbench_strip_top">Eraman barra goialdera</string>
+    <string name="rr_workbench_strip_left">Eraman barra ezkerrera</string>
+    <string name="rr_workbench_exit">Itxi lan-mahaia</string>
+    <string name="accessibility_smartspace_previous_page">Aurreko orria</string>
+    <string name="accessibility_smartspace_next_page">Hurrengo orria</string>
 </resources>

@@ -7,4 +7,14 @@
     <string name="weather_condition_snow">Χιονώδης</string>
     <string name="weather_condition_wind">Windy</string>
     <string name="weather_condition_mist">Ομιχλώδης</string>
+    <string name="quick_settings_preferred_network_label">Προτιμώμενο δίκτυο</string>
+    <string name="quick_settings_preferred_network_unsupported">"Δεν υποστηρίζεται"</string>
+    <string name="app_volume_panel_title">Ένταση ήχου εφαρμογής</string>
+    <string name="app_volume_panel_subtitle_idle">Ρυθμίστε την ένταση για κάθε εφαρμογή που αναπαράγει ήχο</string>
+    <plurals name="app_volume_panel_subtitle_active">
+        <item quantity="one"><xliff:g id="count" example="3">%d</xliff:g> εφαρμογή αναπαράγει ήχο</item>
+        <item quantity="other"><xliff:g id="count" example="3">%d</xliff:g> εφαρμογές αναπαράγουν ήχο</item>
+    </plurals>
+    <string name="app_volume_panel_empty">Καμία εφαρμογή δεν αναπαράγει ήχο αυτή τη στιγμή</string>
+    <string name="app_volume_panel_percent"><xliff:g id="percent" example="50">%d</xliff:g> τοις εκατό</string>
 </resources>

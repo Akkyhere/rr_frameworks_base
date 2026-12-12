@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <string name="rr_island_charging_voltage">Tension</string>
+    <string name="rr_island_charging_temperature">Temperadure</string>
+    <string name="rr_island_left_earbud">Çampe</string>
+    <string name="rr_island_right_earbud">Diestre</string>
+    <string name="rr_island_earbuds_case">Custodie</string>
+    <string name="rr_island_stop">Ferme</string>
+    <string name="rr_island_stopwatch">Cronometri</string>
+    <string name="rr_island_stopwatch_running">In esecuzion</string>
+    <string name="rr_island_stopwatch_paused">In pause</string>
+    <string name="rr_island_ringer_vibrate">Vibrazion</string>
+    <string name="rr_island_charging_wireless">Cjame cence fîl</string>
+    <string name="rr_island_bt_connected">Conetût</string>
+    <string name="rr_island_bt_disconnect">Disconet</string>
+    <string name="rr_island_bt_settings">Impostazions</string>
+    <string name="rr_island_hotspot">Pont di acès</string>
+    <string name="rr_island_vpn_active">Conetût</string>
+    <string name="rr_island_now_playing">Cumò in riproduzion</string>
+    <string name="rr_island_cast">In trasmission</string>
+    <string name="rr_island_cast_connected">Daûr a trasmeti il schermi</string>
+    <string name="rr_island_cast_stop">Ferme la trasmission</string>
+    <string name="rr_island_low_battery">Batarie basse</string>
+    <string name="rr_island_battery_saver">Sparagn energjetic</string>
+    <string name="rr_island_battery_saver_on">Sparagn energjetic on</string>
+    <string name="rr_island_dnd">No Sta Disturbâ</string>
+    <string name="rr_island_dnd_priority">Dome prioritâts</string>
+    <string name="rr_island_dnd_alarms">Dome sveis</string>
+    <string name="rr_island_dnd_total">Cidin dal dut</string>
+    <string name="rr_island_clipboard">Copiât</string>
+</resources>

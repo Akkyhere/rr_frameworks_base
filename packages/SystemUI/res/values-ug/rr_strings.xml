@@ -39,4 +39,24 @@
     <string name="qs_custom_theme">ئۆرنەك</string>
     <string name="qs_custom_tile_icon">سىنبەلگە</string>
     <string name="qs_custom_tile_width">كەڭلىك</string>
+    <string name="rr_shortcut_calculator">ھېسابلىغۇچ</string>
+    <string name="rr_shortcut_timer">ۋاقىت خاتىرىلىگۈچ</string>
+    <string name="now_bar_battery_charging">توكلاۋاتىدۇ</string>
+    <string name="rr_charging_anim_normal">توكلاۋاتىدۇ</string>
+    <string name="clock_info_today">بۈگۈن</string>
+    <string name="qs_brightness_tile_label">يورۇقلۇق</string>
+    <string name="qs_brightness_tile_auto">ئاپتوماتىك</string>
+    <string name="qs_brightness_tile_manual">قولدا</string>
+    <string name="qs_sound_tile_vibrate">تىترەت</string>
+    <string name="qs_sound_tile_silent">ئۈنسىز</string>
+    <string name="qs_network_tile_label">تور</string>
+    <string name="qs_focus_tile_label">فوكۇس</string>
+    <string name="qs_usb_tile_always">ھەمىشە</string>
+    <string name="qs_custom_group_permissions">ئىجازەت</string>
+    <string name="qs_custom_search_clear">ئىزدەشنى تازىلا</string>
+    <string name="qs_custom_sliders_layout">جايلاشتۇرۇش</string>
+    <string name="qs_custom_sliders_always">ھەمىشە</string>
+    <string name="quick_settings_screenshot_label">ئېكراندىن تۇتۇلغان سۈرەت</string>
+    <string name="rr_island_hide">پەرۋا قىلما</string>
+    <string name="rr_island_silent">ئۈنسىز</string>
 </resources>

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <string name="kg_knock_code_instructions">Pikkaðu á bankakóðann þinn</string>
+    <string name="kg_knock_code_wrong">Rangur bankakóði. Reyndu aftur.</string>
+    <string name="kg_knock_code_duplicate_guess">Þú hefur þegar prófað þennan bankakóða. Prófaðu annan.</string>
+    <string name="kg_knock_code_prompt_restart">Tækið endurræsti sig. Sláðu inn bankakóðann þinn.</string>
+    <string name="kg_knock_code_prompt_timeout">Sláðu inn bankakóðann þinn til að opna.</string>
+    <string name="kg_knock_code_prompt_device_admin">Stjórnandinn krefst þess að þú sláir inn bankakóðann þinn.</string>
+    <string name="kg_knock_code_prompt_prepare_for_update">Sláðu inn bankakóðann þinn til að undirbúa uppfærsluna.</string>
+    <string name="kg_knock_code_prompt_user_request">Sláðu inn bankakóðann þinn til að opna.</string>
+    <string name="kg_knock_code_prompt_non_strong_biometric_timeout">Sláðu inn bankakóðann þinn til að opna.</string>
+    <string name="keyguard_accessibility_knock_code_area">Svæði fyrir bankakóða</string>
+    <string name="kg_knock_code_taps"><xliff:g id="count" example="3">%1$d</xliff:g> pikkanir skráðar</string>
+    <string name="kg_too_many_failed_knock_code_attempts_dialog_message">Þú hefur slegið bankakóðann rangt inn <xliff:g id="number">%1$d</xliff:g> sinnum. \n\nReyndu aftur eftir <xliff:g id="number">%2$d</xliff:g> sekúndur.</string>
+</resources>

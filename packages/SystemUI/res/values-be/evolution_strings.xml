@@ -7,4 +7,10 @@
     <string name="weather_condition_snow">Снег</string>
     <string name="weather_condition_wind">Вецер</string>
     <string name="weather_condition_mist">Туман</string>
+    <string name="quick_settings_preferred_network_label">Пераважная сетка</string>
+    <string name="quick_settings_preferred_network_unsupported">"Не падтрымлiваецца"</string>
+    <string name="app_volume_panel_title">Гучнасць праграм</string>
+    <string name="app_volume_panel_subtitle_idle">Рэгуляваць гучнасць для кожнай праграмы, якая прайграе гук</string>
+    <string name="app_volume_panel_empty">Зараз ніводная праграма не прайграе гук</string>
+    <string name="app_volume_panel_percent"><xliff:g id="percent" example="50">%d</xliff:g> працэнт</string>
 </resources>

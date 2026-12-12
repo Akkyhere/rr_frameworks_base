@@ -7,4 +7,10 @@
     <string name="weather_condition_snow">మంచు</string>
     <string name="weather_condition_wind">గాలులు</string>
     <string name="weather_condition_mist">మంచుతో కూడిన</string>
+    <string name="quick_settings_preferred_network_label">ప్రాధాన్య నెట్‌వర్క్</string>
+    <string name="quick_settings_preferred_network_unsupported">"మద్దతు లేదు"</string>
+    <string name="app_volume_panel_title">యాప్ వాల్యూమ్</string>
+    <string name="app_volume_panel_subtitle_idle">ఆడియో ప్లే చేస్తున్న ప్రతి యాప్ వాల్యూమ్‌ను సర్దుబాటు చేయండి</string>
+    <string name="app_volume_panel_empty">ప్రస్తుతం ఏ యాప్ ఆడియో ప్లే చేయడం లేదు</string>
+    <string name="app_volume_panel_percent"><xliff:g id="percent" example="50">%d</xliff:g> శాతం</string>
 </resources>

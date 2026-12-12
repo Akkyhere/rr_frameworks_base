@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <string name="kg_knock_code_instructions">আপনার নক কোড ট্যাপ করুন</string>
+    <string name="kg_knock_code_wrong">ভুল নক কোড। আবার চেষ্টা করুন।</string>
+    <string name="kg_knock_code_duplicate_guess">এই নক কোড আগেই চেষ্টা করা হয়েছে। অন্য একটি চেষ্টা করুন।</string>
+    <string name="kg_knock_code_prompt_restart">আপনার ডিভাইস রিস্টার্ট হয়েছে। আপনার নক কোড লিখুন।</string>
+    <string name="kg_knock_code_prompt_timeout">আনলক করতে আপনার নক কোড লিখুন।</string>
+    <string name="kg_knock_code_prompt_device_admin">আপনার প্রশাসক আপনাকে নক কোড লিখতে বলেছেন।</string>
+    <string name="kg_knock_code_prompt_prepare_for_update">আপডেটের জন্য প্রস্তুত হতে আপনার নক কোড লিখুন।</string>
+    <string name="kg_knock_code_prompt_user_request">আনলক করতে আপনার নক কোড লিখুন।</string>
+    <string name="kg_knock_code_prompt_non_strong_biometric_timeout">আনলক করতে আপনার নক কোড লিখুন।</string>
+    <string name="keyguard_accessibility_knock_code_area">নক কোড ট্যাপ এলাকা</string>
+    <string name="kg_knock_code_taps"><xliff:g id="count" example="3">%1$d</xliff:g>টি ট্যাপ দেওয়া হয়েছে</string>
+    <string name="kg_too_many_failed_knock_code_attempts_dialog_message">আপনি <xliff:g id="number">%1$d</xliff:g> বার ভুলভাবে নক কোড দিয়েছেন। \n\n<xliff:g id="number">%2$d</xliff:g> সেকেন্ড পরে আবার চেষ্টা করুন।</string>
+</resources>

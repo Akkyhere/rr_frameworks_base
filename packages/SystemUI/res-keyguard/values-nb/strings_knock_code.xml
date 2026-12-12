@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <string name="kg_knock_code_instructions">Trykk på bankekoden din</string>
+    <string name="kg_knock_code_wrong">Feil bankekode. Prøv igjen.</string>
+    <string name="kg_knock_code_duplicate_guess">Du har allerede prøvd den bankekoden. Prøv en annen.</string>
+    <string name="kg_knock_code_prompt_restart">Enheten din har startet på nytt. Skriv inn bankekoden din.</string>
+    <string name="kg_knock_code_prompt_timeout">Skriv inn bankekoden din for å låse opp.</string>
+    <string name="kg_knock_code_prompt_device_admin">Administratoren din krever at du skriver inn bankekoden din.</string>
+    <string name="kg_knock_code_prompt_prepare_for_update">Skriv inn bankekoden din for å klargjøre oppdateringen.</string>
+    <string name="kg_knock_code_prompt_user_request">Skriv inn bankekoden din for å låse opp.</string>
+    <string name="kg_knock_code_prompt_non_strong_biometric_timeout">Skriv inn bankekoden din for å låse opp.</string>
+    <string name="keyguard_accessibility_knock_code_area">Område for bankekode</string>
+    <string name="kg_knock_code_taps"><xliff:g id="count" example="3">%1$d</xliff:g> trykk registrert</string>
+    <string name="kg_too_many_failed_knock_code_attempts_dialog_message">Du har skrevet inn bankekoden feil <xliff:g id="number">%1$d</xliff:g> ganger. \n\nPrøv igjen om <xliff:g id="number">%2$d</xliff:g> sekunder.</string>
+</resources>

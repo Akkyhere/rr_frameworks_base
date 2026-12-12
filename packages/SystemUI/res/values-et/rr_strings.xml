@@ -250,4 +250,95 @@
     <string name="quick_settings_clear_voice_label">Clear Voice</string>
     <string name="accessibility_quick_settings_clear_voice_on">Clear Voice sees.</string>
     <string name="accessibility_quick_settings_clear_voice_off">Clear Voice väljas.</string>
+    <string name="rr_shortcut_calculator">"Kalkulaator"</string>
+    <string name="rr_shortcut_timer">Taimer</string>
+    <string name="rr_shortcut_recorder">Helisalvestaja</string>
+    <string name="rr_shortcut_note">Uus märge</string>
+    <string name="now_bar_until">Kuni <xliff:g id="time" example="7:00 AM">%1$s</xliff:g></string>
+    <string name="now_bar_battery_charging">"Laadimine"</string>
+    <string name="now_bar_full_at">Täis kell <xliff:g id="time" example="6:05 PM">%1$s</xliff:g></string>
+    <string name="rr_charging_anim_normal">"Laadimine"</string>
+    <string name="rr_charging_anim_fast">"Kiirlaadimine"</string>
+    <string name="rr_charging_anim_super">Kiire kiirlaadimine</string>
+    <string name="weather_temp_in_words"><xliff:g id="temperature" example="Sixty-One">%1$s</xliff:g> kraadi</string>
+    <string name="clock_info_today">"Täna"</string>
+    <string name="now_bar_goal">Eesmärk</string>
+    <string name="now_bar_full_time">Täisaeg</string>
+    <string name="now_bar_final">Lõpp</string>
+    <string name="now_bar_wins"><xliff:g id="team" example="MEX">%1$s</xliff:g> võitu</string>
+    <string name="now_bar_draw">Viik</string>
+    <string name="now_bar_scores_channel">Reaalajas tulemused</string>
+    <string name="now_bar_touchdown">Touchdown</string>
+    <string name="now_bar_field_goal">Väravalöök</string>
+    <string name="qs_brightness_tile_label">"Heledus"</string>
+    <string name="qs_brightness_tile_auto">"Automaatne"</string>
+    <string name="qs_brightness_tile_manual">"Käsitsi"</string>
+    <string name="qs_sound_tile_label">Helirežiim</string>
+    <string name="qs_sound_tile_ring">Helitugevus</string>
+    <string name="qs_sound_tile_vibrate">"Vibreerimine"</string>
+    <string name="qs_sound_tile_silent">"Hääletu"</string>
+    <string name="qs_network_tile_label">"Võrk"</string>
+    <string name="qs_focus_tile_label">Fookus</string>
+    <string name="qs_workbench_tile_label">Töölaud</string>
+    <string name="qs_usb_tile_label">USB-juurdepääs</string>
+    <string name="qs_usb_tile_always">"Alati"</string>
+    <string name="qs_usb_tile_unlocked">Lukustuse avamisel</string>
+    <string name="qs_usb_tile_blocked">"Blokeeritud"</string>
+    <string name="qs_custom_corner_round">Ümar</string>
+    <string name="qs_custom_corner_sharp">Terav</string>
+    <string name="qs_custom_corner_smooth">Sujuv</string>
+    <string name="qs_custom_corner_style">Nurga stiil</string>
+    <string name="qs_custom_free_placement">Vaba paigutus</string>
+    <string name="qs_custom_group_apps">"Rakenduse otseteed"</string>
+    <string name="qs_custom_group_connection">Ühenduse olek</string>
+    <string name="qs_custom_group_display">Ekraan ja heledus</string>
+    <string name="qs_custom_group_modules">Moodulid</string>
+    <string name="qs_custom_group_permissions">"Load"</string>
+    <string name="qs_custom_group_tools">"Tööriistad"</string>
+    <string name="qs_custom_network_chips">Lülitid, selles järjekorras, kuidas neid puudutad</string>
+    <string name="qs_custom_preset_origin">Originaal</string>
+    <string name="qs_custom_presets">Eelseadistused</string>
+    <string name="qs_custom_search">Otsi paane</string>
+    <string name="qs_custom_search_clear">"Otsingu kustutamine"</string>
+    <string name="qs_custom_search_none">Ühtegi paani ei vasta</string>
+    <string name="qs_custom_sliders_layout">"Paigutus"</string>
+    <string name="qs_custom_sliders_pair">A · Külgpaar</string>
+    <string name="qs_custom_sliders_split">B · Jagatud rida</string>
+    <string name="qs_custom_sliders_rails">C · Rajad</string>
+    <string name="qs_custom_sliders_corner">D · Nurk</string>
+    <string name="qs_custom_sliders_percent">Protsent</string>
+    <string name="qs_custom_sliders_always">"Alati"</string>
+    <string name="qs_custom_sliders_dragging">Lohistamise ajal</string>
+    <string name="qs_custom_sliders_sound">Helirežiimi lüliti</string>
+    <string name="qs_custom_sliders_bar">Heledusriba</string>
+    <string name="qs_custom_slider_follow">Järgi teemat</string>
+    <string name="qs_custom_slider_solid">Ühtlane</string>
+    <string name="qs_custom_slider_knob">Nupp</string>
+    <string name="qs_custom_slider_liquid">Vedel</string>
+    <string name="qs_custom_theme_origin">Originaal</string>
+    <string name="quick_settings_screenshot_label">"Ekraanipilt"</string>
+    <string name="rr_island_details">Näita üksikasju</string>
+    <string name="rr_island_open">"Ava rakendus"</string>
+    <string name="rr_island_hide">"Loobu"</string>
+    <string name="rr_island_swap">Vaheta saarega</string>
+    <string name="rr_island_minimize">"Minimeeri"</string>
+    <string name="rr_island_expand">"Laienda"</string>
+    <string name="rr_island_new"><xliff:g id="count" example="2">%1$d</xliff:g> uut</string>
+    <string name="rr_island_reply">"Vasta"</string>
+    <string name="rr_island_torch_hint">Lohista tugevuse määramiseks</string>
+    <string name="rr_island_position"><xliff:g id="elapsed" example="1:12">%1$s</xliff:g> / <xliff:g id="total" example="4:18">%2$s</xliff:g></string>
+    <string name="rr_island_silent">"Hääletu"</string>
+    <string name="rr_workbench_app">"Rakendus"</string>
+    <string name="rr_workbench_window"><xliff:g id="app" example="Photos">%1$s</xliff:g>, väike aken <xliff:g id="slot" example="1">%2$d</xliff:g></string>
+    <string name="rr_workbench_swap">Vaheta</string>
+    <string name="rr_workbench_remove">Eemalda</string>
+    <string name="rr_workbench_pin">"Kinnita"</string>
+    <string name="rr_workbench_unpin">Eemalda kinnitus</string>
+    <string name="rr_workbench_close">Sulge</string>
+    <string name="rr_workbench_add">Lisa rakendus</string>
+    <string name="rr_workbench_strip_top">Liiguta riba üles</string>
+    <string name="rr_workbench_strip_left">Liiguta riba vasakule</string>
+    <string name="rr_workbench_exit">Sulge töölaud</string>
+    <string name="accessibility_smartspace_previous_page">Eelmine leht</string>
+    <string name="accessibility_smartspace_next_page">Järgmine leht</string>
 </resources>

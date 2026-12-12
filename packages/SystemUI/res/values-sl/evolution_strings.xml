@@ -7,4 +7,10 @@
     <string name="weather_condition_snow">Sneži</string>
     <string name="weather_condition_wind">Veter</string>
     <string name="weather_condition_mist">Megla</string>
+    <string name="quick_settings_preferred_network_label">Prednostno omrežje</string>
+    <string name="quick_settings_preferred_network_unsupported">"Ni podprto"</string>
+    <string name="app_volume_panel_title">Glasnost aplikacije</string>
+    <string name="app_volume_panel_subtitle_idle">Prilagodi glasnost za vsako aplikacijo, ki predvaja zvok</string>
+    <string name="app_volume_panel_empty">Trenutno nobena aplikacija ne predvaja zvoka</string>
+    <string name="app_volume_panel_percent"><xliff:g id="percent" example="50">%d</xliff:g> odstotkov</string>
 </resources>

@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <string name="rr_island_charging_power">Nguồn</string>
+    <string name="rr_island_charging_current">Hiện tại</string>
+    <string name="rr_island_charging_voltage">Điện áp</string>
+    <string name="rr_island_charging_temperature">"Nhiệt độ"</string>
+    <string name="rr_island_left_earbud">"Trái"</string>
+    <string name="rr_island_right_earbud">"Phải"</string>
+    <string name="rr_island_earbuds_case">"Hộp sạc"</string>
+    <string name="rr_island_screen_recording">Ghi màn hình</string>
+    <string name="rr_island_screen_record_starting">Đang bắt đầu ghi</string>
+    <string name="rr_island_stop">"Dừng"</string>
+    <string name="rr_island_hide_pill">Ẩn thanh</string>
+    <string name="rr_island_stopwatch">Đồng hồ bấm giờ</string>
+    <string name="rr_island_stopwatch_running">"Đang chạy"</string>
+    <string name="rr_island_stopwatch_paused">Đã tạm dừng</string>
+    <string name="rr_island_ringer_ring">Chuông</string>
+    <string name="rr_island_ringer_vibrate">"Rung"</string>
+    <string name="rr_island_charging_wireless">Sạc không dây</string>
+    <string name="rr_island_bt_connected">"Đã kết nối"</string>
+    <string name="rr_island_bt_disconnect">"Ngắt kết nối"</string>
+    <string name="rr_island_bt_settings">"Cài đặt"</string>
+    <string name="rr_island_hotspot">"Điểm phát sóng"</string>
+    <string name="rr_island_hotspot_on">"Đang bật"</string>
+    <string name="rr_island_hotspot_none">Chưa kết nối thiết bị nào</string>
+    <string name="rr_island_hotspot_one">1 thiết bị đã kết nối</string>
+    <string name="rr_island_hotspot_many">Đã kết nối <xliff:g id="count" example="2">%1$d</xliff:g> thiết bị</string>
+    <string name="rr_island_vpn">VPN</string>
+    <string name="rr_island_vpn_active">"Đã kết nối"</string>
+    <string name="rr_island_now_playing">"Phát hiện nhạc"</string>
+    <string name="rr_island_like">Thích</string>
+    <string name="rr_island_liked">Đã thích</string>
+    <string name="rr_island_play">Phát</string>
+    <string name="rr_island_cast">"Đang truyền"</string>
+    <string name="rr_island_cast_connected">"Đang truyền màn hình"</string>
+    <string name="rr_island_cast_stop">"Dừng truyền"</string>
+    <string name="rr_island_low_battery">"Pin yếu"</string>
+    <string name="rr_island_low_battery_desc">Còn <xliff:g id="percent" example="15">%1$d</xliff:g>%%</string>
+    <string name="rr_island_battery_saver">"Trình tiết kiệm pin"</string>
+    <string name="rr_island_battery_saver_on">"Trình tiết kiệm pin đang bật"</string>
+    <string name="rr_island_dnd">"Không làm phiền"</string>
+    <string name="rr_island_dnd_short">Không làm phiền</string>
+    <string name="rr_island_dnd_priority">"Chỉ cho các mục ưu tiên"</string>
+    <string name="rr_island_dnd_alarms">"Chỉ chuông báo"</string>
+    <string name="rr_island_dnd_total">"Hoàn toàn tắt tiếng"</string>
+    <string name="rr_island_dnd_off">"Đang tắt"</string>
+    <string name="rr_island_clipboard">"Đã sao chép"</string>
+    <string name="rr_island_clipboard_sensitive">Đã sao chép nội dung nhạy cảm</string>
+</resources>

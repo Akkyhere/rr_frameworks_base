@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <string name="rr_island_charging_power">เปิด/ปิด</string>
+    <string name="rr_island_charging_current">ปัจจุบัน</string>
+    <string name="rr_island_charging_voltage">แรงดันไฟฟ้า</string>
+    <string name="rr_island_charging_temperature">"อุณหภูมิ"</string>
+    <string name="rr_island_left_earbud">"ซ้าย"</string>
+    <string name="rr_island_right_earbud">"ขวา"</string>
+    <string name="rr_island_earbuds_case">"เคส"</string>
+    <string name="rr_island_screen_recording">บันทึกหน้าจอ</string>
+    <string name="rr_island_screen_record_starting">กำลังเริ่มการบันทึก</string>
+    <string name="rr_island_stop">"หยุด"</string>
+    <string name="rr_island_hide_pill">ซ่อนแถบ</string>
+    <string name="rr_island_stopwatch">จับเวลา</string>
+    <string name="rr_island_stopwatch_running">"วิ่ง"</string>
+    <string name="rr_island_stopwatch_paused">หยุดชั่วคราว</string>
+    <string name="rr_island_ringer_ring">เสียงเรียก</string>
+    <string name="rr_island_ringer_vibrate">"สั่น"</string>
+    <string name="rr_island_charging_wireless">การชาร์จแบบไร้สาย</string>
+    <string name="rr_island_bt_connected">"เชื่อมต่อแล้ว"</string>
+    <string name="rr_island_bt_disconnect">"ยกเลิกการเชื่อมต่อ"</string>
+    <string name="rr_island_bt_settings">"การตั้งค่า"</string>
+    <string name="rr_island_hotspot">"ฮอตสปอต"</string>
+    <string name="rr_island_hotspot_on">"เปิด"</string>
+    <string name="rr_island_hotspot_none">ไม่มีอุปกรณ์เชื่อมต่อ</string>
+    <string name="rr_island_hotspot_one">เชื่อมต่ออุปกรณ์ 1 เครื่อง</string>
+    <string name="rr_island_hotspot_many">เชื่อมต่ออุปกรณ์ <xliff:g id="count" example="2">%1$d</xliff:g> เครื่อง</string>
+    <string name="rr_island_vpn">VPN</string>
+    <string name="rr_island_vpn_active">"เชื่อมต่อแล้ว"</string>
+    <string name="rr_island_now_playing">"กำลังเล่น"</string>
+    <string name="rr_island_like">ถูกใจ</string>
+    <string name="rr_island_liked">ถูกใจแล้ว</string>
+    <string name="rr_island_play">เล่น</string>
+    <string name="rr_island_cast">"กำลังส่ง"</string>
+    <string name="rr_island_cast_connected">"กำลังแคสต์หน้าจอ"</string>
+    <string name="rr_island_cast_stop">"หยุดแคสต์"</string>
+    <string name="rr_island_low_battery">"แบตเตอรี่อ่อน"</string>
+    <string name="rr_island_low_battery_desc">เหลืออีก <xliff:g id="percent" example="15">%1$d</xliff:g>%%</string>
+    <string name="rr_island_battery_saver">"โหมดประหยัดแบตเตอรี่"</string>
+    <string name="rr_island_battery_saver_on">"โหมดประหยัดแบตเตอรี่เปิดอยู่"</string>
+    <string name="rr_island_dnd">"ห้ามรบกวน"</string>
+    <string name="rr_island_dnd_short">DND</string>
+    <string name="rr_island_dnd_priority">"เฉพาะเรื่องสำคัญ"</string>
+    <string name="rr_island_dnd_alarms">"เฉพาะปลุกเท่านั้น"</string>
+    <string name="rr_island_dnd_total">"ปิดเสียงทั้งหมด"</string>
+    <string name="rr_island_dnd_off">"ปิด"</string>
+    <string name="rr_island_clipboard">"คัดลอกแล้ว"</string>
+    <string name="rr_island_clipboard_sensitive">คัดลอกเนื้อหาที่ละเอียดอ่อนแล้ว</string>
+</resources>

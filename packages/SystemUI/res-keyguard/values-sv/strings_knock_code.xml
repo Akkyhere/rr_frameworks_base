@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <string name="kg_knock_code_instructions">Tryck din knackkod</string>
+    <string name="kg_knock_code_wrong">Fel knackkod. Försök igen.</string>
+    <string name="kg_knock_code_duplicate_guess">Du har redan provat den knackkoden. Prova en annan.</string>
+    <string name="kg_knock_code_prompt_restart">Enheten har startats om. Ange din knackkod.</string>
+    <string name="kg_knock_code_prompt_timeout">Ange din knackkod för att låsa upp.</string>
+    <string name="kg_knock_code_prompt_device_admin">Administratören kräver att du anger din knackkod.</string>
+    <string name="kg_knock_code_prompt_prepare_for_update">Ange din knackkod för att förbereda uppdateringen.</string>
+    <string name="kg_knock_code_prompt_user_request">Ange din knackkod för att låsa upp.</string>
+    <string name="kg_knock_code_prompt_non_strong_biometric_timeout">Ange din knackkod för att låsa upp.</string>
+    <string name="keyguard_accessibility_knock_code_area">Område för knackkod</string>
+    <string name="kg_knock_code_taps"><xliff:g id="count" example="3">%1$d</xliff:g> tryck angivna</string>
+    <string name="kg_too_many_failed_knock_code_attempts_dialog_message">Du har angett din knackkod fel <xliff:g id="number">%1$d</xliff:g> gånger. \n\nFörsök igen om <xliff:g id="number">%2$d</xliff:g> sekunder.</string>
+</resources>

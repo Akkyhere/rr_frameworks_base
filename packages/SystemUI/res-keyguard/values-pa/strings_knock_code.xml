@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <string name="kg_knock_code_instructions">ਆਪਣਾ Knock Code ਟੈਪ ਕਰੋ</string>
+    <string name="kg_knock_code_wrong">ਗਲਤ Knock Code। ਮੁੜ ਕੋਸ਼ਿਸ਼ ਕਰੋ।</string>
+    <string name="kg_knock_code_duplicate_guess">ਇਹ Knock Code ਤੁਸੀਂ ਪਹਿਲਾਂ ਹੀ ਅਜ਼ਮਾ ਚੁੱਕੇ ਹੋ। ਕੋਈ ਹੋਰ ਅਜ਼ਮਾਓ।</string>
+    <string name="kg_knock_code_prompt_restart">ਤੁਹਾਡਾ ਡਿਵਾਈਸ ਮੁੜ ਚਾਲੂ ਹੋਇਆ। ਆਪਣਾ Knock Code ਦਾਖਲ ਕਰੋ।</string>
+    <string name="kg_knock_code_prompt_timeout">ਅਨਲਾਕ ਕਰਨ ਲਈ ਆਪਣਾ Knock Code ਦਾਖਲ ਕਰੋ।</string>
+    <string name="kg_knock_code_prompt_device_admin">ਤੁਹਾਡੇ ਪ੍ਰਬੰਧਕ ਨੂੰ ਤੁਹਾਡਾ Knock Code ਦਾਖਲ ਕਰਨਾ ਲੋੜੀਂਦਾ ਹੈ।</string>
+    <string name="kg_knock_code_prompt_prepare_for_update">ਅੱਪਡੇਟ ਲਈ ਤਿਆਰ ਹੋਣ ਵਾਸਤੇ ਆਪਣਾ Knock Code ਦਾਖਲ ਕਰੋ।</string>
+    <string name="kg_knock_code_prompt_user_request">ਅਨਲਾਕ ਕਰਨ ਲਈ ਆਪਣਾ Knock Code ਦਾਖਲ ਕਰੋ।</string>
+    <string name="kg_knock_code_prompt_non_strong_biometric_timeout">ਅਨਲਾਕ ਕਰਨ ਲਈ ਆਪਣਾ Knock Code ਦਾਖਲ ਕਰੋ।</string>
+    <string name="keyguard_accessibility_knock_code_area">Knock Code ਟੈਪ ਖੇਤਰ</string>
+    <string name="kg_knock_code_taps"><xliff:g id="count" example="3">%1$d</xliff:g> ਟੈਪ ਦਰਜ ਕੀਤੇ</string>
+    <string name="kg_too_many_failed_knock_code_attempts_dialog_message">ਤੁਸੀਂ <xliff:g id="number">%1$d</xliff:g> ਵਾਰ ਗਲਤ Knock Code ਦਾਖਲ ਕੀਤਾ ਹੈ। \n\n<xliff:g id="number">%2$d</xliff:g> ਸਕਿੰਟਾਂ ਬਾਅਦ ਮੁੜ ਕੋਸ਼ਿਸ਼ ਕਰੋ।</string>
+</resources>

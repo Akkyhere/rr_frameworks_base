@@ -250,4 +250,95 @@
     <string name="quick_settings_clear_voice_label">ნათელი ხმა</string>
     <string name="accessibility_quick_settings_clear_voice_on">ნათელი ხმა ჩართულია.</string>
     <string name="accessibility_quick_settings_clear_voice_off">ნათელი ხმა გამორთულია.</string>
+    <string name="rr_shortcut_calculator">"კალკულატორი"</string>
+    <string name="rr_shortcut_timer">ტაიმერი</string>
+    <string name="rr_shortcut_recorder">ხმის ჩამწერი</string>
+    <string name="rr_shortcut_note">ახალი ჩანაწერი</string>
+    <string name="now_bar_until"><xliff:g id="time" example="7:00 AM">%1$s</xliff:g>-მდე</string>
+    <string name="now_bar_battery_charging">"იტენება"</string>
+    <string name="now_bar_full_at">სრული <xliff:g id="time" example="6:05 PM">%1$s</xliff:g>-ზე</string>
+    <string name="rr_charging_anim_normal">"იტენება"</string>
+    <string name="rr_charging_anim_fast">"სწრაფი დატენა"</string>
+    <string name="rr_charging_anim_super">სწრაფი დატენვა</string>
+    <string name="weather_temp_in_words"><xliff:g id="temperature" example="Sixty-One">%1$s</xliff:g> გრადუსი</string>
+    <string name="clock_info_today">"დღეს"</string>
+    <string name="now_bar_goal">მიზანი</string>
+    <string name="now_bar_full_time">სრული დრო</string>
+    <string name="now_bar_final">დასრულდა</string>
+    <string name="now_bar_wins"><xliff:g id="team" example="MEX">%1$s</xliff:g> მოგება</string>
+    <string name="now_bar_draw">ფრე</string>
+    <string name="now_bar_scores_channel">ცოცხალი ანგარიშები</string>
+    <string name="now_bar_touchdown">ტაჩდაუნი</string>
+    <string name="now_bar_field_goal">გოლი მინდვრიდან</string>
+    <string name="qs_brightness_tile_label">"სიკაშკაშე"</string>
+    <string name="qs_brightness_tile_auto">"ავტომატური"</string>
+    <string name="qs_brightness_tile_manual">"ხელით"</string>
+    <string name="qs_sound_tile_label">ხმის რეჟიმი</string>
+    <string name="qs_sound_tile_ring">ზარი</string>
+    <string name="qs_sound_tile_vibrate">"ვიბრაცია"</string>
+    <string name="qs_sound_tile_silent">"ჩუმი"</string>
+    <string name="qs_network_tile_label">"ქსელი"</string>
+    <string name="qs_focus_tile_label">ფოკუსი</string>
+    <string name="qs_workbench_tile_label">სამუშაო მაგიდა</string>
+    <string name="qs_usb_tile_label">USB-ზე წვდომა</string>
+    <string name="qs_usb_tile_always">"ყოველთვის"</string>
+    <string name="qs_usb_tile_unlocked">განბლოკვისას</string>
+    <string name="qs_usb_tile_blocked">"დაბლოკილი"</string>
+    <string name="qs_custom_corner_round">მრგვალი</string>
+    <string name="qs_custom_corner_sharp">მკვეთრი</string>
+    <string name="qs_custom_corner_smooth">გლუვი</string>
+    <string name="qs_custom_corner_style">კუთხეების სტილი</string>
+    <string name="qs_custom_free_placement">თავისუფალი განლაგება</string>
+    <string name="qs_custom_group_apps">"აპის მალსახმობები"</string>
+    <string name="qs_custom_group_connection">კავშირის სტატუსი</string>
+    <string name="qs_custom_group_display">ეკრანი და სიკაშკაშე</string>
+    <string name="qs_custom_group_modules">მოდულები</string>
+    <string name="qs_custom_group_permissions">"ნებართვები"</string>
+    <string name="qs_custom_group_tools">"ხელსაწყოები"</string>
+    <string name="qs_custom_network_chips">გადამრთველები, იმ თანმიმდევრობით, როგორც ეხებით</string>
+    <string name="qs_custom_preset_origin">Origin</string>
+    <string name="qs_custom_presets">წინასწარ დაყენებული</string>
+    <string name="qs_custom_search">ძიება ფილებში</string>
+    <string name="qs_custom_search_clear">"ძიების გასუფთავება"</string>
+    <string name="qs_custom_search_none">ფილები ვერ მოიძებნა</string>
+    <string name="qs_custom_sliders_layout">"განლაგება"</string>
+    <string name="qs_custom_sliders_pair">A · გვერდითი წყვილი</string>
+    <string name="qs_custom_sliders_split">B · გაყოფილი რიგი</string>
+    <string name="qs_custom_sliders_rails">C · რელსები</string>
+    <string name="qs_custom_sliders_corner">D · კუთხე</string>
+    <string name="qs_custom_sliders_percent">პროცენტი</string>
+    <string name="qs_custom_sliders_always">"ყოველთვის"</string>
+    <string name="qs_custom_sliders_dragging">გადათრევისას</string>
+    <string name="qs_custom_sliders_sound">ხმის რეჟიმის გადამრთველი</string>
+    <string name="qs_custom_sliders_bar">სიკაშკაშის ზოლი</string>
+    <string name="qs_custom_slider_follow">თემის მიხედვით</string>
+    <string name="qs_custom_slider_solid">მყარი</string>
+    <string name="qs_custom_slider_knob">სახელური</string>
+    <string name="qs_custom_slider_liquid">თხევადი</string>
+    <string name="qs_custom_theme_origin">Origin</string>
+    <string name="quick_settings_screenshot_label">"ეკრანის ანაბეჭდი"</string>
+    <string name="rr_island_details">დეტალების ჩვენება</string>
+    <string name="rr_island_open">"აპის გახსნა"</string>
+    <string name="rr_island_hide">"დახურვა"</string>
+    <string name="rr_island_swap">კუნძულთან ჩანაცვლება</string>
+    <string name="rr_island_minimize">"ჩაკეცვა"</string>
+    <string name="rr_island_expand">"გაფართოება"</string>
+    <string name="rr_island_new"><xliff:g id="count" example="2">%1$d</xliff:g> ახალი</string>
+    <string name="rr_island_reply">"პასუხი"</string>
+    <string name="rr_island_torch_hint">გადაათრიეთ ინტენსივობის დასაყენებლად</string>
+    <string name="rr_island_position"><xliff:g id="elapsed" example="1:12">%1$s</xliff:g> <xliff:g id="total" example="4:18">%2$s</xliff:g>-დან</string>
+    <string name="rr_island_silent">"ჩუმი"</string>
+    <string name="rr_workbench_app">"აპი"</string>
+    <string name="rr_workbench_window"><xliff:g id="app" example="Photos">%1$s</xliff:g>, პატარა ფანჯარა <xliff:g id="slot" example="1">%2$d</xliff:g></string>
+    <string name="rr_workbench_swap">ჩანაცვლება</string>
+    <string name="rr_workbench_remove">წაშლა</string>
+    <string name="rr_workbench_pin">"ჩამაგრება"</string>
+    <string name="rr_workbench_unpin">ჩამაგრების მოხსნა</string>
+    <string name="rr_workbench_close">დახურვა</string>
+    <string name="rr_workbench_add">აპის დამატება</string>
+    <string name="rr_workbench_strip_top">ზოლი ზემოთ გადაიტანეთ</string>
+    <string name="rr_workbench_strip_left">ზოლი მარცხნივ გადაიტანეთ</string>
+    <string name="rr_workbench_exit">სამუშაო მაგიდის დახურვა</string>
+    <string name="accessibility_smartspace_previous_page">წინა გვერდი</string>
+    <string name="accessibility_smartspace_next_page">შემდეგი გვერდი</string>
 </resources>

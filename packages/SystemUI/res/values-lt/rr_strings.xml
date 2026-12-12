@@ -250,4 +250,95 @@
     <string name="quick_settings_clear_voice_label">Aiškus balsas</string>
     <string name="accessibility_quick_settings_clear_voice_on">Švarus balsas įjungtas.</string>
     <string name="accessibility_quick_settings_clear_voice_off">Švarus balsas išjungtas.</string>
+    <string name="rr_shortcut_calculator">"Skaičiuotuvas"</string>
+    <string name="rr_shortcut_timer">Laikmatis</string>
+    <string name="rr_shortcut_recorder">Garso įrašymo įrenginys</string>
+    <string name="rr_shortcut_note">Naujas užrašas</string>
+    <string name="now_bar_until">Iki <xliff:g id="time" example="7:00 AM">%1$s</xliff:g></string>
+    <string name="now_bar_battery_charging">"Įkraunama"</string>
+    <string name="now_bar_full_at">Pilnas <xliff:g id="time" example="6:05 PM">%1$s</xliff:g> lygiu</string>
+    <string name="rr_charging_anim_normal">"Įkraunama"</string>
+    <string name="rr_charging_anim_fast">"Spartusis įkrovimas"</string>
+    <string name="rr_charging_anim_super">Itin greitas įkrovimas</string>
+    <string name="weather_temp_in_words"><xliff:g id="temperature" example="Sixty-One">%1$s</xliff:g> laipsnių</string>
+    <string name="clock_info_today">"Šiandien"</string>
+    <string name="now_bar_goal">Tikslas</string>
+    <string name="now_bar_full_time">Pilnas laikas</string>
+    <string name="now_bar_final">Galutinis</string>
+    <string name="now_bar_wins"><xliff:g id="team" example="MEX">%1$s</xliff:g> pergalių</string>
+    <string name="now_bar_draw">Lygiosios</string>
+    <string name="now_bar_scores_channel">Tiesioginiai rezultatai</string>
+    <string name="now_bar_touchdown">Pelnytas taškas</string>
+    <string name="now_bar_field_goal">Įvartis</string>
+    <string name="qs_brightness_tile_label">"Šviesumas"</string>
+    <string name="qs_brightness_tile_auto">"Automatiškai"</string>
+    <string name="qs_brightness_tile_manual">"Neautomatinis"</string>
+    <string name="qs_sound_tile_label">Garso režimas</string>
+    <string name="qs_sound_tile_ring">Garsas</string>
+    <string name="qs_sound_tile_vibrate">"Vibruoti"</string>
+    <string name="qs_sound_tile_silent">"Tylūs"</string>
+    <string name="qs_network_tile_label">"Tinklas"</string>
+    <string name="qs_focus_tile_label">Fokusavimas</string>
+    <string name="qs_workbench_tile_label">Darbastalis</string>
+    <string name="qs_usb_tile_label">USB prieiga</string>
+    <string name="qs_usb_tile_always">"Visada"</string>
+    <string name="qs_usb_tile_unlocked">Kai atrakinta</string>
+    <string name="qs_usb_tile_blocked">"Užblokuota"</string>
+    <string name="qs_custom_corner_round">Apvalus</string>
+    <string name="qs_custom_corner_sharp">Ryškus</string>
+    <string name="qs_custom_corner_smooth">Sklandus</string>
+    <string name="qs_custom_corner_style">Kampų stilius</string>
+    <string name="qs_custom_free_placement">Laisva vieta</string>
+    <string name="qs_custom_group_apps">"Programos spartieji klavišai"</string>
+    <string name="qs_custom_group_connection">Ryšio būsena</string>
+    <string name="qs_custom_group_display">Ekranas ir ryškumas</string>
+    <string name="qs_custom_group_modules">Moduliai</string>
+    <string name="qs_custom_group_permissions">"Leidimai"</string>
+    <string name="qs_custom_group_tools">"Įrankiai"</string>
+    <string name="qs_custom_network_chips">Jungikliai, tokia tvarka, kokia juos paliečiate</string>
+    <string name="qs_custom_preset_origin">Originalas</string>
+    <string name="qs_custom_presets">Išankstiniai nustatymai</string>
+    <string name="qs_custom_search">Ieškoti plytelių</string>
+    <string name="qs_custom_search_clear">"Išvalyti paiešką"</string>
+    <string name="qs_custom_search_none">Nėra atitinkančių plytelių</string>
+    <string name="qs_custom_sliders_layout">"Išdėstymas"</string>
+    <string name="qs_custom_sliders_pair">A · Šoninė pora</string>
+    <string name="qs_custom_sliders_split">B · Padalinta eilutė</string>
+    <string name="qs_custom_sliders_rails">C · Bėgiai</string>
+    <string name="qs_custom_sliders_corner">D · Kampas</string>
+    <string name="qs_custom_sliders_percent">Procentai</string>
+    <string name="qs_custom_sliders_always">"Visada"</string>
+    <string name="qs_custom_sliders_dragging">Vilkimo metu</string>
+    <string name="qs_custom_sliders_sound">Garso režimo jungiklis</string>
+    <string name="qs_custom_sliders_bar">Ryškumo juosta</string>
+    <string name="qs_custom_slider_follow">Sekti temą</string>
+    <string name="qs_custom_slider_solid">Vientisa</string>
+    <string name="qs_custom_slider_knob">Rankenėlė</string>
+    <string name="qs_custom_slider_liquid">Skystas</string>
+    <string name="qs_custom_theme_origin">Originalas</string>
+    <string name="quick_settings_screenshot_label">"Ekrano kopija"</string>
+    <string name="rr_island_details">Rodyti išsamiau</string>
+    <string name="rr_island_open">"Atidaryti programą"</string>
+    <string name="rr_island_hide">"Atsisakyti"</string>
+    <string name="rr_island_swap">Pakeisti vietomis su sala</string>
+    <string name="rr_island_minimize">"Sumažinti"</string>
+    <string name="rr_island_expand">"Išskleisti"</string>
+    <string name="rr_island_new">Nauji: <xliff:g id="count" example="2">%1$d</xliff:g></string>
+    <string name="rr_island_reply">"Atsakyti"</string>
+    <string name="rr_island_torch_hint">Vilkite, kad nustatytumėte stiprumą</string>
+    <string name="rr_island_position"><xliff:g id="elapsed" example="1:12">%1$s</xliff:g> iš <xliff:g id="total" example="4:18">%2$s</xliff:g></string>
+    <string name="rr_island_silent">"Tylūs"</string>
+    <string name="rr_workbench_app">"Programa"</string>
+    <string name="rr_workbench_window"><xliff:g id="app" example="Photos">%1$s</xliff:g>, mažas langas <xliff:g id="slot" example="1">%2$d</xliff:g></string>
+    <string name="rr_workbench_swap">Keisti</string>
+    <string name="rr_workbench_remove">Pašalinti</string>
+    <string name="rr_workbench_pin">"Prisegti"</string>
+    <string name="rr_workbench_unpin">Atsegti</string>
+    <string name="rr_workbench_close">Uždaryti</string>
+    <string name="rr_workbench_add">Pridėti programą</string>
+    <string name="rr_workbench_strip_top">Perkelti juostą į viršų</string>
+    <string name="rr_workbench_strip_left">Perkelti juostą į kairę</string>
+    <string name="rr_workbench_exit">Uždaryti darbastalį</string>
+    <string name="accessibility_smartspace_previous_page">Ankstesnis puslapis</string>
+    <string name="accessibility_smartspace_next_page">Kitas puslapis</string>
 </resources>

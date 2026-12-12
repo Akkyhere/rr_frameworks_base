@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <string name="kg_knock_code_instructions">Докосни своя код с почуквания</string>
+    <string name="kg_knock_code_wrong">Грешен код с почуквания. Опитай отново.</string>
+    <string name="kg_knock_code_duplicate_guess">Вече опита този код с почуквания. Опитай друг.</string>
+    <string name="kg_knock_code_prompt_restart">Устройството ти се рестартира. Въведи кода си с почуквания.</string>
+    <string name="kg_knock_code_prompt_timeout">Въведи кода си с почуквания, за да отключиш.</string>
+    <string name="kg_knock_code_prompt_device_admin">Администраторът изисква да въведеш кода си с почуквания.</string>
+    <string name="kg_knock_code_prompt_prepare_for_update">Въведи кода си с почуквания, за да се подготвиш за актуализацията.</string>
+    <string name="kg_knock_code_prompt_user_request">Въведи кода си с почуквания, за да отключиш.</string>
+    <string name="kg_knock_code_prompt_non_strong_biometric_timeout">Въведи кода си с почуквания, за да отключиш.</string>
+    <string name="keyguard_accessibility_knock_code_area">Зона за код с почуквания</string>
+    <string name="kg_knock_code_taps">Въведени почуквания: <xliff:g id="count" example="3">%1$d</xliff:g></string>
+    <string name="kg_too_many_failed_knock_code_attempts_dialog_message">Сбърка кода си с почуквания <xliff:g id="number">%1$d</xliff:g> пъти. \n\nОпитай отново след <xliff:g id="number">%2$d</xliff:g> секунди.</string>
+</resources>

@@ -250,4 +250,95 @@
     <string name="quick_settings_clear_voice_label">క్లియర్ వాయిస్</string>
     <string name="accessibility_quick_settings_clear_voice_on">క్లియర్ వాయిస్ ఆన్.</string>
     <string name="accessibility_quick_settings_clear_voice_off">క్లియర్ వాయిస్ ఆఫ్.</string>
+    <string name="rr_shortcut_calculator">"క్యాలిక్యులేటర్"</string>
+    <string name="rr_shortcut_timer">టైమర్</string>
+    <string name="rr_shortcut_recorder">సౌండ్ రికార్డర్</string>
+    <string name="rr_shortcut_note">కొత్త నోట్</string>
+    <string name="now_bar_until"><xliff:g id="time" example="7:00 AM">%1$s</xliff:g> వరకు</string>
+    <string name="now_bar_battery_charging">"ఛార్జ్ అవుతోంది"</string>
+    <string name="now_bar_full_at"><xliff:g id="time" example="6:05 PM">%1$s</xliff:g> వద్ద పూర్తిగా</string>
+    <string name="rr_charging_anim_normal">"ఛార్జ్ అవుతోంది"</string>
+    <string name="rr_charging_anim_fast">"ఫాస్ట్ ఛార్జింగ్"</string>
+    <string name="rr_charging_anim_super">సూపర్ ఫాస్ట్ ఛార్జింగ్</string>
+    <string name="weather_temp_in_words"><xliff:g id="temperature" example="Sixty-One">%1$s</xliff:g> డిగ్రీలు</string>
+    <string name="clock_info_today">ఈ రోజు</string>
+    <string name="now_bar_goal">గోల్</string>
+    <string name="now_bar_full_time">ఫుల్ టైమ్</string>
+    <string name="now_bar_final">ఫైనల్</string>
+    <string name="now_bar_wins"><xliff:g id="team" example="MEX">%1$s</xliff:g> విజయాలు</string>
+    <string name="now_bar_draw">డ్రా</string>
+    <string name="now_bar_scores_channel">లైవ్ స్కోర్‌లు</string>
+    <string name="now_bar_touchdown">టచ్‌డౌన్</string>
+    <string name="now_bar_field_goal">ఫీల్డ్ గోల్</string>
+    <string name="qs_brightness_tile_label">"ప్రకాశం"</string>
+    <string name="qs_brightness_tile_auto">"స్వయంచాలకం"</string>
+    <string name="qs_brightness_tile_manual">"మాన్యువల్"</string>
+    <string name="qs_sound_tile_label">సౌండ్ మోడ్</string>
+    <string name="qs_sound_tile_ring">రింగ్</string>
+    <string name="qs_sound_tile_vibrate">"వైబ్రేట్"</string>
+    <string name="qs_sound_tile_silent">"నిశ్శబ్దం"</string>
+    <string name="qs_network_tile_label">"నెట్‌వర్క్"</string>
+    <string name="qs_focus_tile_label">ఫోకస్</string>
+    <string name="qs_workbench_tile_label">వర్క్‌బెంచ్</string>
+    <string name="qs_usb_tile_label">USB యాక్సెస్</string>
+    <string name="qs_usb_tile_always">"ఎల్లప్పుడూ"</string>
+    <string name="qs_usb_tile_unlocked">అన్‌లాక్ చేసినప్పుడు</string>
+    <string name="qs_usb_tile_blocked">"బ్లాక్ అయింది"</string>
+    <string name="qs_custom_corner_round">గుండ్రని</string>
+    <string name="qs_custom_corner_sharp">షార్ప్</string>
+    <string name="qs_custom_corner_smooth">స్మూత్</string>
+    <string name="qs_custom_corner_style">మూల శైలి</string>
+    <string name="qs_custom_free_placement">ఉచిత స్థానం</string>
+    <string name="qs_custom_group_apps">"యాప్ షార్ట్‌కట్‌లు"</string>
+    <string name="qs_custom_group_connection">కనెక్షన్ స్థితి</string>
+    <string name="qs_custom_group_display">డిస్‌ప్లే &amp; ప్రకాశం</string>
+    <string name="qs_custom_group_modules">మాడ్యూల్స్</string>
+    <string name="qs_custom_group_permissions">"అనుమతులు"</string>
+    <string name="qs_custom_group_tools">"టూల్స్"</string>
+    <string name="qs_custom_network_chips">టోగుల్స్, మీరు నొక్కే క్రమంలో</string>
+    <string name="qs_custom_preset_origin">ఆరిజిన్</string>
+    <string name="qs_custom_presets">ప్రీసెట్‌లు</string>
+    <string name="qs_custom_search">టైల్‌లను వెతకండి</string>
+    <string name="qs_custom_search_clear">"సెర్చ్‌ను క్లియర్ చేయండి"</string>
+    <string name="qs_custom_search_none">ఏ టైల్‌కూ సరిపోలలేదు</string>
+    <string name="qs_custom_sliders_layout">"లేఅవుట్"</string>
+    <string name="qs_custom_sliders_pair">A · సైడ్ జత</string>
+    <string name="qs_custom_sliders_split">B · స్ప్లిట్ వరుస</string>
+    <string name="qs_custom_sliders_rails">C · రైల్స్</string>
+    <string name="qs_custom_sliders_corner">D · మూల</string>
+    <string name="qs_custom_sliders_percent">శాతం</string>
+    <string name="qs_custom_sliders_always">"ఎల్లప్పుడూ"</string>
+    <string name="qs_custom_sliders_dragging">లాగుతున్నప్పుడు</string>
+    <string name="qs_custom_sliders_sound">సౌండ్ మోడ్ స్విచ్</string>
+    <string name="qs_custom_sliders_bar">ప్రకాశం బార్</string>
+    <string name="qs_custom_slider_follow">థీమ్‌ను అనుసరించు</string>
+    <string name="qs_custom_slider_solid">సాలిడ్</string>
+    <string name="qs_custom_slider_knob">నాబ్</string>
+    <string name="qs_custom_slider_liquid">లిక్విడ్</string>
+    <string name="qs_custom_theme_origin">ఆరిజిన్</string>
+    <string name="quick_settings_screenshot_label">"స్క్రీన్‌షాట్"</string>
+    <string name="rr_island_details">వివరాలు చూపు</string>
+    <string name="rr_island_open">"యాప్‌ని తెరవండి"</string>
+    <string name="rr_island_hide">"విస్మరించండి"</string>
+    <string name="rr_island_swap">ఐలాండ్‌తో మార్చు</string>
+    <string name="rr_island_minimize">"కుదించండి"</string>
+    <string name="rr_island_expand">"విస్తరించండి"</string>
+    <string name="rr_island_new"><xliff:g id="count" example="2">%1$d</xliff:g> కొత్తవి</string>
+    <string name="rr_island_reply">"రిప్లయి ఇవ్వండి"</string>
+    <string name="rr_island_torch_hint">బలాన్ని సెట్ చేయడానికి లాగండి</string>
+    <string name="rr_island_position"><xliff:g id="elapsed" example="1:12">%1$s</xliff:g> / <xliff:g id="total" example="4:18">%2$s</xliff:g></string>
+    <string name="rr_island_silent">"నిశ్శబ్దం"</string>
+    <string name="rr_workbench_app">"యాప్"</string>
+    <string name="rr_workbench_window"><xliff:g id="app" example="Photos">%1$s</xliff:g>, చిన్న విండో <xliff:g id="slot" example="1">%2$d</xliff:g></string>
+    <string name="rr_workbench_swap">మార్చు</string>
+    <string name="rr_workbench_remove">తీసివేయి</string>
+    <string name="rr_workbench_pin">"పిన్ చేయండి"</string>
+    <string name="rr_workbench_unpin">అన్‌పిన్ చేయి</string>
+    <string name="rr_workbench_close">మూసివేయి</string>
+    <string name="rr_workbench_add">యాప్‌ను జోడించు</string>
+    <string name="rr_workbench_strip_top">స్ట్రిప్‌ను పైకి తరలించు</string>
+    <string name="rr_workbench_strip_left">స్ట్రిప్‌ను ఎడమవైపుకు తరలించు</string>
+    <string name="rr_workbench_exit">వర్క్‌బెంచ్‌ను మూసివేయి</string>
+    <string name="accessibility_smartspace_previous_page">మునుపటి పేజీ</string>
+    <string name="accessibility_smartspace_next_page">తదుపరి పేజీ</string>
 </resources>

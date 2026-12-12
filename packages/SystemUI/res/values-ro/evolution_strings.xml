@@ -7,4 +7,10 @@
     <string name="weather_condition_storm">Furtunos</string>
     <string name="weather_condition_snow">Ninsoare</string>
     <string name="weather_condition_mist">Ceață</string>
+    <string name="quick_settings_preferred_network_label">Rețea preferată</string>
+    <string name="quick_settings_preferred_network_unsupported">"Necompatibil"</string>
+    <string name="app_volume_panel_title">Volum aplicație</string>
+    <string name="app_volume_panel_subtitle_idle">Reglează volumul pentru fiecare aplicație care redă sunet</string>
+    <string name="app_volume_panel_empty">Nicio aplicație nu redă sunet în acest moment</string>
+    <string name="app_volume_panel_percent"><xliff:g id="percent" example="50">%d</xliff:g> la sută</string>
 </resources>

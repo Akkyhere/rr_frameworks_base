@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <string name="rr_island_charging_power">전원</string>
+    <string name="rr_island_charging_current">현재</string>
+    <string name="rr_island_charging_voltage">전압</string>
+    <string name="rr_island_charging_temperature">"온도"</string>
+    <string name="rr_island_left_earbud">"왼쪽"</string>
+    <string name="rr_island_right_earbud">"오른쪽"</string>
+    <string name="rr_island_earbuds_case">"케이스"</string>
+    <string name="rr_island_screen_recording">화면 녹화</string>
+    <string name="rr_island_screen_record_starting">녹화 시작 중</string>
+    <string name="rr_island_stop">"중지"</string>
+    <string name="rr_island_hide_pill">필 숨기기</string>
+    <string name="rr_island_stopwatch">스톱워치</string>
+    <string name="rr_island_stopwatch_running">"실행 중"</string>
+    <string name="rr_island_stopwatch_paused">일시 정지됨</string>
+    <string name="rr_island_ringer_ring">벨소리</string>
+    <string name="rr_island_ringer_vibrate">"진동"</string>
+    <string name="rr_island_charging_wireless">무선 충전</string>
+    <string name="rr_island_bt_connected">"연결됨"</string>
+    <string name="rr_island_bt_disconnect">"연결 해제"</string>
+    <string name="rr_island_bt_settings">"설정"</string>
+    <string name="rr_island_hotspot">"핫스팟"</string>
+    <string name="rr_island_hotspot_on">"사용"</string>
+    <string name="rr_island_hotspot_none">연결된 기기 없음</string>
+    <string name="rr_island_hotspot_one">1개 기기 연결됨</string>
+    <string name="rr_island_hotspot_many">기기 <xliff:g id="count" example="2">%1$d</xliff:g>개 연결됨</string>
+    <string name="rr_island_vpn">VPN</string>
+    <string name="rr_island_vpn_active">"연결됨"</string>
+    <string name="rr_island_now_playing">"나우 플레잉"</string>
+    <string name="rr_island_like">좋아요</string>
+    <string name="rr_island_liked">좋아요 완료</string>
+    <string name="rr_island_play">재생</string>
+    <string name="rr_island_cast">"전송 중"</string>
+    <string name="rr_island_cast_connected">"화면 전송 중"</string>
+    <string name="rr_island_cast_stop">"전송 중지"</string>
+    <string name="rr_island_low_battery">"배터리 잔량 부족"</string>
+    <string name="rr_island_low_battery_desc"><xliff:g id="percent" example="15">%1$d</xliff:g>%% 남음</string>
+    <string name="rr_island_battery_saver">"절전 모드"</string>
+    <string name="rr_island_battery_saver_on">"절전 모드 사용 중"</string>
+    <string name="rr_island_dnd">"방해 금지 모드"</string>
+    <string name="rr_island_dnd_short">방해 금지 모드</string>
+    <string name="rr_island_dnd_priority">"중요 알림만 허용"</string>
+    <string name="rr_island_dnd_alarms">"알람만 허용"</string>
+    <string name="rr_island_dnd_total">"모두 차단"</string>
+    <string name="rr_island_dnd_off">"사용 안함"</string>
+    <string name="rr_island_clipboard">"복사됨"</string>
+    <string name="rr_island_clipboard_sensitive">민감한 콘텐츠가 복사됨</string>
+</resources>

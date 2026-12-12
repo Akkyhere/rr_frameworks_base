@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <string name="rr_island_left_earbud">Azelmad</string>
+    <string name="rr_island_right_earbud">Ayeffus</string>
+    <string name="rr_island_stop">Seḥbes</string>
+    <string name="rr_island_stopwatch_running">En cours d\'exécution</string>
+    <string name="rr_island_stopwatch_paused">Yettraǧu</string>
+    <string name="rr_island_ringer_vibrate">Senhez</string>
+    <string name="rr_island_bt_connected">Iqqen</string>
+    <string name="rr_island_bt_disconnect">Ffeɣ</string>
+    <string name="rr_island_bt_settings">Iɣewwaṛen</string>
+    <string name="rr_island_hotspot_on">Irmed</string>
+    <string name="rr_island_vpn_active">Iqqen</string>
+    <string name="rr_island_low_battery">Aẓru qrib ad-yefak</string>
+    <string name="rr_island_battery_saver">Aḥraz n uẓru</string>
+    <string name="rr_island_dnd_priority">Tazwart kan</string>
+    <string name="rr_island_dnd_alarms">Aṭenṭen kan</string>
+    <string name="rr_island_dnd_total">Tasusmi taččurant</string>
+    <string name="rr_island_dnd_off">Insa</string>
+</resources>

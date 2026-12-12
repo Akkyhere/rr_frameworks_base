@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <string name="kg_knock_code_instructions">ແຕະລະຫັດ Knock ຂອງທ່ານ</string>
+    <string name="kg_knock_code_wrong">ລະຫັດ Knock ບໍ່ຖືກຕ້ອງ. ລອງໃໝ່ອີກຄັ້ງ.</string>
+    <string name="kg_knock_code_duplicate_guess">ທ່ານໄດ້ລອງລະຫັດ Knock ນີ້ແລ້ວ. ລອງລະຫັດອື່ນ.</string>
+    <string name="kg_knock_code_prompt_restart">ອຸປະກອນຂອງທ່ານຣີສະຕາດແລ້ວ. ກະລຸນາປ້ອນລະຫັດ Knock ຂອງທ່ານ.</string>
+    <string name="kg_knock_code_prompt_timeout">ປ້ອນລະຫັດ Knock ຂອງທ່ານເພື່ອປົດລັອກ.</string>
+    <string name="kg_knock_code_prompt_device_admin">ຜູ້ດູແລລະບົບກຳນົດໃຫ້ທ່ານປ້ອນລະຫັດ Knock.</string>
+    <string name="kg_knock_code_prompt_prepare_for_update">ປ້ອນລະຫັດ Knock ຂອງທ່ານເພື່ອກຽມອັບເດດ.</string>
+    <string name="kg_knock_code_prompt_user_request">ປ້ອນລະຫັດ Knock ຂອງທ່ານເພື່ອປົດລັອກ.</string>
+    <string name="kg_knock_code_prompt_non_strong_biometric_timeout">ປ້ອນລະຫັດ Knock ຂອງທ່ານເພື່ອປົດລັອກ.</string>
+    <string name="keyguard_accessibility_knock_code_area">ພື້ນທີ່ແຕະລະຫັດ Knock</string>
+    <string name="kg_knock_code_taps">ປ້ອນການແຕະ <xliff:g id="count" example="3">%1$d</xliff:g> ຄັ້ງແລ້ວ</string>
+    <string name="kg_too_many_failed_knock_code_attempts_dialog_message">ທ່ານປ້ອນລະຫັດ Knock ຜິດ <xliff:g id="number">%1$d</xliff:g> ຄັ້ງ. \n\nລອງໃໝ່ໃນອີກ <xliff:g id="number">%2$d</xliff:g> ວິນາທີ.</string>
+</resources>

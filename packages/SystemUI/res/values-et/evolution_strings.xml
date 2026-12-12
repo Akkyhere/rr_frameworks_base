@@ -7,4 +7,10 @@
     <string name="weather_condition_snow">Lumine</string>
     <string name="weather_condition_wind">Tuuline</string>
     <string name="weather_condition_mist">Udune</string>
+    <string name="quick_settings_preferred_network_label">Eelistatud võrk</string>
+    <string name="quick_settings_preferred_network_unsupported">"Ei toetata"</string>
+    <string name="app_volume_panel_title">Rakenduse helitugevus</string>
+    <string name="app_volume_panel_subtitle_idle">Reguleeri iga heliuumistavat rakenduse helitugevust eraldi</string>
+    <string name="app_volume_panel_empty">Praegu ei mängi ühtegi rakendust heli</string>
+    <string name="app_volume_panel_percent"><xliff:g id="percent" example="50">%d</xliff:g> protsenti</string>
 </resources>

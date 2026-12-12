@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <string name="rr_island_charging_power">Vklop</string>
+    <string name="rr_island_charging_current">Trenutno</string>
+    <string name="rr_island_charging_voltage">Napetost</string>
+    <string name="rr_island_charging_temperature">"Temperatura"</string>
+    <string name="rr_island_left_earbud">"Levo"</string>
+    <string name="rr_island_right_earbud">"Desno"</string>
+    <string name="rr_island_earbuds_case">"Škatlica"</string>
+    <string name="rr_island_screen_recording">Snemanje zaslona</string>
+    <string name="rr_island_screen_record_starting">Začenjam snemanje</string>
+    <string name="rr_island_stop">"Ustavi"</string>
+    <string name="rr_island_hide_pill">Skrij pilula</string>
+    <string name="rr_island_stopwatch">Štoparica</string>
+    <string name="rr_island_stopwatch_running">"Se izvaja"</string>
+    <string name="rr_island_stopwatch_paused">"Začasno zaustavljeno"</string>
+    <string name="rr_island_ringer_ring">Zvonjenje</string>
+    <string name="rr_island_ringer_vibrate">"Vibriranje"</string>
+    <string name="rr_island_charging_wireless">Brezžično polnjenje</string>
+    <string name="rr_island_bt_connected">"Povezano"</string>
+    <string name="rr_island_bt_disconnect">"Prekini povezavo"</string>
+    <string name="rr_island_bt_settings">"Nastavitve"</string>
+    <string name="rr_island_hotspot">"Dostopna točka"</string>
+    <string name="rr_island_hotspot_on">"Vklopljeno"</string>
+    <string name="rr_island_hotspot_none">Ni povezanih naprav</string>
+    <string name="rr_island_hotspot_one">Povezana 1 naprava</string>
+    <string name="rr_island_hotspot_many">Povezane naprave: <xliff:g id="count" example="2">%1$d</xliff:g></string>
+    <string name="rr_island_vpn">VPN</string>
+    <string name="rr_island_vpn_active">"Povezano"</string>
+    <string name="rr_island_now_playing">"Zdaj se predvaja"</string>
+    <string name="rr_island_like">Všeč mi je</string>
+    <string name="rr_island_liked">Všečkano</string>
+    <string name="rr_island_play">Predvajaj</string>
+    <string name="rr_island_cast">"Predvajanje"</string>
+    <string name="rr_island_cast_connected">"Predvajanje vsebine zaslona"</string>
+    <string name="rr_island_cast_stop">"Ustavi predvajanje"</string>
+    <string name="rr_island_low_battery">"Skoraj prazna baterija"</string>
+    <string name="rr_island_low_battery_desc">Še <xliff:g id="percent" example="15">%1$d</xliff:g>%%</string>
+    <string name="rr_island_battery_saver">"Varčevanje z energijo baterije"</string>
+    <string name="rr_island_battery_saver_on">"Varčevanje z energijo je vklopljeno"</string>
+    <string name="rr_island_dnd">"Ne moti"</string>
+    <string name="rr_island_dnd_short">NM</string>
+    <string name="rr_island_dnd_priority">"Samo prednostno"</string>
+    <string name="rr_island_dnd_alarms">"Samo alarmi"</string>
+    <string name="rr_island_dnd_total">"Popolna tišina"</string>
+    <string name="rr_island_dnd_off">"Izklopljeno"</string>
+    <string name="rr_island_clipboard">"Kopirano"</string>
+    <string name="rr_island_clipboard_sensitive">Občutljiva vsebina kopirana</string>
+</resources>

@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <string name="rr_island_charging_power">Сілкаванне</string>
+    <string name="rr_island_charging_current">Бягучы</string>
+    <string name="rr_island_charging_voltage">Напружанне</string>
+    <string name="rr_island_charging_temperature">"Тэмпература"</string>
+    <string name="rr_island_left_earbud">Злева</string>
+    <string name="rr_island_right_earbud">Справа</string>
+    <string name="rr_island_earbuds_case">"Чахол"</string>
+    <string name="rr_island_screen_recording">Запіс экрана</string>
+    <string name="rr_island_screen_record_starting">Запуск запісу</string>
+    <string name="rr_island_stop">"Спыніць"</string>
+    <string name="rr_island_hide_pill">Схаваць таблетку</string>
+    <string name="rr_island_stopwatch">Секундамер</string>
+    <string name="rr_island_stopwatch_running">"Выконваецца"</string>
+    <string name="rr_island_stopwatch_paused">Прыпынена</string>
+    <string name="rr_island_ringer_ring">Званок</string>
+    <string name="rr_island_ringer_vibrate">"Вібрацыя"</string>
+    <string name="rr_island_charging_wireless">Бесправадная зарадка</string>
+    <string name="rr_island_bt_connected">"Падключана"</string>
+    <string name="rr_island_bt_disconnect">"Адключыць"</string>
+    <string name="rr_island_bt_settings">"Налады"</string>
+    <string name="rr_island_hotspot">"Хот-спот"</string>
+    <string name="rr_island_hotspot_on">"Уключана"</string>
+    <string name="rr_island_hotspot_none">Прылады не падключаны</string>
+    <string name="rr_island_hotspot_one">Падключана 1 прылада</string>
+    <string name="rr_island_hotspot_many">Падключана прылад: <xliff:g id="count" example="2">%1$d</xliff:g></string>
+    <string name="rr_island_vpn">VPN</string>
+    <string name="rr_island_vpn_active">"Падключана"</string>
+    <string name="rr_island_now_playing">"Зараз іграе"</string>
+    <string name="rr_island_like">Падабаецца</string>
+    <string name="rr_island_liked">Падабаецца</string>
+    <string name="rr_island_play">Прайграць</string>
+    <string name="rr_island_cast">"Ідзе перадача"</string>
+    <string name="rr_island_cast_connected">"Экран трансліруецца"</string>
+    <string name="rr_island_cast_stop">"Спыніць трансляцыю"</string>
+    <string name="rr_island_low_battery">"Нізкі зарад акумулятара"</string>
+    <string name="rr_island_low_battery_desc">Засталося <xliff:g id="percent" example="15">%1$d</xliff:g>%%</string>
+    <string name="rr_island_battery_saver">"Рэжым энергазберажэння"</string>
+    <string name="rr_island_battery_saver_on">"Рэжым энергазберажэння ўключаны"</string>
+    <string name="rr_island_dnd">"Не турбаваць"</string>
+    <string name="rr_island_dnd_short">Не турбаваць</string>
+    <string name="rr_island_dnd_priority">"Толькі прыярытэтныя"</string>
+    <string name="rr_island_dnd_alarms">"Толькі будзільнікі"</string>
+    <string name="rr_island_dnd_total">"Поўная цішыня"</string>
+    <string name="rr_island_dnd_off">"Выключана"</string>
+    <string name="rr_island_clipboard">"Скапіравана"</string>
+    <string name="rr_island_clipboard_sensitive">Адчувальны змест скапіяваны</string>
+</resources>

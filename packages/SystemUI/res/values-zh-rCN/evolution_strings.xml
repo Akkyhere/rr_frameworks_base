@@ -7,4 +7,10 @@
     <string name="weather_condition_storm">暴风雨</string>
     <string name="weather_condition_snow">下雪</string>
     <string name="weather_condition_mist">有雾</string>
+    <string name="quick_settings_preferred_network_label">首选网络类型</string>
+    <string name="quick_settings_preferred_network_unsupported">不支持</string>
+    <string name="app_volume_panel_title">应用音量</string>
+    <string name="app_volume_panel_subtitle_idle">为每个正在播放音频的应用调节音量</string>
+    <string name="app_volume_panel_empty">当前没有应用在播放音频</string>
+    <string name="app_volume_panel_percent"><xliff:g id="percent" example="50">%d</xliff:g>百分比</string>
 </resources>

@@ -250,4 +250,95 @@
     <string name="quick_settings_clear_voice_label">Tisztább hang</string>
     <string name="accessibility_quick_settings_clear_voice_on">Tisztább hang bekapcsolva.</string>
     <string name="accessibility_quick_settings_clear_voice_off">Tisztább hang kikapcsolva.</string>
+    <string name="rr_shortcut_calculator">"Számológép"</string>
+    <string name="rr_shortcut_timer">Időzítő</string>
+    <string name="rr_shortcut_recorder">Hangrögzítő</string>
+    <string name="rr_shortcut_note">Új jegyzet</string>
+    <string name="now_bar_until">Eddig: <xliff:g id="time" example="7:00 AM">%1$s</xliff:g></string>
+    <string name="now_bar_battery_charging">"Töltés"</string>
+    <string name="now_bar_full_at">Teljes töltöttség: <xliff:g id="time" example="6:05 PM">%1$s</xliff:g></string>
+    <string name="rr_charging_anim_normal">"Töltés"</string>
+    <string name="rr_charging_anim_fast">"Gyors töltés…"</string>
+    <string name="rr_charging_anim_super">Gyors töltés</string>
+    <string name="weather_temp_in_words"><xliff:g id="temperature" example="Sixty-One">%1$s</xliff:g> fok</string>
+    <string name="clock_info_today">"Ma"</string>
+    <string name="now_bar_goal">Cél</string>
+    <string name="now_bar_full_time">Teljes idő</string>
+    <string name="now_bar_final">Vége</string>
+    <string name="now_bar_wins"><xliff:g id="team" example="MEX">%1$s</xliff:g> győzelem</string>
+    <string name="now_bar_draw">Döntetlen</string>
+    <string name="now_bar_scores_channel">Élő eredmények</string>
+    <string name="now_bar_touchdown">Touchdown</string>
+    <string name="now_bar_field_goal">Mezőgól</string>
+    <string name="qs_brightness_tile_label">"Fényerő"</string>
+    <string name="qs_brightness_tile_auto">"Automatikus"</string>
+    <string name="qs_brightness_tile_manual">"Kézi"</string>
+    <string name="qs_sound_tile_label">Hangmód</string>
+    <string name="qs_sound_tile_ring">Csengő</string>
+    <string name="qs_sound_tile_vibrate">"Rezgés"</string>
+    <string name="qs_sound_tile_silent">"Néma"</string>
+    <string name="qs_network_tile_label">"Hálózat"</string>
+    <string name="qs_focus_tile_label">Fókusz</string>
+    <string name="qs_workbench_tile_label">Munkaasztal</string>
+    <string name="qs_usb_tile_label">USB-hozzáférés</string>
+    <string name="qs_usb_tile_always">"Mindig"</string>
+    <string name="qs_usb_tile_unlocked">Feloldás után</string>
+    <string name="qs_usb_tile_blocked">"Letiltva"</string>
+    <string name="qs_custom_corner_round">Kerek</string>
+    <string name="qs_custom_corner_sharp">Éles</string>
+    <string name="qs_custom_corner_smooth">Sima</string>
+    <string name="qs_custom_corner_style">Sarokstílus</string>
+    <string name="qs_custom_free_placement">Szabad elhelyezés</string>
+    <string name="qs_custom_group_apps">"Alkalmazásikonok"</string>
+    <string name="qs_custom_group_connection">Kapcsolat állapota</string>
+    <string name="qs_custom_group_display">Kijelző és fényerő</string>
+    <string name="qs_custom_group_modules">Modulok</string>
+    <string name="qs_custom_group_permissions">"Engedélyek"</string>
+    <string name="qs_custom_group_tools">"Eszközök"</string>
+    <string name="qs_custom_network_chips">Kapcsolók, abban a sorrendben, ahogy megérinted őket</string>
+    <string name="qs_custom_preset_origin">Origin</string>
+    <string name="qs_custom_presets">Előbeállítások</string>
+    <string name="qs_custom_search">Csempék keresése</string>
+    <string name="qs_custom_search_clear">"Keresés törlése"</string>
+    <string name="qs_custom_search_none">Nincs találat a csempékre</string>
+    <string name="qs_custom_sliders_layout">"Elrendezés"</string>
+    <string name="qs_custom_sliders_pair">A · Oldalpár</string>
+    <string name="qs_custom_sliders_split">B · Osztott sor</string>
+    <string name="qs_custom_sliders_rails">C · Sínek</string>
+    <string name="qs_custom_sliders_corner">D · Sarok</string>
+    <string name="qs_custom_sliders_percent">Százalék</string>
+    <string name="qs_custom_sliders_always">"Mindig"</string>
+    <string name="qs_custom_sliders_dragging">Húzás közben</string>
+    <string name="qs_custom_sliders_sound">Hangmód-kapcsoló</string>
+    <string name="qs_custom_sliders_bar">Fényerősáv</string>
+    <string name="qs_custom_slider_follow">Téma követése</string>
+    <string name="qs_custom_slider_solid">Tömör</string>
+    <string name="qs_custom_slider_knob">Gomb</string>
+    <string name="qs_custom_slider_liquid">Folyékony</string>
+    <string name="qs_custom_theme_origin">Origin</string>
+    <string name="quick_settings_screenshot_label">"Képernyőkép"</string>
+    <string name="rr_island_details">Részletek megjelenítése</string>
+    <string name="rr_island_open">"Alkalmazás indítása"</string>
+    <string name="rr_island_hide">"Elvetés"</string>
+    <string name="rr_island_swap">Csere a szigettel</string>
+    <string name="rr_island_minimize">"Kis méret"</string>
+    <string name="rr_island_expand">"Kibontás"</string>
+    <string name="rr_island_new"><xliff:g id="count" example="2">%1$d</xliff:g> új</string>
+    <string name="rr_island_reply">"Válasz"</string>
+    <string name="rr_island_torch_hint">Húzd az erősség beállításához</string>
+    <string name="rr_island_position"><xliff:g id="elapsed" example="1:12">%1$s</xliff:g> / <xliff:g id="total" example="4:18">%2$s</xliff:g></string>
+    <string name="rr_island_silent">"Néma"</string>
+    <string name="rr_workbench_app">"Alkalmazás"</string>
+    <string name="rr_workbench_window"><xliff:g id="app" example="Photos">%1$s</xliff:g>, kis ablak <xliff:g id="slot" example="1">%2$d</xliff:g></string>
+    <string name="rr_workbench_swap">Csere</string>
+    <string name="rr_workbench_remove">Eltávolítás</string>
+    <string name="rr_workbench_pin">"Kitűzés"</string>
+    <string name="rr_workbench_unpin">Rögzítés feloldása</string>
+    <string name="rr_workbench_close">Bezárás</string>
+    <string name="rr_workbench_add">Alkalmazás hozzáadása</string>
+    <string name="rr_workbench_strip_top">A sáv áthelyezése fel</string>
+    <string name="rr_workbench_strip_left">A sáv áthelyezése balra</string>
+    <string name="rr_workbench_exit">Munkaasztal bezárása</string>
+    <string name="accessibility_smartspace_previous_page">Előző oldal</string>
+    <string name="accessibility_smartspace_next_page">Következő oldal</string>
 </resources>

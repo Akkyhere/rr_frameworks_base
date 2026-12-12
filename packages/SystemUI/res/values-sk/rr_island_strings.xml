@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <string name="rr_island_charging_power">Vypínač</string>
+    <string name="rr_island_charging_current">Aktuálne</string>
+    <string name="rr_island_charging_voltage">Napätie</string>
+    <string name="rr_island_charging_temperature">"Teplota"</string>
+    <string name="rr_island_left_earbud">Vľavo</string>
+    <string name="rr_island_right_earbud">Vpravo</string>
+    <string name="rr_island_earbuds_case">"Puzdro"</string>
+    <string name="rr_island_screen_recording">Nahrávanie obrazovky</string>
+    <string name="rr_island_screen_record_starting">Spúšťa sa nahrávanie</string>
+    <string name="rr_island_stop">"Zastaviť"</string>
+    <string name="rr_island_hide_pill">Skryť panel</string>
+    <string name="rr_island_stopwatch">Stopky</string>
+    <string name="rr_island_stopwatch_running">"Spustené"</string>
+    <string name="rr_island_stopwatch_paused">Pozastavené</string>
+    <string name="rr_island_ringer_ring">Zvonenie</string>
+    <string name="rr_island_ringer_vibrate">"Vibrovať"</string>
+    <string name="rr_island_charging_wireless">Bezdrôtové nabíjanie</string>
+    <string name="rr_island_bt_connected">"Pripojené"</string>
+    <string name="rr_island_bt_disconnect">"Odpojiť"</string>
+    <string name="rr_island_bt_settings">"Nastavenia"</string>
+    <string name="rr_island_hotspot">"Hotspot"</string>
+    <string name="rr_island_hotspot_on">"Zapnuté"</string>
+    <string name="rr_island_hotspot_none">Nie sú pripojené žiadne zariadenia</string>
+    <string name="rr_island_hotspot_one">Pripojené 1 zariadenie</string>
+    <string name="rr_island_hotspot_many">Pripojené zariadenia: <xliff:g id="count" example="2">%1$d</xliff:g></string>
+    <string name="rr_island_vpn">VPN</string>
+    <string name="rr_island_vpn_active">"Pripojené"</string>
+    <string name="rr_island_now_playing">"Čo to hrá"</string>
+    <string name="rr_island_like">Páči sa mi to</string>
+    <string name="rr_island_liked">Páči sa</string>
+    <string name="rr_island_play">Prehrať</string>
+    <string name="rr_island_cast">"Prenáša sa"</string>
+    <string name="rr_island_cast_connected">"Prenáša sa obrazovka"</string>
+    <string name="rr_island_cast_stop">"Zastaviť prenos"</string>
+    <string name="rr_island_low_battery">"Nízky stav batérie"</string>
+    <string name="rr_island_low_battery_desc">Zostáva <xliff:g id="percent" example="15">%1$d</xliff:g> %%</string>
+    <string name="rr_island_battery_saver">"Šetrič batérie"</string>
+    <string name="rr_island_battery_saver_on">"Šetrič batérie je zapnutý"</string>
+    <string name="rr_island_dnd">"Režim bez vyrušení"</string>
+    <string name="rr_island_dnd_short">DND</string>
+    <string name="rr_island_dnd_priority">"Iba prioritné"</string>
+    <string name="rr_island_dnd_alarms">"Iba budíky"</string>
+    <string name="rr_island_dnd_total">"Úplné ticho"</string>
+    <string name="rr_island_dnd_off">"Vypnuté"</string>
+    <string name="rr_island_clipboard">"Skopírované"</string>
+    <string name="rr_island_clipboard_sensitive">Citlivý obsah bol skopírovaný</string>
+</resources>

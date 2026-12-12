@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <string name="rr_island_ringer_vibrate">Vibri</string>
+    <string name="rr_island_bt_connected">Konektita</string>
+    <string name="rr_island_bt_disconnect">Malkonekti</string>
+    <string name="rr_island_bt_settings">Agordoj</string>
+    <string name="rr_island_vpn_active">Konektita</string>
+</resources>

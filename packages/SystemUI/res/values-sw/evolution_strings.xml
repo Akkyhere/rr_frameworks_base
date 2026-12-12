@@ -7,4 +7,18 @@
     <string name="weather_condition_snow">Theluji</string>
     <string name="weather_condition_wind">Upepo</string>
     <string name="weather_condition_mist">Ukungu</string>
+    <string name="quick_settings_preferred_network_label">Mtandao unaopendelewa</string>
+    <string name="quick_settings_preferred_network_unsupported">"Isiyotumika"</string>
+    <string name="app_volume_panel_title">Sauti ya programu</string>
+    <string name="app_volume_panel_subtitle_idle">Rekebisha sauti ya kila programu inayocheza sauti</string>
+    <plurals name="app_volume_panel_subtitle_active">
+        <item quantity="one">Programu <xliff:g id="count" example="3">%d</xliff:g> inacheza sauti</item>
+        <item quantity="two">Programu <xliff:g id="count" example="3">%d</xliff:g> zinacheza sauti</item>
+        <item quantity="few">Programu <xliff:g id="count" example="3">%d</xliff:g> zinacheza sauti</item>
+        <item quantity="many">Programu <xliff:g id="count" example="3">%d</xliff:g> zinacheza sauti</item>
+        <item quantity="zero">Programu <xliff:g id="count" example="3">%d</xliff:g> zinacheza sauti</item>
+        <item quantity="other">Programu <xliff:g id="count" example="3">%d</xliff:g> zinacheza sauti</item>
+    </plurals>
+    <string name="app_volume_panel_empty">Hakuna programu inayocheza sauti kwa sasa</string>
+    <string name="app_volume_panel_percent">Asilimia <xliff:g id="percent" example="50">%d</xliff:g></string>
 </resources>

@@ -250,4 +250,95 @@
     <string name="quick_settings_clear_voice_label">ရှင်းလင်းသော အသံ</string>
     <string name="accessibility_quick_settings_clear_voice_on">ရှင်းလင်းသော အသံ ဖွင့်ထားသည်။</string>
     <string name="accessibility_quick_settings_clear_voice_off">ရှင်းလင်းသော အသံ ပိတ်ထားသည်။</string>
+    <string name="rr_shortcut_calculator">"ဂဏန်းတွက်စက်"</string>
+    <string name="rr_shortcut_timer">တိုင်မာ</string>
+    <string name="rr_shortcut_recorder">အသံ မှတ်တမ်းတင်ကိရိယာ</string>
+    <string name="rr_shortcut_note">မှတ်စုအသစ်</string>
+    <string name="now_bar_until"><xliff:g id="time" example="7:00 AM">%1$s</xliff:g> အထိ</string>
+    <string name="now_bar_battery_charging">"အားသွင်းနေပါသည်"</string>
+    <string name="now_bar_full_at"><xliff:g id="time" example="6:05 PM">%1$s</xliff:g> တွင် ပြည့်မည်</string>
+    <string name="rr_charging_anim_normal">"အားသွင်းနေပါသည်"</string>
+    <string name="rr_charging_anim_fast">"အမြန်အားသွင်းခြင်း"</string>
+    <string name="rr_charging_anim_super">အမြန်အားသွင်းခြင်း</string>
+    <string name="weather_temp_in_words"><xliff:g id="temperature" example="Sixty-One">%1$s</xliff:g> ဒီဂရီ</string>
+    <string name="clock_info_today">"ယနေ့"</string>
+    <string name="now_bar_goal">ပန်းတိုင်</string>
+    <string name="now_bar_full_time">အချိန်အပြည့်</string>
+    <string name="now_bar_final">နောက်ဆုံး</string>
+    <string name="now_bar_wins"><xliff:g id="team" example="MEX">%1$s</xliff:g> ရမှတ်</string>
+    <string name="now_bar_draw">ရလဒ်ညီ</string>
+    <string name="now_bar_scores_channel">တိုက်ရိုက် အမှတ်များ</string>
+    <string name="now_bar_touchdown">Touchdown</string>
+    <string name="now_bar_field_goal">Field goal</string>
+    <string name="qs_brightness_tile_label">"အလင်းတောက်ပမှု"</string>
+    <string name="qs_brightness_tile_auto">"အလိုအလျောက်"</string>
+    <string name="qs_brightness_tile_manual">"ကိုယ်တိုင်"</string>
+    <string name="qs_sound_tile_label">အသံမုဒ်</string>
+    <string name="qs_sound_tile_ring">ဖုန်းမြည်သံ</string>
+    <string name="qs_sound_tile_vibrate">"တုန်ခါသည်"</string>
+    <string name="qs_sound_tile_silent">"အသံတိတ်ခြင်း"</string>
+    <string name="qs_network_tile_label">"ကွန်ရက်"</string>
+    <string name="qs_focus_tile_label">အာရုံစိုက်ခြင်း</string>
+    <string name="qs_workbench_tile_label">Workbench</string>
+    <string name="qs_usb_tile_label">USB ဝင်ရောက်ခွင့်</string>
+    <string name="qs_usb_tile_always">"အမြဲတမ်း"</string>
+    <string name="qs_usb_tile_unlocked">သော့ဖွင့်ထားစဉ်</string>
+    <string name="qs_usb_tile_blocked">"ပိတ်ထားသည်"</string>
+    <string name="qs_custom_corner_round">ဝိုင်း</string>
+    <string name="qs_custom_corner_sharp">ထက်မြက်သော</string>
+    <string name="qs_custom_corner_smooth">ချောမွေ့သော</string>
+    <string name="qs_custom_corner_style">ထောင့်ပုံစံ</string>
+    <string name="qs_custom_free_placement">လွတ်လပ်စွာ နေရာချခြင်း</string>
+    <string name="qs_custom_group_apps">"အက်ပ်ဖြတ်လမ်းလင့်ခ်များ"</string>
+    <string name="qs_custom_group_connection">ချိတ်ဆက်မှု အခြေအနေ</string>
+    <string name="qs_custom_group_display">ဖန်သားပြင်နှင့် အလင်းအမှောင်</string>
+    <string name="qs_custom_group_modules">မော်ဂျူးများ</string>
+    <string name="qs_custom_group_permissions">"ခွင့်ပြုချက်များ"</string>
+    <string name="qs_custom_group_tools">"တူးလ်များ"</string>
+    <string name="qs_custom_network_chips">သင်နှိပ်သည့် အစီအစဉ်အတိုင်း ခလုတ်များ</string>
+    <string name="qs_custom_preset_origin">Origin</string>
+    <string name="qs_custom_presets">ကြိုတင်သတ်မှတ်ချက်များ</string>
+    <string name="qs_custom_search">အကွက်များ ရှာရန်</string>
+    <string name="qs_custom_search_clear">"ရှာဖွေမှုကို ရှင်းပါ"</string>
+    <string name="qs_custom_search_none">ကိုက်ညီသော အကွက် မရှိပါ</string>
+    <string name="qs_custom_sliders_layout">"အပြင်အဆင်"</string>
+    <string name="qs_custom_sliders_pair">A · ဘေးတစ်တွဲ</string>
+    <string name="qs_custom_sliders_split">B · ခွဲ၍ တန်း</string>
+    <string name="qs_custom_sliders_rails">C · ဘောင်များ</string>
+    <string name="qs_custom_sliders_corner">D · ထောင့်</string>
+    <string name="qs_custom_sliders_percent">ရာခိုင်နှုန်း</string>
+    <string name="qs_custom_sliders_always">"အမြဲတမ်း"</string>
+    <string name="qs_custom_sliders_dragging">ဆွဲနေစဉ်</string>
+    <string name="qs_custom_sliders_sound">အသံမုဒ် ပြောင်းခလုတ်</string>
+    <string name="qs_custom_sliders_bar">အလင်းအမှောင် ဘား</string>
+    <string name="qs_custom_slider_follow">အပြင်အဆင်ကို လိုက်ပါ</string>
+    <string name="qs_custom_slider_solid">တစ်ရောင်တည်း</string>
+    <string name="qs_custom_slider_knob">အာခေါင်း</string>
+    <string name="qs_custom_slider_liquid">အရည်</string>
+    <string name="qs_custom_theme_origin">Origin</string>
+    <string name="quick_settings_screenshot_label">"ဖန်သားပြင်ပုံ"</string>
+    <string name="rr_island_details">အသေးစိတ် ပြရန်</string>
+    <string name="rr_island_open">"အက်ပ်ဖွင့်ရန်"</string>
+    <string name="rr_island_hide">"ပယ်ရန်"</string>
+    <string name="rr_island_swap">ကျွန်းနှင့် အစားထိုးရန်</string>
+    <string name="rr_island_minimize">"ချုံ့ရန်"</string>
+    <string name="rr_island_expand">"ချဲ့ရန်"</string>
+    <string name="rr_island_new"><xliff:g id="count" example="2">%1$d</xliff:g> အသစ်</string>
+    <string name="rr_island_reply">"စာပြန်ရန်"</string>
+    <string name="rr_island_torch_hint">ပြင်းအားသတ်မှတ်ရန် ဆွဲပါ</string>
+    <string name="rr_island_position"><xliff:g id="total" example="4:18">%2$s</xliff:g> ခုအနက် <xliff:g id="elapsed" example="1:12">%1$s</xliff:g> ခု</string>
+    <string name="rr_island_silent">"အသံတိတ်ခြင်း"</string>
+    <string name="rr_workbench_app">"အက်ပ်"</string>
+    <string name="rr_workbench_window"><xliff:g id="app" example="Photos">%1$s</xliff:g>၊ သေးငယ်သော ပြတင်းပေါက် <xliff:g id="slot" example="1">%2$d</xliff:g></string>
+    <string name="rr_workbench_swap">အစားထိုးရန်</string>
+    <string name="rr_workbench_remove">ဖယ်ရှားရန်</string>
+    <string name="rr_workbench_pin">"တွဲပါ"</string>
+    <string name="rr_workbench_unpin">ဖြုတ်ရန်</string>
+    <string name="rr_workbench_close">ပိတ်ရန်</string>
+    <string name="rr_workbench_add">အက်ပ်ထည့်ရန်</string>
+    <string name="rr_workbench_strip_top">ဘားကို ထိပ်သို့ ရွှေ့ပါ</string>
+    <string name="rr_workbench_strip_left">ဘားကို ဘယ်ဘက်သို့ ရွှေ့ပါ</string>
+    <string name="rr_workbench_exit">Workbench ကို ပိတ်ပါ</string>
+    <string name="accessibility_smartspace_previous_page">ယခင်စာမျက်နှာ</string>
+    <string name="accessibility_smartspace_next_page">နောက်စာမျက်နှာ</string>
 </resources>

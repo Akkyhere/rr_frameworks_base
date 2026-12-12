@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <string name="rr_island_charging_power">Maitinimas</string>
+    <string name="rr_island_charging_current">Dabartinis</string>
+    <string name="rr_island_charging_voltage">Įtampa</string>
+    <string name="rr_island_charging_temperature">"Temperatūra"</string>
+    <string name="rr_island_left_earbud">"Kairė"</string>
+    <string name="rr_island_right_earbud">"Dešinė"</string>
+    <string name="rr_island_earbuds_case">"Dėklas"</string>
+    <string name="rr_island_screen_recording">Ekrano įrašymas</string>
+    <string name="rr_island_screen_record_starting">Pradedamas įrašymas</string>
+    <string name="rr_island_stop">"Sustabdyti"</string>
+    <string name="rr_island_hide_pill">Slėpti pill</string>
+    <string name="rr_island_stopwatch">Chronometras</string>
+    <string name="rr_island_stopwatch_running">"Vykdoma"</string>
+    <string name="rr_island_stopwatch_paused">"Pristabdyta"</string>
+    <string name="rr_island_ringer_ring">Garsas</string>
+    <string name="rr_island_ringer_vibrate">"Vibruoti"</string>
+    <string name="rr_island_charging_wireless">Belaidis įkrovimas</string>
+    <string name="rr_island_bt_connected">"Prisijungta"</string>
+    <string name="rr_island_bt_disconnect">"Atsijungti"</string>
+    <string name="rr_island_bt_settings">"Nustatymai"</string>
+    <string name="rr_island_hotspot">"Viešosios interneto prieigos taškas"</string>
+    <string name="rr_island_hotspot_on">"Įjungta"</string>
+    <string name="rr_island_hotspot_none">Nėra prijungtų įrenginių</string>
+    <string name="rr_island_hotspot_one">Prijungtas 1 įrenginys</string>
+    <string name="rr_island_hotspot_many">Prijungta įrenginių: <xliff:g id="count" example="2">%1$d</xliff:g></string>
+    <string name="rr_island_vpn">VPN</string>
+    <string name="rr_island_vpn_active">"Prisijungta"</string>
+    <string name="rr_island_now_playing">"Dabar leidžiama"</string>
+    <string name="rr_island_like">Patinka</string>
+    <string name="rr_island_liked">Patiko</string>
+    <string name="rr_island_play">Groti</string>
+    <string name="rr_island_cast">"Perduodama"</string>
+    <string name="rr_island_cast_connected">"Perduodamas ekranas"</string>
+    <string name="rr_island_cast_stop">"Sustabdyti perdavimą"</string>
+    <string name="rr_island_low_battery">"Senka akumuliatorius"</string>
+    <string name="rr_island_low_battery_desc">Liko <xliff:g id="percent" example="15">%1$d</xliff:g>%%</string>
+    <string name="rr_island_battery_saver">"Akumuliatoriaus tausojimo priemonė"</string>
+    <string name="rr_island_battery_saver_on">"Akumuliatoriaus tausojimo priemonė įjungta"</string>
+    <string name="rr_island_dnd">"Netrukdymo režimas"</string>
+    <string name="rr_island_dnd_short">NT</string>
+    <string name="rr_island_dnd_priority">"Tik prioritetiniai"</string>
+    <string name="rr_island_dnd_alarms">"Tik signalai"</string>
+    <string name="rr_island_dnd_total">"Visiška tyla"</string>
+    <string name="rr_island_dnd_off">"Išjungta"</string>
+    <string name="rr_island_clipboard">"Nukopijuota"</string>
+    <string name="rr_island_clipboard_sensitive">Jautrus turinys nukopijuotas</string>
+</resources>

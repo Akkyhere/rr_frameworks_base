@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <string name="kg_knock_code_instructions">Pieskarieties savam Knock Code</string>
+    <string name="kg_knock_code_wrong">Nepareizs Knock Code. Mēģiniet vēlreiz.</string>
+    <string name="kg_knock_code_duplicate_guess">Šo Knock Code jau mēģinājāt. Izmēģiniet citu.</string>
+    <string name="kg_knock_code_prompt_restart">Ierīce tika restartēta. Ievadiet savu Knock Code.</string>
+    <string name="kg_knock_code_prompt_timeout">Ievadiet savu Knock Code, lai atbloķētu.</string>
+    <string name="kg_knock_code_prompt_device_admin">Administrators prasa ievadīt jūsu Knock Code.</string>
+    <string name="kg_knock_code_prompt_prepare_for_update">Lai sagatavotos atjauninājumam, ievadiet savu Knock Code.</string>
+    <string name="kg_knock_code_prompt_user_request">Ievadiet savu Knock Code, lai atbloķētu.</string>
+    <string name="kg_knock_code_prompt_non_strong_biometric_timeout">Ievadiet savu Knock Code, lai atbloķētu.</string>
+    <string name="keyguard_accessibility_knock_code_area">Knock Code pieskaršanas laukums</string>
+    <string name="kg_knock_code_taps">Ievadīti <xliff:g id="count" example="3">%1$d</xliff:g> pieskārieni</string>
+    <string name="kg_too_many_failed_knock_code_attempts_dialog_message">Jūs <xliff:g id="number">%1$d</xliff:g> reizes nepareizi ievadījāt savu Knock Code. \n\nMēģiniet vēlreiz pēc <xliff:g id="number">%2$d</xliff:g> sekundēm.</string>
+</resources>

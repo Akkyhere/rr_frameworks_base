@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <string name="rr_island_charging_power">Energjia</string>
+    <string name="rr_island_charging_current">Aktuale</string>
+    <string name="rr_island_charging_voltage">Tensioni</string>
+    <string name="rr_island_charging_temperature">"Temperatura"</string>
+    <string name="rr_island_left_earbud">"Majtas"</string>
+    <string name="rr_island_right_earbud">"Djathtas"</string>
+    <string name="rr_island_earbuds_case">"Kasa"</string>
+    <string name="rr_island_screen_recording">Regjistrimi i ekranit</string>
+    <string name="rr_island_screen_record_starting">Po nis regjistrimin</string>
+    <string name="rr_island_stop">"Ndalo"</string>
+    <string name="rr_island_hide_pill">Fshih pillën</string>
+    <string name="rr_island_stopwatch">Kronometri</string>
+    <string name="rr_island_stopwatch_running">"Në ekzekutim"</string>
+    <string name="rr_island_stopwatch_paused">Në pauzë</string>
+    <string name="rr_island_ringer_ring">Zilja</string>
+    <string name="rr_island_ringer_vibrate">"Dridhje"</string>
+    <string name="rr_island_charging_wireless">Karikimi me valë</string>
+    <string name="rr_island_bt_connected">"Lidhur"</string>
+    <string name="rr_island_bt_disconnect">"Shkëput"</string>
+    <string name="rr_island_bt_settings">"Cilësimet"</string>
+    <string name="rr_island_hotspot">"Zona e qasjes për internet"</string>
+    <string name="rr_island_hotspot_on">"Aktiv"</string>
+    <string name="rr_island_hotspot_none">Asnjë pajisje e lidhur</string>
+    <string name="rr_island_hotspot_one">1 pajisje e lidhur</string>
+    <string name="rr_island_hotspot_many"><xliff:g id="count" example="2">%1$d</xliff:g> pajisje të lidhura</string>
+    <string name="rr_island_vpn">VPN</string>
+    <string name="rr_island_vpn_active">"Lidhur"</string>
+    <string name="rr_island_now_playing">"Gjej këngën"</string>
+    <string name="rr_island_like">Pëlqej</string>
+    <string name="rr_island_liked">Pëlqyer</string>
+    <string name="rr_island_play">Luaj</string>
+    <string name="rr_island_cast">"Po transmeton"</string>
+    <string name="rr_island_cast_connected">"Po transmeton ekranin"</string>
+    <string name="rr_island_cast_stop">"Ndalo transmetimin"</string>
+    <string name="rr_island_low_battery">"Bateria në nivel të ulët"</string>
+    <string name="rr_island_low_battery_desc"><xliff:g id="percent" example="15">%1$d</xliff:g>%% të mbetura</string>
+    <string name="rr_island_battery_saver">"Kursyesi i baterisë"</string>
+    <string name="rr_island_battery_saver_on">"\"Kursyesi i baterisë\", aktiv"</string>
+    <string name="rr_island_dnd">"Mos shqetëso"</string>
+    <string name="rr_island_dnd_short">Mos shqetëso</string>
+    <string name="rr_island_dnd_priority">"Vetëm me prioritet"</string>
+    <string name="rr_island_dnd_alarms">"Vetëm alarmet"</string>
+    <string name="rr_island_dnd_total">"Heshtje e plotë"</string>
+    <string name="rr_island_dnd_off">"Joaktiv"</string>
+    <string name="rr_island_clipboard">"U kopjua"</string>
+    <string name="rr_island_clipboard_sensitive">Përmbajtja e ndjeshme u kopjua</string>
+</resources>

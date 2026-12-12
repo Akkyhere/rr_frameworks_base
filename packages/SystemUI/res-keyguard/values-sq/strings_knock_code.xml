@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <string name="kg_knock_code_instructions">Prek Kodin tënd të trokitjes</string>
+    <string name="kg_knock_code_wrong">Kodi i trokitjes është i gabuar. Provo përsëri.</string>
+    <string name="kg_knock_code_duplicate_guess">E ke provuar tashmë atë Knock Code. Provo një tjetër.</string>
+    <string name="kg_knock_code_prompt_restart">Pajisja u rindez. Fut kodin e trokitjes.</string>
+    <string name="kg_knock_code_prompt_timeout">Fut kodin e trokitjes për ta zhbllokuar.</string>
+    <string name="kg_knock_code_prompt_device_admin">Administratori kërkon që të fusësh kodin e trokitjes.</string>
+    <string name="kg_knock_code_prompt_prepare_for_update">Fut kodin e trokitjes për t\'u përgatitur për përditësimin.</string>
+    <string name="kg_knock_code_prompt_user_request">Fut kodin e trokitjes për ta zhbllokuar.</string>
+    <string name="kg_knock_code_prompt_non_strong_biometric_timeout">Fut kodin e trokitjes për ta zhbllokuar.</string>
+    <string name="keyguard_accessibility_knock_code_area">Zona e prekjes së kodit të trokitjes</string>
+    <string name="kg_knock_code_taps"><xliff:g id="count" example="3">%1$d</xliff:g> prekje të futura</string>
+    <string name="kg_too_many_failed_knock_code_attempts_dialog_message">Ke futur gabimisht kodin e trokitjes <xliff:g id="number">%1$d</xliff:g> herë. \n\nProvo përsëri pas <xliff:g id="number">%2$d</xliff:g> sekondash.</string>
+</resources>

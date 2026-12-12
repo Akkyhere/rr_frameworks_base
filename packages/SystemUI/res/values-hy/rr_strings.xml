@@ -250,4 +250,95 @@
     <string name="quick_settings_clear_voice_label">Clear Voice</string>
     <string name="accessibility_quick_settings_clear_voice_on">Clear Voice միացված է։</string>
     <string name="accessibility_quick_settings_clear_voice_off">Clear Voice անջատված է։</string>
+    <string name="rr_shortcut_calculator">"Հաշվիչ"</string>
+    <string name="rr_shortcut_timer">Ժամաչափ</string>
+    <string name="rr_shortcut_recorder">Ձայնագրիչ</string>
+    <string name="rr_shortcut_note">Նոր նշում</string>
+    <string name="now_bar_until">Մինչև <xliff:g id="time" example="7:00 AM">%1$s</xliff:g></string>
+    <string name="now_bar_battery_charging">"Լիցքավորում"</string>
+    <string name="now_bar_full_at">Լրիվ՝ <xliff:g id="time" example="6:05 PM">%1$s</xliff:g>-ին</string>
+    <string name="rr_charging_anim_normal">"Լիցքավորում"</string>
+    <string name="rr_charging_anim_fast">"Արագ լիցքավորում"</string>
+    <string name="rr_charging_anim_super">Գերարագ լիցքավորում</string>
+    <string name="weather_temp_in_words"><xliff:g id="temperature" example="Sixty-One">%1$s</xliff:g> աստիճան</string>
+    <string name="clock_info_today">"Այսօր"</string>
+    <string name="now_bar_goal">Նպատակ</string>
+    <string name="now_bar_full_time">Լրիվ ժամանակ</string>
+    <string name="now_bar_final">Վերջնական</string>
+    <string name="now_bar_wins"><xliff:g id="team" example="MEX">%1$s</xliff:g> հաղթանակ</string>
+    <string name="now_bar_draw">Ոչ-ոքի</string>
+    <string name="now_bar_scores_channel">Կենդանի արդյունքներ</string>
+    <string name="now_bar_touchdown">Touchdown</string>
+    <string name="now_bar_field_goal">Field goal</string>
+    <string name="qs_brightness_tile_label">"Պայծառություն"</string>
+    <string name="qs_brightness_tile_auto">"Ավտոմատ"</string>
+    <string name="qs_brightness_tile_manual">"Ձեռքով"</string>
+    <string name="qs_sound_tile_label">Ձայնի ռեժիմ</string>
+    <string name="qs_sound_tile_ring">Զանգի ձայն</string>
+    <string name="qs_sound_tile_vibrate">"Թրթռոց"</string>
+    <string name="qs_sound_tile_silent">"Անձայն"</string>
+    <string name="qs_network_tile_label">"Ցանց"</string>
+    <string name="qs_focus_tile_label">Ֆոկուս</string>
+    <string name="qs_workbench_tile_label">Աշխատասեղան</string>
+    <string name="qs_usb_tile_label">USB մուտք</string>
+    <string name="qs_usb_tile_always">"Միշտ"</string>
+    <string name="qs_usb_tile_unlocked">Ապակողպելիս</string>
+    <string name="qs_usb_tile_blocked">"Արգելափակված է"</string>
+    <string name="qs_custom_corner_round">Կլոր</string>
+    <string name="qs_custom_corner_sharp">Սուր</string>
+    <string name="qs_custom_corner_smooth">Հարթ</string>
+    <string name="qs_custom_corner_style">Անկյունների ոճ</string>
+    <string name="qs_custom_free_placement">Ազատ տեղադրում</string>
+    <string name="qs_custom_group_apps">"Հավելվածի դյուրանցումներ"</string>
+    <string name="qs_custom_group_connection">Կապի կարգավիճակ</string>
+    <string name="qs_custom_group_display">Էկրան և պայծառություն</string>
+    <string name="qs_custom_group_modules">Մոդուլներ</string>
+    <string name="qs_custom_group_permissions">"Թույլտվություններ"</string>
+    <string name="qs_custom_group_tools">"Գործիքներ"</string>
+    <string name="qs_custom_network_chips">Փոխարկիչներ՝ ձեր հպման հերթականությամբ</string>
+    <string name="qs_custom_preset_origin">Origin</string>
+    <string name="qs_custom_presets">Նախադրումներ</string>
+    <string name="qs_custom_search">Որոնել սալիկներ</string>
+    <string name="qs_custom_search_clear">"Մաքրել որոնման դաշտը"</string>
+    <string name="qs_custom_search_none">Համապատասխան սալիկներ չկան</string>
+    <string name="qs_custom_sliders_layout">"Դասավորություն"</string>
+    <string name="qs_custom_sliders_pair">A · Կողքի զույգ</string>
+    <string name="qs_custom_sliders_split">B · Բաժանված շարք</string>
+    <string name="qs_custom_sliders_rails">C · Ռելսեր</string>
+    <string name="qs_custom_sliders_corner">D · Անկյուն</string>
+    <string name="qs_custom_sliders_percent">Տոկոս</string>
+    <string name="qs_custom_sliders_always">"Միշտ"</string>
+    <string name="qs_custom_sliders_dragging">Քաշելու ժամանակ</string>
+    <string name="qs_custom_sliders_sound">Ձայնի ռեժիմի անջատիչ</string>
+    <string name="qs_custom_sliders_bar">Պայծառության գիծ</string>
+    <string name="qs_custom_slider_follow">Հետևել թեմային</string>
+    <string name="qs_custom_slider_solid">Ամուր</string>
+    <string name="qs_custom_slider_knob">Բռնակ</string>
+    <string name="qs_custom_slider_liquid">Հեղուկ</string>
+    <string name="qs_custom_theme_origin">Origin</string>
+    <string name="quick_settings_screenshot_label">"Սքրինշոթ"</string>
+    <string name="rr_island_details">Ցույց տալ մանրամասները</string>
+    <string name="rr_island_open">"Բացել հավելվածը"</string>
+    <string name="rr_island_hide">"Փակել"</string>
+    <string name="rr_island_swap">Փոխանակել կղզու հետ</string>
+    <string name="rr_island_minimize">"Ծալել"</string>
+    <string name="rr_island_expand">"Ծավալել"</string>
+    <string name="rr_island_new"><xliff:g id="count" example="2">%1$d</xliff:g> նոր</string>
+    <string name="rr_island_reply">"Պատասխանել"</string>
+    <string name="rr_island_torch_hint">Քաշեք՝ ուժգնությունը սահմանելու համար</string>
+    <string name="rr_island_position"><xliff:g id="elapsed" example="1:12">%1$s</xliff:g>-ից <xliff:g id="total" example="4:18">%2$s</xliff:g></string>
+    <string name="rr_island_silent">"Անձայն"</string>
+    <string name="rr_workbench_app">"Այս"</string>
+    <string name="rr_workbench_window"><xliff:g id="app" example="Photos">%1$s</xliff:g>, փոքր պատուհան՝ <xliff:g id="slot" example="1">%2$d</xliff:g></string>
+    <string name="rr_workbench_swap">Փոխանակել</string>
+    <string name="rr_workbench_remove">Հեռացնել</string>
+    <string name="rr_workbench_pin">"Ամրացնել"</string>
+    <string name="rr_workbench_unpin">Ապամրացնել</string>
+    <string name="rr_workbench_close">Փակել</string>
+    <string name="rr_workbench_add">Ավելացնել հավելված</string>
+    <string name="rr_workbench_strip_top">Տեղափոխել գոտին վերև</string>
+    <string name="rr_workbench_strip_left">Տեղափոխել գոտին ձախ</string>
+    <string name="rr_workbench_exit">Փակել աշխատասեղանը</string>
+    <string name="accessibility_smartspace_previous_page">Նախորդ էջ</string>
+    <string name="accessibility_smartspace_next_page">Հաջորդ էջ</string>
 </resources>

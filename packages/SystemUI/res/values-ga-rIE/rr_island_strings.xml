@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <string name="rr_island_charging_voltage">Voltas</string>
+    <string name="rr_island_charging_temperature">Teocht</string>
+    <string name="rr_island_left_earbud">Ar chlé</string>
+    <string name="rr_island_right_earbud">Ar dheis</string>
+    <string name="rr_island_earbuds_case">Cás</string>
+    <string name="rr_island_stopwatch">Stopuaireadóir</string>
+    <string name="rr_island_stopwatch_running">Rith</string>
+    <string name="rr_island_stopwatch_paused">Sos</string>
+    <string name="rr_island_ringer_vibrate">Creathadh</string>
+    <string name="rr_island_charging_wireless">Muirearú gan sreang</string>
+    <string name="rr_island_bt_connected">Ceangailte</string>
+    <string name="rr_island_bt_disconnect">Dícheangail</string>
+    <string name="rr_island_bt_settings">Socruithe</string>
+    <string name="rr_island_hotspot_on">Ar</string>
+    <string name="rr_island_vpn_active">Ceangailte</string>
+    <string name="rr_island_cast_connected">Scáileán a shruthú</string>
+    <string name="rr_island_low_battery">Ceallraí íseal</string>
+    <string name="rr_island_battery_saver">Sábhálaí Ceallraí</string>
+    <string name="rr_island_dnd">Ná Cuir isteach</string>
+    <string name="rr_island_dnd_priority">Tosaíocht amháin</string>
+    <string name="rr_island_dnd_alarms">Aláraim amháin</string>
+    <string name="rr_island_dnd_total">Ciúnas iomlán</string>
+    <string name="rr_island_dnd_off">As</string>
+    <string name="rr_island_clipboard">Cóipeáilte</string>
+</resources>

@@ -250,4 +250,95 @@
     <string name="quick_settings_clear_voice_label">Clear Voice</string>
     <string name="accessibility_quick_settings_clear_voice_on">Clear Voice уключана.</string>
     <string name="accessibility_quick_settings_clear_voice_off">Clear Voice выключана.</string>
+    <string name="rr_shortcut_calculator">"Калькулятар"</string>
+    <string name="rr_shortcut_timer">Таймер</string>
+    <string name="rr_shortcut_recorder">Запісвальнік гуку</string>
+    <string name="rr_shortcut_note">Новая нататка</string>
+    <string name="now_bar_until">Да <xliff:g id="time" example="7:00 AM">%1$s</xliff:g></string>
+    <string name="now_bar_battery_charging">"Зарадка"</string>
+    <string name="now_bar_full_at">Поўны ў <xliff:g id="time" example="6:05 PM">%1$s</xliff:g></string>
+    <string name="rr_charging_anim_normal">"Зарадка"</string>
+    <string name="rr_charging_anim_fast">"Ідзе хуткая зарадка"</string>
+    <string name="rr_charging_anim_super">Хуткая зарадка</string>
+    <string name="weather_temp_in_words"><xliff:g id="temperature" example="Sixty-One">%1$s</xliff:g> градусаў</string>
+    <string name="clock_info_today">"Сёння"</string>
+    <string name="now_bar_goal">Мэта</string>
+    <string name="now_bar_full_time">Поўны час</string>
+    <string name="now_bar_final">Фінал</string>
+    <string name="now_bar_wins">Перамог <xliff:g id="team" example="MEX">%1$s</xliff:g></string>
+    <string name="now_bar_draw">Нічыя</string>
+    <string name="now_bar_scores_channel">Жывы лічбавы рахунак</string>
+    <string name="now_bar_touchdown">Тачдаўн</string>
+    <string name="now_bar_field_goal">Гол з пяціметровага ўдару</string>
+    <string name="qs_brightness_tile_label">"Яркасць"</string>
+    <string name="qs_brightness_tile_auto">"Аўтаматычна"</string>
+    <string name="qs_brightness_tile_manual">"Уручную"</string>
+    <string name="qs_sound_tile_label">Рэжым гуку</string>
+    <string name="qs_sound_tile_ring">Званок</string>
+    <string name="qs_sound_tile_vibrate">"Вібрацыя"</string>
+    <string name="qs_sound_tile_silent">"Бязгучны рэжым"</string>
+    <string name="qs_network_tile_label">"Сетка"</string>
+    <string name="qs_focus_tile_label">Фокус</string>
+    <string name="qs_workbench_tile_label">Рабочы стол</string>
+    <string name="qs_usb_tile_label">Доступ USB</string>
+    <string name="qs_usb_tile_always">"Заўсёды"</string>
+    <string name="qs_usb_tile_unlocked">Пры разблакіроўцы</string>
+    <string name="qs_usb_tile_blocked">"Заблакіравана"</string>
+    <string name="qs_custom_corner_round">Круглыя</string>
+    <string name="qs_custom_corner_sharp">Выразны</string>
+    <string name="qs_custom_corner_smooth">Плаўна</string>
+    <string name="qs_custom_corner_style">Стыль вуглоў</string>
+    <string name="qs_custom_free_placement">Свабоднае размяшчэнне</string>
+    <string name="qs_custom_group_apps">"Ярлыкі праграм"</string>
+    <string name="qs_custom_group_connection">Стан падключэння</string>
+    <string name="qs_custom_group_display">Дысплэй і яркасць</string>
+    <string name="qs_custom_group_modules">Модулі</string>
+    <string name="qs_custom_group_permissions">"Дазволы"</string>
+    <string name="qs_custom_group_tools">"Інструменты"</string>
+    <string name="qs_custom_network_chips">Перамыкачы ў тым парадку, у якім вы іх націскаеце</string>
+    <string name="qs_custom_preset_origin">Origin</string>
+    <string name="qs_custom_presets">Перадусталяванні</string>
+    <string name="qs_custom_search">Пошук плітак</string>
+    <string name="qs_custom_search_clear">"Ачысціць поле пошуку"</string>
+    <string name="qs_custom_search_none">Плітак не знойдзена</string>
+    <string name="qs_custom_sliders_layout">"Раскладка"</string>
+    <string name="qs_custom_sliders_pair">А · Пара збоку</string>
+    <string name="qs_custom_sliders_split">Б · Падзелены радок</string>
+    <string name="qs_custom_sliders_rails">В · Рэйкі</string>
+    <string name="qs_custom_sliders_corner">Г · Вугал</string>
+    <string name="qs_custom_sliders_percent">Працэнты</string>
+    <string name="qs_custom_sliders_always">"Заўсёды"</string>
+    <string name="qs_custom_sliders_dragging">Падчас перацягвання</string>
+    <string name="qs_custom_sliders_sound">Перамыкач рэжыму гуку</string>
+    <string name="qs_custom_sliders_bar">Паласа яркасці</string>
+    <string name="qs_custom_slider_follow">Як у тэме</string>
+    <string name="qs_custom_slider_solid">Суцэльны</string>
+    <string name="qs_custom_slider_knob">Ручка</string>
+    <string name="qs_custom_slider_liquid">Вадкае</string>
+    <string name="qs_custom_theme_origin">Origin</string>
+    <string name="quick_settings_screenshot_label">"Здымак экрана"</string>
+    <string name="rr_island_details">Паказаць падрабязнасці</string>
+    <string name="rr_island_open">"Адкрыць праграму"</string>
+    <string name="rr_island_hide">"Закрыць"</string>
+    <string name="rr_island_swap">Памяняць месцамі з выспай</string>
+    <string name="rr_island_minimize">"Згарнуць"</string>
+    <string name="rr_island_expand">"Разгарнуць"</string>
+    <string name="rr_island_new">Новых: <xliff:g id="count" example="2">%1$d</xliff:g></string>
+    <string name="rr_island_reply">"Адказаць"</string>
+    <string name="rr_island_torch_hint">Перацягніце, каб задаць сілу</string>
+    <string name="rr_island_position"><xliff:g id="elapsed" example="1:12">%1$s</xliff:g> з <xliff:g id="total" example="4:18">%2$s</xliff:g></string>
+    <string name="rr_island_silent">"Бязгучны рэжым"</string>
+    <string name="rr_workbench_app">"Праграма"</string>
+    <string name="rr_workbench_window"><xliff:g id="app" example="Photos">%1$s</xliff:g>, малое акно <xliff:g id="slot" example="1">%2$d</xliff:g></string>
+    <string name="rr_workbench_swap">Памяняць</string>
+    <string name="rr_workbench_remove">Выдаліць</string>
+    <string name="rr_workbench_pin">"Замацаваць"</string>
+    <string name="rr_workbench_unpin">Адмацаваць</string>
+    <string name="rr_workbench_close">Закрыць</string>
+    <string name="rr_workbench_add">Дадаць праграму</string>
+    <string name="rr_workbench_strip_top">Перанесці паласу ўверх</string>
+    <string name="rr_workbench_strip_left">Перанесці паласу ўлева</string>
+    <string name="rr_workbench_exit">Закрыць рабочы стол</string>
+    <string name="accessibility_smartspace_previous_page">Папярэдняя старонка</string>
+    <string name="accessibility_smartspace_next_page">Наступная старонка</string>
 </resources>

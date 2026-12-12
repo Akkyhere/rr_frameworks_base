@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <string name="kg_knock_code_instructions">သင်၏ Knock Code ကို နှိပ်ပါ</string>
+    <string name="kg_knock_code_wrong">Knock Code မှား၍ နောက်တစ်ကြိမ် ထပ်ကြိုးစားပါ။</string>
+    <string name="kg_knock_code_duplicate_guess">ထိုကုဒ်ကို ယခင်က ကြိုးစားပြီးဖြစ်သည်။ အခြားကုဒ် ရိုက်ပါ။</string>
+    <string name="kg_knock_code_prompt_restart">စက်ပြန်စတင်ခဲ့သည်။ သင်၏ Knock Code ကို ရိုက်ထည့်ပါ။</string>
+    <string name="kg_knock_code_prompt_timeout">လော့ခ်ဖြုတ်ရန် သင်၏ Knock Code ကို ရိုက်ထည့်ပါ။</string>
+    <string name="kg_knock_code_prompt_device_admin">သင့်စီမံခန့်ခွဲသူက Knock Code ကို ရိုက်ထည့်ရန် လိုအပ်သည်။</string>
+    <string name="kg_knock_code_prompt_prepare_for_update">အပ်ဒိတ်အတွက် ပြင်ဆင်ရန် သင်၏ Knock Code ကို ရိုက်ထည့်ပါ။</string>
+    <string name="kg_knock_code_prompt_user_request">လော့ခ်ဖြုတ်ရန် သင်၏ Knock Code ကို ရိုက်ထည့်ပါ။</string>
+    <string name="kg_knock_code_prompt_non_strong_biometric_timeout">လော့ခ်ဖြုတ်ရန် သင်၏ Knock Code ကို ရိုက်ထည့်ပါ။</string>
+    <string name="keyguard_accessibility_knock_code_area">Knock Code နှိပ်ရန်နေရာ</string>
+    <string name="kg_knock_code_taps">နှိပ်ချက် <xliff:g id="count" example="3">%1$d</xliff:g> ကြိမ် ထည့်ပြီး</string>
+    <string name="kg_too_many_failed_knock_code_attempts_dialog_message">သင့် Knock Code ကို မှားယွင်းစွာ <xliff:g id="number">%1$d</xliff:g> ကြိမ် ရိုက်ထည့်ခဲ့သည်။ \n\nစက္ကန့် <xliff:g id="number">%2$d</xliff:g> ကြာပြီးနောက် ထပ်ကြိုးစားပါ။</string>
+</resources>

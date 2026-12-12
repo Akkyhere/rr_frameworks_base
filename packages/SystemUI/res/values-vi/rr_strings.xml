@@ -250,4 +250,95 @@
     <string name="quick_settings_clear_voice_label">Clear Voice</string>
     <string name="accessibility_quick_settings_clear_voice_on">Clear Voice đã bật.</string>
     <string name="accessibility_quick_settings_clear_voice_off">Clear Voice đã tắt.</string>
+    <string name="rr_shortcut_calculator">"Máy tính"</string>
+    <string name="rr_shortcut_timer">Bộ hẹn giờ</string>
+    <string name="rr_shortcut_recorder">Ghi âm</string>
+    <string name="rr_shortcut_note">Ghi chú mới</string>
+    <string name="now_bar_until">Đến <xliff:g id="time" example="7:00 AM">%1$s</xliff:g></string>
+    <string name="now_bar_battery_charging">"Đang sạc"</string>
+    <string name="now_bar_full_at">Đầy lúc <xliff:g id="time" example="6:05 PM">%1$s</xliff:g></string>
+    <string name="rr_charging_anim_normal">"Đang sạc"</string>
+    <string name="rr_charging_anim_fast">"Đang sạc nhanh"</string>
+    <string name="rr_charging_anim_super">Sạc nhanh siêu tốc</string>
+    <string name="weather_temp_in_words"><xliff:g id="temperature" example="Sixty-One">%1$s</xliff:g> độ</string>
+    <string name="clock_info_today">"Hôm nay"</string>
+    <string name="now_bar_goal">Mục tiêu</string>
+    <string name="now_bar_full_time">Toàn thời gian</string>
+    <string name="now_bar_final">Kết thúc</string>
+    <string name="now_bar_wins"><xliff:g id="team" example="MEX">%1$s</xliff:g> lượt thắng</string>
+    <string name="now_bar_draw">Hòa</string>
+    <string name="now_bar_scores_channel">Tỷ số trực tiếp</string>
+    <string name="now_bar_touchdown">Chạm bóng</string>
+    <string name="now_bar_field_goal">Ghi điểm bằng đá</string>
+    <string name="qs_brightness_tile_label">"Độ sáng"</string>
+    <string name="qs_brightness_tile_auto">"Tự động"</string>
+    <string name="qs_brightness_tile_manual">"Thủ công"</string>
+    <string name="qs_sound_tile_label">Chế độ âm thanh</string>
+    <string name="qs_sound_tile_ring">Chuông</string>
+    <string name="qs_sound_tile_vibrate">"Rung"</string>
+    <string name="qs_sound_tile_silent">"Im lặng"</string>
+    <string name="qs_network_tile_label">"Mạng"</string>
+    <string name="qs_focus_tile_label">Lấy nét</string>
+    <string name="qs_workbench_tile_label">Bàn làm việc</string>
+    <string name="qs_usb_tile_label">Truy cập USB</string>
+    <string name="qs_usb_tile_always">"Luôn luôn"</string>
+    <string name="qs_usb_tile_unlocked">Khi đã mở khóa</string>
+    <string name="qs_usb_tile_blocked">"Bị chặn"</string>
+    <string name="qs_custom_corner_round">Tròn</string>
+    <string name="qs_custom_corner_sharp">Sắc nét</string>
+    <string name="qs_custom_corner_smooth">Mượt</string>
+    <string name="qs_custom_corner_style">Kiểu góc</string>
+    <string name="qs_custom_free_placement">Đặt tự do</string>
+    <string name="qs_custom_group_apps">"Phím tắt cho ứng dụng"</string>
+    <string name="qs_custom_group_connection">Trạng thái kết nối</string>
+    <string name="qs_custom_group_display">Màn hình và độ sáng</string>
+    <string name="qs_custom_group_modules">Mô-đun</string>
+    <string name="qs_custom_group_permissions">"Quyền"</string>
+    <string name="qs_custom_group_tools">"Công cụ"</string>
+    <string name="qs_custom_network_chips">Công tắc, theo thứ tự bạn nhấn</string>
+    <string name="qs_custom_preset_origin">Gốc</string>
+    <string name="qs_custom_presets">Cài sẵn</string>
+    <string name="qs_custom_search">Tìm ô</string>
+    <string name="qs_custom_search_clear">Xóa tìm kiếm</string>
+    <string name="qs_custom_search_none">Không có ô nào khớp</string>
+    <string name="qs_custom_sliders_layout">"Bố cục"</string>
+    <string name="qs_custom_sliders_pair">A · Cặp bên</string>
+    <string name="qs_custom_sliders_split">B · Hàng chia</string>
+    <string name="qs_custom_sliders_rails">C · Thanh ray</string>
+    <string name="qs_custom_sliders_corner">D · Góc</string>
+    <string name="qs_custom_sliders_percent">Phần trăm</string>
+    <string name="qs_custom_sliders_always">"Luôn luôn"</string>
+    <string name="qs_custom_sliders_dragging">Khi đang kéo</string>
+    <string name="qs_custom_sliders_sound">Công tắc chế độ âm thanh</string>
+    <string name="qs_custom_sliders_bar">Thanh độ sáng</string>
+    <string name="qs_custom_slider_follow">Theo giao diện</string>
+    <string name="qs_custom_slider_solid">Đặc</string>
+    <string name="qs_custom_slider_knob">Núm</string>
+    <string name="qs_custom_slider_liquid">Lỏng</string>
+    <string name="qs_custom_theme_origin">Gốc</string>
+    <string name="quick_settings_screenshot_label">"Ảnh chụp màn hình"</string>
+    <string name="rr_island_details">Hiện chi tiết</string>
+    <string name="rr_island_open">"Mở ứng dụng"</string>
+    <string name="rr_island_hide">"Đóng"</string>
+    <string name="rr_island_swap">Đổi chỗ với đảo</string>
+    <string name="rr_island_minimize">"Thu nhỏ"</string>
+    <string name="rr_island_expand">"Mở rộng"</string>
+    <string name="rr_island_new"><xliff:g id="count" example="2">%1$d</xliff:g> mới</string>
+    <string name="rr_island_reply">"Trả lời"</string>
+    <string name="rr_island_torch_hint">Kéo để đặt cường độ</string>
+    <string name="rr_island_position"><xliff:g id="elapsed" example="1:12">%1$s</xliff:g> trên <xliff:g id="total" example="4:18">%2$s</xliff:g></string>
+    <string name="rr_island_silent">"Im lặng"</string>
+    <string name="rr_workbench_app">"Ứng dụng"</string>
+    <string name="rr_workbench_window"><xliff:g id="app" example="Photos">%1$s</xliff:g>, cửa sổ nhỏ <xliff:g id="slot" example="1">%2$d</xliff:g></string>
+    <string name="rr_workbench_swap">Đổi</string>
+    <string name="rr_workbench_remove">Xóa</string>
+    <string name="rr_workbench_pin">"Ghim"</string>
+    <string name="rr_workbench_unpin">Bỏ ghim</string>
+    <string name="rr_workbench_close">Đóng</string>
+    <string name="rr_workbench_add">Thêm ứng dụng</string>
+    <string name="rr_workbench_strip_top">Chuyển dải lên trên cùng</string>
+    <string name="rr_workbench_strip_left">Chuyển dải sang trái</string>
+    <string name="rr_workbench_exit">Đóng bàn làm việc</string>
+    <string name="accessibility_smartspace_previous_page">Trang trước</string>
+    <string name="accessibility_smartspace_next_page">Trang sau</string>
 </resources>

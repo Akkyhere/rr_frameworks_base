@@ -7,4 +7,10 @@
     <string name="weather_condition_snow">हिउँदे</string>
     <string name="weather_condition_wind">हावाहुरी</string>
     <string name="weather_condition_mist">कुहिरो</string>
+    <string name="quick_settings_preferred_network_label">रोजिएको नेटवर्क</string>
+    <string name="quick_settings_preferred_network_unsupported">"असमर्थित"</string>
+    <string name="app_volume_panel_title">एपको भोल्युम</string>
+    <string name="app_volume_panel_subtitle_idle">आवाज बजाइरहेको प्रत्येक एपको भोल्युम मिलाउनुहोस्</string>
+    <string name="app_volume_panel_empty">अहिले कुनै एपले आवाज बजाइरहेको छैन</string>
+    <string name="app_volume_panel_percent"><xliff:g id="percent" example="50">%d</xliff:g> प्रतिशत</string>
 </resources>

@@ -7,4 +7,10 @@
     <string name="weather_condition_storm">Có bão</string>
     <string name="weather_condition_snow">Có tuyết</string>
     <string name="weather_condition_mist">Có sương mù</string>
+    <string name="quick_settings_preferred_network_label">Mạng ưa thích</string>
+    <string name="quick_settings_preferred_network_unsupported">"Không được hỗ trợ"</string>
+    <string name="app_volume_panel_title">Âm thanh ứng dụng</string>
+    <string name="app_volume_panel_subtitle_idle">Điều chỉnh âm lượng cho từng ứng dụng đang phát âm thanh</string>
+    <string name="app_volume_panel_empty">Hiện không có ứng dụng nào phát âm thanh</string>
+    <string name="app_volume_panel_percent"><xliff:g id="percent" example="50">%d</xliff:g> phần trăm</string>
 </resources>

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <string name="rr_island_stop">Stopp</string>
+    <string name="rr_island_stopwatch">Stoppauer</string>
+    <string name="rr_island_stopwatch_running">Lafend</string>
+    <string name="rr_island_ringer_vibrate">Vibréieren</string>
+    <string name="rr_island_bt_connected">Verbonnen</string>
+    <string name="rr_island_bt_disconnect">Deconnectéieren</string>
+    <string name="rr_island_bt_settings">Astellungen</string>
+    <string name="rr_island_hotspot">Zougankspunkt</string>
+    <string name="rr_island_hotspot_on">Un</string>
+    <string name="rr_island_vpn_active">Verbonnen</string>
+    <string name="rr_island_cast">Casten</string>
+    <string name="rr_island_dnd_off">Aus</string>
+</resources>

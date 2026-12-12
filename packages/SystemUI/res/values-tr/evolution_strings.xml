@@ -7,4 +7,10 @@
     <string name="weather_condition_snow">Karlı</string>
     <string name="weather_condition_wind">Rüzgarlı</string>
     <string name="weather_condition_mist">Sisli</string>
+    <string name="quick_settings_preferred_network_label">Tercih edilen ağ</string>
+    <string name="quick_settings_preferred_network_unsupported">"Desteklenmiyor"</string>
+    <string name="app_volume_panel_title">Uygulama ses düzeyi</string>
+    <string name="app_volume_panel_subtitle_idle">Ses çalan her uygulama için sesi ayarla</string>
+    <string name="app_volume_panel_empty">Şu anda ses çalan uygulama yok</string>
+    <string name="app_volume_panel_percent">Yüzde <xliff:g id="percent" example="50">%d</xliff:g></string>
 </resources>

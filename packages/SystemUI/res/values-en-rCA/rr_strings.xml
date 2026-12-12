@@ -4,4 +4,7 @@
     <string name="usb_mode_short_tethering">"Tethering"</string>
     <string name="usb_mode_short_webcam">"Webcam"</string>
     <string name="qs_custom_tab_layout">"Layout"</string>
+    <string name="rr_shortcut_timer">Timer</string>
+    <string name="qs_custom_sliders_layout">"Layout"</string>
+    <string name="quick_settings_screenshot_label">"Screenshot"</string>
 </resources>

@@ -7,4 +7,10 @@
     <string name="weather_condition_snow">बर्फ़बारी</string>
     <string name="weather_condition_wind">हवा</string>
     <string name="weather_condition_mist">कोहरा</string>
+    <string name="quick_settings_preferred_network_label">पसंदीदा नेटवर्क</string>
+    <string name="quick_settings_preferred_network_unsupported">"असमर्थित"</string>
+    <string name="app_volume_panel_title">ऐप वॉल्यूम</string>
+    <string name="app_volume_panel_subtitle_idle">ऑडियो चलाने वाले हर ऐप का वॉल्यूम अलग समायोजित करें</string>
+    <string name="app_volume_panel_empty">इस समय कोई ऐप ऑडियो नहीं चला रहा है</string>
+    <string name="app_volume_panel_percent"><xliff:g id="percent" example="50">%d</xliff:g> प्रतिशत</string>
 </resources>

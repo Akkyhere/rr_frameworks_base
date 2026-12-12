@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <string name="rr_island_charging_power">הפעלה</string>
+    <string name="rr_island_charging_current">נוכחי</string>
+    <string name="rr_island_charging_voltage">מתח</string>
+    <string name="rr_island_charging_temperature">"טמפרטורה"</string>
+    <string name="rr_island_left_earbud">"שמאל"</string>
+    <string name="rr_island_right_earbud">"ימין"</string>
+    <string name="rr_island_earbuds_case">"נרתיק"</string>
+    <string name="rr_island_screen_recording">הקלטת מסך</string>
+    <string name="rr_island_screen_record_starting">מתחילים להקליט</string>
+    <string name="rr_island_stop">"עצירה"</string>
+    <string name="rr_island_hide_pill">הסתרת הגלולה</string>
+    <string name="rr_island_stopwatch">שעון עצר</string>
+    <string name="rr_island_stopwatch_running">"בפעולה"</string>
+    <string name="rr_island_stopwatch_paused">מושהה</string>
+    <string name="rr_island_ringer_ring">צלצול</string>
+    <string name="rr_island_ringer_vibrate">"רטט"</string>
+    <string name="rr_island_charging_wireless">טעינה אלחוטית</string>
+    <string name="rr_island_bt_connected">"מחובר"</string>
+    <string name="rr_island_bt_disconnect">"ניתוק"</string>
+    <string name="rr_island_bt_settings">"הגדרות"</string>
+    <string name="rr_island_hotspot">"‏נקודת אינטרנט (hotspot)"</string>
+    <string name="rr_island_hotspot_on">"פועל"</string>
+    <string name="rr_island_hotspot_none">אין מכשירים מחוברים</string>
+    <string name="rr_island_hotspot_one">מכשיר אחד מחובר</string>
+    <string name="rr_island_hotspot_many"><xliff:g id="count" example="2">%1$d</xliff:g> מכשירים מחוברים</string>
+    <string name="rr_island_vpn">VPN</string>
+    <string name="rr_island_vpn_active">"מחובר"</string>
+    <string name="rr_island_now_playing">"מה שומעים עכשיו?"</string>
+    <string name="rr_island_like">אהבתי</string>
+    <string name="rr_island_liked">אהבתם</string>
+    <string name="rr_island_play">הפעלה</string>
+    <string name="rr_island_cast">"‏מופעל Cast"</string>
+    <string name="rr_island_cast_connected">"‏הפעלת Cast של המסך מתבצעת"</string>
+    <string name="rr_island_cast_stop">"‏הפסקת ה-Cast"</string>
+    <string name="rr_island_low_battery">"הסוללה חלשה"</string>
+    <string name="rr_island_low_battery_desc">נותרו <xliff:g id="percent" example="15">%1$d</xliff:g>%%</string>
+    <string name="rr_island_battery_saver">"חיסכון בסוללה"</string>
+    <string name="rr_island_battery_saver_on">"מצב חיסכון בסוללה מופעל"</string>
+    <string name="rr_island_dnd">"נא לא להפריע"</string>
+    <string name="rr_island_dnd_short">נא לא להפריע</string>
+    <string name="rr_island_dnd_priority">"עדיפות בלבד"</string>
+    <string name="rr_island_dnd_alarms">"התראות בלבד"</string>
+    <string name="rr_island_dnd_total">"שקט מוחלט"</string>
+    <string name="rr_island_dnd_off">"כבוי"</string>
+    <string name="rr_island_clipboard">"הועתק"</string>
+    <string name="rr_island_clipboard_sensitive">התוכן הרגיש הועתק</string>
+</resources>

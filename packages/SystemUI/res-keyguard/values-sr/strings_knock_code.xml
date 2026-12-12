@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <string name="kg_knock_code_instructions">Додирните свој код за куцање</string>
+    <string name="kg_knock_code_wrong">Погрешан код за куцање. Пробајте поново.</string>
+    <string name="kg_knock_code_duplicate_guess">Већ сте покушали овај код. Пробајте други.</string>
+    <string name="kg_knock_code_prompt_restart">Уређај се поново покренуо. Унесите код за куцање.</string>
+    <string name="kg_knock_code_prompt_timeout">Унесите код за куцање да бисте откључали.</string>
+    <string name="kg_knock_code_prompt_device_admin">Администратор захтева да унесете код за куцање.</string>
+    <string name="kg_knock_code_prompt_prepare_for_update">Унесите код за куцање да бисте се припремили за ажурирање.</string>
+    <string name="kg_knock_code_prompt_user_request">Унесите код за куцање да бисте откључали.</string>
+    <string name="kg_knock_code_prompt_non_strong_biometric_timeout">Унесите код за куцање да бисте откључали.</string>
+    <string name="keyguard_accessibility_knock_code_area">Подручје за код за куцање</string>
+    <string name="kg_knock_code_taps">Унето додира: <xliff:g id="count" example="3">%1$d</xliff:g></string>
+    <string name="kg_too_many_failed_knock_code_attempts_dialog_message">Погрешно сте унели код за куцање <xliff:g id="number">%1$d</xliff:g> пута. \n\nПокушајте поново за <xliff:g id="number">%2$d</xliff:g> секунди.</string>
+</resources>

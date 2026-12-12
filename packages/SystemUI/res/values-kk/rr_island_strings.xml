@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <string name="rr_island_charging_power">Қуат</string>
+    <string name="rr_island_charging_current">Ағымдағы</string>
+    <string name="rr_island_charging_voltage">Кернеу</string>
+    <string name="rr_island_charging_temperature">"Температура"</string>
+    <string name="rr_island_left_earbud">"Сол жақ"</string>
+    <string name="rr_island_right_earbud">"Оң жақ"</string>
+    <string name="rr_island_earbuds_case">"Корпус"</string>
+    <string name="rr_island_screen_recording">Экранды жазу</string>
+    <string name="rr_island_screen_record_starting">Жазу басталуда</string>
+    <string name="rr_island_stop">"Тоқтату"</string>
+    <string name="rr_island_hide_pill">Пиллді жасыру</string>
+    <string name="rr_island_stopwatch">Секундомер</string>
+    <string name="rr_island_stopwatch_running">"Қосылған"</string>
+    <string name="rr_island_stopwatch_paused">"Кідіртілген"</string>
+    <string name="rr_island_ringer_ring">Ring</string>
+    <string name="rr_island_ringer_vibrate">"Діріл"</string>
+    <string name="rr_island_charging_wireless">Сымсыз зарядтау</string>
+    <string name="rr_island_bt_connected">"Қосылды"</string>
+    <string name="rr_island_bt_disconnect">"Ажырату"</string>
+    <string name="rr_island_bt_settings">"Параметрлер"</string>
+    <string name="rr_island_hotspot">"Хотспот"</string>
+    <string name="rr_island_hotspot_on">"Қосулы"</string>
+    <string name="rr_island_hotspot_none">Ешқандай құрылғы қосылмаған</string>
+    <string name="rr_island_hotspot_one">1 құрылғы қосылған</string>
+    <string name="rr_island_hotspot_many"><xliff:g id="count" example="2">%1$d</xliff:g> құрылғы қосылған</string>
+    <string name="rr_island_vpn">VPN</string>
+    <string name="rr_island_vpn_active">"Қосылды"</string>
+    <string name="rr_island_now_playing">Қазір ойнатылып жатыр</string>
+    <string name="rr_island_like">Ұнайды</string>
+    <string name="rr_island_liked">Ұнатылды</string>
+    <string name="rr_island_play">Ойнату</string>
+    <string name="rr_island_cast">"Трансляциялануда"</string>
+    <string name="rr_island_cast_connected">"Экранды трансляциялап жатырсыз."</string>
+    <string name="rr_island_cast_stop">"Трансляцияны тоқтату"</string>
+    <string name="rr_island_low_battery">"Батарея заряды аз."</string>
+    <string name="rr_island_low_battery_desc"><xliff:g id="percent" example="15">%1$d</xliff:g>%% қалды</string>
+    <string name="rr_island_battery_saver">"Батареяны үнемдеу режимі"</string>
+    <string name="rr_island_battery_saver_on">"Батареяны үнемдеу режимі қосулы"</string>
+    <string name="rr_island_dnd">"Мазаламау"</string>
+    <string name="rr_island_dnd_short">Мазаламау</string>
+    <string name="rr_island_dnd_priority">"Маңыздылары ғана"</string>
+    <string name="rr_island_dnd_alarms">"Оятқыштар ғана"</string>
+    <string name="rr_island_dnd_total">"Толық тыныштық"</string>
+    <string name="rr_island_dnd_off">"Өшірулі"</string>
+    <string name="rr_island_clipboard">"Көшірілді"</string>
+    <string name="rr_island_clipboard_sensitive">Құпия мазмұн көшірілді</string>
+</resources>

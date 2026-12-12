@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <string name="rr_island_charging_power">ပါဝါ</string>
+    <string name="rr_island_charging_current">လက်ရှိ</string>
+    <string name="rr_island_charging_voltage">Voltage</string>
+    <string name="rr_island_charging_temperature">"အပူချိန်"</string>
+    <string name="rr_island_left_earbud">"ဘယ်"</string>
+    <string name="rr_island_right_earbud">"ညာ"</string>
+    <string name="rr_island_earbuds_case">"နားကြပ်အိတ်"</string>
+    <string name="rr_island_screen_recording">ဖန်သားပြင် ရိုက်ကူးခြင်း</string>
+    <string name="rr_island_screen_record_starting">ရိုက်ကူးနေသည်</string>
+    <string name="rr_island_stop">"ရပ်ရန်"</string>
+    <string name="rr_island_hide_pill">ဘားကို ဖျောက်ရန်</string>
+    <string name="rr_island_stopwatch">အချိန်ဖမ်းနာရီ</string>
+    <string name="rr_island_stopwatch_running">"အလုပ်လုပ်နေသည်"</string>
+    <string name="rr_island_stopwatch_paused">"ခဏရပ်ထားသည်"</string>
+    <string name="rr_island_ringer_ring">ဖုန်းမြည်သံ</string>
+    <string name="rr_island_ringer_vibrate">"တုန်ခါသည်"</string>
+    <string name="rr_island_charging_wireless">ကြိုးမဲ့ အားသွင်းခြင်း</string>
+    <string name="rr_island_bt_connected">"ချိတ်ဆက်ထားသည်"</string>
+    <string name="rr_island_bt_disconnect">"ချိတ်ဆက်မှုဖြုတ်ရန်"</string>
+    <string name="rr_island_bt_settings">"ဆက်တင်များ"</string>
+    <string name="rr_island_hotspot">"ဟော့စပေါ့"</string>
+    <string name="rr_island_hotspot_on">"ဖွင့်"</string>
+    <string name="rr_island_hotspot_none">ချိတ်ဆက်ထားသော စက်မရှိ</string>
+    <string name="rr_island_hotspot_one">စက် ၁ လုံး ချိတ်ဆက်ထားသည်</string>
+    <string name="rr_island_hotspot_many">စက် <xliff:g id="count" example="2">%1$d</xliff:g> လုံး ချိတ်ဆက်ထားသည်</string>
+    <string name="rr_island_vpn">VPN</string>
+    <string name="rr_island_vpn_active">"ချိတ်ဆက်ထားသည်"</string>
+    <string name="rr_island_now_playing">ယခုဖွင့်နေသည်</string>
+    <string name="rr_island_like">နှစ်သက်</string>
+    <string name="rr_island_liked">နှစ်သက်ပြီး</string>
+    <string name="rr_island_play">ဖွင့်ရန်</string>
+    <string name="rr_island_cast">"ကာစ်တင်"</string>
+    <string name="rr_island_cast_connected">"ဖန်သားပြင်ကို ကာစ်လုပ်နေသည်"</string>
+    <string name="rr_island_cast_stop">"ကာစ် ရပ်ရန်"</string>
+    <string name="rr_island_low_battery">"ဘက်ထရီ အားနည်းနေသည်"</string>
+    <string name="rr_island_low_battery_desc"><xliff:g id="percent" example="15">%1$d</xliff:g>%% ကျန်ရှိသည်</string>
+    <string name="rr_island_battery_saver">"ဘက်ထရီ အားထိန်း"</string>
+    <string name="rr_island_battery_saver_on">"ဘက်ထရီ အားထိန်း ဖွင့်ထားသည်"</string>
+    <string name="rr_island_dnd">"မနှောင့်ယှက်ရ"</string>
+    <string name="rr_island_dnd_short">မနှောင့်ယှက်ရ</string>
+    <string name="rr_island_dnd_priority">"ဦးစားပေးများသာ"</string>
+    <string name="rr_island_dnd_alarms">"နှိုးစက်များသာ"</string>
+    <string name="rr_island_dnd_total">"လုံးဝ တိတ်ဆိတ်ခြင်း"</string>
+    <string name="rr_island_dnd_off">"ပိတ်"</string>
+    <string name="rr_island_clipboard">"ကူးပြီးပါပြီ"</string>
+    <string name="rr_island_clipboard_sensitive">အရေးတကြီးအကြောင်းအရာကို ကူးယူပြီးပြီ</string>
+</resources>

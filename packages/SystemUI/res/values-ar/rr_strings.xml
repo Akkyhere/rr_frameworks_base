@@ -250,4 +250,95 @@
     <string name="quick_settings_clear_voice_label">الصوت الواضح</string>
     <string name="accessibility_quick_settings_clear_voice_on">تم تشغيل الصوت الواضح.</string>
     <string name="accessibility_quick_settings_clear_voice_off">تم إيقاف الصوت الواضح.</string>
+    <string name="rr_shortcut_calculator">"الآلة الحاسبة"</string>
+    <string name="rr_shortcut_timer">المؤقت</string>
+    <string name="rr_shortcut_recorder">مسجّل الصوت</string>
+    <string name="rr_shortcut_note">ملاحظة جديدة</string>
+    <string name="now_bar_until">حتى <xliff:g id="time" example="7:00 AM">%1$s</xliff:g></string>
+    <string name="now_bar_battery_charging">"جارٍ الشحن"</string>
+    <string name="now_bar_full_at">ممتلئ عند <xliff:g id="time" example="6:05 PM">%1$s</xliff:g></string>
+    <string name="rr_charging_anim_normal">"جارٍ الشحن"</string>
+    <string name="rr_charging_anim_fast">"جارٍ الشحن السريع"</string>
+    <string name="rr_charging_anim_super">شحن سريع فائق</string>
+    <string name="weather_temp_in_words"><xliff:g id="temperature" example="Sixty-One">%1$s</xliff:g> درجة</string>
+    <string name="clock_info_today">"اليوم"</string>
+    <string name="now_bar_goal">الهدف</string>
+    <string name="now_bar_full_time">الوقت الكامل</string>
+    <string name="now_bar_final">النهائي</string>
+    <string name="now_bar_wins"><xliff:g id="team" example="MEX">%1$s</xliff:g> فوز</string>
+    <string name="now_bar_draw">تعادل</string>
+    <string name="now_bar_scores_channel">النتائج المباشرة</string>
+    <string name="now_bar_touchdown">هبوط</string>
+    <string name="now_bar_field_goal">ركلة هدف</string>
+    <string name="qs_brightness_tile_label">"السطوع"</string>
+    <string name="qs_brightness_tile_auto">"تلقائي"</string>
+    <string name="qs_brightness_tile_manual">"يدوي"</string>
+    <string name="qs_sound_tile_label">وضع الصوت</string>
+    <string name="qs_sound_tile_ring">الرنين</string>
+    <string name="qs_sound_tile_vibrate">"اهتزاز"</string>
+    <string name="qs_sound_tile_silent">صامت</string>
+    <string name="qs_network_tile_label">"الشبكة"</string>
+    <string name="qs_focus_tile_label">التركيز</string>
+    <string name="qs_workbench_tile_label">طاولة العمل</string>
+    <string name="qs_usb_tile_label">وصول USB</string>
+    <string name="qs_usb_tile_always">"دائمًا"</string>
+    <string name="qs_usb_tile_unlocked">عند فتح القفل</string>
+    <string name="qs_usb_tile_blocked">"محظور"</string>
+    <string name="qs_custom_corner_round">مستديرة</string>
+    <string name="qs_custom_corner_sharp">حادّ</string>
+    <string name="qs_custom_corner_smooth">سلس</string>
+    <string name="qs_custom_corner_style">نمط الزوايا</string>
+    <string name="qs_custom_free_placement">وضع حر</string>
+    <string name="qs_custom_group_apps">"اختصارات التطبيقات"</string>
+    <string name="qs_custom_group_connection">حالة الاتصال</string>
+    <string name="qs_custom_group_display">الشاشة والسطوع</string>
+    <string name="qs_custom_group_modules">الوحدات</string>
+    <string name="qs_custom_group_permissions">"الأذونات"</string>
+    <string name="qs_custom_group_tools">"الأدوات"</string>
+    <string name="qs_custom_network_chips">المفاتيح، بالترتيب الذي تنقر به عليها</string>
+    <string name="qs_custom_preset_origin">Origin</string>
+    <string name="qs_custom_presets">الإعدادات المسبقة</string>
+    <string name="qs_custom_search">البحث عن المربعات</string>
+    <string name="qs_custom_search_clear">"محو البحث"</string>
+    <string name="qs_custom_search_none">لا توجد مربعات مطابقة</string>
+    <string name="qs_custom_sliders_layout">"التنسيق"</string>
+    <string name="qs_custom_sliders_pair">A · زوج جانبي</string>
+    <string name="qs_custom_sliders_split">B · صف مقسوم</string>
+    <string name="qs_custom_sliders_rails">C · حواف</string>
+    <string name="qs_custom_sliders_corner">D · زاوية</string>
+    <string name="qs_custom_sliders_percent">النسبة</string>
+    <string name="qs_custom_sliders_always">"دائمًا"</string>
+    <string name="qs_custom_sliders_dragging">أثناء السحب</string>
+    <string name="qs_custom_sliders_sound">مفتاح وضع الصوت</string>
+    <string name="qs_custom_sliders_bar">شريط السطوع</string>
+    <string name="qs_custom_slider_follow">اتباع المظهر</string>
+    <string name="qs_custom_slider_solid">صلب</string>
+    <string name="qs_custom_slider_knob">مقبض</string>
+    <string name="qs_custom_slider_liquid">سائل</string>
+    <string name="qs_custom_theme_origin">Origin</string>
+    <string name="quick_settings_screenshot_label">"لقطة شاشة"</string>
+    <string name="rr_island_details">إظهار التفاصيل</string>
+    <string name="rr_island_open">"فتح التطبيق"</string>
+    <string name="rr_island_hide">"إغلاق"</string>
+    <string name="rr_island_swap">التبديل مع الجزيرة</string>
+    <string name="rr_island_minimize">"تصغير"</string>
+    <string name="rr_island_expand">"توسيع"</string>
+    <string name="rr_island_new"><xliff:g id="count" example="2">%1$d</xliff:g> جديد</string>
+    <string name="rr_island_reply">"ردّ"</string>
+    <string name="rr_island_torch_hint">اسحب لضبط القوة</string>
+    <string name="rr_island_position"><xliff:g id="elapsed" example="1:12">%1$s</xliff:g> من <xliff:g id="total" example="4:18">%2$s</xliff:g></string>
+    <string name="rr_island_silent">صامت</string>
+    <string name="rr_workbench_app">"التطبيق"</string>
+    <string name="rr_workbench_window"><xliff:g id="app" example="Photos">%1$s</xliff:g>، نافذة صغيرة <xliff:g id="slot" example="1">%2$d</xliff:g></string>
+    <string name="rr_workbench_swap">تبديل</string>
+    <string name="rr_workbench_remove">إزالة</string>
+    <string name="rr_workbench_pin">"تثبيت"</string>
+    <string name="rr_workbench_unpin">إلغاء التثبيت</string>
+    <string name="rr_workbench_close">إغلاق</string>
+    <string name="rr_workbench_add">إضافة تطبيق</string>
+    <string name="rr_workbench_strip_top">انقل الشريط إلى الأعلى</string>
+    <string name="rr_workbench_strip_left">انقل الشريط إلى اليسار</string>
+    <string name="rr_workbench_exit">أغلق طاولة العمل</string>
+    <string name="accessibility_smartspace_previous_page">الصفحة السابقة</string>
+    <string name="accessibility_smartspace_next_page">الصفحة التالية</string>
 </resources>

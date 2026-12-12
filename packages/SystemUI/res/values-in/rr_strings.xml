@@ -250,4 +250,95 @@
     <string name="quick_settings_clear_voice_label">Suara Jernih</string>
     <string name="accessibility_quick_settings_clear_voice_on">Suara Jernih aktif.</string>
     <string name="accessibility_quick_settings_clear_voice_off">Suara Jernih nonaktif.</string>
+    <string name="rr_shortcut_calculator">"Kalkulator"</string>
+    <string name="rr_shortcut_timer">Timer</string>
+    <string name="rr_shortcut_recorder">Perekam suara</string>
+    <string name="rr_shortcut_note">Catatan baru</string>
+    <string name="now_bar_until">Sampai <xliff:g id="time" example="7:00 AM">%1$s</xliff:g></string>
+    <string name="now_bar_battery_charging">"Mengisi daya"</string>
+    <string name="now_bar_full_at">Penuh pada <xliff:g id="time" example="6:05 PM">%1$s</xliff:g></string>
+    <string name="rr_charging_anim_normal">"Mengisi daya"</string>
+    <string name="rr_charging_anim_fast">"Pengisian daya cepat"</string>
+    <string name="rr_charging_anim_super">Pengisian cepat super</string>
+    <string name="weather_temp_in_words"><xliff:g id="temperature" example="Sixty-One">%1$s</xliff:g> derajat</string>
+    <string name="clock_info_today">"Hari ini"</string>
+    <string name="now_bar_goal">Target</string>
+    <string name="now_bar_full_time">Waktu penuh</string>
+    <string name="now_bar_final">Akhir</string>
+    <string name="now_bar_wins"><xliff:g id="team" example="MEX">%1$s</xliff:g> kemenangan</string>
+    <string name="now_bar_draw">Seri</string>
+    <string name="now_bar_scores_channel">Live score</string>
+    <string name="now_bar_touchdown">Touchdown</string>
+    <string name="now_bar_field_goal">Field goal</string>
+    <string name="qs_brightness_tile_label">"Kecerahan"</string>
+    <string name="qs_brightness_tile_auto">"Otomatis"</string>
+    <string name="qs_brightness_tile_manual">Manual</string>
+    <string name="qs_sound_tile_label">Mode suara</string>
+    <string name="qs_sound_tile_ring">Dering</string>
+    <string name="qs_sound_tile_vibrate">"Getar"</string>
+    <string name="qs_sound_tile_silent">"Senyap"</string>
+    <string name="qs_network_tile_label">"Jaringan"</string>
+    <string name="qs_focus_tile_label">Fokus</string>
+    <string name="qs_workbench_tile_label">Meja kerja</string>
+    <string name="qs_usb_tile_label">Akses USB</string>
+    <string name="qs_usb_tile_always">"Selalu"</string>
+    <string name="qs_usb_tile_unlocked">Saat terbuka kunci</string>
+    <string name="qs_usb_tile_blocked">"Diblokir"</string>
+    <string name="qs_custom_corner_round">Bulat</string>
+    <string name="qs_custom_corner_sharp">Tajam</string>
+    <string name="qs_custom_corner_smooth">Halus</string>
+    <string name="qs_custom_corner_style">Gaya sudut</string>
+    <string name="qs_custom_free_placement">Penempatan bebas</string>
+    <string name="qs_custom_group_apps">"Pintasan aplikasi"</string>
+    <string name="qs_custom_group_connection">Status koneksi</string>
+    <string name="qs_custom_group_display">Tampilan &amp; kecerahan</string>
+    <string name="qs_custom_group_modules">Modul</string>
+    <string name="qs_custom_group_permissions">"Izin"</string>
+    <string name="qs_custom_group_tools">"Alat"</string>
+    <string name="qs_custom_network_chips">Sakelar, sesuai urutan saat Anda mengetuknya</string>
+    <string name="qs_custom_preset_origin">Origin</string>
+    <string name="qs_custom_presets">Preset</string>
+    <string name="qs_custom_search">Cari kartu</string>
+    <string name="qs_custom_search_clear">Hapus pencarian</string>
+    <string name="qs_custom_search_none">Tidak ada kartu yang cocok</string>
+    <string name="qs_custom_sliders_layout">"Tata letak"</string>
+    <string name="qs_custom_sliders_pair">A · Pasangan sisi</string>
+    <string name="qs_custom_sliders_split">B · Baris terbagi</string>
+    <string name="qs_custom_sliders_rails">C · Rel</string>
+    <string name="qs_custom_sliders_corner">D · Sudut</string>
+    <string name="qs_custom_sliders_percent">Persen</string>
+    <string name="qs_custom_sliders_always">"Selalu"</string>
+    <string name="qs_custom_sliders_dragging">Saat diseret</string>
+    <string name="qs_custom_sliders_sound">Sakelar mode suara</string>
+    <string name="qs_custom_sliders_bar">Bilah kecerahan</string>
+    <string name="qs_custom_slider_follow">Ikuti tema</string>
+    <string name="qs_custom_slider_solid">Solid</string>
+    <string name="qs_custom_slider_knob">Tombol putar</string>
+    <string name="qs_custom_slider_liquid">Cair</string>
+    <string name="qs_custom_theme_origin">Origin</string>
+    <string name="quick_settings_screenshot_label">"Screenshot"</string>
+    <string name="rr_island_details">Tampilkan detail</string>
+    <string name="rr_island_open">"Buka aplikasi"</string>
+    <string name="rr_island_hide">"Tutup"</string>
+    <string name="rr_island_swap">Tukar dengan pulau</string>
+    <string name="rr_island_minimize">"Perkecil"</string>
+    <string name="rr_island_expand">"Luaskan"</string>
+    <string name="rr_island_new"><xliff:g id="count" example="2">%1$d</xliff:g> baru</string>
+    <string name="rr_island_reply">"Balas"</string>
+    <string name="rr_island_torch_hint">Seret untuk mengatur kekuatan</string>
+    <string name="rr_island_position"><xliff:g id="elapsed" example="1:12">%1$s</xliff:g> dari <xliff:g id="total" example="4:18">%2$s</xliff:g></string>
+    <string name="rr_island_silent">"Senyap"</string>
+    <string name="rr_workbench_app">"Aplikasi"</string>
+    <string name="rr_workbench_window"><xliff:g id="app" example="Photos">%1$s</xliff:g>, jendela kecil <xliff:g id="slot" example="1">%2$d</xliff:g></string>
+    <string name="rr_workbench_swap">Tukar</string>
+    <string name="rr_workbench_remove">Hapus</string>
+    <string name="rr_workbench_pin">"Sematkan"</string>
+    <string name="rr_workbench_unpin">Lepas sematan</string>
+    <string name="rr_workbench_close">Tutup</string>
+    <string name="rr_workbench_add">Tambah aplikasi</string>
+    <string name="rr_workbench_strip_top">Pindahkan bilah ke atas</string>
+    <string name="rr_workbench_strip_left">Pindahkan bilah ke kiri</string>
+    <string name="rr_workbench_exit">Tutup meja kerja</string>
+    <string name="accessibility_smartspace_previous_page">Halaman sebelumnya</string>
+    <string name="accessibility_smartspace_next_page">Halaman berikutnya</string>
 </resources>

@@ -250,4 +250,95 @@
     <string name="quick_settings_clear_voice_label">음성 명확하게</string>
     <string name="accessibility_quick_settings_clear_voice_on">음성 명확하게 켜짐.</string>
     <string name="accessibility_quick_settings_clear_voice_off">음성 명확하게 꺼짐.</string>
+    <string name="rr_shortcut_calculator">"계산기"</string>
+    <string name="rr_shortcut_timer">타이머</string>
+    <string name="rr_shortcut_recorder">녹음 앱</string>
+    <string name="rr_shortcut_note">새 메모</string>
+    <string name="now_bar_until"><xliff:g id="time" example="7:00 AM">%1$s</xliff:g>까지</string>
+    <string name="now_bar_battery_charging">"충전"</string>
+    <string name="now_bar_full_at"><xliff:g id="time" example="6:05 PM">%1$s</xliff:g>에 가득 참</string>
+    <string name="rr_charging_anim_normal">"충전"</string>
+    <string name="rr_charging_anim_fast">"급속 충전"</string>
+    <string name="rr_charging_anim_super">고속 충전</string>
+    <string name="weather_temp_in_words"><xliff:g id="temperature" example="Sixty-One">%1$s</xliff:g>도</string>
+    <string name="clock_info_today">"오늘"</string>
+    <string name="now_bar_goal">목표</string>
+    <string name="now_bar_full_time">경기 종료</string>
+    <string name="now_bar_final">최종</string>
+    <string name="now_bar_wins"><xliff:g id="team" example="MEX">%1$s</xliff:g> 승</string>
+    <string name="now_bar_draw">무승부</string>
+    <string name="now_bar_scores_channel">실시간 점수</string>
+    <string name="now_bar_touchdown">터치다운</string>
+    <string name="now_bar_field_goal">필드 골</string>
+    <string name="qs_brightness_tile_label">"밝기"</string>
+    <string name="qs_brightness_tile_auto">"자동"</string>
+    <string name="qs_brightness_tile_manual">"수동"</string>
+    <string name="qs_sound_tile_label">사운드 모드</string>
+    <string name="qs_sound_tile_ring">벨소리</string>
+    <string name="qs_sound_tile_vibrate">"진동"</string>
+    <string name="qs_sound_tile_silent">"무음"</string>
+    <string name="qs_network_tile_label">"네트워크"</string>
+    <string name="qs_focus_tile_label">초점</string>
+    <string name="qs_workbench_tile_label">Workbench</string>
+    <string name="qs_usb_tile_label">USB 접근</string>
+    <string name="qs_usb_tile_always">"항상"</string>
+    <string name="qs_usb_tile_unlocked">잠금 해제 시</string>
+    <string name="qs_usb_tile_blocked">"차단됨"</string>
+    <string name="qs_custom_corner_round">둥글게</string>
+    <string name="qs_custom_corner_sharp">선명하게</string>
+    <string name="qs_custom_corner_smooth">부드럽게</string>
+    <string name="qs_custom_corner_style">모서리 스타일</string>
+    <string name="qs_custom_free_placement">자유 배치</string>
+    <string name="qs_custom_group_apps">"앱 단축키"</string>
+    <string name="qs_custom_group_connection">연결 상태</string>
+    <string name="qs_custom_group_display">디스플레이 및 밝기</string>
+    <string name="qs_custom_group_modules">모듈</string>
+    <string name="qs_custom_group_permissions">"권한"</string>
+    <string name="qs_custom_group_tools">"도구"</string>
+    <string name="qs_custom_network_chips">탭한 순서대로 토글</string>
+    <string name="qs_custom_preset_origin">원본</string>
+    <string name="qs_custom_presets">프리셋</string>
+    <string name="qs_custom_search">타일 검색</string>
+    <string name="qs_custom_search_clear">"검색창 지우기"</string>
+    <string name="qs_custom_search_none">일치하는 타일 없음</string>
+    <string name="qs_custom_sliders_layout">"레이아웃"</string>
+    <string name="qs_custom_sliders_pair">A · 측면 쌍</string>
+    <string name="qs_custom_sliders_split">B · 분할 행</string>
+    <string name="qs_custom_sliders_rails">C · 레일</string>
+    <string name="qs_custom_sliders_corner">D · 모서리</string>
+    <string name="qs_custom_sliders_percent">퍼센트</string>
+    <string name="qs_custom_sliders_always">"항상"</string>
+    <string name="qs_custom_sliders_dragging">드래그 중</string>
+    <string name="qs_custom_sliders_sound">사운드 모드 전환</string>
+    <string name="qs_custom_sliders_bar">밝기 막대</string>
+    <string name="qs_custom_slider_follow">테마 따르기</string>
+    <string name="qs_custom_slider_solid">단색</string>
+    <string name="qs_custom_slider_knob">손잡이</string>
+    <string name="qs_custom_slider_liquid">액체</string>
+    <string name="qs_custom_theme_origin">원본</string>
+    <string name="quick_settings_screenshot_label">"스크린샷"</string>
+    <string name="rr_island_details">자세히 보기</string>
+    <string name="rr_island_open">"앱 열기"</string>
+    <string name="rr_island_hide">"닫기"</string>
+    <string name="rr_island_swap">아일랜드와 바꾸기</string>
+    <string name="rr_island_minimize">"최소화"</string>
+    <string name="rr_island_expand">"펼치기"</string>
+    <string name="rr_island_new"><xliff:g id="count" example="2">%1$d</xliff:g>개 새로움</string>
+    <string name="rr_island_reply">"답장"</string>
+    <string name="rr_island_torch_hint">드래그하여 강도 설정</string>
+    <string name="rr_island_position"><xliff:g id="total" example="4:18">%2$s</xliff:g>개 중 <xliff:g id="elapsed" example="1:12">%1$s</xliff:g></string>
+    <string name="rr_island_silent">"무음"</string>
+    <string name="rr_workbench_app">"앱"</string>
+    <string name="rr_workbench_window"><xliff:g id="app" example="Photos">%1$s</xliff:g>, 작은 창 <xliff:g id="slot" example="1">%2$d</xliff:g></string>
+    <string name="rr_workbench_swap">교체</string>
+    <string name="rr_workbench_remove">제거</string>
+    <string name="rr_workbench_pin">"고정"</string>
+    <string name="rr_workbench_unpin">고정 해제</string>
+    <string name="rr_workbench_close">닫기</string>
+    <string name="rr_workbench_add">앱 추가</string>
+    <string name="rr_workbench_strip_top">막대를 위로 이동</string>
+    <string name="rr_workbench_strip_left">막대를 왼쪽으로 이동</string>
+    <string name="rr_workbench_exit">워크벤치 닫기</string>
+    <string name="accessibility_smartspace_previous_page">이전 페이지</string>
+    <string name="accessibility_smartspace_next_page">다음 페이지</string>
 </resources>

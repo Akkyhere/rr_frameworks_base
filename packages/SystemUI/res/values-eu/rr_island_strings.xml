@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <string name="rr_island_charging_power">Energia</string>
+    <string name="rr_island_charging_current">Uneko</string>
+    <string name="rr_island_charging_voltage">Tentsioa</string>
+    <string name="rr_island_charging_temperature">"Tenperatura"</string>
+    <string name="rr_island_left_earbud">"Ezkerrekoa"</string>
+    <string name="rr_island_right_earbud">"Eskuinekoa"</string>
+    <string name="rr_island_earbuds_case">"Kutxa"</string>
+    <string name="rr_island_screen_recording">Pantailaren grabaketa</string>
+    <string name="rr_island_screen_record_starting">Grabaketa hasten</string>
+    <string name="rr_island_stop">"Gelditu"</string>
+    <string name="rr_island_hide_pill">Ezkutatu pilula</string>
+    <string name="rr_island_stopwatch">Kronometroa</string>
+    <string name="rr_island_stopwatch_running">"Abian"</string>
+    <string name="rr_island_stopwatch_paused">"Pausatuta"</string>
+    <string name="rr_island_ringer_ring">Tonua</string>
+    <string name="rr_island_ringer_vibrate">"Dardara"</string>
+    <string name="rr_island_charging_wireless">Hari gabe kargatzea</string>
+    <string name="rr_island_bt_connected">"Konektatuta"</string>
+    <string name="rr_island_bt_disconnect">"Deskonektatu"</string>
+    <string name="rr_island_bt_settings">"Ezarpenak"</string>
+    <string name="rr_island_hotspot">"Wifi-gunea"</string>
+    <string name="rr_island_hotspot_on">"Aktibatuta"</string>
+    <string name="rr_island_hotspot_none">Ez dago gailurik konektatuta</string>
+    <string name="rr_island_hotspot_one">Gailu 1 konektatuta</string>
+    <string name="rr_island_hotspot_many"><xliff:g id="count" example="2">%1$d</xliff:g> gailu konektatuta</string>
+    <string name="rr_island_vpn">"VPNa"</string>
+    <string name="rr_island_vpn_active">"Konektatuta"</string>
+    <string name="rr_island_now_playing">"Orain erreproduzitzen"</string>
+    <string name="rr_island_like">Atsegin</string>
+    <string name="rr_island_liked">Atsegina</string>
+    <string name="rr_island_play">Erreproduzitu</string>
+    <string name="rr_island_cast">"Igortzen"</string>
+    <string name="rr_island_cast_connected">"Pantaila igortzen"</string>
+    <string name="rr_island_cast_stop">"Utzi igortzeari"</string>
+    <string name="rr_island_low_battery">"Bateria gutxi"</string>
+    <string name="rr_island_low_battery_desc"><xliff:g id="percent" example="15">%1$d</xliff:g>%% geratzen da</string>
+    <string name="rr_island_battery_saver">"Bateria-aurreztailea"</string>
+    <string name="rr_island_battery_saver_on">"Bateria-aurreztailea aktibatuta dago"</string>
+    <string name="rr_island_dnd">"Ez molestatzeko modua"</string>
+    <string name="rr_island_dnd_short">EM</string>
+    <string name="rr_island_dnd_priority">"Lehentasunezkoak soilik"</string>
+    <string name="rr_island_dnd_alarms">"Alarmak soilik"</string>
+    <string name="rr_island_dnd_total">"Isiltasun osoa"</string>
+    <string name="rr_island_dnd_off">"Desaktibatuta"</string>
+    <string name="rr_island_clipboard">"Kopiatu da"</string>
+    <string name="rr_island_clipboard_sensitive">Eduki sentikorra kopiatu da</string>
+</resources>

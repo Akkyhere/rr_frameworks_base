@@ -7,4 +7,10 @@
     <string name="weather_condition_snow">Snjókoma</string>
     <string name="weather_condition_wind">Vindasamt</string>
     <string name="weather_condition_mist">Þoka</string>
+    <string name="quick_settings_preferred_network_label">Valið net</string>
+    <string name="quick_settings_preferred_network_unsupported">"Ekki studd"</string>
+    <string name="app_volume_panel_title">Hljóðstyrkur forrits</string>
+    <string name="app_volume_panel_subtitle_idle">Stilla hljóðstyrk fyrir hvert forrit sem spilar hljóð</string>
+    <string name="app_volume_panel_empty">Engin forrit spila hljóð eins og er</string>
+    <string name="app_volume_panel_percent"><xliff:g id="percent" example="50">%d</xliff:g> prósent</string>
 </resources>

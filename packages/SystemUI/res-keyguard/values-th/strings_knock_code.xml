@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <string name="kg_knock_code_instructions">แตะรหัสน็อก</string>
+    <string name="kg_knock_code_wrong">รหัสน็อกไม่ถูกต้อง ลองอีกครั้ง</string>
+    <string name="kg_knock_code_duplicate_guess">คุณเคยลองรหัสน็อกนี้แล้ว ลองรหัสอื่น</string>
+    <string name="kg_knock_code_prompt_restart">อุปกรณ์ของคุณรีสตาร์ท ป้อนรหัสน็อกของคุณ</string>
+    <string name="kg_knock_code_prompt_timeout">ป้อนรหัสน็อกของคุณเพื่อปลดล็อก</string>
+    <string name="kg_knock_code_prompt_device_admin">ผู้ดูแลระบบกำหนดให้คุณป้อนรหัสน็อก</string>
+    <string name="kg_knock_code_prompt_prepare_for_update">ป้อนรหัสน็อกของคุณเพื่อเตรียมการอัปเดต</string>
+    <string name="kg_knock_code_prompt_user_request">ป้อนรหัสน็อกของคุณเพื่อปลดล็อก</string>
+    <string name="kg_knock_code_prompt_non_strong_biometric_timeout">ป้อนรหัสน็อกของคุณเพื่อปลดล็อก</string>
+    <string name="keyguard_accessibility_knock_code_area">พื้นที่แตะรหัสน็อก</string>
+    <string name="kg_knock_code_taps">แตะแล้ว <xliff:g id="count" example="3">%1$d</xliff:g> ครั้ง</string>
+    <string name="kg_too_many_failed_knock_code_attempts_dialog_message">คุณป้อนรหัสน็อกผิด <xliff:g id="number">%1$d</xliff:g> ครั้ง \n\nลองอีกครั้งใน <xliff:g id="number">%2$d</xliff:g> วินาที</string>
+</resources>

@@ -250,4 +250,95 @@
     <string name="quick_settings_clear_voice_label">Clear Voice</string>
     <string name="accessibility_quick_settings_clear_voice_on">Clear Voice aan.</string>
     <string name="accessibility_quick_settings_clear_voice_off">Clear Voice af.</string>
+    <string name="rr_shortcut_calculator">"Sakrekenaar"</string>
+    <string name="rr_shortcut_timer">Afteller</string>
+    <string name="rr_shortcut_recorder">Klankopnemer</string>
+    <string name="rr_shortcut_note">Nuwe notas</string>
+    <string name="now_bar_until">Tot <xliff:g id="time" example="7:00 AM">%1$s</xliff:g></string>
+    <string name="now_bar_battery_charging">"Laai tans"</string>
+    <string name="now_bar_full_at">Vol om <xliff:g id="time" example="6:05 PM">%1$s</xliff:g></string>
+    <string name="rr_charging_anim_normal">"Laai tans"</string>
+    <string name="rr_charging_anim_fast">"Laai vinnig"</string>
+    <string name="rr_charging_anim_super">Super vinnige laai</string>
+    <string name="weather_temp_in_words"><xliff:g id="temperature" example="Sixty-One">%1$s</xliff:g> grade</string>
+    <string name="clock_info_today">"Vandag"</string>
+    <string name="now_bar_goal">Doel</string>
+    <string name="now_bar_full_time">Volle tyd</string>
+    <string name="now_bar_final">Eindstand</string>
+    <string name="now_bar_wins"><xliff:g id="team" example="MEX">%1$s</xliff:g> oorwinnings</string>
+    <string name="now_bar_draw">Gelykop</string>
+    <string name="now_bar_scores_channel">Lewendige tellings</string>
+    <string name="now_bar_touchdown">Touchdown</string>
+    <string name="now_bar_field_goal">Velddoel</string>
+    <string name="qs_brightness_tile_label">"Helderheid"</string>
+    <string name="qs_brightness_tile_auto">"Outo"</string>
+    <string name="qs_brightness_tile_manual">"Handmatig"</string>
+    <string name="qs_sound_tile_label">Klankmodus</string>
+    <string name="qs_sound_tile_ring">Lui</string>
+    <string name="qs_sound_tile_vibrate">"Vibreer"</string>
+    <string name="qs_sound_tile_silent">"Stil"</string>
+    <string name="qs_network_tile_label">"Netwerk"</string>
+    <string name="qs_focus_tile_label">Fokus</string>
+    <string name="qs_workbench_tile_label">Werkbank</string>
+    <string name="qs_usb_tile_label">USB-toegang</string>
+    <string name="qs_usb_tile_always">"Altyd"</string>
+    <string name="qs_usb_tile_unlocked">Wanneer ontsluit</string>
+    <string name="qs_usb_tile_blocked">"Geblokkeer"</string>
+    <string name="qs_custom_corner_round">Rond</string>
+    <string name="qs_custom_corner_sharp">Skerp</string>
+    <string name="qs_custom_corner_smooth">Glad</string>
+    <string name="qs_custom_corner_style">Hoekstyl</string>
+    <string name="qs_custom_free_placement">Vrye plasing</string>
+    <string name="qs_custom_group_apps">"Appkortpaaie"</string>
+    <string name="qs_custom_group_connection">Verbindingsstatus</string>
+    <string name="qs_custom_group_display">Vertoning en helderheid</string>
+    <string name="qs_custom_group_modules">Modules</string>
+    <string name="qs_custom_group_permissions">"Toestemmings"</string>
+    <string name="qs_custom_group_tools">"Nutsgoed"</string>
+    <string name="qs_custom_network_chips">Wissels, in die volgorde waarin jy hulle tik</string>
+    <string name="qs_custom_preset_origin">Oorsprong</string>
+    <string name="qs_custom_presets">Voorafinstellings</string>
+    <string name="qs_custom_search">Soek teëls</string>
+    <string name="qs_custom_search_clear">"Vee soektog uit"</string>
+    <string name="qs_custom_search_none">Geen teëls pas nie</string>
+    <string name="qs_custom_sliders_layout">"Uitleg"</string>
+    <string name="qs_custom_sliders_pair">A · Syspaar</string>
+    <string name="qs_custom_sliders_split">B · Gesplitste ry</string>
+    <string name="qs_custom_sliders_rails">C · Rails</string>
+    <string name="qs_custom_sliders_corner">D · Hoek</string>
+    <string name="qs_custom_sliders_percent">Persentasie</string>
+    <string name="qs_custom_sliders_always">"Altyd"</string>
+    <string name="qs_custom_sliders_dragging">Tydens sleep</string>
+    <string name="qs_custom_sliders_sound">Klankmodusskakelaar</string>
+    <string name="qs_custom_sliders_bar">Helderheidsbalk</string>
+    <string name="qs_custom_slider_follow">Volg tema</string>
+    <string name="qs_custom_slider_solid">Eenkleurig</string>
+    <string name="qs_custom_slider_knob">Knop</string>
+    <string name="qs_custom_slider_liquid">Vloeibaar</string>
+    <string name="qs_custom_theme_origin">Oorsprong</string>
+    <string name="quick_settings_screenshot_label">"Skermskoot"</string>
+    <string name="rr_island_details">Wys besonderhede</string>
+    <string name="rr_island_open">"Maak app oop"</string>
+    <string name="rr_island_hide">"Maak toe"</string>
+    <string name="rr_island_swap">Ruil met die eiland</string>
+    <string name="rr_island_minimize">"Minimeer"</string>
+    <string name="rr_island_expand">"Vou uit"</string>
+    <string name="rr_island_new"><xliff:g id="count" example="2">%1$d</xliff:g> nuut</string>
+    <string name="rr_island_reply">"Antwoord"</string>
+    <string name="rr_island_torch_hint">Sleep om die sterkte te stel</string>
+    <string name="rr_island_position"><xliff:g id="elapsed" example="1:12">%1$s</xliff:g> van <xliff:g id="total" example="4:18">%2$s</xliff:g></string>
+    <string name="rr_island_silent">"Stil"</string>
+    <string name="rr_workbench_app">App</string>
+    <string name="rr_workbench_window"><xliff:g id="app" example="Photos">%1$s</xliff:g>, klein venster <xliff:g id="slot" example="1">%2$d</xliff:g></string>
+    <string name="rr_workbench_swap">Ruil</string>
+    <string name="rr_workbench_remove">Verwyder</string>
+    <string name="rr_workbench_pin">"Speld vas"</string>
+    <string name="rr_workbench_unpin">Ontpen</string>
+    <string name="rr_workbench_close">Sluit</string>
+    <string name="rr_workbench_add">Voeg \'n app by</string>
+    <string name="rr_workbench_strip_top">Skuif die strook bo</string>
+    <string name="rr_workbench_strip_left">Skuif die strook links</string>
+    <string name="rr_workbench_exit">Maak die werkbank toe</string>
+    <string name="accessibility_smartspace_previous_page">Vorige bladsy</string>
+    <string name="accessibility_smartspace_next_page">Volgende bladsy</string>
 </resources>

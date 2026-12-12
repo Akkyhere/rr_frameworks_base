@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <string name="kg_knock_code_instructions">ចុចលំនាំ Knock Code របស់អ្នក</string>
+    <string name="kg_knock_code_wrong">លំនាំ Knock Code មិនត្រឹមត្រូវ។ សូមព្យាយាមម្តងទៀត។</string>
+    <string name="kg_knock_code_duplicate_guess">អ្នកបានសាកល្បង Knock Code នេះរួចហើយ។ សូមសាកល្បងមួយផ្សេង។</string>
+    <string name="kg_knock_code_prompt_restart">ឧបករណ៍របស់អ្នកបានចាប់ផ្តើមឡើងវិញ។ សូមបញ្ចូល Knock Code របស់អ្នក។</string>
+    <string name="kg_knock_code_prompt_timeout">បញ្ចូល Knock Code របស់អ្នកដើម្បីដោះសោ។</string>
+    <string name="kg_knock_code_prompt_device_admin">អ្នកគ្រប់គ្រងរបស់អ្នកតម្រូវឱ្យបញ្ចូល Knock Code របស់អ្នក។</string>
+    <string name="kg_knock_code_prompt_prepare_for_update">បញ្ចូល Knock Code របស់អ្នកដើម្បីរៀបចំសម្រាប់ការអាប់ដេត។</string>
+    <string name="kg_knock_code_prompt_user_request">បញ្ចូល Knock Code របស់អ្នកដើម្បីដោះសោ។</string>
+    <string name="kg_knock_code_prompt_non_strong_biometric_timeout">បញ្ចូល Knock Code របស់អ្នកដើម្បីដោះសោ។</string>
+    <string name="keyguard_accessibility_knock_code_area">តំបន់ចុច Knock Code</string>
+    <string name="kg_knock_code_taps">បានបញ្ចូលការចុច <xliff:g id="count" example="3">%1$d</xliff:g></string>
+    <string name="kg_too_many_failed_knock_code_attempts_dialog_message">អ្នកបានបញ្ចូល Knock Code មិនត្រឹមត្រូវ <xliff:g id="number">%1$d</xliff:g> ដង។ \n\nសូមព្យាយាមម្តងទៀតក្នុងរយៈពេល <xliff:g id="number">%2$d</xliff:g> វិនាទី។</string>
+</resources>

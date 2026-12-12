@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <string name="rr_island_charging_power">Напајање</string>
+    <string name="rr_island_charging_current">Тренутно</string>
+    <string name="rr_island_charging_voltage">Напон</string>
+    <string name="rr_island_charging_temperature">"Температура"</string>
+    <string name="rr_island_left_earbud">"Лево"</string>
+    <string name="rr_island_right_earbud">"Десно"</string>
+    <string name="rr_island_earbuds_case">"Кутија"</string>
+    <string name="rr_island_screen_recording">Снимање екрана</string>
+    <string name="rr_island_screen_record_starting">Почиње снимање</string>
+    <string name="rr_island_stop">"Заустави"</string>
+    <string name="rr_island_hide_pill">Сакриј пилулу</string>
+    <string name="rr_island_stopwatch">Штоперица</string>
+    <string name="rr_island_stopwatch_running">"Активно"</string>
+    <string name="rr_island_stopwatch_paused">Паузирано</string>
+    <string name="rr_island_ringer_ring">Звоно</string>
+    <string name="rr_island_ringer_vibrate">"Вибрирај"</string>
+    <string name="rr_island_charging_wireless">Бežично пуњење</string>
+    <string name="rr_island_bt_connected">"Повезано"</string>
+    <string name="rr_island_bt_disconnect">"Прекини везу"</string>
+    <string name="rr_island_bt_settings">"Подешавања"</string>
+    <string name="rr_island_hotspot">"Хотспот"</string>
+    <string name="rr_island_hotspot_on">"Укључено"</string>
+    <string name="rr_island_hotspot_none">Нема повезаних уређаја</string>
+    <string name="rr_island_hotspot_one">Повезан 1 уређај</string>
+    <string name="rr_island_hotspot_many">Повезано уређаја: <xliff:g id="count" example="2">%1$d</xliff:g></string>
+    <string name="rr_island_vpn">VPN</string>
+    <string name="rr_island_vpn_active">"Повезано"</string>
+    <string name="rr_island_now_playing">"Тренутно свира"</string>
+    <string name="rr_island_like">Свиђа ми се</string>
+    <string name="rr_island_liked">Свиђено</string>
+    <string name="rr_island_play">Пусти</string>
+    <string name="rr_island_cast">"Пребацивање"</string>
+    <string name="rr_island_cast_connected">"Пребацује се екран"</string>
+    <string name="rr_island_cast_stop">"Заустави пребацивање"</string>
+    <string name="rr_island_low_battery">"Низак ниво батерије"</string>
+    <string name="rr_island_low_battery_desc">Преостало <xliff:g id="percent" example="15">%1$d</xliff:g>%%</string>
+    <string name="rr_island_battery_saver">"Уштеда батерије"</string>
+    <string name="rr_island_battery_saver_on">"Уштеда батерије је укључена"</string>
+    <string name="rr_island_dnd">"Не узнемиравај"</string>
+    <string name="rr_island_dnd_short">Не узнемиравај</string>
+    <string name="rr_island_dnd_priority">"Само приоритетни прекиди"</string>
+    <string name="rr_island_dnd_alarms">"Само аларми"</string>
+    <string name="rr_island_dnd_total">"Потпуна тишина"</string>
+    <string name="rr_island_dnd_off">"Искључено"</string>
+    <string name="rr_island_clipboard">"Копирано је"</string>
+    <string name="rr_island_clipboard_sensitive">Осетљив садржај је копиран</string>
+</resources>

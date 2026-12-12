@@ -250,4 +250,95 @@
     <string name="quick_settings_clear_voice_label">Aniq ovoz</string>
     <string name="accessibility_quick_settings_clear_voice_on">Aniq ovoz yoqildi.</string>
     <string name="accessibility_quick_settings_clear_voice_off">Aniq ovoz o\'chirildi.</string>
+    <string name="rr_shortcut_calculator">"Kalkulyator"</string>
+    <string name="rr_shortcut_timer">Taymer</string>
+    <string name="rr_shortcut_recorder">Ovoz yozuvchisi</string>
+    <string name="rr_shortcut_note">Yangi eslatma</string>
+    <string name="now_bar_until"><xliff:g id="time" example="7:00 AM">%1$s</xliff:g> gacha</string>
+    <string name="now_bar_battery_charging">"Quvvat olmoqda"</string>
+    <string name="now_bar_full_at"><xliff:g id="time" example="6:05 PM">%1$s</xliff:g> da to‘liq</string>
+    <string name="rr_charging_anim_normal">"Quvvat olmoqda"</string>
+    <string name="rr_charging_anim_fast">"Tezkor quvvatlash"</string>
+    <string name="rr_charging_anim_super">Tez zaryadlash</string>
+    <string name="weather_temp_in_words"><xliff:g id="temperature" example="Sixty-One">%1$s</xliff:g> daraja</string>
+    <string name="clock_info_today">"Bugun"</string>
+    <string name="now_bar_goal">Maqsad</string>
+    <string name="now_bar_full_time">To‘liq vaqt</string>
+    <string name="now_bar_final">Yakuniy</string>
+    <string name="now_bar_wins"><xliff:g id="team" example="MEX">%1$s</xliff:g> g‘alaba</string>
+    <string name="now_bar_draw">Durang</string>
+    <string name="now_bar_scores_channel">Jonli natijalar</string>
+    <string name="now_bar_touchdown">Touchdown</string>
+    <string name="now_bar_field_goal">Field goal</string>
+    <string name="qs_brightness_tile_label">"Yorqinlik"</string>
+    <string name="qs_brightness_tile_auto">"Avto"</string>
+    <string name="qs_brightness_tile_manual">"Oddiy usulda"</string>
+    <string name="qs_sound_tile_label">Ovoz rejimi</string>
+    <string name="qs_sound_tile_ring">Signal</string>
+    <string name="qs_sound_tile_vibrate">"Tebranish"</string>
+    <string name="qs_sound_tile_silent">"Sokin"</string>
+    <string name="qs_network_tile_label">"Tarmoq"</string>
+    <string name="qs_focus_tile_label">Fokus</string>
+    <string name="qs_workbench_tile_label">Ish stoli</string>
+    <string name="qs_usb_tile_label">USB kirishi</string>
+    <string name="qs_usb_tile_always">"Har doim"</string>
+    <string name="qs_usb_tile_unlocked">Qulf ochilganda</string>
+    <string name="qs_usb_tile_blocked">"Bloklangan"</string>
+    <string name="qs_custom_corner_round">Yumaloq</string>
+    <string name="qs_custom_corner_sharp">O‘tkir</string>
+    <string name="qs_custom_corner_smooth">Silliq</string>
+    <string name="qs_custom_corner_style">Burchak uslubi</string>
+    <string name="qs_custom_free_placement">Erkin joylashtirish</string>
+    <string name="qs_custom_group_apps">"Ilovalar"</string>
+    <string name="qs_custom_group_connection">Ulanish holati</string>
+    <string name="qs_custom_group_display">Displey va yorqinlik</string>
+    <string name="qs_custom_group_modules">Modullar</string>
+    <string name="qs_custom_group_permissions">"Ruxsatlar"</string>
+    <string name="qs_custom_group_tools">"Vositalar"</string>
+    <string name="qs_custom_network_chips">Almashtirgichlar, bosish tartibida</string>
+    <string name="qs_custom_preset_origin">Origin</string>
+    <string name="qs_custom_presets">Tayyor sozlamalar</string>
+    <string name="qs_custom_search">Katakchalarni qidirish</string>
+    <string name="qs_custom_search_clear">"Izlashni tozalash"</string>
+    <string name="qs_custom_search_none">Mos katakchalar yo‘q</string>
+    <string name="qs_custom_sliders_layout">"Maket"</string>
+    <string name="qs_custom_sliders_pair">A · Yon juft</string>
+    <string name="qs_custom_sliders_split">B · Bo‘lingan qator</string>
+    <string name="qs_custom_sliders_rails">C · Relslar</string>
+    <string name="qs_custom_sliders_corner">D · Burchak</string>
+    <string name="qs_custom_sliders_percent">Foiz</string>
+    <string name="qs_custom_sliders_always">"Har doim"</string>
+    <string name="qs_custom_sliders_dragging">Sudrash vaqtida</string>
+    <string name="qs_custom_sliders_sound">Ovoz rejimi almashtirgichi</string>
+    <string name="qs_custom_sliders_bar">Yorqinlik paneli</string>
+    <string name="qs_custom_slider_follow">Mavzuga ergashish</string>
+    <string name="qs_custom_slider_solid">Yaxlit</string>
+    <string name="qs_custom_slider_knob">Tugma</string>
+    <string name="qs_custom_slider_liquid">Suyuq</string>
+    <string name="qs_custom_theme_origin">Origin</string>
+    <string name="quick_settings_screenshot_label">"Skrinshot"</string>
+    <string name="rr_island_details">Tafsilotlarni ko‘rsatish</string>
+    <string name="rr_island_open">"Ilovani ochish"</string>
+    <string name="rr_island_hide">"Yopish"</string>
+    <string name="rr_island_swap">Orol bilan almashtirish</string>
+    <string name="rr_island_minimize">"Kichraytirish"</string>
+    <string name="rr_island_expand">"Yoyish"</string>
+    <string name="rr_island_new"><xliff:g id="count" example="2">%1$d</xliff:g> ta yangi</string>
+    <string name="rr_island_reply">"Javob berish"</string>
+    <string name="rr_island_torch_hint">Kuchini belgilash uchun sudrang</string>
+    <string name="rr_island_position"><xliff:g id="elapsed" example="1:12">%1$s</xliff:g> / <xliff:g id="total" example="4:18">%2$s</xliff:g></string>
+    <string name="rr_island_silent">"Sokin"</string>
+    <string name="rr_workbench_app">"Ilova"</string>
+    <string name="rr_workbench_window"><xliff:g id="app" example="Photos">%1$s</xliff:g>, kichik oyna <xliff:g id="slot" example="1">%2$d</xliff:g></string>
+    <string name="rr_workbench_swap">Almashtirish</string>
+    <string name="rr_workbench_remove">Olib tashlash</string>
+    <string name="rr_workbench_pin">"Qadash"</string>
+    <string name="rr_workbench_unpin">Mahkamlashni bekor qilish</string>
+    <string name="rr_workbench_close">Yopish</string>
+    <string name="rr_workbench_add">Ilova qo‘shish</string>
+    <string name="rr_workbench_strip_top">Chiziqni tepaga o‘tkazish</string>
+    <string name="rr_workbench_strip_left">Chiziqni chapga o‘tkazish</string>
+    <string name="rr_workbench_exit">Ish stolini yopish</string>
+    <string name="accessibility_smartspace_previous_page">Oldingi sahifa</string>
+    <string name="accessibility_smartspace_next_page">Keyingi sahifa</string>
 </resources>

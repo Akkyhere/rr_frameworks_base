@@ -250,4 +250,95 @@
     <string name="quick_settings_clear_voice_label">Čisti glas</string>
     <string name="accessibility_quick_settings_clear_voice_on">Čisti glas uključen.</string>
     <string name="accessibility_quick_settings_clear_voice_off">Čisti glas isključen.</string>
+    <string name="rr_shortcut_calculator">"Kalkulator"</string>
+    <string name="rr_shortcut_timer">Tajmer</string>
+    <string name="rr_shortcut_recorder">Snimač zvuka</string>
+    <string name="rr_shortcut_note">Nova bilješka</string>
+    <string name="now_bar_until">Do <xliff:g id="time" example="7:00 AM">%1$s</xliff:g></string>
+    <string name="now_bar_battery_charging">"Punjenje"</string>
+    <string name="now_bar_full_at">Puno u <xliff:g id="time" example="6:05 PM">%1$s</xliff:g></string>
+    <string name="rr_charging_anim_normal">"Punjenje"</string>
+    <string name="rr_charging_anim_fast">"Brzo punjenje"</string>
+    <string name="rr_charging_anim_super">Super brzo punjenje</string>
+    <string name="weather_temp_in_words"><xliff:g id="temperature" example="Sixty-One">%1$s</xliff:g> stupnjeva</string>
+    <string name="clock_info_today">"Danas"</string>
+    <string name="now_bar_goal">Cilj</string>
+    <string name="now_bar_full_time">Puno vrijeme</string>
+    <string name="now_bar_final">Završno</string>
+    <string name="now_bar_wins"><xliff:g id="team" example="MEX">%1$s</xliff:g> pobjeda</string>
+    <string name="now_bar_draw">Neriješeno</string>
+    <string name="now_bar_scores_channel">Rezultati uživo</string>
+    <string name="now_bar_touchdown">Dodir</string>
+    <string name="now_bar_field_goal">Pogodak iz igre</string>
+    <string name="qs_brightness_tile_label">"Svjetlina"</string>
+    <string name="qs_brightness_tile_auto">"Automatski"</string>
+    <string name="qs_brightness_tile_manual">"Ručno"</string>
+    <string name="qs_sound_tile_label">Način zvuka</string>
+    <string name="qs_sound_tile_ring">Zvonjenje</string>
+    <string name="qs_sound_tile_vibrate">"Vibriranje"</string>
+    <string name="qs_sound_tile_silent">"Bešumno"</string>
+    <string name="qs_network_tile_label">"Mreža"</string>
+    <string name="qs_focus_tile_label">Fokus</string>
+    <string name="qs_workbench_tile_label">Radni stol</string>
+    <string name="qs_usb_tile_label">Pristup USB-u</string>
+    <string name="qs_usb_tile_always">"Uvijek"</string>
+    <string name="qs_usb_tile_unlocked">Kad je otključano</string>
+    <string name="qs_usb_tile_blocked">"Blokirano"</string>
+    <string name="qs_custom_corner_round">Zaobljeno</string>
+    <string name="qs_custom_corner_sharp">Oštro</string>
+    <string name="qs_custom_corner_smooth">Glatko</string>
+    <string name="qs_custom_corner_style">Stil kutova</string>
+    <string name="qs_custom_free_placement">Slobodno postavljanje</string>
+    <string name="qs_custom_group_apps">"Prečaci aplikacija"</string>
+    <string name="qs_custom_group_connection">Status veze</string>
+    <string name="qs_custom_group_display">Zaslon i svjetlina</string>
+    <string name="qs_custom_group_modules">Moduli</string>
+    <string name="qs_custom_group_permissions">"Dopuštenja"</string>
+    <string name="qs_custom_group_tools">"Alati"</string>
+    <string name="qs_custom_network_chips">Preklopnici, redom kojim ih dodirujete</string>
+    <string name="qs_custom_preset_origin">Izvorno</string>
+    <string name="qs_custom_presets">Unaprijed postavljeni</string>
+    <string name="qs_custom_search">Pretraži pločice</string>
+    <string name="qs_custom_search_clear">"Brisanje pretraživanja"</string>
+    <string name="qs_custom_search_none">Nema podudarnih pločica</string>
+    <string name="qs_custom_sliders_layout">"Izgled"</string>
+    <string name="qs_custom_sliders_pair">A · Bočni par</string>
+    <string name="qs_custom_sliders_split">B · Podijeljeni red</string>
+    <string name="qs_custom_sliders_rails">C · Trake</string>
+    <string name="qs_custom_sliders_corner">D · Kut</string>
+    <string name="qs_custom_sliders_percent">Postotak</string>
+    <string name="qs_custom_sliders_always">"Uvijek"</string>
+    <string name="qs_custom_sliders_dragging">Tijekom povlačenja</string>
+    <string name="qs_custom_sliders_sound">Prebacivanje načina zvuka</string>
+    <string name="qs_custom_sliders_bar">Traka svjetline</string>
+    <string name="qs_custom_slider_follow">Prati temu</string>
+    <string name="qs_custom_slider_solid">Puno</string>
+    <string name="qs_custom_slider_knob">Gumb</string>
+    <string name="qs_custom_slider_liquid">Tekuće</string>
+    <string name="qs_custom_theme_origin">Izvorno</string>
+    <string name="quick_settings_screenshot_label">"Snimka zaslona"</string>
+    <string name="rr_island_details">Prikaži pojedinosti</string>
+    <string name="rr_island_open">"Otvori aplikaciju"</string>
+    <string name="rr_island_hide">"Odbaci"</string>
+    <string name="rr_island_swap">Zamijeni s otokom</string>
+    <string name="rr_island_minimize">"Minimiziraj"</string>
+    <string name="rr_island_expand">"Proširi"</string>
+    <string name="rr_island_new"><xliff:g id="count" example="2">%1$d</xliff:g> novo</string>
+    <string name="rr_island_reply">"Odgovorite"</string>
+    <string name="rr_island_torch_hint">Povucite za postavljanje jačine</string>
+    <string name="rr_island_position"><xliff:g id="elapsed" example="1:12">%1$s</xliff:g> od <xliff:g id="total" example="4:18">%2$s</xliff:g></string>
+    <string name="rr_island_silent">"Bešumno"</string>
+    <string name="rr_workbench_app">"Aplikacija"</string>
+    <string name="rr_workbench_window"><xliff:g id="app" example="Photos">%1$s</xliff:g>, mali prozor <xliff:g id="slot" example="1">%2$d</xliff:g></string>
+    <string name="rr_workbench_swap">Zamijeni</string>
+    <string name="rr_workbench_remove">Ukloni</string>
+    <string name="rr_workbench_pin">"Prikvači"</string>
+    <string name="rr_workbench_unpin">Otkvači</string>
+    <string name="rr_workbench_close">Zatvori</string>
+    <string name="rr_workbench_add">Dodaj aplikaciju</string>
+    <string name="rr_workbench_strip_top">Premjesti traku na vrh</string>
+    <string name="rr_workbench_strip_left">Premjesti traku lijevo</string>
+    <string name="rr_workbench_exit">Zatvori radni stol</string>
+    <string name="accessibility_smartspace_previous_page">Prethodna stranica</string>
+    <string name="accessibility_smartspace_next_page">Sljedeća stranica</string>
 </resources>

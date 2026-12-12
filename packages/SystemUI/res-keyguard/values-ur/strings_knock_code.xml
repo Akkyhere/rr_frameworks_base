@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <string name="kg_knock_code_instructions">اپنا ناک کوڈ ٹیپ کریں</string>
+    <string name="kg_knock_code_wrong">غلط ناک کوڈ۔ دوبارہ کوشش کریں۔</string>
+    <string name="kg_knock_code_duplicate_guess">یہ ناک کوڈ آپ پہلے آزما چکے ہیں۔ کوئی اور آزمائیں۔</string>
+    <string name="kg_knock_code_prompt_restart">آپ کا آلہ دوبارہ شروع ہوا۔ اپنا ناک کوڈ درج کریں۔</string>
+    <string name="kg_knock_code_prompt_timeout">انلاک کرنے کے لیے اپنا ناک کوڈ درج کریں۔</string>
+    <string name="kg_knock_code_prompt_device_admin">آپ کے ایڈمنسٹریٹر کو آپ سے ناک کوڈ درج کرنے کی ضرورت ہے۔</string>
+    <string name="kg_knock_code_prompt_prepare_for_update">اپڈیٹ کی تیاری کے لیے اپنا ناک کوڈ درج کریں۔</string>
+    <string name="kg_knock_code_prompt_user_request">انلاک کرنے کے لیے اپنا ناک کوڈ درج کریں۔</string>
+    <string name="kg_knock_code_prompt_non_strong_biometric_timeout">انلاک کرنے کے لیے اپنا ناک کوڈ درج کریں۔</string>
+    <string name="keyguard_accessibility_knock_code_area">ناک کوڈ ٹیپ ایریا</string>
+    <string name="kg_knock_code_taps"><xliff:g id="count" example="3">%1$d</xliff:g> ٹیپس درج ہوئیں</string>
+    <string name="kg_too_many_failed_knock_code_attempts_dialog_message">آپ نے اپنا ناک کوڈ <xliff:g id="number">%1$d</xliff:g> بار غلط درج کیا ہے۔ \n\n<xliff:g id="number">%2$d</xliff:g> سیکنڈ بعد دوبارہ کوشش کریں۔</string>
+</resources>

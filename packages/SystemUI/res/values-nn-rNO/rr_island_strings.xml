@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <string name="rr_island_charging_voltage">Spenning</string>
+    <string name="rr_island_charging_temperature">Temperatur</string>
+    <string name="rr_island_left_earbud">Venstre</string>
+    <string name="rr_island_right_earbud">Høgre</string>
+    <string name="rr_island_earbuds_case">Etui</string>
+    <string name="rr_island_stop">Stopp</string>
+    <string name="rr_island_stopwatch">Stoppeklokke</string>
+    <string name="rr_island_stopwatch_running">Køyrer</string>
+    <string name="rr_island_stopwatch_paused">Sett på pause</string>
+    <string name="rr_island_ringer_vibrate">Vibrer</string>
+    <string name="rr_island_charging_wireless">Trådlaus lading</string>
+    <string name="rr_island_bt_connected">Tilkopla</string>
+    <string name="rr_island_bt_disconnect">Kopla frå</string>
+    <string name="rr_island_bt_settings">Innstillingar</string>
+    <string name="rr_island_hotspot">Wi-Fi-sone</string>
+    <string name="rr_island_hotspot_on">På</string>
+    <string name="rr_island_vpn_active">Tilkopla</string>
+    <string name="rr_island_now_playing">Spelar no</string>
+    <string name="rr_island_cast">Castar</string>
+    <string name="rr_island_cast_connected">Sender skjermen</string>
+    <string name="rr_island_cast_stop">Stopp castinga</string>
+    <string name="rr_island_low_battery">Lite straum på batteriet</string>
+    <string name="rr_island_battery_saver">Batterisparing</string>
+    <string name="rr_island_battery_saver_on">Batterisparing er på</string>
+    <string name="rr_island_dnd">Ikkje forstyrr</string>
+    <string name="rr_island_dnd_priority">Berre prioriterte</string>
+    <string name="rr_island_dnd_alarms">Berre alarmar</string>
+    <string name="rr_island_dnd_total">Heilt stille</string>
+    <string name="rr_island_dnd_off">Av</string>
+    <string name="rr_island_clipboard">Kopiert</string>
+</resources>

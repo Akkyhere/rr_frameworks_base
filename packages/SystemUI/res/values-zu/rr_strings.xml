@@ -250,4 +250,103 @@
     <string name="quick_settings_clear_voice_label">Isiphimbo esicacile</string>
     <string name="accessibility_quick_settings_clear_voice_on">Isiphimbo esicacile sivuliwe.</string>
     <string name="accessibility_quick_settings_clear_voice_off">Isiphimbo esicacile sivaliwe.</string>
+    <string name="rr_shortcut_calculator">"Isibali"</string>
+    <string name="rr_shortcut_timer">Isikali sesikhathi</string>
+    <string name="rr_shortcut_recorder">Isirekhodi somsindo</string>
+    <string name="rr_shortcut_note">Inothi entsha</string>
+    <string name="now_bar_until">Kuze kube <xliff:g id="time" example="7:00 AM">%1$s</xliff:g></string>
+    <string name="now_bar_battery_charging">"Iyashaja"</string>
+    <string name="now_bar_full_at">Igcwele ku-<xliff:g id="time" example="6:05 PM">%1$s</xliff:g></string>
+    <string name="rr_charging_anim_normal">"Iyashaja"</string>
+    <string name="rr_charging_anim_fast">"Ishaja ngokushesha"</string>
+    <string name="rr_charging_anim_super">Ukushaja okusheshayo kakhulu</string>
+    <string name="weather_temp_in_words"><xliff:g id="temperature" example="Sixty-One">%1$s</xliff:g> amadigri</string>
+    <string name="clock_info_today">"Namuhla"</string>
+    <plurals name="clock_info_days_left">
+        <item quantity="one"><xliff:g id="days" example="12">%1$d</xliff:g> usuku oluseleyo</item>
+        <item quantity="two"><xliff:g id="days" example="12">%1$d</xliff:g> izinsuku ezisele</item>
+        <item quantity="few"><xliff:g id="days" example="12">%1$d</xliff:g> izinsuku ezisele</item>
+        <item quantity="many"><xliff:g id="days" example="12">%1$d</xliff:g> izinsuku ezisele</item>
+        <item quantity="zero"><xliff:g id="days" example="12">%1$d</xliff:g> izinsuku ezisele</item>
+        <item quantity="other"><xliff:g id="days" example="12">%1$d</xliff:g> izinsuku ezisele</item>
+    </plurals>
+    <string name="now_bar_goal">Igoli</string>
+    <string name="now_bar_full_time">Isikhathi esigcwele</string>
+    <string name="now_bar_final">Okokugcina</string>
+    <string name="now_bar_wins"><xliff:g id="team" example="MEX">%1$s</xliff:g> uyanqoba</string>
+    <string name="now_bar_draw">Ukulingana</string>
+    <string name="now_bar_scores_channel">Amaphuzu aphilayo</string>
+    <string name="now_bar_touchdown">Touchdown</string>
+    <string name="now_bar_field_goal">Igoli lasensimini</string>
+    <string name="qs_brightness_tile_label">"Ukugqama"</string>
+    <string name="qs_brightness_tile_auto">"Okuzenzakalelayo"</string>
+    <string name="qs_brightness_tile_manual">"Ngokulawulwa"</string>
+    <string name="qs_sound_tile_label">Imodi yomsindo</string>
+    <string name="qs_sound_tile_ring">Ishaywa</string>
+    <string name="qs_sound_tile_vibrate">"Dlidlizela"</string>
+    <string name="qs_sound_tile_silent">"Kuthulile"</string>
+    <string name="qs_network_tile_label">"Inethiwekhi"</string>
+    <string name="qs_focus_tile_label">Ukugxila</string>
+    <string name="qs_workbench_tile_label">Ibhentshi lokusebenza</string>
+    <string name="qs_usb_tile_label">Ukufinyelela kwe-USB</string>
+    <string name="qs_usb_tile_always">"Njalo"</string>
+    <string name="qs_usb_tile_unlocked">Uma kuvuliwe</string>
+    <string name="qs_usb_tile_blocked">"Uvinjelwe"</string>
+    <string name="qs_custom_corner_round">Ezungezayo</string>
+    <string name="qs_custom_corner_sharp">Obukhali</string>
+    <string name="qs_custom_corner_smooth">Ubushelelezi</string>
+    <string name="qs_custom_corner_style">Isitayela sekhoni</string>
+    <string name="qs_custom_free_placement">Ukubeka okukhululekile</string>
+    <string name="qs_custom_group_apps">"Izinqamuleli Zohlelo lokusebenza"</string>
+    <string name="qs_custom_group_connection">Isimo sokuxhumana</string>
+    <string name="qs_custom_group_display">Isikrini nokukhanya</string>
+    <string name="qs_custom_group_modules">Amamodyuli</string>
+    <string name="qs_custom_group_permissions">"Izimvume"</string>
+    <string name="qs_custom_group_tools">"Amathuluzi"</string>
+    <string name="qs_custom_network_chips">Izinkinobho, ngokulandelana ozithinta ngakho</string>
+    <string name="qs_custom_preset_origin">Umsuka</string>
+    <string name="qs_custom_presets">Okusethiwe ngaphambilini</string>
+    <string name="qs_custom_search">Sesha amathayela</string>
+    <string name="qs_custom_search_clear">"Sula usesho"</string>
+    <string name="qs_custom_search_none">Akukho mathayela afanayo</string>
+    <string name="qs_custom_sliders_layout">"Isakhiwo"</string>
+    <string name="qs_custom_sliders_pair">A · Ipheya ecaleni</string>
+    <string name="qs_custom_sliders_split">B · Umugqa ohlukaniswe</string>
+    <string name="qs_custom_sliders_rails">C · Imigqa</string>
+    <string name="qs_custom_sliders_corner">D · Ikhoni</string>
+    <string name="qs_custom_sliders_percent">Iphesenti</string>
+    <string name="qs_custom_sliders_always">"Njalo"</string>
+    <string name="qs_custom_sliders_dragging">Ngenkathi uhudula</string>
+    <string name="qs_custom_sliders_sound">Ushintsho lwemodi yomsindo</string>
+    <string name="qs_custom_sliders_bar">Ibha yokukhanya</string>
+    <string name="qs_custom_slider_follow">Landela itimu</string>
+    <string name="qs_custom_slider_solid">Okuqinile</string>
+    <string name="qs_custom_slider_knob">Inkinobho</string>
+    <string name="qs_custom_slider_liquid">Uketshezi</string>
+    <string name="qs_custom_theme_origin">Umsuka</string>
+    <string name="quick_settings_screenshot_label">"Isithombe-skrini"</string>
+    <string name="rr_island_details">Bonisa imininingwane</string>
+    <string name="rr_island_open">"Vula uhlelo lokusebenza"</string>
+    <string name="rr_island_hide">"Chitha"</string>
+    <string name="rr_island_swap">Shintshanisa ne-island</string>
+    <string name="rr_island_minimize">"Nciphisa"</string>
+    <string name="rr_island_expand">"Nweba"</string>
+    <string name="rr_island_new"><xliff:g id="count" example="2">%1$d</xliff:g> amasha</string>
+    <string name="rr_island_reply">"Phendula"</string>
+    <string name="rr_island_torch_hint">Hudula ukusetha amandla</string>
+    <string name="rr_island_position"><xliff:g id="elapsed" example="1:12">%1$s</xliff:g> kwe-<xliff:g id="total" example="4:18">%2$s</xliff:g></string>
+    <string name="rr_island_silent">"Kuthulile"</string>
+    <string name="rr_workbench_app">"I-app"</string>
+    <string name="rr_workbench_window"><xliff:g id="app" example="Photos">%1$s</xliff:g>, iwindi elincane <xliff:g id="slot" example="1">%2$d</xliff:g></string>
+    <string name="rr_workbench_swap">Shintsha</string>
+    <string name="rr_workbench_remove">Susa</string>
+    <string name="rr_workbench_pin">"Phina"</string>
+    <string name="rr_workbench_unpin">Khipha ukubekwa</string>
+    <string name="rr_workbench_close">Vala</string>
+    <string name="rr_workbench_add">Engeza uhlelo lokusebenza</string>
+    <string name="rr_workbench_strip_top">Hambisa ibhande phezulu</string>
+    <string name="rr_workbench_strip_left">Hambisa ibhande ngakwesokunxele</string>
+    <string name="rr_workbench_exit">Vala i-workbench</string>
+    <string name="accessibility_smartspace_previous_page">Ikhasi eledlule</string>
+    <string name="accessibility_smartspace_next_page">Ikhasi elilandelayo</string>
 </resources>

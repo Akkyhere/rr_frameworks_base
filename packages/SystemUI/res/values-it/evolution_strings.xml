@@ -7,4 +7,10 @@
     <string name="weather_condition_snow">Nevoso</string>
     <string name="weather_condition_wind">Ventoso</string>
     <string name="weather_condition_mist">Nebbioso</string>
+    <string name="quick_settings_preferred_network_label">Rete preferita</string>
+    <string name="quick_settings_preferred_network_unsupported">"Non supportato"</string>
+    <string name="app_volume_panel_title">Volume app</string>
+    <string name="app_volume_panel_subtitle_idle">Regola il volume per ogni app che riproduce audio</string>
+    <string name="app_volume_panel_empty">Nessuna app sta riproducendo audio al momento</string>
+    <string name="app_volume_panel_percent"><xliff:g id="percent" example="50">%d</xliff:g> percento</string>
 </resources>

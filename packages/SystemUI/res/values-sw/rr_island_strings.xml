@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <string name="rr_island_charging_power">Nguvu</string>
+    <string name="rr_island_charging_current">Ya sasa</string>
+    <string name="rr_island_charging_voltage">Volti</string>
+    <string name="rr_island_charging_temperature">"Halijoto"</string>
+    <string name="rr_island_left_earbud">"Kushoto"</string>
+    <string name="rr_island_right_earbud">"Kulia"</string>
+    <string name="rr_island_earbuds_case">"Kipochi"</string>
+    <string name="rr_island_screen_recording">Kurekodi skrini</string>
+    <string name="rr_island_screen_record_starting">Kuanza kurekodi</string>
+    <string name="rr_island_stop">"Simamisha"</string>
+    <string name="rr_island_hide_pill">Ficha kidonge</string>
+    <string name="rr_island_stopwatch">Saa ya kusitisha</string>
+    <string name="rr_island_stopwatch_running">"Inatekeleza"</string>
+    <string name="rr_island_stopwatch_paused">"Umesitishwa"</string>
+    <string name="rr_island_ringer_ring">Mlio</string>
+    <string name="rr_island_ringer_vibrate">"Kutetema"</string>
+    <string name="rr_island_charging_wireless">Kuchaji bila waya</string>
+    <string name="rr_island_bt_connected">"Imeunganishwa"</string>
+    <string name="rr_island_bt_disconnect">"Tenganisha"</string>
+    <string name="rr_island_bt_settings">"Mipangilio"</string>
+    <string name="rr_island_hotspot">"Mtandaopepe"</string>
+    <string name="rr_island_hotspot_on">"Imewashwa"</string>
+    <string name="rr_island_hotspot_none">Hakuna kifaa kilichounganishwa</string>
+    <string name="rr_island_hotspot_one">Kifaa 1 kimeunganishwa</string>
+    <string name="rr_island_hotspot_many">Vifaa <xliff:g id="count" example="2">%1$d</xliff:g> vimeunganishwa</string>
+    <string name="rr_island_vpn">VPN</string>
+    <string name="rr_island_vpn_active">"Imeunganishwa"</string>
+    <string name="rr_island_now_playing">"Kitambua Ngoma"</string>
+    <string name="rr_island_like">Penda</string>
+    <string name="rr_island_liked">Umependa</string>
+    <string name="rr_island_play">Cheza</string>
+    <string name="rr_island_cast">"Inatuma"</string>
+    <string name="rr_island_cast_connected">"Inatuma skrini"</string>
+    <string name="rr_island_cast_stop">"Acha kutuma maudhui"</string>
+    <string name="rr_island_low_battery">"Chaji ya betri imepungua"</string>
+    <string name="rr_island_low_battery_desc"><xliff:g id="percent" example="15">%1$d</xliff:g>%% imebaki</string>
+    <string name="rr_island_battery_saver">"Kiokoa betri"</string>
+    <string name="rr_island_battery_saver_on">"Kiokoa Betri kimewashwa"</string>
+    <string name="rr_island_dnd">"Usinisumbue"</string>
+    <string name="rr_island_dnd_short">Usinisumbue</string>
+    <string name="rr_island_dnd_priority">"Kipaumbele tu"</string>
+    <string name="rr_island_dnd_alarms">"Kengele pekee"</string>
+    <string name="rr_island_dnd_total">"Kimya kabisa"</string>
+    <string name="rr_island_dnd_off">"Imezimwa"</string>
+    <string name="rr_island_clipboard">"Imenakiliwa"</string>
+    <string name="rr_island_clipboard_sensitive">Maudhui nyeti yamenakiliwa</string>
+</resources>

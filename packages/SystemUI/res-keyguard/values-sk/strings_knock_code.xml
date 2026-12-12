@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <string name="kg_knock_code_instructions">Klepnite na svoj vzor klepnutí</string>
+    <string name="kg_knock_code_wrong">Nesprávny kód vzoru. Skúste to znova.</string>
+    <string name="kg_knock_code_duplicate_guess">Tento vzor klepnutí ste už použili. Skúste iný.</string>
+    <string name="kg_knock_code_prompt_restart">Zariadenie sa reštartovalo. Zadajte svoj vzor klepnutí.</string>
+    <string name="kg_knock_code_prompt_timeout">Na odomknutie zadajte svoj vzor klepnutí.</string>
+    <string name="kg_knock_code_prompt_device_admin">Správca vyžaduje zadanie vášho vzoru klepnutí.</string>
+    <string name="kg_knock_code_prompt_prepare_for_update">Na prípravu aktualizácie zadajte svoj vzor klepnutí.</string>
+    <string name="kg_knock_code_prompt_user_request">Na odomknutie zadajte svoj vzor klepnutí.</string>
+    <string name="kg_knock_code_prompt_non_strong_biometric_timeout">Na odomknutie zadajte svoj vzor klepnutí.</string>
+    <string name="keyguard_accessibility_knock_code_area">Oblasť na klepanie vzoru</string>
+    <string name="kg_knock_code_taps">Zadané klepnutia: <xliff:g id="count" example="3">%1$d</xliff:g></string>
+    <string name="kg_too_many_failed_knock_code_attempts_dialog_message">Nesprávne ste zadali svoj kód vzoru <xliff:g id="number">%1$d</xliff:g>-krát. \n\nSkúste to znova o <xliff:g id="number">%2$d</xliff:g> s.</string>
+</resources>

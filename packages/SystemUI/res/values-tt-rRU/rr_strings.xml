@@ -6,4 +6,9 @@
     <string name="qs_custom_default">Гадәти</string>
     <string name="qs_custom_tab_theme">Тема</string>
     <string name="qs_custom_theme">Тема</string>
+    <string name="now_bar_battery_charging">Заряд җыя</string>
+    <string name="rr_charging_anim_normal">Заряд җыя</string>
+    <string name="clock_info_today">Бүген</string>
+    <string name="qs_brightness_tile_label">Яктылык</string>
+    <string name="qs_custom_search_clear">Эзләүне чистарту</string>
 </resources>

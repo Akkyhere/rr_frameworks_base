@@ -7,4 +7,15 @@
     <string name="weather_condition_snow">Snežno</string>
     <string name="weather_condition_wind">Vetrovito</string>
     <string name="weather_condition_mist">Maglovito</string>
+    <string name="quick_settings_preferred_network_label">Željena mreža</string>
+    <string name="quick_settings_preferred_network_unsupported">"Nije podržan"</string>
+    <string name="app_volume_panel_title">Jačina zvuka aplikacije</string>
+    <string name="app_volume_panel_subtitle_idle">Prilagodite jačinu zvuka za svaku aplikaciju koja pušta zvuk</string>
+    <plurals name="app_volume_panel_subtitle_active">
+        <item quantity="one"><xliff:g id="count" example="3">%d</xliff:g> aplikacija pušta zvuk</item>
+        <item quantity="few"><xliff:g id="count" example="3">%d</xliff:g> aplikacije puštaju zvuk</item>
+        <item quantity="other"><xliff:g id="count" example="3">%d</xliff:g> aplikacija pušta zvuk</item>
+    </plurals>
+    <string name="app_volume_panel_empty">Trenutno nijedna aplikacija ne pušta zvuk</string>
+    <string name="app_volume_panel_percent"><xliff:g id="percent" example="50">%d</xliff:g> odsto</string>
 </resources>

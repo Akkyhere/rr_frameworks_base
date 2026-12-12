@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <string name="rr_island_charging_power">Afbryder</string>
+    <string name="rr_island_charging_current">Nuværende</string>
+    <string name="rr_island_charging_voltage">Spænding</string>
+    <string name="rr_island_charging_temperature">"Temperatur"</string>
+    <string name="rr_island_left_earbud">"Venstre"</string>
+    <string name="rr_island_right_earbud">"Højre"</string>
+    <string name="rr_island_earbuds_case">"Etui"</string>
+    <string name="rr_island_screen_recording">Skærmoptagelse</string>
+    <string name="rr_island_screen_record_starting">Starter optagelse</string>
+    <string name="rr_island_stop">Stop</string>
+    <string name="rr_island_hide_pill">Skjul pill</string>
+    <string name="rr_island_stopwatch">Stopur</string>
+    <string name="rr_island_stopwatch_running">"Kører"</string>
+    <string name="rr_island_stopwatch_paused">Sat på pause</string>
+    <string name="rr_island_ringer_ring">Ringning</string>
+    <string name="rr_island_ringer_vibrate">"Vibration"</string>
+    <string name="rr_island_charging_wireless">Trådløs opladning</string>
+    <string name="rr_island_bt_connected">"Forbundet"</string>
+    <string name="rr_island_bt_disconnect">"Afbryd forbindelse"</string>
+    <string name="rr_island_bt_settings">"Indstillinger"</string>
+    <string name="rr_island_hotspot">"Hotspot"</string>
+    <string name="rr_island_hotspot_on">"Til"</string>
+    <string name="rr_island_hotspot_none">Ingen enheder tilsluttet</string>
+    <string name="rr_island_hotspot_one">1 enhed tilsluttet</string>
+    <string name="rr_island_hotspot_many"><xliff:g id="count" example="2">%1$d</xliff:g> enheder tilsluttet</string>
+    <string name="rr_island_vpn">VPN</string>
+    <string name="rr_island_vpn_active">"Forbundet"</string>
+    <string name="rr_island_now_playing">"Find sangen"</string>
+    <string name="rr_island_like">Synes godt om</string>
+    <string name="rr_island_liked">Synes godt om</string>
+    <string name="rr_island_play">Afspil</string>
+    <string name="rr_island_cast">"Caster"</string>
+    <string name="rr_island_cast_connected">"Skærmen castes"</string>
+    <string name="rr_island_cast_stop">"Stop cast"</string>
+    <string name="rr_island_low_battery">"Lavt batteriniveau"</string>
+    <string name="rr_island_low_battery_desc"><xliff:g id="percent" example="15">%1$d</xliff:g>%% tilbage</string>
+    <string name="rr_island_battery_saver">"Batterispare­funktion"</string>
+    <string name="rr_island_battery_saver_on">"Batterisparefunktion – TIL"</string>
+    <string name="rr_island_dnd">"Forstyr ikke"</string>
+    <string name="rr_island_dnd_short">DND</string>
+    <string name="rr_island_dnd_priority">"Kun prioritet"</string>
+    <string name="rr_island_dnd_alarms">"Kun alarmer"</string>
+    <string name="rr_island_dnd_total">"Total stilhed"</string>
+    <string name="rr_island_dnd_off">"Fra"</string>
+    <string name="rr_island_clipboard">"Kopieret"</string>
+    <string name="rr_island_clipboard_sensitive">Følsomt indhold kopieret</string>
+</resources>

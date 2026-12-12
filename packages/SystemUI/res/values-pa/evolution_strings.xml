@@ -7,4 +7,10 @@
     <string name="weather_condition_snow">ਬਰਫ਼ੀਲਾ</string>
     <string name="weather_condition_wind">ਹਵਾ ਵਾਲਾ</string>
     <string name="weather_condition_mist">ਧੁੰਦਲਾ</string>
+    <string name="quick_settings_preferred_network_label">ਤਰਜੀਹੀ ਨੈੱਟਵਰਕ</string>
+    <string name="quick_settings_preferred_network_unsupported">"ਅਸਮਰਥਿਤ"</string>
+    <string name="app_volume_panel_title">ਐਪ ਵੌਲਿਊਮ</string>
+    <string name="app_volume_panel_subtitle_idle">ਆਡੀਓ ਚਲਾ ਰਹੀ ਹਰ ਐਪ ਦਾ ਵੌਲਿਊਮ ਵਿਵਸਥਿਤ ਕਰੋ</string>
+    <string name="app_volume_panel_empty">ਇਸ ਵੇਲੇ ਕੋਈ ਵੀ ਐਪ ਆਡੀਓ ਨਹੀਂ ਚਲਾ ਰਹੀ</string>
+    <string name="app_volume_panel_percent"><xliff:g id="percent" example="50">%d</xliff:g> ਪ੍ਰਤੀਸ਼ਤ</string>
 </resources>

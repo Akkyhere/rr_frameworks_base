@@ -36,4 +36,27 @@
     <string name="qs_custom_theme">Asentel</string>
     <string name="qs_custom_tile_icon">D tignit n wesnas</string>
     <string name="qs_custom_title">Sagen</string>
+    <string name="now_bar_battery_charging">Ittɛemmiṛ</string>
+    <string name="rr_charging_anim_normal">Ittɛemmiṛ</string>
+    <string name="clock_info_today">Ass-a</string>
+    <string name="qs_brightness_tile_label">Abruṛeq</string>
+    <string name="qs_brightness_tile_manual">S ufus</string>
+    <string name="qs_sound_tile_vibrate">Senhez</string>
+    <string name="qs_sound_tile_silent">Ulac sut</string>
+    <string name="qs_network_tile_label">Aẓeṭṭa</string>
+    <string name="qs_usb_tile_always">Dima</string>
+    <string name="qs_usb_tile_blocked">Yettusewḥel</string>
+    <string name="qs_custom_group_permissions">Issirgen</string>
+    <string name="qs_custom_group_tools">Ifecka</string>
+    <string name="qs_custom_search_clear">Sfeḍ a nadi</string>
+    <string name="qs_custom_sliders_layout">Taneɣruft</string>
+    <string name="qs_custom_sliders_always">Dima</string>
+    <string name="quick_settings_screenshot_label">Tuṭṭfa n wegdil</string>
+    <string name="rr_island_hide">Suref</string>
+    <string name="rr_island_minimize">Simẓi</string>
+    <string name="rr_island_expand">Snefli</string>
+    <string name="rr_island_reply">Err</string>
+    <string name="rr_island_silent">Ulac sut</string>
+    <string name="rr_workbench_app">Asnas</string>
+    <string name="rr_workbench_pin">Senteḍ</string>
 </resources>

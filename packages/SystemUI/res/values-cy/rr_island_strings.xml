@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <string name="rr_island_charging_voltage">Foltedd</string>
+    <string name="rr_island_charging_temperature">Tymheredd</string>
+    <string name="rr_island_left_earbud">Chwith</string>
+    <string name="rr_island_right_earbud">De</string>
+    <string name="rr_island_earbuds_case">Canol</string>
+    <string name="rr_island_stop">Stopio</string>
+    <string name="rr_island_stopwatch">Stopwats</string>
+    <string name="rr_island_stopwatch_running">Yn rhedeg</string>
+    <string name="rr_island_stopwatch_paused">Wedi seibio</string>
+    <string name="rr_island_ringer_vibrate">Dirgrynu</string>
+    <string name="rr_island_charging_wireless">Gwefru diwifr</string>
+    <string name="rr_island_bt_connected">Wedi cysylltu</string>
+    <string name="rr_island_bt_disconnect">Datgysylltu</string>
+    <string name="rr_island_bt_settings">Gosodiadau</string>
+    <string name="rr_island_hotspot">Llecyn Wi-Fi</string>
+    <string name="rr_island_hotspot_on">Ymlaen</string>
+    <string name="rr_island_vpn_active">Wedi cysylltu</string>
+    <string name="rr_island_now_playing">Yn Chwarae Nawr</string>
+    <string name="rr_island_cast">Yn bwrw</string>
+    <string name="rr_island_cast_connected">Taflu sgrin</string>
+    <string name="rr_island_cast_stop">Stopio taflu</string>
+    <string name="rr_island_low_battery">Batri isel</string>
+    <string name="rr_island_battery_saver">Arbedwr Batri</string>
+    <string name="rr_island_battery_saver_on">Arbedwr Batri ymlaen</string>
+    <string name="rr_island_dnd">Dim Tarfu</string>
+    <string name="rr_island_dnd_priority">Blaenoriaeth yn unig</string>
+    <string name="rr_island_dnd_alarms">Larymau yn unig</string>
+    <string name="rr_island_dnd_total">Distawrwydd llwyr</string>
+    <string name="rr_island_dnd_off">I ffwrdd</string>
+    <string name="rr_island_clipboard">Copïwyd</string>
+</resources>

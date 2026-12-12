@@ -7,4 +7,10 @@
     <string name="weather_condition_snow">ព្រិល</string>
     <string name="weather_condition_wind">ខ្យល់</string>
     <string name="weather_condition_mist">ស្រអាប់</string>
+    <string name="quick_settings_preferred_network_label">បណ្តាញដែលពេញចិត្ត</string>
+    <string name="quick_settings_preferred_network_unsupported">"មិនគាំទ្រ"</string>
+    <string name="app_volume_panel_title">កម្រិតសំឡេងកម្មវិធី</string>
+    <string name="app_volume_panel_subtitle_idle">កែកម្រិតសំឡេងសម្រាប់កម្មវិធីនីមួយៗដែលចាក់សំឡេង</string>
+    <string name="app_volume_panel_empty">មិនមានកម្មវិធីណាចាក់សំឡេងនៅពេលនេះទេ</string>
+    <string name="app_volume_panel_percent"><xliff:g id="percent" example="50">%d</xliff:g> ភាគរយ</string>
 </resources>

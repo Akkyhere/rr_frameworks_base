@@ -7,4 +7,10 @@
     <string name="weather_condition_snow">Sneženie</string>
     <string name="weather_condition_wind">Veterno</string>
     <string name="weather_condition_mist">Hmla</string>
+    <string name="quick_settings_preferred_network_label">Preferovaná sieť</string>
+    <string name="quick_settings_preferred_network_unsupported">"Nepodporované"</string>
+    <string name="app_volume_panel_title">Hlasitosť aplikácie</string>
+    <string name="app_volume_panel_subtitle_idle">Upraviť hlasitosť pre každú aplikáciu, ktorá prehráva zvuk</string>
+    <string name="app_volume_panel_empty">Momentálne žiadna aplikácia neprehráva zvuk</string>
+    <string name="app_volume_panel_percent"><xliff:g id="percent" example="50">%d</xliff:g> percent</string>
 </resources>

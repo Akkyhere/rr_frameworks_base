@@ -250,4 +250,107 @@
     <string name="quick_settings_clear_voice_label">Tydelig tale</string>
     <string name="accessibility_quick_settings_clear_voice_on">Tydelig tale til.</string>
     <string name="accessibility_quick_settings_clear_voice_off">Tydelig tale fra.</string>
+    <string name="rr_shortcut_calculator">"Lomme­regner"</string>
+    <string name="rr_shortcut_timer">Timer</string>
+    <string name="rr_shortcut_recorder">Lydoptager</string>
+    <string name="rr_shortcut_note">Ny note</string>
+    <string name="now_bar_until">Indtil <xliff:g id="time" example="7:00 AM">%1$s</xliff:g></string>
+    <string name="now_bar_battery_charging">"Oplader"</string>
+    <string name="now_bar_full_at">Fuld ved <xliff:g id="time" example="6:05 PM">%1$s</xliff:g></string>
+    <string name="rr_charging_anim_normal">"Oplader"</string>
+    <string name="rr_charging_anim_fast">"Lynopladning"</string>
+    <string name="rr_charging_anim_super">Hurtig opladning</string>
+    <string name="weather_temp_in_words"><xliff:g id="temperature" example="Sixty-One">%1$s</xliff:g> grader</string>
+    <string name="clock_info_today">"I dag"</string>
+    <plurals name="clock_info_days_left">
+        <item quantity="one"><xliff:g id="days" example="12">%1$d</xliff:g> dag tilbage</item>
+        <item quantity="other"><xliff:g id="days" example="12">%1$d</xliff:g> dage tilbage</item>
+    </plurals>
+    <plurals name="clock_info_days_ago">
+        <item quantity="one"><xliff:g id="days" example="3">%1$d</xliff:g> dag siden</item>
+        <item quantity="other"><xliff:g id="days" example="3">%1$d</xliff:g> dage siden</item>
+    </plurals>
+    <string name="now_bar_goal">Mål</string>
+    <string name="now_bar_full_time">Fuld tid</string>
+    <string name="now_bar_final">Slut</string>
+    <string name="now_bar_wins"><xliff:g id="team" example="MEX">%1$s</xliff:g> sejre</string>
+    <string name="now_bar_draw">Uafgjort</string>
+    <string name="now_bar_scores_channel">Liveresultater</string>
+    <string name="now_bar_touchdown">Touchdown</string>
+    <string name="now_bar_field_goal">Feltmål</string>
+    <plurals name="now_bar_runs">
+        <item quantity="one"><xliff:g id="runs" example="2">%1$d</xliff:g> løb</item>
+        <item quantity="other"><xliff:g id="runs" example="2">%1$d</xliff:g> løb</item>
+    </plurals>
+    <string name="qs_brightness_tile_label">"Lysstyrke"</string>
+    <string name="qs_brightness_tile_auto">"Automatisk"</string>
+    <string name="qs_brightness_tile_manual">"Manuel"</string>
+    <string name="qs_sound_tile_label">Lydtilstand</string>
+    <string name="qs_sound_tile_ring">Ringning</string>
+    <string name="qs_sound_tile_vibrate">"Vibration"</string>
+    <string name="qs_sound_tile_silent">"Lydløs"</string>
+    <string name="qs_network_tile_label">"Netværk"</string>
+    <string name="qs_focus_tile_label">Fokus</string>
+    <string name="qs_workbench_tile_label">Arbejdsbord</string>
+    <string name="qs_usb_tile_label">USB-adgang</string>
+    <string name="qs_usb_tile_always">"Altid"</string>
+    <string name="qs_usb_tile_unlocked">Når oplåst</string>
+    <string name="qs_usb_tile_blocked">"Blokeret"</string>
+    <string name="qs_custom_corner_round">Rund</string>
+    <string name="qs_custom_corner_sharp">Skarp</string>
+    <string name="qs_custom_corner_smooth">Glat</string>
+    <string name="qs_custom_corner_style">Hjørnestil</string>
+    <string name="qs_custom_free_placement">Fri placering</string>
+    <string name="qs_custom_group_apps">"Appgenveje"</string>
+    <string name="qs_custom_group_connection">Forbindelsesstatus</string>
+    <string name="qs_custom_group_display">Skærm og lysstyrke</string>
+    <string name="qs_custom_group_modules">Moduler</string>
+    <string name="qs_custom_group_permissions">"Tilladelser"</string>
+    <string name="qs_custom_group_tools">"Værktøjer"</string>
+    <string name="qs_custom_network_chips">Kontakter i den rækkefølge, du trykker på dem</string>
+    <string name="qs_custom_preset_origin">Origin</string>
+    <string name="qs_custom_presets">Forudindstillinger</string>
+    <string name="qs_custom_search">Søg i fliser</string>
+    <string name="qs_custom_search_clear">"Ryd søgning"</string>
+    <string name="qs_custom_search_none">Ingen fliser matcher</string>
+    <string name="qs_custom_sliders_layout">"Layout"</string>
+    <string name="qs_custom_sliders_pair">A · Sideparret</string>
+    <string name="qs_custom_sliders_split">B · Delt række</string>
+    <string name="qs_custom_sliders_rails">C · Skinner</string>
+    <string name="qs_custom_sliders_corner">D · Hjørne</string>
+    <string name="qs_custom_sliders_percent">Procent</string>
+    <string name="qs_custom_sliders_always">"Altid"</string>
+    <string name="qs_custom_sliders_dragging">Under træk</string>
+    <string name="qs_custom_sliders_sound">Skift lydtilstand</string>
+    <string name="qs_custom_sliders_bar">Lysstyrkelinje</string>
+    <string name="qs_custom_slider_follow">Følg tema</string>
+    <string name="qs_custom_slider_solid">Massiv</string>
+    <string name="qs_custom_slider_knob">Knap</string>
+    <string name="qs_custom_slider_liquid">Flydende</string>
+    <string name="qs_custom_theme_origin">Origin</string>
+    <string name="quick_settings_screenshot_label">"Screenshot"</string>
+    <string name="rr_island_details">Vis detaljer</string>
+    <string name="rr_island_open">"Åbn app"</string>
+    <string name="rr_island_hide">"Luk"</string>
+    <string name="rr_island_swap">Byt med øen</string>
+    <string name="rr_island_minimize">"Minimer"</string>
+    <string name="rr_island_expand">"Udvid"</string>
+    <string name="rr_island_new"><xliff:g id="count" example="2">%1$d</xliff:g> nye</string>
+    <string name="rr_island_reply">"Svar"</string>
+    <string name="rr_island_torch_hint">Træk for at justere styrken</string>
+    <string name="rr_island_position"><xliff:g id="elapsed" example="1:12">%1$s</xliff:g> af <xliff:g id="total" example="4:18">%2$s</xliff:g></string>
+    <string name="rr_island_silent">"Lydløs"</string>
+    <string name="rr_workbench_app">App</string>
+    <string name="rr_workbench_window"><xliff:g id="app" example="Photos">%1$s</xliff:g>, lille vindue <xliff:g id="slot" example="1">%2$d</xliff:g></string>
+    <string name="rr_workbench_swap">Byt</string>
+    <string name="rr_workbench_remove">Fjern</string>
+    <string name="rr_workbench_pin">"Fastgør"</string>
+    <string name="rr_workbench_unpin">Frigør</string>
+    <string name="rr_workbench_close">Luk</string>
+    <string name="rr_workbench_add">Tilføj en app</string>
+    <string name="rr_workbench_strip_top">Flyt listen til toppen</string>
+    <string name="rr_workbench_strip_left">Flyt listen til venstre</string>
+    <string name="rr_workbench_exit">Luk arbejdsbordet</string>
+    <string name="accessibility_smartspace_previous_page">Forrige side</string>
+    <string name="accessibility_smartspace_next_page">Næste side</string>
 </resources>

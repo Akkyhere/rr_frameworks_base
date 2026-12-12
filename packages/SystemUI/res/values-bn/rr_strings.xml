@@ -250,4 +250,95 @@
     <string name="quick_settings_clear_voice_label">ক্লিয়ার ভয়েস</string>
     <string name="accessibility_quick_settings_clear_voice_on">ক্লিয়ার ভয়েস চালু।</string>
     <string name="accessibility_quick_settings_clear_voice_off">ক্লিয়ার ভয়েস বন্ধ।</string>
+    <string name="rr_shortcut_calculator">"ক্যালকুলেটর"</string>
+    <string name="rr_shortcut_timer">টাইমার</string>
+    <string name="rr_shortcut_recorder">সাউন্ড রেকর্ডার</string>
+    <string name="rr_shortcut_note">নতুন নোট</string>
+    <string name="now_bar_until"><xliff:g id="time" example="7:00 AM">%1$s</xliff:g> পর্যন্ত</string>
+    <string name="now_bar_battery_charging">"চার্জ হচ্ছে"</string>
+    <string name="now_bar_full_at"><xliff:g id="time" example="6:05 PM">%1$s</xliff:g>-এ পূর্ণ</string>
+    <string name="rr_charging_anim_normal">"চার্জ হচ্ছে"</string>
+    <string name="rr_charging_anim_fast">"ফাস্ট চার্জিং"</string>
+    <string name="rr_charging_anim_super">সুপার ফাস্ট চার্জিং</string>
+    <string name="weather_temp_in_words"><xliff:g id="temperature" example="Sixty-One">%1$s</xliff:g> ডিগ্রি</string>
+    <string name="clock_info_today">"আজ"</string>
+    <string name="now_bar_goal">গোল</string>
+    <string name="now_bar_full_time">পূর্ণ সময়</string>
+    <string name="now_bar_final">শেষ</string>
+    <string name="now_bar_wins"><xliff:g id="team" example="MEX">%1$s</xliff:g> জয়</string>
+    <string name="now_bar_draw">ড্র</string>
+    <string name="now_bar_scores_channel">লাইভ স্কোর</string>
+    <string name="now_bar_touchdown">টাচডাউন</string>
+    <string name="now_bar_field_goal">ফিল্ড গোল</string>
+    <string name="qs_brightness_tile_label">"উজ্জ্বলতা"</string>
+    <string name="qs_brightness_tile_auto">"স্বতঃ"</string>
+    <string name="qs_brightness_tile_manual">"ম্যানুয়াল"</string>
+    <string name="qs_sound_tile_label">সাউন্ড মোড</string>
+    <string name="qs_sound_tile_ring">রিং</string>
+    <string name="qs_sound_tile_vibrate">"ভাইব্রেট"</string>
+    <string name="qs_sound_tile_silent">"সাইলেন্ট"</string>
+    <string name="qs_network_tile_label">"নেটওয়ার্ক"</string>
+    <string name="qs_focus_tile_label">ফোকাস</string>
+    <string name="qs_workbench_tile_label">Workbench</string>
+    <string name="qs_usb_tile_label">USB অ্যাক্সেস</string>
+    <string name="qs_usb_tile_always">"সবসময়"</string>
+    <string name="qs_usb_tile_unlocked">আনলক থাকলে</string>
+    <string name="qs_usb_tile_blocked">"ব্লক করা হয়েছে"</string>
+    <string name="qs_custom_corner_round">গোল</string>
+    <string name="qs_custom_corner_sharp">শার্প</string>
+    <string name="qs_custom_corner_smooth">মসৃণ</string>
+    <string name="qs_custom_corner_style">কোণের ধরন</string>
+    <string name="qs_custom_free_placement">অবাধ অবস্থান</string>
+    <string name="qs_custom_group_apps">"অ্যাপ শর্টকাট"</string>
+    <string name="qs_custom_group_connection">সংযোগের অবস্থা</string>
+    <string name="qs_custom_group_display">ডিসপ্লে ও উজ্জ্বলতা</string>
+    <string name="qs_custom_group_modules">মডিউল</string>
+    <string name="qs_custom_group_permissions">"অনুমতি"</string>
+    <string name="qs_custom_group_tools">"টুল"</string>
+    <string name="qs_custom_network_chips">টোগল, যে ক্রমে ট্যাপ করবেন সেই ক্রমে</string>
+    <string name="qs_custom_preset_origin">Origin</string>
+    <string name="qs_custom_presets">প্রিসেট</string>
+    <string name="qs_custom_search">টাইল খুঁজুন</string>
+    <string name="qs_custom_search_clear">"সার্চ সাফ করুন"</string>
+    <string name="qs_custom_search_none">কোনো টাইল মিলছে না</string>
+    <string name="qs_custom_sliders_layout">"লেআউট"</string>
+    <string name="qs_custom_sliders_pair">A · পাশাপাশি জোড়া</string>
+    <string name="qs_custom_sliders_split">B · বিভক্ত সারি</string>
+    <string name="qs_custom_sliders_rails">C · রেল</string>
+    <string name="qs_custom_sliders_corner">D · কোণ</string>
+    <string name="qs_custom_sliders_percent">শতাংশ</string>
+    <string name="qs_custom_sliders_always">"সবসময়"</string>
+    <string name="qs_custom_sliders_dragging">টেনে আনার সময়</string>
+    <string name="qs_custom_sliders_sound">সাউন্ড মোড সুইচ</string>
+    <string name="qs_custom_sliders_bar">উজ্জ্বলতার বার</string>
+    <string name="qs_custom_slider_follow">থিম অনুসরণ করুন</string>
+    <string name="qs_custom_slider_solid">কঠিন</string>
+    <string name="qs_custom_slider_knob">নব</string>
+    <string name="qs_custom_slider_liquid">লিকুইড</string>
+    <string name="qs_custom_theme_origin">Origin</string>
+    <string name="quick_settings_screenshot_label">"স্ক্রিনশট নিন"</string>
+    <string name="rr_island_details">বিস্তারিত দেখুন</string>
+    <string name="rr_island_open">"অ্যাপ খুলুন"</string>
+    <string name="rr_island_hide">"বাতিল করুন"</string>
+    <string name="rr_island_swap">আইল্যান্ডের সঙ্গে বদলান</string>
+    <string name="rr_island_minimize">"ছোট করা"</string>
+    <string name="rr_island_expand">"বড় করুন"</string>
+    <string name="rr_island_new"><xliff:g id="count" example="2">%1$d</xliff:g>টি নতুন</string>
+    <string name="rr_island_reply">"উত্তর দিন"</string>
+    <string name="rr_island_torch_hint">শক্তি ঠিক করতে টানুন</string>
+    <string name="rr_island_position"><xliff:g id="elapsed" example="1:12">%1$s</xliff:g> / <xliff:g id="total" example="4:18">%2$s</xliff:g></string>
+    <string name="rr_island_silent">"সাইলেন্ট"</string>
+    <string name="rr_workbench_app">"অ্যাপ"</string>
+    <string name="rr_workbench_window"><xliff:g id="app" example="Photos">%1$s</xliff:g>, ছোট উইন্ডো <xliff:g id="slot" example="1">%2$d</xliff:g></string>
+    <string name="rr_workbench_swap">বদলান</string>
+    <string name="rr_workbench_remove">সরান</string>
+    <string name="rr_workbench_pin">"পিন করুন"</string>
+    <string name="rr_workbench_unpin">আনপিন</string>
+    <string name="rr_workbench_close">বন্ধ করুন</string>
+    <string name="rr_workbench_add">অ্যাপ যোগ করুন</string>
+    <string name="rr_workbench_strip_top">স্ট্রিপ উপরে সরান</string>
+    <string name="rr_workbench_strip_left">স্ট্রিপ বাঁয়ে সরান</string>
+    <string name="rr_workbench_exit">Workbench বন্ধ করুন</string>
+    <string name="accessibility_smartspace_previous_page">আগের পেজ</string>
+    <string name="accessibility_smartspace_next_page">পরের পেজ</string>
 </resources>

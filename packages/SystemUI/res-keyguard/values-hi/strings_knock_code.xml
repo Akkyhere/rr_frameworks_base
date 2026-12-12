@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <string name="kg_knock_code_instructions">अपना नॉक कोड टैप करें</string>
+    <string name="kg_knock_code_wrong">गलत नॉक कोड। फिर से कोशिश करें।</string>
+    <string name="kg_knock_code_duplicate_guess">यह नॉक कोड पहले ही आज़माया जा चुका है। कोई और आज़माएं।</string>
+    <string name="kg_knock_code_prompt_restart">आपका डिवाइस रीस्टार्ट हुआ। अपना नॉक कोड डालें।</string>
+    <string name="kg_knock_code_prompt_timeout">अनलॉक करने के लिए अपना नॉक कोड डालें।</string>
+    <string name="kg_knock_code_prompt_device_admin">आपके एडमिन को आपसे नॉक कोड डालने की ज़रूरत है।</string>
+    <string name="kg_knock_code_prompt_prepare_for_update">अपडेट के लिए तैयार होने हेतु अपना नॉक कोड डालें।</string>
+    <string name="kg_knock_code_prompt_user_request">अनलॉक करने के लिए अपना नॉक कोड डालें।</string>
+    <string name="kg_knock_code_prompt_non_strong_biometric_timeout">अनलॉक करने के लिए अपना नॉक कोड डालें।</string>
+    <string name="keyguard_accessibility_knock_code_area">नॉक कोड टैप क्षेत्र</string>
+    <string name="kg_knock_code_taps"><xliff:g id="count" example="3">%1$d</xliff:g> टैप दर्ज हुए</string>
+    <string name="kg_too_many_failed_knock_code_attempts_dialog_message">आपने <xliff:g id="number">%1$d</xliff:g> बार गलत नॉक कोड डाला है। \n\n<xliff:g id="number">%2$d</xliff:g> सेकंड बाद फिर कोशिश करें।</string>
+</resources>

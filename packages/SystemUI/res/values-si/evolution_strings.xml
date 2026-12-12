@@ -7,4 +7,10 @@
     <string name="weather_condition_snow">හිම</string>
     <string name="weather_condition_wind">සුළං</string>
     <string name="weather_condition_mist">මීදුම</string>
+    <string name="quick_settings_preferred_network_label">කැමති ජාලය</string>
+    <string name="quick_settings_preferred_network_unsupported">"සහාය නොදක්වන"</string>
+    <string name="app_volume_panel_title">යෙදුම් හඬ පරිමාව</string>
+    <string name="app_volume_panel_subtitle_idle">ශබ්ද වාදනය වන සෑම යෙදුමක්ම සඳහා හඬ පරිමාව සකසන්න</string>
+    <string name="app_volume_panel_empty">දැනට ශබ්දය වාදනය කරන යෙදුම් නැත</string>
+    <string name="app_volume_panel_percent">සියයට <xliff:g id="percent" example="50">%d</xliff:g></string>
 </resources>

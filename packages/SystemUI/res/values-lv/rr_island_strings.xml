@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <string name="rr_island_charging_power">Barošana</string>
+    <string name="rr_island_charging_current">Pašreizējais</string>
+    <string name="rr_island_charging_voltage">Spriegums</string>
+    <string name="rr_island_charging_temperature">"Temperatūra"</string>
+    <string name="rr_island_left_earbud">"Pa kreisi"</string>
+    <string name="rr_island_right_earbud">"Pa labi"</string>
+    <string name="rr_island_earbuds_case">"Futrālis"</string>
+    <string name="rr_island_screen_recording">Ekrāna ierakstīšana</string>
+    <string name="rr_island_screen_record_starting">Ierakstīšanas sākšana</string>
+    <string name="rr_island_stop">"Apturēt"</string>
+    <string name="rr_island_hide_pill">Paslēpt piluli</string>
+    <string name="rr_island_stopwatch">Hronometrs</string>
+    <string name="rr_island_stopwatch_running">"Darbojas"</string>
+    <string name="rr_island_stopwatch_paused">"Darbība apturēta"</string>
+    <string name="rr_island_ringer_ring">Zvans</string>
+    <string name="rr_island_ringer_vibrate">"Vibrēt"</string>
+    <string name="rr_island_charging_wireless">Bezvadu uzlāde</string>
+    <string name="rr_island_bt_connected">"Izveidots savienojums"</string>
+    <string name="rr_island_bt_disconnect">"Atvienot"</string>
+    <string name="rr_island_bt_settings">"Iestatījumi"</string>
+    <string name="rr_island_hotspot">"Tīklājs"</string>
+    <string name="rr_island_hotspot_on">"Ieslēgts"</string>
+    <string name="rr_island_hotspot_none">Nav pievienotu ierīču</string>
+    <string name="rr_island_hotspot_one">Pievienota 1 ierīce</string>
+    <string name="rr_island_hotspot_many">Pievienotas <xliff:g id="count" example="2">%1$d</xliff:g> ierīces</string>
+    <string name="rr_island_vpn">VPN</string>
+    <string name="rr_island_vpn_active">"Izveidots savienojums"</string>
+    <string name="rr_island_now_playing">"Tagad atskaņo"</string>
+    <string name="rr_island_like">Patīk</string>
+    <string name="rr_island_liked">Patika</string>
+    <string name="rr_island_play">Atskaņot</string>
+    <string name="rr_island_cast">"Notiek apraide…"</string>
+    <string name="rr_island_cast_connected">"Notiek ekrāna apraide"</string>
+    <string name="rr_island_cast_stop">"Apturēt apraidi"</string>
+    <string name="rr_island_low_battery">"Zems akumulatora uzlādes līmenis"</string>
+    <string name="rr_island_low_battery_desc">Atlikuši <xliff:g id="percent" example="15">%1$d</xliff:g>%%</string>
+    <string name="rr_island_battery_saver">"Akumulatora enerģijas taupīšanas režīms"</string>
+    <string name="rr_island_battery_saver_on">"Akumulatora enerģijas taupīšanas režīms ieslēgts"</string>
+    <string name="rr_island_dnd">"Netraucēt"</string>
+    <string name="rr_island_dnd_short">NT</string>
+    <string name="rr_island_dnd_priority">"Tikai prioritārie pārtraukumi"</string>
+    <string name="rr_island_dnd_alarms">"Tikai signāli"</string>
+    <string name="rr_island_dnd_total">"Pilnīgs klusums"</string>
+    <string name="rr_island_dnd_off">"Izslēgts"</string>
+    <string name="rr_island_clipboard">"Nokopēts"</string>
+    <string name="rr_island_clipboard_sensitive">Sensitīvs saturs nokopēts</string>
+</resources>

@@ -250,4 +250,95 @@
     <string name="quick_settings_clear_voice_label">Clear Voice</string>
     <string name="accessibility_quick_settings_clear_voice_on">Clear Voice இயக்கப்பட்டது.</string>
     <string name="accessibility_quick_settings_clear_voice_off">Clear Voice அணைக்கப்பட்டது.</string>
+    <string name="rr_shortcut_calculator">"கால்குலேட்டர்"</string>
+    <string name="rr_shortcut_timer">டைமர்</string>
+    <string name="rr_shortcut_recorder">ஒலிப்பதிவி</string>
+    <string name="rr_shortcut_note">புதிய குறிப்பு</string>
+    <string name="now_bar_until"><xliff:g id="time" example="7:00 AM">%1$s</xliff:g> வரை</string>
+    <string name="now_bar_battery_charging">"சார்ஜ் ஆகிறது"</string>
+    <string name="now_bar_full_at"><xliff:g id="time" example="6:05 PM">%1$s</xliff:g> இல் முழுமை</string>
+    <string name="rr_charging_anim_normal">"சார்ஜ் ஆகிறது"</string>
+    <string name="rr_charging_anim_fast">"விரைவு சார்ஜிங்"</string>
+    <string name="rr_charging_anim_super">அதிவேக சார்ஜிங்</string>
+    <string name="weather_temp_in_words"><xliff:g id="temperature" example="Sixty-One">%1$s</xliff:g> டிகிரி</string>
+    <string name="clock_info_today">"இன்று"</string>
+    <string name="now_bar_goal">இலக்கு</string>
+    <string name="now_bar_full_time">முழு நேரம்</string>
+    <string name="now_bar_final">இறுதி</string>
+    <string name="now_bar_wins"><xliff:g id="team" example="MEX">%1$s</xliff:g> வெற்றிகள்</string>
+    <string name="now_bar_draw">சமநிலை</string>
+    <string name="now_bar_scores_channel">நேரடி மதிப்பெண்கள்</string>
+    <string name="now_bar_touchdown">டச் டவுன்</string>
+    <string name="now_bar_field_goal">ஃபீல்டு கோல்</string>
+    <string name="qs_brightness_tile_label">"ஒளிர்வு"</string>
+    <string name="qs_brightness_tile_auto">"தானியங்கு"</string>
+    <string name="qs_brightness_tile_manual">"கைமுறை"</string>
+    <string name="qs_sound_tile_label">ஒலி பயன்முறை</string>
+    <string name="qs_sound_tile_ring">ரிங்</string>
+    <string name="qs_sound_tile_vibrate">"அதிர்வு"</string>
+    <string name="qs_sound_tile_silent">"சைலன்ட்"</string>
+    <string name="qs_network_tile_label">"நெட்வொர்க்"</string>
+    <string name="qs_focus_tile_label">குவிநிலை</string>
+    <string name="qs_workbench_tile_label">பணிமேசை</string>
+    <string name="qs_usb_tile_label">USB அணுகல்</string>
+    <string name="qs_usb_tile_always">"எப்போதும்"</string>
+    <string name="qs_usb_tile_unlocked">திறக்கப்படும்போது</string>
+    <string name="qs_usb_tile_blocked">"தடுக்கப்பட்டது"</string>
+    <string name="qs_custom_corner_round">வட்டமான</string>
+    <string name="qs_custom_corner_sharp">கூர்மையான</string>
+    <string name="qs_custom_corner_smooth">மென்மையான</string>
+    <string name="qs_custom_corner_style">மூலை பாணி</string>
+    <string name="qs_custom_free_placement">இலவச இடநிலை</string>
+    <string name="qs_custom_group_apps">"ஆப்ஸ் ஷார்ட்கட்கள்"</string>
+    <string name="qs_custom_group_connection">இணைப்பு நிலை</string>
+    <string name="qs_custom_group_display">காட்சி மற்றும் பிரகாசம்</string>
+    <string name="qs_custom_group_modules">தொகுதிகள்</string>
+    <string name="qs_custom_group_permissions">"அனுமதிகள்"</string>
+    <string name="qs_custom_group_tools">"கருவிகள்"</string>
+    <string name="qs_custom_network_chips">நீ தட்டும் வரிசையில் நிலைமாற்றிகள்</string>
+    <string name="qs_custom_preset_origin">Origin</string>
+    <string name="qs_custom_presets">முன்னமைவுகள்</string>
+    <string name="qs_custom_search">கட்டங்களைத் தேடு</string>
+    <string name="qs_custom_search_clear">"தேடலை அழி"</string>
+    <string name="qs_custom_search_none">பொருந்தும் கட்டங்கள் இல்லை</string>
+    <string name="qs_custom_sliders_layout">"தளவமைப்பு"</string>
+    <string name="qs_custom_sliders_pair">A · பக்கவாட்டு இணை</string>
+    <string name="qs_custom_sliders_split">B · பிரிக்கப்பட்ட வரிசை</string>
+    <string name="qs_custom_sliders_rails">C · தண்டவாளங்கள்</string>
+    <string name="qs_custom_sliders_corner">D · மூலை</string>
+    <string name="qs_custom_sliders_percent">சதவீதம்</string>
+    <string name="qs_custom_sliders_always">"எப்போதும்"</string>
+    <string name="qs_custom_sliders_dragging">இழுக்கும்போது</string>
+    <string name="qs_custom_sliders_sound">ஒலி முறை நிலைமாற்றி</string>
+    <string name="qs_custom_sliders_bar">பிரகாசப் பட்டை</string>
+    <string name="qs_custom_slider_follow">தீமைப் பின்தொடர்</string>
+    <string name="qs_custom_slider_solid">திடமான</string>
+    <string name="qs_custom_slider_knob">குமிழ்</string>
+    <string name="qs_custom_slider_liquid">திரவம்</string>
+    <string name="qs_custom_theme_origin">Origin</string>
+    <string name="quick_settings_screenshot_label">"ஸ்கிரீன்ஷாட்"</string>
+    <string name="rr_island_details">விவரங்களைக் காட்டு</string>
+    <string name="rr_island_open">"பயன்பாட்டைத் திற"</string>
+    <string name="rr_island_hide">"நிராகரி"</string>
+    <string name="rr_island_swap">தீவுடன் இடமாற்று</string>
+    <string name="rr_island_minimize">"சிறிதாக்கு"</string>
+    <string name="rr_island_expand">"விரிவாக்கும்"</string>
+    <string name="rr_island_new"><xliff:g id="count" example="2">%1$d</xliff:g> புதியவை</string>
+    <string name="rr_island_reply">"பதிலளி"</string>
+    <string name="rr_island_torch_hint">வலிமையை அமைக்க இழு</string>
+    <string name="rr_island_position"><xliff:g id="elapsed" example="1:12">%1$s</xliff:g> / <xliff:g id="total" example="4:18">%2$s</xliff:g></string>
+    <string name="rr_island_silent">"சைலன்ட்"</string>
+    <string name="rr_workbench_app">"ஆப்ஸ்"</string>
+    <string name="rr_workbench_window"><xliff:g id="app" example="Photos">%1$s</xliff:g>, சிறிய சாளரம் <xliff:g id="slot" example="1">%2$d</xliff:g></string>
+    <string name="rr_workbench_swap">மாற்று</string>
+    <string name="rr_workbench_remove">அகற்று</string>
+    <string name="rr_workbench_pin">"பின் செய்"</string>
+    <string name="rr_workbench_unpin">பின் நீக்கு</string>
+    <string name="rr_workbench_close">மூடு</string>
+    <string name="rr_workbench_add">ஒரு செயலியைச் சேர்</string>
+    <string name="rr_workbench_strip_top">பட்டையை மேலே நகர்த்து</string>
+    <string name="rr_workbench_strip_left">பட்டையை இடதுபுறம் நகர்த்து</string>
+    <string name="rr_workbench_exit">பணிமேசையை மூடு</string>
+    <string name="accessibility_smartspace_previous_page">முந்தைய பக்கம்</string>
+    <string name="accessibility_smartspace_next_page">அடுத்த பக்கம்</string>
 </resources>

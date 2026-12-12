@@ -250,4 +250,95 @@
     <string name="quick_settings_clear_voice_label">Voz clara</string>
     <string name="accessibility_quick_settings_clear_voice_on">Voz clara activada.</string>
     <string name="accessibility_quick_settings_clear_voice_off">Voz clara desactivada.</string>
+    <string name="rr_shortcut_calculator">"Calculadora"</string>
+    <string name="rr_shortcut_timer">Temporizador</string>
+    <string name="rr_shortcut_recorder">Gravadora de son</string>
+    <string name="rr_shortcut_note">Nova nota</string>
+    <string name="now_bar_until">Ata <xliff:g id="time" example="7:00 AM">%1$s</xliff:g></string>
+    <string name="now_bar_battery_charging">"Cargando"</string>
+    <string name="now_bar_full_at">Completo ás <xliff:g id="time" example="6:05 PM">%1$s</xliff:g></string>
+    <string name="rr_charging_anim_normal">"Cargando"</string>
+    <string name="rr_charging_anim_fast">"Carga rápida"</string>
+    <string name="rr_charging_anim_super">Carga rápida de máxima potencia</string>
+    <string name="weather_temp_in_words"><xliff:g id="temperature" example="Sixty-One">%1$s</xliff:g> graos</string>
+    <string name="clock_info_today">"Hoxe"</string>
+    <string name="now_bar_goal">Obxectivo</string>
+    <string name="now_bar_full_time">Tempo completo</string>
+    <string name="now_bar_final">Final</string>
+    <string name="now_bar_wins"><xliff:g id="team" example="MEX">%1$s</xliff:g> vitorias</string>
+    <string name="now_bar_draw">Empate</string>
+    <string name="now_bar_scores_channel">Marcadores en directo</string>
+    <string name="now_bar_touchdown">Touchdown</string>
+    <string name="now_bar_field_goal">Gol de campo</string>
+    <string name="qs_brightness_tile_label">"Brillo"</string>
+    <string name="qs_brightness_tile_auto">"Automático"</string>
+    <string name="qs_brightness_tile_manual">Manual</string>
+    <string name="qs_sound_tile_label">Modo de son</string>
+    <string name="qs_sound_tile_ring">Timbre</string>
+    <string name="qs_sound_tile_vibrate">"Vibrar"</string>
+    <string name="qs_sound_tile_silent">Silencio</string>
+    <string name="qs_network_tile_label">"Rede"</string>
+    <string name="qs_focus_tile_label">Enfoque</string>
+    <string name="qs_workbench_tile_label">Banco de traballo</string>
+    <string name="qs_usb_tile_label">Acceso USB</string>
+    <string name="qs_usb_tile_always">"Sempre"</string>
+    <string name="qs_usb_tile_unlocked">Ao desbloquear</string>
+    <string name="qs_usb_tile_blocked">"Bloqueado"</string>
+    <string name="qs_custom_corner_round">Redondo</string>
+    <string name="qs_custom_corner_sharp">Nítido</string>
+    <string name="qs_custom_corner_smooth">Suave</string>
+    <string name="qs_custom_corner_style">Estilo de esquina</string>
+    <string name="qs_custom_free_placement">Colocación libre</string>
+    <string name="qs_custom_group_apps">"Atallos de aplicacións"</string>
+    <string name="qs_custom_group_connection">Estado da conexión</string>
+    <string name="qs_custom_group_display">Pantalla e brillo</string>
+    <string name="qs_custom_group_modules">Módulos</string>
+    <string name="qs_custom_group_permissions">"Permisos"</string>
+    <string name="qs_custom_group_tools">"Ferramentas"</string>
+    <string name="qs_custom_network_chips">Interruptores, na orde en que os tocas</string>
+    <string name="qs_custom_preset_origin">Orixe</string>
+    <string name="qs_custom_presets">Predefinidos</string>
+    <string name="qs_custom_search">Buscar atallos</string>
+    <string name="qs_custom_search_clear">"Borrar busca"</string>
+    <string name="qs_custom_search_none">Ningún atallo coincide</string>
+    <string name="qs_custom_sliders_layout">"Deseño"</string>
+    <string name="qs_custom_sliders_pair">A · Par lateral</string>
+    <string name="qs_custom_sliders_split">B · Fila dividida</string>
+    <string name="qs_custom_sliders_rails">C · Carrís</string>
+    <string name="qs_custom_sliders_corner">D · Esquina</string>
+    <string name="qs_custom_sliders_percent">Porcentaxe</string>
+    <string name="qs_custom_sliders_always">"Sempre"</string>
+    <string name="qs_custom_sliders_dragging">Mentres arrastras</string>
+    <string name="qs_custom_sliders_sound">Interruptor de modo de son</string>
+    <string name="qs_custom_sliders_bar">Barra de brillo</string>
+    <string name="qs_custom_slider_follow">Seguir o tema</string>
+    <string name="qs_custom_slider_solid">Sólido</string>
+    <string name="qs_custom_slider_knob">Botón</string>
+    <string name="qs_custom_slider_liquid">Líquido</string>
+    <string name="qs_custom_theme_origin">Orixe</string>
+    <string name="quick_settings_screenshot_label">"Captura de pantalla"</string>
+    <string name="rr_island_details">Mostrar detalles</string>
+    <string name="rr_island_open">"Abrir aplicación"</string>
+    <string name="rr_island_hide">"Pechar"</string>
+    <string name="rr_island_swap">Intercambiar coa illa</string>
+    <string name="rr_island_minimize">"Minimizar"</string>
+    <string name="rr_island_expand">"Despregar"</string>
+    <string name="rr_island_new"><xliff:g id="count" example="2">%1$d</xliff:g> novas</string>
+    <string name="rr_island_reply">"Responder"</string>
+    <string name="rr_island_torch_hint">Arrastra para definir a intensidade</string>
+    <string name="rr_island_position"><xliff:g id="elapsed" example="1:12">%1$s</xliff:g> de <xliff:g id="total" example="4:18">%2$s</xliff:g></string>
+    <string name="rr_island_silent">Silencio</string>
+    <string name="rr_workbench_app">"A aplicación"</string>
+    <string name="rr_workbench_window"><xliff:g id="app" example="Photos">%1$s</xliff:g>, xanela pequena <xliff:g id="slot" example="1">%2$d</xliff:g></string>
+    <string name="rr_workbench_swap">Intercambiar</string>
+    <string name="rr_workbench_remove">Quitar</string>
+    <string name="rr_workbench_pin">"Fixar"</string>
+    <string name="rr_workbench_unpin">Desfixar</string>
+    <string name="rr_workbench_close">Pechar</string>
+    <string name="rr_workbench_add">Engadir unha aplicación</string>
+    <string name="rr_workbench_strip_top">Move a tira á parte superior</string>
+    <string name="rr_workbench_strip_left">Move a tira á esquerda</string>
+    <string name="rr_workbench_exit">Pecha o banco de traballo</string>
+    <string name="accessibility_smartspace_previous_page">Páxina anterior</string>
+    <string name="accessibility_smartspace_next_page">Páxina seguinte</string>
 </resources>

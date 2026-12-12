@@ -250,4 +250,95 @@
     <string name="quick_settings_clear_voice_label">Clear Voice</string>
     <string name="accessibility_quick_settings_clear_voice_on">Clear Voice 已开启。</string>
     <string name="accessibility_quick_settings_clear_voice_off">Clear Voice 已关闭。</string>
+    <string name="rr_shortcut_calculator">"计算器"</string>
+    <string name="rr_shortcut_timer">定时器</string>
+    <string name="rr_shortcut_recorder">录音机</string>
+    <string name="rr_shortcut_note">新建笔记</string>
+    <string name="now_bar_until">直到 <xliff:g id="time" example="7:00 AM">%1$s</xliff:g></string>
+    <string name="now_bar_battery_charging">"正在充电"</string>
+    <string name="now_bar_full_at"><xliff:g id="time" example="6:05 PM">%1$s</xliff:g> 时充满</string>
+    <string name="rr_charging_anim_normal">"正在充电"</string>
+    <string name="rr_charging_anim_fast">"正在快速充电"</string>
+    <string name="rr_charging_anim_super">超级快充</string>
+    <string name="weather_temp_in_words"><xliff:g id="temperature" example="Sixty-One">%1$s</xliff:g> 度</string>
+    <string name="clock_info_today">"今天"</string>
+    <string name="now_bar_goal">目标</string>
+    <string name="now_bar_full_time">全场</string>
+    <string name="now_bar_final">终场</string>
+    <string name="now_bar_wins"><xliff:g id="team" example="MEX">%1$s</xliff:g> 胜</string>
+    <string name="now_bar_draw">平局</string>
+    <string name="now_bar_scores_channel">实时比分</string>
+    <string name="now_bar_touchdown">达阵</string>
+    <string name="now_bar_field_goal">射门得分</string>
+    <string name="qs_brightness_tile_label">"亮度"</string>
+    <string name="qs_brightness_tile_auto">"自动"</string>
+    <string name="qs_brightness_tile_manual">"手动"</string>
+    <string name="qs_sound_tile_label">声音模式</string>
+    <string name="qs_sound_tile_ring">铃声</string>
+    <string name="qs_sound_tile_vibrate">"振动"</string>
+    <string name="qs_sound_tile_silent">"静音"</string>
+    <string name="qs_network_tile_label">"网络"</string>
+    <string name="qs_focus_tile_label">聚焦</string>
+    <string name="qs_workbench_tile_label">工作台</string>
+    <string name="qs_usb_tile_label">USB 访问</string>
+    <string name="qs_usb_tile_always">"始终"</string>
+    <string name="qs_usb_tile_unlocked">解锁后</string>
+    <string name="qs_usb_tile_blocked">"已屏蔽"</string>
+    <string name="qs_custom_corner_round">圆润</string>
+    <string name="qs_custom_corner_sharp">锐利</string>
+    <string name="qs_custom_corner_smooth">平滑</string>
+    <string name="qs_custom_corner_style">边角样式</string>
+    <string name="qs_custom_free_placement">自由放置</string>
+    <string name="qs_custom_group_apps">"应用快捷方式"</string>
+    <string name="qs_custom_group_connection">连接状态</string>
+    <string name="qs_custom_group_display">显示与亮度</string>
+    <string name="qs_custom_group_modules">模块</string>
+    <string name="qs_custom_group_permissions">"权限"</string>
+    <string name="qs_custom_group_tools">"工具"</string>
+    <string name="qs_custom_network_chips">快捷开关，按你点击的顺序排列</string>
+    <string name="qs_custom_preset_origin">Origin</string>
+    <string name="qs_custom_presets">预设</string>
+    <string name="qs_custom_search">搜索功能块</string>
+    <string name="qs_custom_search_clear">"清除搜索内容"</string>
+    <string name="qs_custom_search_none">没有匹配的功能块</string>
+    <string name="qs_custom_sliders_layout">"布局"</string>
+    <string name="qs_custom_sliders_pair">A · 侧边成对</string>
+    <string name="qs_custom_sliders_split">B · 分栏行</string>
+    <string name="qs_custom_sliders_rails">C · 轨道</string>
+    <string name="qs_custom_sliders_corner">D · 角落</string>
+    <string name="qs_custom_sliders_percent">百分比</string>
+    <string name="qs_custom_sliders_always">"始终"</string>
+    <string name="qs_custom_sliders_dragging">拖动时</string>
+    <string name="qs_custom_sliders_sound">声音模式切换</string>
+    <string name="qs_custom_sliders_bar">亮度条</string>
+    <string name="qs_custom_slider_follow">跟随主题</string>
+    <string name="qs_custom_slider_solid">纯色</string>
+    <string name="qs_custom_slider_knob">旋钮</string>
+    <string name="qs_custom_slider_liquid">液态</string>
+    <string name="qs_custom_theme_origin">Origin</string>
+    <string name="quick_settings_screenshot_label">"屏幕截图"</string>
+    <string name="rr_island_details">显示详情</string>
+    <string name="rr_island_open">"打开应用"</string>
+    <string name="rr_island_hide">"关闭"</string>
+    <string name="rr_island_swap">与灵动岛互换</string>
+    <string name="rr_island_minimize">"最小化"</string>
+    <string name="rr_island_expand">"展开"</string>
+    <string name="rr_island_new"><xliff:g id="count" example="2">%1$d</xliff:g> 条新消息</string>
+    <string name="rr_island_reply">"回复"</string>
+    <string name="rr_island_torch_hint">拖动以设置强度</string>
+    <string name="rr_island_position">第 <xliff:g id="elapsed" example="1:12">%1$s</xliff:g> 个，共 <xliff:g id="total" example="4:18">%2$s</xliff:g> 个</string>
+    <string name="rr_island_silent">"静音"</string>
+    <string name="rr_workbench_app">"应用"</string>
+    <string name="rr_workbench_window"><xliff:g id="app" example="Photos">%1$s</xliff:g>，小窗口 <xliff:g id="slot" example="1">%2$d</xliff:g></string>
+    <string name="rr_workbench_swap">互换</string>
+    <string name="rr_workbench_remove">移除</string>
+    <string name="rr_workbench_pin">"置顶"</string>
+    <string name="rr_workbench_unpin">取消固定</string>
+    <string name="rr_workbench_close">关闭</string>
+    <string name="rr_workbench_add">添加应用</string>
+    <string name="rr_workbench_strip_top">将栏移到顶部</string>
+    <string name="rr_workbench_strip_left">将栏移到左侧</string>
+    <string name="rr_workbench_exit">关闭工作台</string>
+    <string name="accessibility_smartspace_previous_page">上一页</string>
+    <string name="accessibility_smartspace_next_page">下一页</string>
 </resources>

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <string name="kg_knock_code_instructions">노크 코드를 탭하세요</string>
+    <string name="kg_knock_code_wrong">노크 코드가 틀렸습니다. 다시 시도하세요.</string>
+    <string name="kg_knock_code_duplicate_guess">이미 시도한 노크 코드입니다. 다른 코드를 입력하세요.</string>
+    <string name="kg_knock_code_prompt_restart">기기가 재시작되었습니다. 노크 코드를 입력하세요.</string>
+    <string name="kg_knock_code_prompt_timeout">잠금을 해제하려면 노크 코드를 입력하세요.</string>
+    <string name="kg_knock_code_prompt_device_admin">관리자가 노크 코드 입력을 요구합니다.</string>
+    <string name="kg_knock_code_prompt_prepare_for_update">업데이트를 준비하려면 노크 코드를 입력하세요.</string>
+    <string name="kg_knock_code_prompt_user_request">잠금을 해제하려면 노크 코드를 입력하세요.</string>
+    <string name="kg_knock_code_prompt_non_strong_biometric_timeout">잠금을 해제하려면 노크 코드를 입력하세요.</string>
+    <string name="keyguard_accessibility_knock_code_area">노크 코드 탭 영역</string>
+    <string name="kg_knock_code_taps"><xliff:g id="count" example="3">%1$d</xliff:g>번 탭 입력됨</string>
+    <string name="kg_too_many_failed_knock_code_attempts_dialog_message">노크 코드를 <xliff:g id="number">%1$d</xliff:g>번 잘못 입력했습니다. \n\n<xliff:g id="number">%2$d</xliff:g>초 후에 다시 시도하세요.</string>
+</resources>

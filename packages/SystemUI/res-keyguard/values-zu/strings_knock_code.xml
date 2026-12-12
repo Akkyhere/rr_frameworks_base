@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <string name="kg_knock_code_instructions">Thinta Ikhodi yakho Yokugquma</string>
+    <string name="kg_knock_code_wrong">Ikhodi yokuqhaqhaza engalungile. Zama futhi.</string>
+    <string name="kg_knock_code_duplicate_guess">Usuvele uzame leyo Khodi Yokugquma. Zama enye.</string>
+    <string name="kg_knock_code_prompt_restart">Idivayisi yakho iqalise kabusha. Faka Ikhodi yakho Yokugquma.</string>
+    <string name="kg_knock_code_prompt_timeout">Faka Ikhodi yakho Yokugquma ukuze uvule.</string>
+    <string name="kg_knock_code_prompt_device_admin">Umlawuli wakho ukudinga ukuthi ufake Ikhodi yakho Yokugquma.</string>
+    <string name="kg_knock_code_prompt_prepare_for_update">Faka Ikhodi yakho Yokugquma ukulungiselela isibuyekezo.</string>
+    <string name="kg_knock_code_prompt_user_request">Faka Ikhodi yakho Yokugquma ukuze uvule.</string>
+    <string name="kg_knock_code_prompt_non_strong_biometric_timeout">Faka Ikhodi yakho Yokugquma ukuze uvule.</string>
+    <string name="keyguard_accessibility_knock_code_area">Indawo yokuthinta yeKhodi Yokugquma</string>
+    <string name="kg_knock_code_taps">Ukuthinta okungu-<xliff:g id="count" example="3">%1$d</xliff:g> kufakiwe</string>
+    <string name="kg_too_many_failed_knock_code_attempts_dialog_message">Ufake kabi iKhodi yakho Yokugquma izikhathi ezingu-<xliff:g id="number">%1$d</xliff:g>. \n\nZama futhi emasekhondeni angu-<xliff:g id="number">%2$d</xliff:g>.</string>
+</resources>

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <string name="kg_knock_code_instructions">Toque seu Código de Batidas</string>
+    <string name="kg_knock_code_wrong">Código de Batidas incorreto. Tente novamente.</string>
+    <string name="kg_knock_code_duplicate_guess">Você já tentou esse Código de Batidas. Tente outro.</string>
+    <string name="kg_knock_code_prompt_restart">Seu dispositivo foi reiniciado. Digite seu Código de Batidas.</string>
+    <string name="kg_knock_code_prompt_timeout">Digite seu Código de Batidas para desbloquear.</string>
+    <string name="kg_knock_code_prompt_device_admin">Seu administrador exige que você digite seu Código de Batidas.</string>
+    <string name="kg_knock_code_prompt_prepare_for_update">Digite seu Código de Batidas para se preparar para a atualização.</string>
+    <string name="kg_knock_code_prompt_user_request">Digite seu Código de Batidas para desbloquear.</string>
+    <string name="kg_knock_code_prompt_non_strong_biometric_timeout">Digite seu Código de Batidas para desbloquear.</string>
+    <string name="keyguard_accessibility_knock_code_area">Área de toque do Código de Batidas</string>
+    <string name="kg_knock_code_taps"><xliff:g id="count" example="3">%1$d</xliff:g> toques registrados</string>
+    <string name="kg_too_many_failed_knock_code_attempts_dialog_message">Você digitou seu Código de Batidas incorretamente <xliff:g id="number">%1$d</xliff:g> vezes. \n\nTente novamente em <xliff:g id="number">%2$d</xliff:g> segundos.</string>
+</resources>

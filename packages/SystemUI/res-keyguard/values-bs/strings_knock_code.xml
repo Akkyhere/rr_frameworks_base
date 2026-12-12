@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <string name="kg_knock_code_instructions">Dodirnite svoj Knock Code</string>
+    <string name="kg_knock_code_wrong">Pogrešan Knock Code. Pokušajte ponovo.</string>
+    <string name="kg_knock_code_duplicate_guess">Već ste pokušali taj Knock Code. Probajte drugi.</string>
+    <string name="kg_knock_code_prompt_restart">Uređaj se ponovo pokrenuo. Unesite svoj Knock Code.</string>
+    <string name="kg_knock_code_prompt_timeout">Unesite svoj Knock Code za otključavanje.</string>
+    <string name="kg_knock_code_prompt_device_admin">Administrator zahtijeva da unesete svoj Knock Code.</string>
+    <string name="kg_knock_code_prompt_prepare_for_update">Unesite svoj Knock Code da se pripremite za ažuriranje.</string>
+    <string name="kg_knock_code_prompt_user_request">Unesite svoj Knock Code za otključavanje.</string>
+    <string name="kg_knock_code_prompt_non_strong_biometric_timeout">Unesite svoj Knock Code za otključavanje.</string>
+    <string name="keyguard_accessibility_knock_code_area">Područje za Knock Code</string>
+    <string name="kg_knock_code_taps">Uneseno dodira: <xliff:g id="count" example="3">%1$d</xliff:g></string>
+    <string name="kg_too_many_failed_knock_code_attempts_dialog_message">Pogrešno ste unijeli Knock Code <xliff:g id="number">%1$d</xliff:g> puta. \n\nPokušajte ponovo za <xliff:g id="number">%2$d</xliff:g> sekundi.</string>
+</resources>

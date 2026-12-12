@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <string name="rr_island_charging_power">পাওয়ার</string>
+    <string name="rr_island_charging_current">বর্তমান</string>
+    <string name="rr_island_charging_voltage">ভোল্টেজ</string>
+    <string name="rr_island_charging_temperature">"তাপমাত্রা"</string>
+    <string name="rr_island_left_earbud">"বাঁদিক"</string>
+    <string name="rr_island_right_earbud">"ডান"</string>
+    <string name="rr_island_earbuds_case">"কেস"</string>
+    <string name="rr_island_screen_recording">স্ক্রিন রেকর্ডিং</string>
+    <string name="rr_island_screen_record_starting">রেকর্ডিং শুরু হচ্ছে</string>
+    <string name="rr_island_stop">"থামান"</string>
+    <string name="rr_island_hide_pill">পিল লুকান</string>
+    <string name="rr_island_stopwatch">স্টপওয়াচ</string>
+    <string name="rr_island_stopwatch_running">"চলমান"</string>
+    <string name="rr_island_stopwatch_paused">"পজ করা আছে"</string>
+    <string name="rr_island_ringer_ring">রিং</string>
+    <string name="rr_island_ringer_vibrate">"ভাইব্রেট"</string>
+    <string name="rr_island_charging_wireless">ওয়্যারলেস চার্জিং</string>
+    <string name="rr_island_bt_connected">"কানেক্ট করা আছে"</string>
+    <string name="rr_island_bt_disconnect">"ডিসকানেক্ট করুন"</string>
+    <string name="rr_island_bt_settings">"সেটিংস"</string>
+    <string name="rr_island_hotspot">"হটস্পট"</string>
+    <string name="rr_island_hotspot_on">"চালু আছে"</string>
+    <string name="rr_island_hotspot_none">কোনো ডিভাইস সংযুক্ত নেই</string>
+    <string name="rr_island_hotspot_one">১টি ডিভাইস সংযুক্ত</string>
+    <string name="rr_island_hotspot_many"><xliff:g id="count" example="2">%1$d</xliff:g>টি ডিভাইস সংযুক্ত</string>
+    <string name="rr_island_vpn">VPN</string>
+    <string name="rr_island_vpn_active">"কানেক্ট করা আছে"</string>
+    <string name="rr_island_now_playing">"এখন চলছে"</string>
+    <string name="rr_island_like">পছন্দ</string>
+    <string name="rr_island_liked">পছন্দ করা হয়েছে</string>
+    <string name="rr_island_play">চালান</string>
+    <string name="rr_island_cast">"কাস্ট করা হচ্ছে"</string>
+    <string name="rr_island_cast_connected">"স্ক্রিন কাস্ট করা হচ্ছে"</string>
+    <string name="rr_island_cast_stop">"কাস্টিং বন্ধ করুন"</string>
+    <string name="rr_island_low_battery">"চার্জ কম আছে"</string>
+    <string name="rr_island_low_battery_desc"><xliff:g id="percent" example="15">%1$d</xliff:g>%% বাকি</string>
+    <string name="rr_island_battery_saver">"ব্যাটারি সেভার"</string>
+    <string name="rr_island_battery_saver_on">"\'ব্যাটারি সেভার\' চালু আছে"</string>
+    <string name="rr_island_dnd">"বিরক্ত করবে না"</string>
+    <string name="rr_island_dnd_short">DND</string>
+    <string name="rr_island_dnd_priority">"শুধুমাত্র অগ্রাধিকার"</string>
+    <string name="rr_island_dnd_alarms">"শুধুমাত্র অ্যালার্মগুলি"</string>
+    <string name="rr_island_dnd_total">"একদম নিরব"</string>
+    <string name="rr_island_dnd_off">"বন্ধ আছে"</string>
+    <string name="rr_island_clipboard">"কপি করা হয়েছে"</string>
+    <string name="rr_island_clipboard_sensitive">সংবেদনশীল কনটেন্ট কপি করা হয়েছে</string>
+</resources>

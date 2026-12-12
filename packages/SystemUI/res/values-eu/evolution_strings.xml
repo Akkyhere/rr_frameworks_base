@@ -7,4 +7,13 @@
     <string name="weather_condition_snow">Elurtsua</string>
     <string name="weather_condition_wind">Haizetsua</string>
     <string name="weather_condition_mist">Lainotsua</string>
+    <string name="quick_settings_preferred_network_label">Lehentasunezko sarea</string>
+    <string name="quick_settings_preferred_network_unsupported">"Ez da onartzen"</string>
+    <string name="app_volume_panel_title">Aplikazioaren bolumena</string>
+    <string name="app_volume_panel_subtitle_idle">Doitu bolumena audioa erreproduzitzen ari den aplikazio bakoitzerako</string>
+    <plurals name="app_volume_panel_subtitle_active">
+        <item quantity="other"><xliff:g id="count" example="3">%d</xliff:g> aplikazio audioa erreproduzitzen</item>
+    </plurals>
+    <string name="app_volume_panel_empty">Une honetan ez dago audioa erreproduzitzen duen aplikaziorik</string>
+    <string name="app_volume_panel_percent"><xliff:g id="percent" example="50">%d</xliff:g> ehuneko</string>
 </resources>

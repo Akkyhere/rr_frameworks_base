@@ -250,4 +250,95 @@
     <string name="quick_settings_clear_voice_label">Clear Voice</string>
     <string name="accessibility_quick_settings_clear_voice_on">Clear Voice päällä.</string>
     <string name="accessibility_quick_settings_clear_voice_off">Clear Voice pois päältä.</string>
+    <string name="rr_shortcut_calculator">"Laskin"</string>
+    <string name="rr_shortcut_timer">Ajastin</string>
+    <string name="rr_shortcut_recorder">Äänitallennin</string>
+    <string name="rr_shortcut_note">Uusi muistiinpano</string>
+    <string name="now_bar_until">Kunnes <xliff:g id="time" example="7:00 AM">%1$s</xliff:g></string>
+    <string name="now_bar_battery_charging">"Ladataan"</string>
+    <string name="now_bar_full_at">Täynnä klo <xliff:g id="time" example="6:05 PM">%1$s</xliff:g></string>
+    <string name="rr_charging_anim_normal">"Ladataan"</string>
+    <string name="rr_charging_anim_fast">"Nopea lataus"</string>
+    <string name="rr_charging_anim_super">Nopea pikalataus</string>
+    <string name="weather_temp_in_words"><xliff:g id="temperature" example="Sixty-One">%1$s</xliff:g> astetta</string>
+    <string name="clock_info_today">"Tänään"</string>
+    <string name="now_bar_goal">Tavoite</string>
+    <string name="now_bar_full_time">Kokoaikainen</string>
+    <string name="now_bar_final">Lopputulos</string>
+    <string name="now_bar_wins"><xliff:g id="team" example="MEX">%1$s</xliff:g> voittoa</string>
+    <string name="now_bar_draw">Tasapeli</string>
+    <string name="now_bar_scores_channel">Live-tulokset</string>
+    <string name="now_bar_touchdown">Touchdown</string>
+    <string name="now_bar_field_goal">Maalipotku</string>
+    <string name="qs_brightness_tile_label">"Kirkkaus"</string>
+    <string name="qs_brightness_tile_auto">Automaattinen</string>
+    <string name="qs_brightness_tile_manual">"Manuaalinen"</string>
+    <string name="qs_sound_tile_label">Äänitila</string>
+    <string name="qs_sound_tile_ring">Soittoääni</string>
+    <string name="qs_sound_tile_vibrate">"Värinä"</string>
+    <string name="qs_sound_tile_silent">"Äänetön"</string>
+    <string name="qs_network_tile_label">"Verkko"</string>
+    <string name="qs_focus_tile_label">Tarkennus</string>
+    <string name="qs_workbench_tile_label">Työpöytä</string>
+    <string name="qs_usb_tile_label">USB-käyttö</string>
+    <string name="qs_usb_tile_always">"Aina"</string>
+    <string name="qs_usb_tile_unlocked">Kun lukitus on avattu</string>
+    <string name="qs_usb_tile_blocked">"Estetty"</string>
+    <string name="qs_custom_corner_round">Pyöreä</string>
+    <string name="qs_custom_corner_sharp">Terävä</string>
+    <string name="qs_custom_corner_smooth">Sujuva</string>
+    <string name="qs_custom_corner_style">Kulmatyyli</string>
+    <string name="qs_custom_free_placement">Vapaa sijoittelu</string>
+    <string name="qs_custom_group_apps">"Sovellusten pikakuvakkeet"</string>
+    <string name="qs_custom_group_connection">Yhteyden tila</string>
+    <string name="qs_custom_group_display">Näyttö ja kirkkaus</string>
+    <string name="qs_custom_group_modules">Moduulit</string>
+    <string name="qs_custom_group_permissions">"Luvat"</string>
+    <string name="qs_custom_group_tools">"Työkalut"</string>
+    <string name="qs_custom_network_chips">Kytkimet siinä järjestyksessä, jossa napautat</string>
+    <string name="qs_custom_preset_origin">Origin</string>
+    <string name="qs_custom_presets">Esiasetukset</string>
+    <string name="qs_custom_search">Hae laattoja</string>
+    <string name="qs_custom_search_clear">"Tyhjennä haku"</string>
+    <string name="qs_custom_search_none">Mikään laatta ei täsmää</string>
+    <string name="qs_custom_sliders_layout">"Asettelu"</string>
+    <string name="qs_custom_sliders_pair">A · Sivuparit</string>
+    <string name="qs_custom_sliders_split">B · Jaettu rivi</string>
+    <string name="qs_custom_sliders_rails">C · Kiskot</string>
+    <string name="qs_custom_sliders_corner">D · Kulma</string>
+    <string name="qs_custom_sliders_percent">Prosentti</string>
+    <string name="qs_custom_sliders_always">"Aina"</string>
+    <string name="qs_custom_sliders_dragging">Vedettäessä</string>
+    <string name="qs_custom_sliders_sound">Äänitilan kytkin</string>
+    <string name="qs_custom_sliders_bar">Kirkkauspalkki</string>
+    <string name="qs_custom_slider_follow">Seuraa teemaa</string>
+    <string name="qs_custom_slider_solid">Yksivärinen</string>
+    <string name="qs_custom_slider_knob">Nuppi</string>
+    <string name="qs_custom_slider_liquid">Neste</string>
+    <string name="qs_custom_theme_origin">Origin</string>
+    <string name="quick_settings_screenshot_label">"Kuvakaappaus"</string>
+    <string name="rr_island_details">Näytä tiedot</string>
+    <string name="rr_island_open">"Avaa sovellus"</string>
+    <string name="rr_island_hide">"Hylkää"</string>
+    <string name="rr_island_swap">Vaihda saarekkeen kanssa</string>
+    <string name="rr_island_minimize">"Pienennä"</string>
+    <string name="rr_island_expand">"Laajenna"</string>
+    <string name="rr_island_new"><xliff:g id="count" example="2">%1$d</xliff:g> uutta</string>
+    <string name="rr_island_reply">"Vastaa"</string>
+    <string name="rr_island_torch_hint">Vedä asettaaksesi voimakkuuden</string>
+    <string name="rr_island_position"><xliff:g id="elapsed" example="1:12">%1$s</xliff:g> / <xliff:g id="total" example="4:18">%2$s</xliff:g></string>
+    <string name="rr_island_silent">"Äänetön"</string>
+    <string name="rr_workbench_app">"Sovellus"</string>
+    <string name="rr_workbench_window"><xliff:g id="app" example="Photos">%1$s</xliff:g>, pieni ikkuna <xliff:g id="slot" example="1">%2$d</xliff:g></string>
+    <string name="rr_workbench_swap">Vaihda</string>
+    <string name="rr_workbench_remove">Poista</string>
+    <string name="rr_workbench_pin">"Kiinnitä"</string>
+    <string name="rr_workbench_unpin">Irrota</string>
+    <string name="rr_workbench_close">Sulje</string>
+    <string name="rr_workbench_add">Lisää sovellus</string>
+    <string name="rr_workbench_strip_top">Siirrä palkki ylös</string>
+    <string name="rr_workbench_strip_left">Siirrä palkki vasemmalle</string>
+    <string name="rr_workbench_exit">Sulje työpöytä</string>
+    <string name="accessibility_smartspace_previous_page">Edellinen sivu</string>
+    <string name="accessibility_smartspace_next_page">Seuraava sivu</string>
 </resources>

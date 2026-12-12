@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <string name="kg_knock_code_instructions">നിങ്ങളുടെ നോക്ക് കോഡ് ടാപ്പ് ചെയ്യുക</string>
+    <string name="kg_knock_code_wrong">നോക്ക് കോഡ് തെറ്റാണ്. വീണ്ടും ശ്രമിക്കുക.</string>
+    <string name="kg_knock_code_duplicate_guess">ഈ നോക്ക് കോഡ് നേരത്തെ ശ്രമിച്ചതാണ്. മറ്റൊന്ന് ശ്രമിക്കുക.</string>
+    <string name="kg_knock_code_prompt_restart">ഉപകരണം റീസ്റ്റാർട്ട് ചെയ്തു. നിങ്ങളുടെ നോക്ക് കോഡ് നൽകുക.</string>
+    <string name="kg_knock_code_prompt_timeout">അൺലോക്ക് ചെയ്യാൻ നിങ്ങളുടെ നോക്ക് കോഡ് നൽകുക.</string>
+    <string name="kg_knock_code_prompt_device_admin">നോക്ക് കോഡ് നൽകാൻ അഡ്മിനിസ്ട്രേറ്റർ ആവശ്യപ്പെടുന്നു.</string>
+    <string name="kg_knock_code_prompt_prepare_for_update">അപ്‌ഡേറ്റിന് തയ്യാറാകാൻ നിങ്ങളുടെ നോക്ക് കോഡ് നൽകുക.</string>
+    <string name="kg_knock_code_prompt_user_request">അൺലോക്ക് ചെയ്യാൻ നിങ്ങളുടെ നോക്ക് കോഡ് നൽകുക.</string>
+    <string name="kg_knock_code_prompt_non_strong_biometric_timeout">അൺലോക്ക് ചെയ്യാൻ നിങ്ങളുടെ നോക്ക് കോഡ് നൽകുക.</string>
+    <string name="keyguard_accessibility_knock_code_area">നോക്ക് കോഡ് ടാപ്പ് ഏരിയ</string>
+    <string name="kg_knock_code_taps"><xliff:g id="count" example="3">%1$d</xliff:g> ടാപ്പുകൾ നൽകി</string>
+    <string name="kg_too_many_failed_knock_code_attempts_dialog_message">നിങ്ങൾ നോക്ക് കോഡ് <xliff:g id="number">%1$d</xliff:g> തവണ തെറ്റായി നൽകി. \n\n<xliff:g id="number">%2$d</xliff:g> സെക്കൻഡിനു ശേഷം വീണ്ടും ശ്രമിക്കുക.</string>
+</resources>

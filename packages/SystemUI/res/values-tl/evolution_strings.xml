@@ -7,4 +7,10 @@
     <string name="weather_condition_snow">Maniyebe</string>
     <string name="weather_condition_wind">Mahangin</string>
     <string name="weather_condition_mist">Misty</string>
+    <string name="quick_settings_preferred_network_label">Gustong network</string>
+    <string name="quick_settings_preferred_network_unsupported">"Hindi sinusuportahan"</string>
+    <string name="app_volume_panel_title">Volume ng app</string>
+    <string name="app_volume_panel_subtitle_idle">Isaayos ang volume ng bawat app na nagpapatugtog ng audio</string>
+    <string name="app_volume_panel_empty">Walang app na nagpapatugtog ng audio ngayon</string>
+    <string name="app_volume_panel_percent"><xliff:g id="percent" example="50">%d</xliff:g> porsyento</string>
 </resources>

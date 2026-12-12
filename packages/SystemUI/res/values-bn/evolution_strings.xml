@@ -7,4 +7,10 @@
     <string name="weather_condition_storm">ঝড়ো</string>
     <string name="weather_condition_snow">তুষারপাত</string>
     <string name="weather_condition_mist">কুয়াশা</string>
+    <string name="quick_settings_preferred_network_label">পছন্দের নেটওয়ার্ক</string>
+    <string name="quick_settings_preferred_network_unsupported">"অসমর্থিত"</string>
+    <string name="app_volume_panel_title">অ্যাপ ভলিউম</string>
+    <string name="app_volume_panel_subtitle_idle">শব্দ চলছে এমন প্রতিটি অ্যাপের ভলিউম আলাদাভাবে সমন্বয় করুন</string>
+    <string name="app_volume_panel_empty">এই মুহূর্তে কোনো অ্যাপে শব্দ চলছে না</string>
+    <string name="app_volume_panel_percent"><xliff:g id="percent" example="50">%d</xliff:g> শতাংশ</string>
 </resources>

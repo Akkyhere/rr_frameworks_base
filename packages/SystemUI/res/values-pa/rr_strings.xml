@@ -250,4 +250,95 @@
     <string name="quick_settings_clear_voice_label">ਕਲੀਅਰ ਵੌਇਸ</string>
     <string name="accessibility_quick_settings_clear_voice_on">ਕਲੀਅਰ ਵੌਇਸ ਚਾਲੂ।</string>
     <string name="accessibility_quick_settings_clear_voice_off">ਕਲੀਅਰ ਵੌਇਸ ਬੰਦ।</string>
+    <string name="rr_shortcut_calculator">ਕੈਲਕੁਲੇਟਰ</string>
+    <string name="rr_shortcut_timer">ਟਾਈਮਰ</string>
+    <string name="rr_shortcut_recorder">ਸਾਊਂਡ ਰਿਕਾਰਡਰ</string>
+    <string name="rr_shortcut_note">ਨਵਾਂ ਨੋਟ</string>
+    <string name="now_bar_until"><xliff:g id="time" example="7:00 AM">%1$s</xliff:g> ਤੱਕ</string>
+    <string name="now_bar_battery_charging">"ਚਾਰਜ ਹੋ ਰਹੀ ਹੈ"</string>
+    <string name="now_bar_full_at"><xliff:g id="time" example="6:05 PM">%1$s</xliff:g> ਉੱਤੇ ਪੂਰਾ</string>
+    <string name="rr_charging_anim_normal">"ਚਾਰਜ ਹੋ ਰਹੀ ਹੈ"</string>
+    <string name="rr_charging_anim_fast">"ਤੇਜ਼ ਚਾਰਜਿੰਗ"</string>
+    <string name="rr_charging_anim_super">ਤੇਜ਼ ਚਾਰਜਿੰਗ</string>
+    <string name="weather_temp_in_words"><xliff:g id="temperature" example="Sixty-One">%1$s</xliff:g> ਡਿਗਰੀ</string>
+    <string name="clock_info_today">"ਅੱਜ"</string>
+    <string name="now_bar_goal">ਟੀਚਾ</string>
+    <string name="now_bar_full_time">ਪੂਰਾ ਸਮਾਂ</string>
+    <string name="now_bar_final">ਅੰਤਿਮ</string>
+    <string name="now_bar_wins"><xliff:g id="team" example="MEX">%1$s</xliff:g> ਜਿੱਤਾਂ</string>
+    <string name="now_bar_draw">ਡਰਾਅ</string>
+    <string name="now_bar_scores_channel">ਲਾਈਵ ਸਕੋਰ</string>
+    <string name="now_bar_touchdown">ਟੱਚਡਾਊਨ</string>
+    <string name="now_bar_field_goal">ਫ਼ੀਲਡ ਗੋਲ</string>
+    <string name="qs_brightness_tile_label">"ਚਮਕ"</string>
+    <string name="qs_brightness_tile_auto">"ਆਟੋ"</string>
+    <string name="qs_brightness_tile_manual">"ਹੱਥੀਂ"</string>
+    <string name="qs_sound_tile_label">ਸਾਊਂਡ ਮੋਡ</string>
+    <string name="qs_sound_tile_ring">ਰਿੰਗ</string>
+    <string name="qs_sound_tile_vibrate">"ਥਰਥਰਾਹਟ ਕਰੋ"</string>
+    <string name="qs_sound_tile_silent">"ਸ਼ਾਂਤ"</string>
+    <string name="qs_network_tile_label">"ਨੈੱਟਵਰਕ"</string>
+    <string name="qs_focus_tile_label">ਫੋਕਸ</string>
+    <string name="qs_workbench_tile_label">ਵਰਕਬੈਂਚ</string>
+    <string name="qs_usb_tile_label">USB ਪਹੁੰਚ</string>
+    <string name="qs_usb_tile_always">"ਹਮੇਸ਼ਾਂ"</string>
+    <string name="qs_usb_tile_unlocked">ਅਨਲੌਕ ਹੋਣ ਉੱਤੇ</string>
+    <string name="qs_usb_tile_blocked">"ਬਲੌਕ ਕੀਤਾ"</string>
+    <string name="qs_custom_corner_round">ਗੋਲ</string>
+    <string name="qs_custom_corner_sharp">ਤਿੱਖਾ</string>
+    <string name="qs_custom_corner_smooth">ਸੁਚਾਰੂ</string>
+    <string name="qs_custom_corner_style">ਕੋਨੇ ਦੀ ਸ਼ੈਲੀ</string>
+    <string name="qs_custom_free_placement">ਆਜ਼ਾਦ ਥਾਂ</string>
+    <string name="qs_custom_group_apps">"ਐਪ ਸ਼ਾਰਟਕੱਟ"</string>
+    <string name="qs_custom_group_connection">ਕਨੈਕਸ਼ਨ ਸਥਿਤੀ</string>
+    <string name="qs_custom_group_display">ਡਿਸਪਲੇ ਅਤੇ ਚਮਕ</string>
+    <string name="qs_custom_group_modules">ਮੋਡੀਊਲ</string>
+    <string name="qs_custom_group_permissions">"ਇਜਾਜ਼ਤਾਂ"</string>
+    <string name="qs_custom_group_tools">"ਟੂਲ"</string>
+    <string name="qs_custom_network_chips">ਟੌਗਲ, ਜਿਸ ਕ੍ਰਮ ਵਿੱਚ ਤੁਸੀਂ ਟੈਪ ਕਰਦੇ ਹੋ</string>
+    <string name="qs_custom_preset_origin">ਓਰਿਜਿਨ</string>
+    <string name="qs_custom_presets">ਪ੍ਰੀਸੈੱਟ</string>
+    <string name="qs_custom_search">ਟਾਇਲਾਂ ਖੋਜੋ</string>
+    <string name="qs_custom_search_clear">"ਖੋਜ ਕਲੀਅਰ ਕਰੋ"</string>
+    <string name="qs_custom_search_none">ਕੋਈ ਟਾਇਲ ਮੇਲ ਨਹੀਂ ਖਾਂਦੀ</string>
+    <string name="qs_custom_sliders_layout">"ਖਾਕਾ"</string>
+    <string name="qs_custom_sliders_pair">A · ਪਾਸੇ ਦੀ ਜੋੜੀ</string>
+    <string name="qs_custom_sliders_split">B · ਵੰਡੀ ਕਤਾਰ</string>
+    <string name="qs_custom_sliders_rails">C · ਰੇਲਾਂ</string>
+    <string name="qs_custom_sliders_corner">D · ਕੋਨਾ</string>
+    <string name="qs_custom_sliders_percent">ਪ੍ਰਤੀਸ਼ਤ</string>
+    <string name="qs_custom_sliders_always">"ਹਮੇਸ਼ਾਂ"</string>
+    <string name="qs_custom_sliders_dragging">ਖਿੱਚਣ ਦੌਰਾਨ</string>
+    <string name="qs_custom_sliders_sound">ਆਵਾਜ਼ ਮੋਡ ਸਵਿੱਚ</string>
+    <string name="qs_custom_sliders_bar">ਚਮਕ ਪੱਟੀ</string>
+    <string name="qs_custom_slider_follow">ਥੀਮ ਦੀ ਪਾਲਣਾ ਕਰੋ</string>
+    <string name="qs_custom_slider_solid">ਠੋਸ</string>
+    <string name="qs_custom_slider_knob">ਨੌਬ</string>
+    <string name="qs_custom_slider_liquid">ਤਰਲ</string>
+    <string name="qs_custom_theme_origin">ਓਰਿਜਿਨ</string>
+    <string name="quick_settings_screenshot_label">"ਸਕ੍ਰੀਨਸ਼ਾਟ"</string>
+    <string name="rr_island_details">ਵੇਰਵੇ ਦਿਖਾਓ</string>
+    <string name="rr_island_open">"ਐਪ ਖੋਲ੍ਹੋ"</string>
+    <string name="rr_island_hide">"ਖਾਰਜ ਕਰੋ"</string>
+    <string name="rr_island_swap">ਆਈਲੈਂਡ ਨਾਲ ਬਦਲੋ</string>
+    <string name="rr_island_minimize">"ਛੋਟਾ ਕਰੋ"</string>
+    <string name="rr_island_expand">"ਵਿਸਤਾਰ ਕਰੋ"</string>
+    <string name="rr_island_new"><xliff:g id="count" example="2">%1$d</xliff:g> ਨਵੀਆਂ</string>
+    <string name="rr_island_reply">"ਜਵਾਬ ਦਿਓ"</string>
+    <string name="rr_island_torch_hint">ਤਾਕਤ ਸੈੱਟ ਕਰਨ ਲਈ ਖਿੱਚੋ</string>
+    <string name="rr_island_position"><xliff:g id="elapsed" example="1:12">%1$s</xliff:g> ਵਿੱਚੋਂ <xliff:g id="total" example="4:18">%2$s</xliff:g></string>
+    <string name="rr_island_silent">"ਸ਼ਾਂਤ"</string>
+    <string name="rr_workbench_app">"ਐਪ"</string>
+    <string name="rr_workbench_window"><xliff:g id="app" example="Photos">%1$s</xliff:g>, ਛੋਟੀ ਵਿੰਡੋ <xliff:g id="slot" example="1">%2$d</xliff:g></string>
+    <string name="rr_workbench_swap">ਬਦਲੋ</string>
+    <string name="rr_workbench_remove">ਹਟਾਓ</string>
+    <string name="rr_workbench_pin">"ਪਿੰਨ ਕਰੋ"</string>
+    <string name="rr_workbench_unpin">ਪਿੰਨ ਹਟਾਓ</string>
+    <string name="rr_workbench_close">ਬੰਦ ਕਰੋ</string>
+    <string name="rr_workbench_add">ਇੱਕ ਐਪ ਸ਼ਾਮਲ ਕਰੋ</string>
+    <string name="rr_workbench_strip_top">ਪੱਟੀ ਨੂੰ ਉੱਪਰ ਲੈ ਜਾਓ</string>
+    <string name="rr_workbench_strip_left">ਪੱਟੀ ਨੂੰ ਖੱਬੇ ਲੈ ਜਾਓ</string>
+    <string name="rr_workbench_exit">ਵਰਕਬੈਂਚ ਬੰਦ ਕਰੋ</string>
+    <string name="accessibility_smartspace_previous_page">ਪਿਛਲਾ ਪੰਨਾ</string>
+    <string name="accessibility_smartspace_next_page">ਅਗਲਾ ਪੰਨਾ</string>
 </resources>

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <string name="kg_knock_code_instructions">আপোনাৰ Knock Code টিপক</string>
+    <string name="kg_knock_code_wrong">ভুল Knock Code। আকৌ চেষ্টা কৰক।</string>
+    <string name="kg_knock_code_duplicate_guess">এই Knock Code আগতে চেষ্টা কৰিছে। আন এটা চেষ্টা কৰক।</string>
+    <string name="kg_knock_code_prompt_restart">আপোনাৰ ডিভাইচ পুনৰাৰম্ভ হৈছে। আপোনাৰ Knock Code দিয়ক।</string>
+    <string name="kg_knock_code_prompt_timeout">আনলক কৰিবলৈ আপোনাৰ Knock Code দিয়ক।</string>
+    <string name="kg_knock_code_prompt_device_admin">আপোনাৰ প্ৰশাসকে Knock Code দিবলৈ দাবী কৰিছে।</string>
+    <string name="kg_knock_code_prompt_prepare_for_update">আপডেটৰ বাবে প্ৰস্তুত হ’বলৈ আপোনাৰ Knock Code দিয়ক।</string>
+    <string name="kg_knock_code_prompt_user_request">আনলক কৰিবলৈ আপোনাৰ Knock Code দিয়ক।</string>
+    <string name="kg_knock_code_prompt_non_strong_biometric_timeout">আনলক কৰিবলৈ আপোনাৰ Knock Code দিয়ক।</string>
+    <string name="keyguard_accessibility_knock_code_area">Knock Code টিপাৰ ক্ষেত্ৰ</string>
+    <string name="kg_knock_code_taps"><xliff:g id="count" example="3">%1$d</xliff:g> টা টিপ দিয়া হৈছে</string>
+    <string name="kg_too_many_failed_knock_code_attempts_dialog_message">আপুনি <xliff:g id="number">%1$d</xliff:g> বাৰ ভুলভাৱে Knock Code দিছে। \n\n<xliff:g id="number">%2$d</xliff:g> ছেকেণ্ডৰ পিছত আকৌ চেষ্টা কৰক।</string>
+</resources>

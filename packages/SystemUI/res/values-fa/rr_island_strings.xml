@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <string name="rr_island_charging_power">روشن/خاموش</string>
+    <string name="rr_island_charging_current">فعلی</string>
+    <string name="rr_island_charging_voltage">ولتاژ</string>
+    <string name="rr_island_charging_temperature">"دما"</string>
+    <string name="rr_island_left_earbud">"چپ"</string>
+    <string name="rr_island_right_earbud">"راست"</string>
+    <string name="rr_island_earbuds_case">"جلد محاف"</string>
+    <string name="rr_island_screen_recording">ضبط صفحه</string>
+    <string name="rr_island_screen_record_starting">در حال شروع ضبط</string>
+    <string name="rr_island_stop">"ایست"</string>
+    <string name="rr_island_hide_pill">پنهان کردن نوار</string>
+    <string name="rr_island_stopwatch">کرونومتر</string>
+    <string name="rr_island_stopwatch_running">"درحال اجرا"</string>
+    <string name="rr_island_stopwatch_paused">"موقتاً متوقف شد"</string>
+    <string name="rr_island_ringer_ring">زنگ</string>
+    <string name="rr_island_ringer_vibrate">"لرزش"</string>
+    <string name="rr_island_charging_wireless">شارژ شدن بی‌سیم</string>
+    <string name="rr_island_bt_connected">"متصل"</string>
+    <string name="rr_island_bt_disconnect">"قطع اتصال"</string>
+    <string name="rr_island_bt_settings">"تنظیمات"</string>
+    <string name="rr_island_hotspot">"نقطه اتصال"</string>
+    <string name="rr_island_hotspot_on">"روشن"</string>
+    <string name="rr_island_hotspot_none">هیچ دستگاهی متصل نیست</string>
+    <string name="rr_island_hotspot_one">۱ دستگاه متصل است</string>
+    <string name="rr_island_hotspot_many"><xliff:g id="count" example="2">%1$d</xliff:g> دستگاه متصل است</string>
+    <string name="rr_island_vpn">VPN</string>
+    <string name="rr_island_vpn_active">"متصل"</string>
+    <string name="rr_island_now_playing">"درحال پخش"</string>
+    <string name="rr_island_like">پسندیدن</string>
+    <string name="rr_island_liked">پسندیده شد</string>
+    <string name="rr_island_play">پخش</string>
+    <string name="rr_island_cast">"در حال فرستادن"</string>
+    <string name="rr_island_cast_connected">"درحال پخش محتوای صفحه‌نمایش"</string>
+    <string name="rr_island_cast_stop">"توقف پخش محتوا"</string>
+    <string name="rr_island_low_battery">"باتری ضعیف است"</string>
+    <string name="rr_island_low_battery_desc"><xliff:g id="percent" example="15">%1$d</xliff:g>%% باقی‌مانده</string>
+    <string name="rr_island_battery_saver">"بهینه‌سازی باتری"</string>
+    <string name="rr_island_battery_saver_on">"«بهینه‌سازی باتری» روشن است"</string>
+    <string name="rr_island_dnd">"مزاحم نشوید"</string>
+    <string name="rr_island_dnd_short">مزاحم نشوید</string>
+    <string name="rr_island_dnd_priority">"فقط اولویت‌دار"</string>
+    <string name="rr_island_dnd_alarms">"فقط هشدارها"</string>
+    <string name="rr_island_dnd_total">"سکوت کامل"</string>
+    <string name="rr_island_dnd_off">"خاموش"</string>
+    <string name="rr_island_clipboard">"کپی شد"</string>
+    <string name="rr_island_clipboard_sensitive">محتوای حساس کپی شد</string>
+</resources>

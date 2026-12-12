@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <string name="kg_knock_code_instructions">Appuyez sur votre code par tapotement</string>
+    <string name="kg_knock_code_wrong">Code par tapotement incorrect. Réessayez.</string>
+    <string name="kg_knock_code_duplicate_guess">Vous avez déjà essayé ce code par tapotement. Essayez-en un autre.</string>
+    <string name="kg_knock_code_prompt_restart">Votre appareil a redémarré. Saisissez votre code par tapotement.</string>
+    <string name="kg_knock_code_prompt_timeout">Saisissez votre code par tapotement pour déverrouiller.</string>
+    <string name="kg_knock_code_prompt_device_admin">Votre administrateur exige que vous saisissiez votre code par tapotement.</string>
+    <string name="kg_knock_code_prompt_prepare_for_update">Saisissez votre code par tapotement pour préparer la mise à jour.</string>
+    <string name="kg_knock_code_prompt_user_request">Saisissez votre code par tapotement pour déverrouiller.</string>
+    <string name="kg_knock_code_prompt_non_strong_biometric_timeout">Saisissez votre code par tapotement pour déverrouiller.</string>
+    <string name="keyguard_accessibility_knock_code_area">Zone de saisie du code par tapotement</string>
+    <string name="kg_knock_code_taps"><xliff:g id="count" example="3">%1$d</xliff:g> appuis saisis</string>
+    <string name="kg_too_many_failed_knock_code_attempts_dialog_message">Vous avez saisi votre code par tapotement de manière incorrecte <xliff:g id="number">%1$d</xliff:g> fois. \n\nRéessayez dans <xliff:g id="number">%2$d</xliff:g> secondes.</string>
+</resources>

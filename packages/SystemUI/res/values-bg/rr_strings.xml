@@ -250,4 +250,95 @@
     <string name="quick_settings_clear_voice_label">Ясен глас</string>
     <string name="accessibility_quick_settings_clear_voice_on">Ясен глас е включен.</string>
     <string name="accessibility_quick_settings_clear_voice_off">Ясен глас е изключен.</string>
+    <string name="rr_shortcut_calculator">"Калкулатор"</string>
+    <string name="rr_shortcut_timer">Таймер</string>
+    <string name="rr_shortcut_recorder">Звукозаписно устройство</string>
+    <string name="rr_shortcut_note">Нова бележка</string>
+    <string name="now_bar_until">До <xliff:g id="time" example="7:00 AM">%1$s</xliff:g></string>
+    <string name="now_bar_battery_charging">"Зареждане"</string>
+    <string name="now_bar_full_at">Пълно в <xliff:g id="time" example="6:05 PM">%1$s</xliff:g></string>
+    <string name="rr_charging_anim_normal">"Зареждане"</string>
+    <string name="rr_charging_anim_fast">"Зарежда се бързо"</string>
+    <string name="rr_charging_anim_super">Бързо зареждане</string>
+    <string name="weather_temp_in_words"><xliff:g id="temperature" example="Sixty-One">%1$s</xliff:g> градуса</string>
+    <string name="clock_info_today">"Днес"</string>
+    <string name="now_bar_goal">Цел</string>
+    <string name="now_bar_full_time">Пълно време</string>
+    <string name="now_bar_final">Край</string>
+    <string name="now_bar_wins"><xliff:g id="team" example="MEX">%1$s</xliff:g> победи</string>
+    <string name="now_bar_draw">Равенство</string>
+    <string name="now_bar_scores_channel">Резултати на живо</string>
+    <string name="now_bar_touchdown">Тъчдаун</string>
+    <string name="now_bar_field_goal">Гол от игра</string>
+    <string name="qs_brightness_tile_label">"Яркост"</string>
+    <string name="qs_brightness_tile_auto">"Автоматичен"</string>
+    <string name="qs_brightness_tile_manual">"Ръчно"</string>
+    <string name="qs_sound_tile_label">Звуков режим</string>
+    <string name="qs_sound_tile_ring">Звънене</string>
+    <string name="qs_sound_tile_vibrate">"Вибриране"</string>
+    <string name="qs_sound_tile_silent">"Тих режим"</string>
+    <string name="qs_network_tile_label">"Мрежа"</string>
+    <string name="qs_focus_tile_label">Фокус</string>
+    <string name="qs_workbench_tile_label">Работна маса</string>
+    <string name="qs_usb_tile_label">Достъп до USB</string>
+    <string name="qs_usb_tile_always">"Винаги"</string>
+    <string name="qs_usb_tile_unlocked">Когато е отключено</string>
+    <string name="qs_usb_tile_blocked">"Блокирано"</string>
+    <string name="qs_custom_corner_round">Закръглено</string>
+    <string name="qs_custom_corner_sharp">Остро</string>
+    <string name="qs_custom_corner_smooth">Плавно</string>
+    <string name="qs_custom_corner_style">Стил на ъглите</string>
+    <string name="qs_custom_free_placement">Свободно поставяне</string>
+    <string name="qs_custom_group_apps">"Клавишни комбинации за приложения"</string>
+    <string name="qs_custom_group_connection">Състояние на връзката</string>
+    <string name="qs_custom_group_display">Дисплей и яркост</string>
+    <string name="qs_custom_group_modules">Модули</string>
+    <string name="qs_custom_group_permissions">"Разрешения"</string>
+    <string name="qs_custom_group_tools">"Инструменти"</string>
+    <string name="qs_custom_network_chips">Превключватели, в реда, в който ги докосвате</string>
+    <string name="qs_custom_preset_origin">Origin</string>
+    <string name="qs_custom_presets">Предварителни настройки</string>
+    <string name="qs_custom_search">Търсене на панели</string>
+    <string name="qs_custom_search_clear">"Изчистване на търсенето"</string>
+    <string name="qs_custom_search_none">Няма съвпадащи панели</string>
+    <string name="qs_custom_sliders_layout">"Оформление"</string>
+    <string name="qs_custom_sliders_pair">A · Двойка отстрани</string>
+    <string name="qs_custom_sliders_split">B · Разделен ред</string>
+    <string name="qs_custom_sliders_rails">C · Релси</string>
+    <string name="qs_custom_sliders_corner">D · Ъгъл</string>
+    <string name="qs_custom_sliders_percent">Процент</string>
+    <string name="qs_custom_sliders_always">"Винаги"</string>
+    <string name="qs_custom_sliders_dragging">При плъзгане</string>
+    <string name="qs_custom_sliders_sound">Превключвател на звуковия режим</string>
+    <string name="qs_custom_sliders_bar">Лента на яркостта</string>
+    <string name="qs_custom_slider_follow">Следва темата</string>
+    <string name="qs_custom_slider_solid">Плътен</string>
+    <string name="qs_custom_slider_knob">Копче</string>
+    <string name="qs_custom_slider_liquid">Течно</string>
+    <string name="qs_custom_theme_origin">Origin</string>
+    <string name="quick_settings_screenshot_label">"Екранна снимка"</string>
+    <string name="rr_island_details">Показване на подробности</string>
+    <string name="rr_island_open">"Към приложението"</string>
+    <string name="rr_island_hide">"Отхвърляне"</string>
+    <string name="rr_island_swap">Размяна с острова</string>
+    <string name="rr_island_minimize">"Намаляване"</string>
+    <string name="rr_island_expand">"Разгъване"</string>
+    <string name="rr_island_new"><xliff:g id="count" example="2">%1$d</xliff:g> нови</string>
+    <string name="rr_island_reply">"Отговор"</string>
+    <string name="rr_island_torch_hint">Плъзнете, за да зададете силата</string>
+    <string name="rr_island_position"><xliff:g id="elapsed" example="1:12">%1$s</xliff:g> от <xliff:g id="total" example="4:18">%2$s</xliff:g></string>
+    <string name="rr_island_silent">"Тих режим"</string>
+    <string name="rr_workbench_app">"Приложение"</string>
+    <string name="rr_workbench_window"><xliff:g id="app" example="Photos">%1$s</xliff:g>, малък прозорец <xliff:g id="slot" example="1">%2$d</xliff:g></string>
+    <string name="rr_workbench_swap">Размяна</string>
+    <string name="rr_workbench_remove">Премахване</string>
+    <string name="rr_workbench_pin">"Фиксиране"</string>
+    <string name="rr_workbench_unpin">Откачане</string>
+    <string name="rr_workbench_close">Затваряне</string>
+    <string name="rr_workbench_add">Добавяне на приложение</string>
+    <string name="rr_workbench_strip_top">Преместване на лентата най-горе</string>
+    <string name="rr_workbench_strip_left">Преместване на лентата вляво</string>
+    <string name="rr_workbench_exit">Затваряне на работната маса</string>
+    <string name="accessibility_smartspace_previous_page">Предишна страница</string>
+    <string name="accessibility_smartspace_next_page">Следваща страница</string>
 </resources>

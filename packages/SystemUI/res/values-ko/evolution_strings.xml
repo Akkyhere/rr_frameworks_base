@@ -7,4 +7,10 @@
     <string name="weather_condition_storm">폭풍</string>
     <string name="weather_condition_snow">눈</string>
     <string name="weather_condition_mist">안개</string>
+    <string name="quick_settings_preferred_network_label">선호 네트워크</string>
+    <string name="quick_settings_preferred_network_unsupported">"지원되지 않음"</string>
+    <string name="app_volume_panel_title">앱 볼륨</string>
+    <string name="app_volume_panel_subtitle_idle">오디오를 재생 중인 앱별로 볼륨 조절</string>
+    <string name="app_volume_panel_empty">현재 오디오를 재생 중인 앱이 없습니다</string>
+    <string name="app_volume_panel_percent"><xliff:g id="percent" example="50">%d</xliff:g>퍼센트</string>
 </resources>

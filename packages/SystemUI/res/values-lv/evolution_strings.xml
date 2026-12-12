@@ -7,4 +7,18 @@
     <string name="weather_condition_snow">Sniegs</string>
     <string name="weather_condition_wind">Vējains</string>
     <string name="weather_condition_mist">Miglains</string>
+    <string name="quick_settings_preferred_network_label">Vēlamais tīkls</string>
+    <string name="quick_settings_preferred_network_unsupported">"Neatbalstīts"</string>
+    <string name="app_volume_panel_title">Lietotņu skaļums</string>
+    <string name="app_volume_panel_subtitle_idle">Pielāgot skaļumu katrai audio atskaņojošai lietotnei</string>
+    <plurals name="app_volume_panel_subtitle_active">
+        <item quantity="one"><xliff:g id="count" example="3">%d</xliff:g> lietotne atskaņo audio</item>
+        <item quantity="two"><xliff:g id="count" example="3">%d</xliff:g> lietotnes atskaņo audio</item>
+        <item quantity="few"><xliff:g id="count" example="3">%d</xliff:g> lietotnes atskaņo audio</item>
+        <item quantity="many"><xliff:g id="count" example="3">%d</xliff:g> lietotnes atskaņo audio</item>
+        <item quantity="zero"><xliff:g id="count" example="3">%d</xliff:g> lietotņu atskaņo audio</item>
+        <item quantity="other"><xliff:g id="count" example="3">%d</xliff:g> lietotnes atskaņo audio</item>
+    </plurals>
+    <string name="app_volume_panel_empty">Šobrīd neviena lietotne neatskaņo audio</string>
+    <string name="app_volume_panel_percent"><xliff:g id="percent" example="50">%d</xliff:g> procenti</string>
 </resources>

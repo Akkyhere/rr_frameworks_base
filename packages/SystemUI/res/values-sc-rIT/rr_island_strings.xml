@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <string name="rr_island_charging_voltage">Voltàgiu</string>
+    <string name="rr_island_charging_temperature">Temperadura</string>
+    <string name="rr_island_left_earbud">Manca</string>
+    <string name="rr_island_right_earbud">Dereta</string>
+    <string name="rr_island_stop">Firma</string>
+    <string name="rr_island_stopwatch">Cronòmetru</string>
+    <string name="rr_island_stopwatch_paused">In pàusa</string>
+    <string name="rr_island_ringer_vibrate">Vibra</string>
+    <string name="rr_island_charging_wireless">Càrriga chene filos</string>
+    <string name="rr_island_bt_connected">Connètidu</string>
+    <string name="rr_island_bt_disconnect">Disconnete</string>
+    <string name="rr_island_bt_settings">Cunfiguratziones</string>
+    <string name="rr_island_hotspot">Puntu de atzessu Wi-Fi</string>
+    <string name="rr_island_hotspot_on">Ativu</string>
+    <string name="rr_island_vpn_active">Connètidu</string>
+    <string name="rr_island_cast">Trasmitende</string>
+    <string name="rr_island_cast_connected">Trasmitende s\'ischermu</string>
+    <string name="rr_island_low_battery">Bateria bassa</string>
+    <string name="rr_island_battery_saver">Rispàrmiu de bateria</string>
+    <string name="rr_island_dnd">No istorbes</string>
+    <string name="rr_island_dnd_priority">Prioridade isceti</string>
+    <string name="rr_island_dnd_alarms">Isvèllias isceti</string>
+    <string name="rr_island_dnd_total">Totu a sa muda</string>
+    <string name="rr_island_dnd_off">Istudadu</string>
+</resources>

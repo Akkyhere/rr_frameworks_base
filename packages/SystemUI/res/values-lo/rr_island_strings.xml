@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <string name="rr_island_charging_power">ພະລັງງານ</string>
+    <string name="rr_island_charging_current">ປັດຈຸບັນ</string>
+    <string name="rr_island_charging_voltage">ແຮງດັນ</string>
+    <string name="rr_island_charging_temperature">"ອຸນຫະພູມ"</string>
+    <string name="rr_island_left_earbud">"ຊ້າຍ"</string>
+    <string name="rr_island_right_earbud">"ຂວາ"</string>
+    <string name="rr_island_earbuds_case">"ເຄສ"</string>
+    <string name="rr_island_screen_recording">ບັນທຶກໜ້າຈໍ</string>
+    <string name="rr_island_screen_record_starting">ກຳລັງເລີ່ມບັນທຶກ</string>
+    <string name="rr_island_stop">"ຢຸດ"</string>
+    <string name="rr_island_hide_pill">ເຊື່ອງແຖບ</string>
+    <string name="rr_island_stopwatch">ຈັບເວລາ</string>
+    <string name="rr_island_stopwatch_running">"ກຳລັງເຮັດວຽກ"</string>
+    <string name="rr_island_stopwatch_paused">"ຢຸດໄວ້ຊົ່ວຄາວ"</string>
+    <string name="rr_island_ringer_ring">ສຽງຣິງ</string>
+    <string name="rr_island_ringer_vibrate">"ສັ່ນເຕືອນ"</string>
+    <string name="rr_island_charging_wireless">ການສາກໄຟແບບໄຮ້ສາຍ</string>
+    <string name="rr_island_bt_connected">"ເຊື່ອມຕໍ່ແລ້ວ"</string>
+    <string name="rr_island_bt_disconnect">"ຕັດການເຊື່ອມຕໍ່"</string>
+    <string name="rr_island_bt_settings">"ການຕັ້ງຄ່າ"</string>
+    <string name="rr_island_hotspot">"​ຮັອດ​ສະ​ປອດ"</string>
+    <string name="rr_island_hotspot_on">"ເປີດ"</string>
+    <string name="rr_island_hotspot_none">ບໍ່ໄດ້ເຊື່ອມຕໍ່ອຸປະກອນ</string>
+    <string name="rr_island_hotspot_one">ເຊື່ອມຕໍ່ອຸປະກອນ 1 ເຄື່ອງ</string>
+    <string name="rr_island_hotspot_many">ເຊື່ອມຕໍ່ອຸປະກອນ <xliff:g id="count" example="2">%1$d</xliff:g> ເຄື່ອງ</string>
+    <string name="rr_island_vpn">VPN</string>
+    <string name="rr_island_vpn_active">"ເຊື່ອມຕໍ່ແລ້ວ"</string>
+    <string name="rr_island_now_playing">ກຳລັງຫຼິ້ນ</string>
+    <string name="rr_island_like">ຖືກໃຈ</string>
+    <string name="rr_island_liked">ຖືກໃຈແລ້ວ</string>
+    <string name="rr_island_play">ຫຼິ້ນ</string>
+    <string name="rr_island_cast">"​ກຳ​ລັງ​ສົ່ງ​ສັນ​ຍານ"</string>
+    <string name="rr_island_cast_connected">"ກຳລັງສົ່ງສັນຍານໜ້າຈໍ"</string>
+    <string name="rr_island_cast_stop">"ຢຸດການສົ່ງສັນຍານ"</string>
+    <string name="rr_island_low_battery">"ແບັດເຕີຣີເຫຼືອໜ້ອຍ"</string>
+    <string name="rr_island_low_battery_desc">ເຫຼືອ <xliff:g id="percent" example="15">%1$d</xliff:g>%%</string>
+    <string name="rr_island_battery_saver">"ຕົວປະຢັດແບັດເຕີຣີ"</string>
+    <string name="rr_island_battery_saver_on">"ເປີດຕົວປະຢັດແບັດເຕີຣີແລ້ວ"</string>
+    <string name="rr_island_dnd">"ຫ້າມລົບກວນ"</string>
+    <string name="rr_island_dnd_short">DND</string>
+    <string name="rr_island_dnd_priority">"ສຳຄັນເທົ່ານັ້ນ"</string>
+    <string name="rr_island_dnd_alarms">"ໂມງ​ປຸກ​ເທົ່າ​ນັ້ນ"</string>
+    <string name="rr_island_dnd_total">"ຄວາມງຽບ​ທັງ​ໝົດ"</string>
+    <string name="rr_island_dnd_off">"ປິດ"</string>
+    <string name="rr_island_clipboard">"ສຳເນົາແລ້ວ"</string>
+    <string name="rr_island_clipboard_sensitive">ຄັດລອກເນື້ອຫາອ່ອນໄຫວແລ້ວ</string>
+</resources>

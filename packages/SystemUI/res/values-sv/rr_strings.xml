@@ -250,4 +250,119 @@
     <string name="quick_settings_clear_voice_label">Röstrensning</string>
     <string name="accessibility_quick_settings_clear_voice_on">Röstrensning på.</string>
     <string name="accessibility_quick_settings_clear_voice_off">Röstrensning av.</string>
+    <string name="rr_shortcut_calculator">"Kalkylator"</string>
+    <string name="rr_shortcut_timer">Timer</string>
+    <string name="rr_shortcut_recorder">Ljudinspelare</string>
+    <string name="rr_shortcut_note">Ny anteckning</string>
+    <string name="now_bar_until">Till <xliff:g id="time" example="7:00 AM">%1$s</xliff:g></string>
+    <string name="now_bar_battery_charging">"Laddar"</string>
+    <string name="now_bar_full_at">Full vid <xliff:g id="time" example="6:05 PM">%1$s</xliff:g></string>
+    <string name="rr_charging_anim_normal">"Laddar"</string>
+    <string name="rr_charging_anim_fast">"Snabbladdning"</string>
+    <string name="rr_charging_anim_super">Snabbladdning</string>
+    <string name="weather_temp_in_words"><xliff:g id="temperature" example="Sixty-One">%1$s</xliff:g> grader</string>
+    <string name="clock_info_today">"I dag"</string>
+    <plurals name="clock_info_days_left">
+        <item quantity="one"><xliff:g id="days" example="12">%1$d</xliff:g> dag kvar</item>
+        <item quantity="two"><xliff:g id="days" example="12">%1$d</xliff:g> dagar kvar</item>
+        <item quantity="few"><xliff:g id="days" example="12">%1$d</xliff:g> dagar kvar</item>
+        <item quantity="many"><xliff:g id="days" example="12">%1$d</xliff:g> dagar kvar</item>
+        <item quantity="zero"><xliff:g id="days" example="12">%1$d</xliff:g> dagar kvar</item>
+        <item quantity="other"><xliff:g id="days" example="12">%1$d</xliff:g> dagar kvar</item>
+    </plurals>
+    <plurals name="clock_info_days_ago">
+        <item quantity="one"><xliff:g id="days" example="3">%1$d</xliff:g> dag sedan</item>
+        <item quantity="two"><xliff:g id="days" example="3">%1$d</xliff:g> dagar sedan</item>
+        <item quantity="few"><xliff:g id="days" example="3">%1$d</xliff:g> dagar sedan</item>
+        <item quantity="many"><xliff:g id="days" example="3">%1$d</xliff:g> dagar sedan</item>
+        <item quantity="zero"><xliff:g id="days" example="3">%1$d</xliff:g> dagar sedan</item>
+        <item quantity="other"><xliff:g id="days" example="3">%1$d</xliff:g> dagar sedan</item>
+    </plurals>
+    <string name="now_bar_goal">Mål</string>
+    <string name="now_bar_full_time">Full tid</string>
+    <string name="now_bar_final">Slut</string>
+    <string name="now_bar_wins"><xliff:g id="team" example="MEX">%1$s</xliff:g> vinster</string>
+    <string name="now_bar_draw">Oavgjort</string>
+    <string name="now_bar_scores_channel">Liveresultat</string>
+    <string name="now_bar_touchdown">Touchdown</string>
+    <string name="now_bar_field_goal">Fältmål</string>
+    <plurals name="now_bar_runs">
+        <item quantity="one"><xliff:g id="runs" example="2">%1$d</xliff:g> körning</item>
+        <item quantity="two"><xliff:g id="runs" example="2">%1$d</xliff:g> körningar</item>
+        <item quantity="few"><xliff:g id="runs" example="2">%1$d</xliff:g> körningar</item>
+        <item quantity="many"><xliff:g id="runs" example="2">%1$d</xliff:g> körningar</item>
+        <item quantity="zero"><xliff:g id="runs" example="2">%1$d</xliff:g> körningar</item>
+        <item quantity="other"><xliff:g id="runs" example="2">%1$d</xliff:g> körningar</item>
+    </plurals>
+    <string name="qs_brightness_tile_label">"Ljusstyrka"</string>
+    <string name="qs_brightness_tile_auto">Auto</string>
+    <string name="qs_brightness_tile_manual">"Manuell"</string>
+    <string name="qs_sound_tile_label">Ljudläge</string>
+    <string name="qs_sound_tile_ring">Ring</string>
+    <string name="qs_sound_tile_vibrate">"Vibration"</string>
+    <string name="qs_sound_tile_silent">"Tyst"</string>
+    <string name="qs_network_tile_label">"Nätverk"</string>
+    <string name="qs_focus_tile_label">Fokus</string>
+    <string name="qs_workbench_tile_label">Arbetsbänk</string>
+    <string name="qs_usb_tile_label">USB-åtkomst</string>
+    <string name="qs_usb_tile_always">"Alltid"</string>
+    <string name="qs_usb_tile_unlocked">När upplåst</string>
+    <string name="qs_usb_tile_blocked">"Blockerad"</string>
+    <string name="qs_custom_corner_round">Rund</string>
+    <string name="qs_custom_corner_sharp">Skarp</string>
+    <string name="qs_custom_corner_smooth">Mjuk</string>
+    <string name="qs_custom_corner_style">Hörnstil</string>
+    <string name="qs_custom_free_placement">Fri placering</string>
+    <string name="qs_custom_group_apps">"Genvägar till appar"</string>
+    <string name="qs_custom_group_connection">Anslutningsstatus</string>
+    <string name="qs_custom_group_display">Skärm och ljusstyrka</string>
+    <string name="qs_custom_group_modules">Moduler</string>
+    <string name="qs_custom_group_permissions">"Behörigheter"</string>
+    <string name="qs_custom_group_tools">"Verktyg"</string>
+    <string name="qs_custom_network_chips">Brytare, i den ordning du trycker på dem</string>
+    <string name="qs_custom_preset_origin">Origin</string>
+    <string name="qs_custom_presets">Förinställningar</string>
+    <string name="qs_custom_search">Sök rutor</string>
+    <string name="qs_custom_search_clear">"Rensa sökning"</string>
+    <string name="qs_custom_search_none">Inga rutor matchar</string>
+    <string name="qs_custom_sliders_layout">"Layout"</string>
+    <string name="qs_custom_sliders_pair">A · Sidopar</string>
+    <string name="qs_custom_sliders_split">B · Delad rad</string>
+    <string name="qs_custom_sliders_rails">C · Skenor</string>
+    <string name="qs_custom_sliders_corner">D · Hörn</string>
+    <string name="qs_custom_sliders_percent">Procent</string>
+    <string name="qs_custom_sliders_always">"Alltid"</string>
+    <string name="qs_custom_sliders_dragging">Under dragning</string>
+    <string name="qs_custom_sliders_sound">Brytare för ljudläge</string>
+    <string name="qs_custom_sliders_bar">Ljusstyrkereglage</string>
+    <string name="qs_custom_slider_follow">Följ tema</string>
+    <string name="qs_custom_slider_solid">Enfärgad</string>
+    <string name="qs_custom_slider_knob">Knopp</string>
+    <string name="qs_custom_slider_liquid">Flytande</string>
+    <string name="qs_custom_theme_origin">Origin</string>
+    <string name="quick_settings_screenshot_label">"Skärmbild"</string>
+    <string name="rr_island_details">Visa detaljer</string>
+    <string name="rr_island_open">"Öppna appen"</string>
+    <string name="rr_island_hide">"Stäng"</string>
+    <string name="rr_island_swap">Byt med ön</string>
+    <string name="rr_island_minimize">"Minimera"</string>
+    <string name="rr_island_expand">"Utöka"</string>
+    <string name="rr_island_new"><xliff:g id="count" example="2">%1$d</xliff:g> nya</string>
+    <string name="rr_island_reply">"Svara"</string>
+    <string name="rr_island_torch_hint">Dra för att ställa in styrkan</string>
+    <string name="rr_island_position"><xliff:g id="elapsed" example="1:12">%1$s</xliff:g> av <xliff:g id="total" example="4:18">%2$s</xliff:g></string>
+    <string name="rr_island_silent">"Tyst"</string>
+    <string name="rr_workbench_app">App</string>
+    <string name="rr_workbench_window"><xliff:g id="app" example="Photos">%1$s</xliff:g>, litet fönster <xliff:g id="slot" example="1">%2$d</xliff:g></string>
+    <string name="rr_workbench_swap">Byt</string>
+    <string name="rr_workbench_remove">Ta bort</string>
+    <string name="rr_workbench_pin">"Fäst"</string>
+    <string name="rr_workbench_unpin">Lösgör</string>
+    <string name="rr_workbench_close">Stäng</string>
+    <string name="rr_workbench_add">Lägg till en app</string>
+    <string name="rr_workbench_strip_top">Flytta remsan till toppen</string>
+    <string name="rr_workbench_strip_left">Flytta remsan till vänster</string>
+    <string name="rr_workbench_exit">Stäng arbetsbänken</string>
+    <string name="accessibility_smartspace_previous_page">Föregående sida</string>
+    <string name="accessibility_smartspace_next_page">Nästa sida</string>
 </resources>

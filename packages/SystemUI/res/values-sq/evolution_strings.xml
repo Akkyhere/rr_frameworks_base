@@ -7,4 +7,10 @@
     <string name="weather_condition_snow">Me borë</string>
     <string name="weather_condition_wind">Me erë</string>
     <string name="weather_condition_mist">Me mjegull</string>
+    <string name="quick_settings_preferred_network_label">Rrjeti i preferuar</string>
+    <string name="quick_settings_preferred_network_unsupported">"Nuk mbështetet"</string>
+    <string name="app_volume_panel_title">Vëllimi i aplikacionit</string>
+    <string name="app_volume_panel_subtitle_idle">Rregullo volumin për çdo aplikacion që luan audio</string>
+    <string name="app_volume_panel_empty">Asnjë aplikacion nuk po luan audio tani</string>
+    <string name="app_volume_panel_percent"><xliff:g id="percent" example="50">%d</xliff:g> për qind</string>
 </resources>

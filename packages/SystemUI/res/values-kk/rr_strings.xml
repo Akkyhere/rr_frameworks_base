@@ -250,4 +250,95 @@
     <string name="quick_settings_clear_voice_label">Айқын дауыс</string>
     <string name="accessibility_quick_settings_clear_voice_on">Айқын дауыс қосулы.</string>
     <string name="accessibility_quick_settings_clear_voice_off">Айқын дауыс өшірулі.</string>
+    <string name="rr_shortcut_calculator">"Калькулятор"</string>
+    <string name="rr_shortcut_timer">Таймер</string>
+    <string name="rr_shortcut_recorder">Дыбыс жазғыш</string>
+    <string name="rr_shortcut_note">Жаңа жазба</string>
+    <string name="now_bar_until"><xliff:g id="time" example="7:00 AM">%1$s</xliff:g> дейін</string>
+    <string name="now_bar_battery_charging">"Зарядталуда"</string>
+    <string name="now_bar_full_at"><xliff:g id="time" example="6:05 PM">%1$s</xliff:g> кезінде толады</string>
+    <string name="rr_charging_anim_normal">"Зарядталуда"</string>
+    <string name="rr_charging_anim_fast">"Жылдам зарядтау"</string>
+    <string name="rr_charging_anim_super">Өте жылдам зарядтау</string>
+    <string name="weather_temp_in_words"><xliff:g id="temperature" example="Sixty-One">%1$s</xliff:g> градус</string>
+    <string name="clock_info_today">"Бүгін"</string>
+    <string name="now_bar_goal">Мақсат</string>
+    <string name="now_bar_full_time">Толық уақыт</string>
+    <string name="now_bar_final">Соңғы</string>
+    <string name="now_bar_wins"><xliff:g id="team" example="MEX">%1$s</xliff:g> жеңіс</string>
+    <string name="now_bar_draw">Тең</string>
+    <string name="now_bar_scores_channel">Тікелей ұпайлар</string>
+    <string name="now_bar_touchdown">Тачдаун</string>
+    <string name="now_bar_field_goal">Дала голы</string>
+    <string name="qs_brightness_tile_label">"Жарықтығы"</string>
+    <string name="qs_brightness_tile_auto">"Авто"</string>
+    <string name="qs_brightness_tile_manual">"Қолмен"</string>
+    <string name="qs_sound_tile_label">Дыбыс режимі</string>
+    <string name="qs_sound_tile_ring">Ring</string>
+    <string name="qs_sound_tile_vibrate">"Діріл"</string>
+    <string name="qs_sound_tile_silent">"Үнсіз"</string>
+    <string name="qs_network_tile_label">"Желі"</string>
+    <string name="qs_focus_tile_label">Фокус</string>
+    <string name="qs_workbench_tile_label">Жұмыс үстелі</string>
+    <string name="qs_usb_tile_label">USB қолжетімділігі</string>
+    <string name="qs_usb_tile_always">"Әрқашан"</string>
+    <string name="qs_usb_tile_unlocked">Құлып ашылғанда</string>
+    <string name="qs_usb_tile_blocked">"Блокталған"</string>
+    <string name="qs_custom_corner_round">Дөңгелек</string>
+    <string name="qs_custom_corner_sharp">Өткір</string>
+    <string name="qs_custom_corner_smooth">Жұмсақ</string>
+    <string name="qs_custom_corner_style">Бұрыш стилі</string>
+    <string name="qs_custom_free_placement">Еркін орналастыру</string>
+    <string name="qs_custom_group_apps">"Қолданба таңбашалары"</string>
+    <string name="qs_custom_group_connection">Байланыс күйі</string>
+    <string name="qs_custom_group_display">Дисплей және жарық</string>
+    <string name="qs_custom_group_modules">Модульдер</string>
+    <string name="qs_custom_group_permissions">"Рұқсаттар"</string>
+    <string name="qs_custom_group_tools">"Құралдар"</string>
+    <string name="qs_custom_network_chips">Ауыстырғыштар, түрткен ретімен</string>
+    <string name="qs_custom_preset_origin">Түпнұсқа</string>
+    <string name="qs_custom_presets">Дайын үлгілер</string>
+    <string name="qs_custom_search">Бөлшектерді іздеу</string>
+    <string name="qs_custom_search_clear">"Іздеуді өшіру"</string>
+    <string name="qs_custom_search_none">Ешбір бөлшек сәйкес келмейді</string>
+    <string name="qs_custom_sliders_layout">"Формат"</string>
+    <string name="qs_custom_sliders_pair">A · Бүйірлік жұп</string>
+    <string name="qs_custom_sliders_split">B · Бөлінген жол</string>
+    <string name="qs_custom_sliders_rails">C · Жолақтар</string>
+    <string name="qs_custom_sliders_corner">D · Бұрыш</string>
+    <string name="qs_custom_sliders_percent">Пайыз</string>
+    <string name="qs_custom_sliders_always">"Әрқашан"</string>
+    <string name="qs_custom_sliders_dragging">Сүйреу кезінде</string>
+    <string name="qs_custom_sliders_sound">Дыбыс режимі ауыстырғышы</string>
+    <string name="qs_custom_sliders_bar">Жарықтық жолағы</string>
+    <string name="qs_custom_slider_follow">Тақырыпты ұстану</string>
+    <string name="qs_custom_slider_solid">Тұтас</string>
+    <string name="qs_custom_slider_knob">Тұтқа</string>
+    <string name="qs_custom_slider_liquid">Сұйық</string>
+    <string name="qs_custom_theme_origin">Түпнұсқа</string>
+    <string name="quick_settings_screenshot_label">"Скриншот"</string>
+    <string name="rr_island_details">Мәліметтерді көрсету</string>
+    <string name="rr_island_open">"Қолданбаны ашу"</string>
+    <string name="rr_island_hide">"Жабу"</string>
+    <string name="rr_island_swap">Аралдармен ауыстыру</string>
+    <string name="rr_island_minimize">"Жию"</string>
+    <string name="rr_island_expand">"Жаю"</string>
+    <string name="rr_island_new"><xliff:g id="count" example="2">%1$d</xliff:g> жаңа</string>
+    <string name="rr_island_reply">"Жауап беру"</string>
+    <string name="rr_island_torch_hint">Күшті орнату үшін сүйреңіз</string>
+    <string name="rr_island_position"><xliff:g id="elapsed" example="1:12">%1$s</xliff:g> / <xliff:g id="total" example="4:18">%2$s</xliff:g></string>
+    <string name="rr_island_silent">"Үнсіз"</string>
+    <string name="rr_workbench_app">"Қолданба"</string>
+    <string name="rr_workbench_window"><xliff:g id="app" example="Photos">%1$s</xliff:g>, кіші терезе <xliff:g id="slot" example="1">%2$d</xliff:g></string>
+    <string name="rr_workbench_swap">Ауыстыру</string>
+    <string name="rr_workbench_remove">Алып тастау</string>
+    <string name="rr_workbench_pin">"PIN коды"</string>
+    <string name="rr_workbench_unpin">Бекітпесін алу</string>
+    <string name="rr_workbench_close">Жабу</string>
+    <string name="rr_workbench_add">Қолданба қосу</string>
+    <string name="rr_workbench_strip_top">Жолақты жоғарыға жылжыту</string>
+    <string name="rr_workbench_strip_left">Жолақты солға жылжыту</string>
+    <string name="rr_workbench_exit">Жұмыс үстелін жабу</string>
+    <string name="accessibility_smartspace_previous_page">Алдыңғы бет</string>
+    <string name="accessibility_smartspace_next_page">Келесі бет</string>
 </resources>

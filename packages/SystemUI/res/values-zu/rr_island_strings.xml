@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <string name="rr_island_charging_power">Amandla</string>
+    <string name="rr_island_charging_current">Okwamanje</string>
+    <string name="rr_island_charging_voltage">Ivolthi</string>
+    <string name="rr_island_charging_temperature">"Izinga lokushisa"</string>
+    <string name="rr_island_left_earbud">"Kwesokunxele"</string>
+    <string name="rr_island_right_earbud">"Kwesokudla"</string>
+    <string name="rr_island_earbuds_case">"Isimo"</string>
+    <string name="rr_island_screen_recording">Ukurekhoda isikrini</string>
+    <string name="rr_island_screen_record_starting">Iqala ukurekhoda</string>
+    <string name="rr_island_stop">"Misa"</string>
+    <string name="rr_island_hide_pill">Fihla i-pill</string>
+    <string name="rr_island_stopwatch">Iwashi lokumisa</string>
+    <string name="rr_island_stopwatch_running">"Sebenzayo"</string>
+    <string name="rr_island_stopwatch_paused">"Kumisiwe"</string>
+    <string name="rr_island_ringer_ring">Ishaywa</string>
+    <string name="rr_island_ringer_vibrate">"Dlidlizela"</string>
+    <string name="rr_island_charging_wireless">Ukushaja ngaphandle kwezintambo</string>
+    <string name="rr_island_bt_connected">"Ixhunyiwe"</string>
+    <string name="rr_island_bt_disconnect">"Nqamula"</string>
+    <string name="rr_island_bt_settings">"Izilungiselelo"</string>
+    <string name="rr_island_hotspot">"I-Hotspot"</string>
+    <string name="rr_island_hotspot_on">"Vuliwe"</string>
+    <string name="rr_island_hotspot_none">Awekho amadivayisi axhunyiwe</string>
+    <string name="rr_island_hotspot_one">Idivayisi eyodwa ixhunyiwe</string>
+    <string name="rr_island_hotspot_many">Amadivayisi angu-<xliff:g id="count" example="2">%1$d</xliff:g> axhunyiwe</string>
+    <string name="rr_island_vpn">"I-VPN"</string>
+    <string name="rr_island_vpn_active">"Ixhunyiwe"</string>
+    <string name="rr_island_now_playing">"Okudlala Manje"</string>
+    <string name="rr_island_like">Thanda</string>
+    <string name="rr_island_liked">Uthande</string>
+    <string name="rr_island_play">Dlala</string>
+    <string name="rr_island_cast">"Ukusakaza"</string>
+    <string name="rr_island_cast_connected">"Isikrini sokusakaza"</string>
+    <string name="rr_island_cast_stop">"Misa ukusakaza"</string>
+    <string name="rr_island_low_battery">"Ibhethri liphansi"</string>
+    <string name="rr_island_low_battery_desc"><xliff:g id="percent" example="15">%1$d</xliff:g>%% okusele</string>
+    <string name="rr_island_battery_saver">"Isilondolozi sebhethri"</string>
+    <string name="rr_island_battery_saver_on">"Isilondolozi Sebhethri sivuliwe"</string>
+    <string name="rr_island_dnd">"Ungaphazamisi"</string>
+    <string name="rr_island_dnd_short">Ungaphazamisi</string>
+    <string name="rr_island_dnd_priority">"Okubalulekile kuphela"</string>
+    <string name="rr_island_dnd_alarms">"Ama-alamu kuphela"</string>
+    <string name="rr_island_dnd_total">"Ukuthula okuphelele"</string>
+    <string name="rr_island_dnd_off">"Valiwe"</string>
+    <string name="rr_island_clipboard">"Ikopishiwe"</string>
+    <string name="rr_island_clipboard_sensitive">Okuqukethwe okuzwelayo kukopishiwe</string>
+</resources>

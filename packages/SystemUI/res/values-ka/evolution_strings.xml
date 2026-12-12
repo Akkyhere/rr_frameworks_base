@@ -7,4 +7,10 @@
     <string name="weather_condition_snow">თოვლიანი</string>
     <string name="weather_condition_wind">ქარიანი</string>
     <string name="weather_condition_mist">ნისლიანი</string>
+    <string name="quick_settings_preferred_network_label">სასურველი ქსელი</string>
+    <string name="quick_settings_preferred_network_unsupported">"მხარდაუჭერელია"</string>
+    <string name="app_volume_panel_title">აპის ხმა</string>
+    <string name="app_volume_panel_subtitle_idle">ხმის რეგულირება თითოეული აპისთვის, რომელიც აუდიოს უკრავს</string>
+    <string name="app_volume_panel_empty">ამჟამად არცერთი აპი არ უკრავს აუდიოს</string>
+    <string name="app_volume_panel_percent"><xliff:g id="percent" example="50">%d</xliff:g> პროცენტი</string>
 </resources>

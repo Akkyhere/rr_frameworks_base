@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <string name="rr_island_charging_power">ኃይል</string>
+    <string name="rr_island_charging_current">አሁን ያለ</string>
+    <string name="rr_island_charging_voltage">ቮልቴጅ</string>
+    <string name="rr_island_charging_temperature">"የሙቀት መጠን"</string>
+    <string name="rr_island_left_earbud">"ግራ"</string>
+    <string name="rr_island_right_earbud">"ቀኝ"</string>
+    <string name="rr_island_earbuds_case">"መያዣ"</string>
+    <string name="rr_island_screen_recording">ማያ ገጽ መቅዳት</string>
+    <string name="rr_island_screen_record_starting">መቅዳት በመጀመር ላይ</string>
+    <string name="rr_island_stop">"አቁም"</string>
+    <string name="rr_island_hide_pill">ፒል ደብቅ</string>
+    <string name="rr_island_stopwatch">የሩጫ ሰዓት</string>
+    <string name="rr_island_stopwatch_running">"ሩጫ"</string>
+    <string name="rr_island_stopwatch_paused">"ባለበት ቆሟል"</string>
+    <string name="rr_island_ringer_ring">ደውል</string>
+    <string name="rr_island_ringer_vibrate">"ንዘር"</string>
+    <string name="rr_island_charging_wireless">ያለሽቦ ኃይል መሙላት</string>
+    <string name="rr_island_bt_connected">"ተገናኝቷል"</string>
+    <string name="rr_island_bt_disconnect">"ግንኙነት አቋርጥ"</string>
+    <string name="rr_island_bt_settings">"ቅንብሮች"</string>
+    <string name="rr_island_hotspot">"መገናኛ ነጥብ"</string>
+    <string name="rr_island_hotspot_on">"በርቷል"</string>
+    <string name="rr_island_hotspot_none">ምንም መሣሪያ አልተገናኘም</string>
+    <string name="rr_island_hotspot_one">1 መሣሪያ ተገናኝቷል</string>
+    <string name="rr_island_hotspot_many"><xliff:g id="count" example="2">%1$d</xliff:g> መሣሪያዎች ተገናኝተዋል</string>
+    <string name="rr_island_vpn">VPN</string>
+    <string name="rr_island_vpn_active">"ተገናኝቷል"</string>
+    <string name="rr_island_now_playing">"አሁን በመጫወት ላይ"</string>
+    <string name="rr_island_like">ወድጄዋለሁ</string>
+    <string name="rr_island_liked">ተወዷል</string>
+    <string name="rr_island_play">አጫውት</string>
+    <string name="rr_island_cast">"በመውሰድ ላይ"</string>
+    <string name="rr_island_cast_connected">"ማያ ገፅን cast በማድረግ ላይ"</string>
+    <string name="rr_island_cast_stop">"cast ማድረግ አቁም"</string>
+    <string name="rr_island_low_battery">"ዝቅተኛ ባትሪ"</string>
+    <string name="rr_island_low_battery_desc"><xliff:g id="percent" example="15">%1$d</xliff:g>%% ቀርቷል</string>
+    <string name="rr_island_battery_saver">"ባትሪ ቆጣቢ"</string>
+    <string name="rr_island_battery_saver_on">"የባትሪ ኃይል ቆጣቢ በርቷል"</string>
+    <string name="rr_island_dnd">"አትረብሽ"</string>
+    <string name="rr_island_dnd_short">አትረብሽ</string>
+    <string name="rr_island_dnd_priority">"ቅድሚያ የሚሰጠው ብቻ"</string>
+    <string name="rr_island_dnd_alarms">"ማንቂያዎች ብቻ"</string>
+    <string name="rr_island_dnd_total">"ሙሉ ለሙሉ ፀጥታ"</string>
+    <string name="rr_island_dnd_off">"ጠፍቷል"</string>
+    <string name="rr_island_clipboard">"ተቀድቷል"</string>
+    <string name="rr_island_clipboard_sensitive">ስሱ ይዘት ተቀድቷል</string>
+</resources>

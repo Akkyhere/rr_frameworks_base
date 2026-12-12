@@ -250,4 +250,95 @@
     <string name="quick_settings_clear_voice_label">Clear Voice</string>
     <string name="accessibility_quick_settings_clear_voice_on">Clear Voice асаалттай.</string>
     <string name="accessibility_quick_settings_clear_voice_off">Clear Voice унтраалттай.</string>
+    <string name="rr_shortcut_calculator">"Тооны машин"</string>
+    <string name="rr_shortcut_timer">Цаг хэмжигч</string>
+    <string name="rr_shortcut_recorder">Дуу бичигч</string>
+    <string name="rr_shortcut_note">Шинэ тэмдэглэл</string>
+    <string name="now_bar_until"><xliff:g id="time" example="7:00 AM">%1$s</xliff:g> хүртэл</string>
+    <string name="now_bar_battery_charging">"Цэнэглэж байна"</string>
+    <string name="now_bar_full_at"><xliff:g id="time" example="6:05 PM">%1$s</xliff:g>-д дүүрнэ</string>
+    <string name="rr_charging_anim_normal">"Цэнэглэж байна"</string>
+    <string name="rr_charging_anim_fast">"Шуурхай цэнэглэх"</string>
+    <string name="rr_charging_anim_super">Хурдан цэнэглэлт</string>
+    <string name="weather_temp_in_words"><xliff:g id="temperature" example="Sixty-One">%1$s</xliff:g> градус</string>
+    <string name="clock_info_today">"Өнөөдөр"</string>
+    <string name="now_bar_goal">Зорилт</string>
+    <string name="now_bar_full_time">Бүтэн хугацаа</string>
+    <string name="now_bar_final">Эцсийн</string>
+    <string name="now_bar_wins"><xliff:g id="team" example="MEX">%1$s</xliff:g> хожил</string>
+    <string name="now_bar_draw">Тэнцсэн</string>
+    <string name="now_bar_scores_channel">Шууд оноо</string>
+    <string name="now_bar_touchdown">Touchdown</string>
+    <string name="now_bar_field_goal">Field goal</string>
+    <string name="qs_brightness_tile_label">"Гэрэлтүүлэг"</string>
+    <string name="qs_brightness_tile_auto">"Автомат"</string>
+    <string name="qs_brightness_tile_manual">"Гар ажиллагаатай"</string>
+    <string name="qs_sound_tile_label">Дуу горим</string>
+    <string name="qs_sound_tile_ring">Хонх</string>
+    <string name="qs_sound_tile_vibrate">"Чичиргэх"</string>
+    <string name="qs_sound_tile_silent">"Чимээгүй"</string>
+    <string name="qs_network_tile_label">"Сүлжээ"</string>
+    <string name="qs_focus_tile_label">Фокус</string>
+    <string name="qs_workbench_tile_label">Workbench</string>
+    <string name="qs_usb_tile_label">USB хандалт</string>
+    <string name="qs_usb_tile_always">"Байнга"</string>
+    <string name="qs_usb_tile_unlocked">Түгжээ тайлагдсан үед</string>
+    <string name="qs_usb_tile_blocked">"Блоклосон"</string>
+    <string name="qs_custom_corner_round">Бөөрөнхий</string>
+    <string name="qs_custom_corner_sharp">Хурц</string>
+    <string name="qs_custom_corner_smooth">Зөөлөн</string>
+    <string name="qs_custom_corner_style">Булангийн загвар</string>
+    <string name="qs_custom_free_placement">Чөлөөт байрлал</string>
+    <string name="qs_custom_group_apps">"Аппын товчлол"</string>
+    <string name="qs_custom_group_connection">Холболтын төлөв</string>
+    <string name="qs_custom_group_display">Дэлгэц ба гэрэлтүүлэг</string>
+    <string name="qs_custom_group_modules">Модулиуд</string>
+    <string name="qs_custom_group_permissions">"Зөвшөөрөл"</string>
+    <string name="qs_custom_group_tools">"Хэрэгсэл"</string>
+    <string name="qs_custom_network_chips">Товшсон дарааллаар асаах, унтраах</string>
+    <string name="qs_custom_preset_origin">Origin</string>
+    <string name="qs_custom_presets">Бэлэгдсэн тохиргоо</string>
+    <string name="qs_custom_search">Хавтан хайх</string>
+    <string name="qs_custom_search_clear">"Хайлтыг цэвэрлэх"</string>
+    <string name="qs_custom_search_none">Таарах хавтан олдсонгүй</string>
+    <string name="qs_custom_sliders_layout">"Бүдүүвч"</string>
+    <string name="qs_custom_sliders_pair">A · Хажуугийн хос</string>
+    <string name="qs_custom_sliders_split">B · Хуваасан мөр</string>
+    <string name="qs_custom_sliders_rails">C · Хашлага</string>
+    <string name="qs_custom_sliders_corner">D · Булан</string>
+    <string name="qs_custom_sliders_percent">Хувь</string>
+    <string name="qs_custom_sliders_always">"Байнга"</string>
+    <string name="qs_custom_sliders_dragging">Чирж байх үед</string>
+    <string name="qs_custom_sliders_sound">Дууны горим солих</string>
+    <string name="qs_custom_sliders_bar">Гэрэлтүүлгийн зурвас</string>
+    <string name="qs_custom_slider_follow">Загварыг дагах</string>
+    <string name="qs_custom_slider_solid">Тогтмол</string>
+    <string name="qs_custom_slider_knob">Товч</string>
+    <string name="qs_custom_slider_liquid">Шингэн</string>
+    <string name="qs_custom_theme_origin">Origin</string>
+    <string name="quick_settings_screenshot_label">"Дэлгэцийн зураг дарах"</string>
+    <string name="rr_island_details">Дэлгэрэнгүйг харуулах</string>
+    <string name="rr_island_open">"Апп нээх"</string>
+    <string name="rr_island_hide">"Хаах"</string>
+    <string name="rr_island_swap">Арлын оронд солих</string>
+    <string name="rr_island_minimize">"Багасгах"</string>
+    <string name="rr_island_expand">"Дэлгэх"</string>
+    <string name="rr_island_new"><xliff:g id="count" example="2">%1$d</xliff:g> шинэ</string>
+    <string name="rr_island_reply">"Хариу бичих"</string>
+    <string name="rr_island_torch_hint">Хүчийг чирж тохируулна уу</string>
+    <string name="rr_island_position"><xliff:g id="elapsed" example="1:12">%1$s</xliff:g> / <xliff:g id="total" example="4:18">%2$s</xliff:g></string>
+    <string name="rr_island_silent">"Чимээгүй"</string>
+    <string name="rr_workbench_app">"Апп"</string>
+    <string name="rr_workbench_window"><xliff:g id="app" example="Photos">%1$s</xliff:g>, жижиг цонх <xliff:g id="slot" example="1">%2$d</xliff:g></string>
+    <string name="rr_workbench_swap">Солих</string>
+    <string name="rr_workbench_remove">Хасах</string>
+    <string name="rr_workbench_pin">"ПИН"</string>
+    <string name="rr_workbench_unpin">Бэхлэлтээс гаргах</string>
+    <string name="rr_workbench_close">Хаах</string>
+    <string name="rr_workbench_add">Апп нэмэх</string>
+    <string name="rr_workbench_strip_top">Зурвасыг дээд тал руу зөөх</string>
+    <string name="rr_workbench_strip_left">Зурвасыг зүүн тал руу зөөх</string>
+    <string name="rr_workbench_exit">Workbench-ийг хаах</string>
+    <string name="accessibility_smartspace_previous_page">Өмнөх хуудас</string>
+    <string name="accessibility_smartspace_next_page">Дараагийн хуудас</string>
 </resources>

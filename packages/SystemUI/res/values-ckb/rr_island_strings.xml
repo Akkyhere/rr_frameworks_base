@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <string name="rr_island_charging_voltage">ڤۆڵتیە</string>
+    <string name="rr_island_charging_temperature">پلەی گەرمی</string>
+    <string name="rr_island_left_earbud">چەپ</string>
+    <string name="rr_island_right_earbud">ڕاست</string>
+    <string name="rr_island_earbuds_case">کەیس</string>
+    <string name="rr_island_stop">وەستاندن</string>
+    <string name="rr_island_stopwatch">ژمێرەری کات</string>
+    <string name="rr_island_stopwatch_running">کاراکان</string>
+    <string name="rr_island_stopwatch_paused">ڕاگیراوە</string>
+    <string name="rr_island_ringer_vibrate">لەرزین</string>
+    <string name="rr_island_charging_wireless">بارگاویکردنی بێتەل</string>
+    <string name="rr_island_bt_connected">پەیوەستە</string>
+    <string name="rr_island_bt_disconnect">پچڕاندنی پەیوەندی</string>
+    <string name="rr_island_bt_settings">ڕێکخستنەکان</string>
+    <string name="rr_island_hotspot">خاڵی گەرم</string>
+    <string name="rr_island_hotspot_on">چالاک</string>
+    <string name="rr_island_vpn_active">پەیوەستە</string>
+    <string name="rr_island_now_playing">ئێستا لێدەدرێت</string>
+    <string name="rr_island_cast">پەخشکردن</string>
+    <string name="rr_island_cast_connected">پەخشکردنی ڕوونما</string>
+    <string name="rr_island_cast_stop">وەستاندنی پەخشکردن</string>
+    <string name="rr_island_low_battery">باتری نزمە</string>
+    <string name="rr_island_battery_saver">پاشەکەوتکەری باتری</string>
+    <string name="rr_island_battery_saver_on">پاشکەوتکاری باتری پێکراوە</string>
+    <string name="rr_island_dnd">بێزارم مەکە</string>
+    <string name="rr_island_dnd_priority">تەنها لەپێشینەکان</string>
+    <string name="rr_island_dnd_alarms">تەنها زەنگەکان</string>
+    <string name="rr_island_dnd_total">بێدەنگیی تەواو</string>
+    <string name="rr_island_dnd_off">ناچالاک</string>
+    <string name="rr_island_clipboard">لەبەرگیرایەوە</string>
+</resources>

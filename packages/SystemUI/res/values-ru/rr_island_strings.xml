@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <string name="rr_island_charging_power">Питание</string>
+    <string name="rr_island_charging_current">Текущий</string>
+    <string name="rr_island_charging_voltage">Напряжение</string>
+    <string name="rr_island_charging_temperature">"Температура"</string>
+    <string name="rr_island_left_earbud">"Левый"</string>
+    <string name="rr_island_right_earbud">"Правый"</string>
+    <string name="rr_island_earbuds_case">"Зарядный чехол"</string>
+    <string name="rr_island_screen_recording">Запись экрана</string>
+    <string name="rr_island_screen_record_starting">Запуск записи</string>
+    <string name="rr_island_stop">"Остановить"</string>
+    <string name="rr_island_hide_pill">Скрыть таблетку</string>
+    <string name="rr_island_stopwatch">Секундомер</string>
+    <string name="rr_island_stopwatch_running">"Выполняется"</string>
+    <string name="rr_island_stopwatch_paused">Приостановлено</string>
+    <string name="rr_island_ringer_ring">Звонок</string>
+    <string name="rr_island_ringer_vibrate">"Вибрация"</string>
+    <string name="rr_island_charging_wireless">Беспроводная зарядка</string>
+    <string name="rr_island_bt_connected">"Подключено"</string>
+    <string name="rr_island_bt_disconnect">"Отключить"</string>
+    <string name="rr_island_bt_settings">"Настройки"</string>
+    <string name="rr_island_hotspot">"Точка доступа"</string>
+    <string name="rr_island_hotspot_on">"Вкл."</string>
+    <string name="rr_island_hotspot_none">Устройства не подключены</string>
+    <string name="rr_island_hotspot_one">Подключено 1 устройство</string>
+    <string name="rr_island_hotspot_many">Подключено устройств: <xliff:g id="count" example="2">%1$d</xliff:g></string>
+    <string name="rr_island_vpn">VPN</string>
+    <string name="rr_island_vpn_active">"Подключено"</string>
+    <string name="rr_island_now_playing">"Что сейчас играет?"</string>
+    <string name="rr_island_like">Нравится</string>
+    <string name="rr_island_liked">Понравилось</string>
+    <string name="rr_island_play">Воспроизвести</string>
+    <string name="rr_island_cast">"Передача изображения"</string>
+    <string name="rr_island_cast_connected">"Трансляция экрана"</string>
+    <string name="rr_island_cast_stop">"Остановить трансляцию"</string>
+    <string name="rr_island_low_battery">"Низкий заряд батареи"</string>
+    <string name="rr_island_low_battery_desc">Осталось <xliff:g id="percent" example="15">%1$d</xliff:g>%%</string>
+    <string name="rr_island_battery_saver">"Режим энергосбережения"</string>
+    <string name="rr_island_battery_saver_on">"Режим энергосбережения включен"</string>
+    <string name="rr_island_dnd">"Не беспокоить"</string>
+    <string name="rr_island_dnd_short">Не беспокоить</string>
+    <string name="rr_island_dnd_priority">"Только важные"</string>
+    <string name="rr_island_dnd_alarms">Только будильник</string>
+    <string name="rr_island_dnd_total">"Полная тишина"</string>
+    <string name="rr_island_dnd_off">"Отключено"</string>
+    <string name="rr_island_clipboard">"Скопировано."</string>
+    <string name="rr_island_clipboard_sensitive">Чувствительное содержимое скопировано</string>
+</resources>

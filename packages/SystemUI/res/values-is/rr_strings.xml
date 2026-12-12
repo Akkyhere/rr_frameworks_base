@@ -250,4 +250,95 @@
     <string name="quick_settings_clear_voice_label">Skýr rödd</string>
     <string name="accessibility_quick_settings_clear_voice_on">Skýr rödd kveikt.</string>
     <string name="accessibility_quick_settings_clear_voice_off">Skýr rödd slökkt.</string>
+    <string name="rr_shortcut_calculator">"Reiknivél"</string>
+    <string name="rr_shortcut_timer">Teljari</string>
+    <string name="rr_shortcut_recorder">Hljóðupptaka</string>
+    <string name="rr_shortcut_note">Ný glósa</string>
+    <string name="now_bar_until">Til <xliff:g id="time" example="7:00 AM">%1$s</xliff:g></string>
+    <string name="now_bar_battery_charging">"Í hleðslu"</string>
+    <string name="now_bar_full_at">Fullt klukkan <xliff:g id="time" example="6:05 PM">%1$s</xliff:g></string>
+    <string name="rr_charging_anim_normal">"Í hleðslu"</string>
+    <string name="rr_charging_anim_fast">"Hraðhleðsla"</string>
+    <string name="rr_charging_anim_super">Hraðhleðsla</string>
+    <string name="weather_temp_in_words"><xliff:g id="temperature" example="Sixty-One">%1$s</xliff:g> gráður</string>
+    <string name="clock_info_today">"Í dag"</string>
+    <string name="now_bar_goal">Markmið</string>
+    <string name="now_bar_full_time">Full leiktími</string>
+    <string name="now_bar_final">Lokastaða</string>
+    <string name="now_bar_wins"><xliff:g id="team" example="MEX">%1$s</xliff:g> sigrar</string>
+    <string name="now_bar_draw">Jafntefli</string>
+    <string name="now_bar_scores_channel">Lifandi stig</string>
+    <string name="now_bar_touchdown">Snertimark</string>
+    <string name="now_bar_field_goal">Vallarmark</string>
+    <string name="qs_brightness_tile_label">"Birtustig"</string>
+    <string name="qs_brightness_tile_auto">"Sjálfvirkt"</string>
+    <string name="qs_brightness_tile_manual">"Handvirkt"</string>
+    <string name="qs_sound_tile_label">Hljóðstilling</string>
+    <string name="qs_sound_tile_ring">Hringing</string>
+    <string name="qs_sound_tile_vibrate">"Titringur"</string>
+    <string name="qs_sound_tile_silent">"Hljóðlaust"</string>
+    <string name="qs_network_tile_label">"Netkerfi"</string>
+    <string name="qs_focus_tile_label">Fókus</string>
+    <string name="qs_workbench_tile_label">Vinnubekkur</string>
+    <string name="qs_usb_tile_label">Aðgangur að USB</string>
+    <string name="qs_usb_tile_always">"Alltaf"</string>
+    <string name="qs_usb_tile_unlocked">Þegar opnað</string>
+    <string name="qs_usb_tile_blocked">"Læst"</string>
+    <string name="qs_custom_corner_round">Kringlótt</string>
+    <string name="qs_custom_corner_sharp">Skarpt</string>
+    <string name="qs_custom_corner_smooth">Mjúkt</string>
+    <string name="qs_custom_corner_style">Horngerð</string>
+    <string name="qs_custom_free_placement">Frjáls staðsetning</string>
+    <string name="qs_custom_group_apps">"Flýtileiðir forrita"</string>
+    <string name="qs_custom_group_connection">Staða tengingar</string>
+    <string name="qs_custom_group_display">Skjár og birta</string>
+    <string name="qs_custom_group_modules">Einingar</string>
+    <string name="qs_custom_group_permissions">"Heimildir"</string>
+    <string name="qs_custom_group_tools">"Verkfæri"</string>
+    <string name="qs_custom_network_chips">Rofar, í þeirri röð sem þú ýtir á þá</string>
+    <string name="qs_custom_preset_origin">Origin</string>
+    <string name="qs_custom_presets">Forstillingar</string>
+    <string name="qs_custom_search">Leita í reitum</string>
+    <string name="qs_custom_search_clear">"Hreinsa leit"</string>
+    <string name="qs_custom_search_none">Engir reitir passa</string>
+    <string name="qs_custom_sliders_layout">"Útlit"</string>
+    <string name="qs_custom_sliders_pair">A · Hliðarpar</string>
+    <string name="qs_custom_sliders_split">B · Klofin röð</string>
+    <string name="qs_custom_sliders_rails">C · Teinar</string>
+    <string name="qs_custom_sliders_corner">D · Horn</string>
+    <string name="qs_custom_sliders_percent">Prósenta</string>
+    <string name="qs_custom_sliders_always">"Alltaf"</string>
+    <string name="qs_custom_sliders_dragging">Við drátt</string>
+    <string name="qs_custom_sliders_sound">Rofi fyrir hljóðstillingu</string>
+    <string name="qs_custom_sliders_bar">Birtustika</string>
+    <string name="qs_custom_slider_follow">Fylgja þema</string>
+    <string name="qs_custom_slider_solid">Heilt</string>
+    <string name="qs_custom_slider_knob">Hnúður</string>
+    <string name="qs_custom_slider_liquid">Fljótandi</string>
+    <string name="qs_custom_theme_origin">Origin</string>
+    <string name="quick_settings_screenshot_label">"Skjámynd"</string>
+    <string name="rr_island_details">Sýna upplýsingar</string>
+    <string name="rr_island_open">"Opna forrit"</string>
+    <string name="rr_island_hide">"Hunsa"</string>
+    <string name="rr_island_swap">Skipta við eyjuna</string>
+    <string name="rr_island_minimize">"Minnka"</string>
+    <string name="rr_island_expand">"Stækka"</string>
+    <string name="rr_island_new"><xliff:g id="count" example="2">%1$d</xliff:g> nýjar</string>
+    <string name="rr_island_reply">"Svara"</string>
+    <string name="rr_island_torch_hint">Dragðu til að stilla styrkinn</string>
+    <string name="rr_island_position"><xliff:g id="elapsed" example="1:12">%1$s</xliff:g> af <xliff:g id="total" example="4:18">%2$s</xliff:g></string>
+    <string name="rr_island_silent">"Hljóðlaust"</string>
+    <string name="rr_workbench_app">"Forrit"</string>
+    <string name="rr_workbench_window"><xliff:g id="app" example="Photos">%1$s</xliff:g>, lítill gluggi <xliff:g id="slot" example="1">%2$d</xliff:g></string>
+    <string name="rr_workbench_swap">Skipta</string>
+    <string name="rr_workbench_remove">Fjarlægja</string>
+    <string name="rr_workbench_pin">"Festa"</string>
+    <string name="rr_workbench_unpin">Losa</string>
+    <string name="rr_workbench_close">Loka</string>
+    <string name="rr_workbench_add">Bæta við forriti</string>
+    <string name="rr_workbench_strip_top">Færa röndina efst</string>
+    <string name="rr_workbench_strip_left">Færa röndina til vinstri</string>
+    <string name="rr_workbench_exit">Loka vinnubekknum</string>
+    <string name="accessibility_smartspace_previous_page">Fyrri síða</string>
+    <string name="accessibility_smartspace_next_page">Næsta síða</string>
 </resources>

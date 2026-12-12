@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <string name="rr_island_charging_power">పవర్‌</string>
+    <string name="rr_island_charging_current">ప్రస్తుతం</string>
+    <string name="rr_island_charging_voltage">వోల్టేజ్</string>
+    <string name="rr_island_charging_temperature">"ఉష్ణోగ్రత"</string>
+    <string name="rr_island_left_earbud">"ఎడమ"</string>
+    <string name="rr_island_right_earbud">"కుడి"</string>
+    <string name="rr_island_earbuds_case">"కేస్"</string>
+    <string name="rr_island_screen_recording">స్క్రీన్ రికార్డింగ్</string>
+    <string name="rr_island_screen_record_starting">రికార్డింగ్ ప్రారంభమవుతోంది</string>
+    <string name="rr_island_stop">"ఆపివేయి"</string>
+    <string name="rr_island_hide_pill">పిల్‌ను దాచండి</string>
+    <string name="rr_island_stopwatch">స్టాప్ వాచ్</string>
+    <string name="rr_island_stopwatch_running">"రన్ అవుతోంది"</string>
+    <string name="rr_island_stopwatch_paused">"పాజ్ చేయబడింది"</string>
+    <string name="rr_island_ringer_ring">రింగ్</string>
+    <string name="rr_island_ringer_vibrate">"వైబ్రేట్"</string>
+    <string name="rr_island_charging_wireless">వైర్‌లెస్ ఛార్జింగ్</string>
+    <string name="rr_island_bt_connected">"కనెక్ట్ చేయబడింది"</string>
+    <string name="rr_island_bt_disconnect">"డిస్‌కనెక్ట్ చేయండి"</string>
+    <string name="rr_island_bt_settings">"సెట్టింగ్‌లు"</string>
+    <string name="rr_island_hotspot">"హాట్‌స్పాట్"</string>
+    <string name="rr_island_hotspot_on">"ఆన్‌లో ఉంది"</string>
+    <string name="rr_island_hotspot_none">ఏ పరికరమూ కనెక్ట్ కాలేదు</string>
+    <string name="rr_island_hotspot_one">1 పరికరం కనెక్ట్ అయింది</string>
+    <string name="rr_island_hotspot_many"><xliff:g id="count" example="2">%1$d</xliff:g> పరికరాలు కనెక్ట్ అయ్యాయి</string>
+    <string name="rr_island_vpn">VPN</string>
+    <string name="rr_island_vpn_active">"కనెక్ట్ చేయబడింది"</string>
+    <string name="rr_island_now_playing">ప్రస్తుతం ప్లే అవుతోంది</string>
+    <string name="rr_island_like">ఇష్టం</string>
+    <string name="rr_island_liked">ఇష్టపడ్డారు</string>
+    <string name="rr_island_play">ప్లే</string>
+    <string name="rr_island_cast">"ప్రసారం చేస్తోంది"</string>
+    <string name="rr_island_cast_connected">"స్క్రీన్‌ను ప్రసారం చేస్తోంది"</string>
+    <string name="rr_island_cast_stop">"ప్రసారాన్ని ఆపివేయండి"</string>
+    <string name="rr_island_low_battery">"బ్యాటరీ తక్కువ ఉంది"</string>
+    <string name="rr_island_low_battery_desc"><xliff:g id="percent" example="15">%1$d</xliff:g>%% మిగిలి ఉంది</string>
+    <string name="rr_island_battery_saver">"బ్యాటరీ సేవర్"</string>
+    <string name="rr_island_battery_saver_on">"బ్యాటరీ సేవర్ ఆన్‌లో ఉంది"</string>
+    <string name="rr_island_dnd">"డిస్టర్బ్ చేయవద్దు"</string>
+    <string name="rr_island_dnd_short">డిస్టర్బ్ చేయవద్దు</string>
+    <string name="rr_island_dnd_priority">"ప్రాధాన్యత మాత్రమే"</string>
+    <string name="rr_island_dnd_alarms">"అలారాలు మాత్రమే"</string>
+    <string name="rr_island_dnd_total">"మొత్తం నిశ్శబ్దం"</string>
+    <string name="rr_island_dnd_off">"ఆఫ్‌లో ఉంది"</string>
+    <string name="rr_island_clipboard">"కాపీ అయింది"</string>
+    <string name="rr_island_clipboard_sensitive">సున్నితమైన కంటెంట్ కాపీ చేయబడింది</string>
+</resources>

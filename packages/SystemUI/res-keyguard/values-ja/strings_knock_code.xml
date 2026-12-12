@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <string name="kg_knock_code_instructions">ノック コードをタップ</string>
+    <string name="kg_knock_code_wrong">ノック コードが違います。もう一度お試しください。</string>
+    <string name="kg_knock_code_duplicate_guess">そのノック コードは既に試されています。別のものをお試しください。</string>
+    <string name="kg_knock_code_prompt_restart">デバイスが再起動しました。ノック コードを入力してください。</string>
+    <string name="kg_knock_code_prompt_timeout">ロックを解除するにはノック コードを入力してください。</string>
+    <string name="kg_knock_code_prompt_device_admin">管理者により、ノック コードの入力が必要です。</string>
+    <string name="kg_knock_code_prompt_prepare_for_update">アップデートの準備のため、ノック コードを入力してください。</string>
+    <string name="kg_knock_code_prompt_user_request">ロックを解除するにはノック コードを入力してください。</string>
+    <string name="kg_knock_code_prompt_non_strong_biometric_timeout">ロックを解除するにはノック コードを入力してください。</string>
+    <string name="keyguard_accessibility_knock_code_area">ノック コードのタップ領域</string>
+    <string name="kg_knock_code_taps"><xliff:g id="count" example="3">%1$d</xliff:g> 回タップ済み</string>
+    <string name="kg_too_many_failed_knock_code_attempts_dialog_message">ノック コードを <xliff:g id="number">%1$d</xliff:g> 回間違えました。\n\n<xliff:g id="number">%2$d</xliff:g> 秒後にもう一度お試しください。</string>
+</resources>

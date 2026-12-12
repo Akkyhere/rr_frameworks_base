@@ -7,4 +7,10 @@
     <string name="weather_condition_snow">বৰফ</string>
     <string name="weather_condition_wind">বতাহ</string>
     <string name="weather_condition_mist">কুঁৱলী</string>
+    <string name="quick_settings_preferred_network_label">পছন্দৰ নেটৱৰ্ক</string>
+    <string name="quick_settings_preferred_network_unsupported">"সঞ্চয়াগাৰ ব্যৱহাৰ কৰিব নোৱাৰি"</string>
+    <string name="app_volume_panel_title">এপ্ ভলিউম</string>
+    <string name="app_volume_panel_subtitle_idle">শব্দ চলাই থকা প্ৰতিটো এপ্ৰ ভলিউম সামঞ্জস্য কৰক</string>
+    <string name="app_volume_panel_empty">এই মুহূৰ্তত কোনো এপ্ শব্দ চলোৱা নাই</string>
+    <string name="app_volume_panel_percent"><xliff:g id="percent" example="50">%d</xliff:g> শতাংশ</string>
 </resources>

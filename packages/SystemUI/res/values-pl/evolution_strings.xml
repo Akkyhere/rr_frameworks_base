@@ -7,4 +7,10 @@
     <string name="weather_condition_snow">Śnieżnie</string>
     <string name="weather_condition_wind">Wietrznie</string>
     <string name="weather_condition_mist">Mgliście</string>
+    <string name="quick_settings_preferred_network_label">Preferowana sieć</string>
+    <string name="quick_settings_preferred_network_unsupported">"Nieobsługiwane"</string>
+    <string name="app_volume_panel_title">Głośność aplikacji</string>
+    <string name="app_volume_panel_subtitle_idle">Dostosuj głośność dla każdej aplikacji odtwarzającej dźwięk</string>
+    <string name="app_volume_panel_empty">W tej chwili żadna aplikacja nie odtwarza dźwięku</string>
+    <string name="app_volume_panel_percent"><xliff:g id="percent" example="50">%d</xliff:g> procent</string>
 </resources>

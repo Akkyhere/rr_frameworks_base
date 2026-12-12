@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <string name="kg_knock_code_instructions">Tapni svojo kodo s tapkanjem</string>
+    <string name="kg_knock_code_wrong">Napačna koda s tapkanjem. Poskusi znova.</string>
+    <string name="kg_knock_code_duplicate_guess">To kodo s tapkanjem si že poskusil. Poskusi drugo.</string>
+    <string name="kg_knock_code_prompt_restart">Naprava se je znova zagnala. Vnesi kodo s tapkanjem.</string>
+    <string name="kg_knock_code_prompt_timeout">Za odklep vnesi kodo s tapkanjem.</string>
+    <string name="kg_knock_code_prompt_device_admin">Skrbnik zahteva vnos kode s tapkanjem.</string>
+    <string name="kg_knock_code_prompt_prepare_for_update">Za pripravo posodobitve vnesi kodo s tapkanjem.</string>
+    <string name="kg_knock_code_prompt_user_request">Za odklep vnesi kodo s tapkanjem.</string>
+    <string name="kg_knock_code_prompt_non_strong_biometric_timeout">Za odklep vnesi kodo s tapkanjem.</string>
+    <string name="keyguard_accessibility_knock_code_area">Območje kode s tapkanjem</string>
+    <string name="kg_knock_code_taps">Vnesenih tapkov: <xliff:g id="count" example="3">%1$d</xliff:g></string>
+    <string name="kg_too_many_failed_knock_code_attempts_dialog_message">Kodo s tapkanjem si napačno vnesel <xliff:g id="number">%1$d</xliff:g>-krat. \n\nPoskusi znova čez <xliff:g id="number">%2$d</xliff:g> s.</string>
+</resources>

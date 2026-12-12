@@ -250,4 +250,95 @@
     <string name="quick_settings_clear_voice_label">Čistý hlas</string>
     <string name="accessibility_quick_settings_clear_voice_on">Čistý hlas zapnutý.</string>
     <string name="accessibility_quick_settings_clear_voice_off">Čistý hlas vypnutý.</string>
+    <string name="rr_shortcut_calculator">"Kalkulačka"</string>
+    <string name="rr_shortcut_timer">Časovač</string>
+    <string name="rr_shortcut_recorder">Záznamník zvuku</string>
+    <string name="rr_shortcut_note">Nová poznámka</string>
+    <string name="now_bar_until">Do <xliff:g id="time" example="7:00 AM">%1$s</xliff:g></string>
+    <string name="now_bar_battery_charging">"Nabíja sa"</string>
+    <string name="now_bar_full_at">Plné o <xliff:g id="time" example="6:05 PM">%1$s</xliff:g></string>
+    <string name="rr_charging_anim_normal">"Nabíja sa"</string>
+    <string name="rr_charging_anim_fast">"Nabíja sa rýchlo"</string>
+    <string name="rr_charging_anim_super">Rýchle nabíjanie</string>
+    <string name="weather_temp_in_words"><xliff:g id="temperature" example="Sixty-One">%1$s</xliff:g> stupňov</string>
+    <string name="clock_info_today">"Dnes"</string>
+    <string name="now_bar_goal">Cieľ</string>
+    <string name="now_bar_full_time">Plný čas</string>
+    <string name="now_bar_final">Koniec</string>
+    <string name="now_bar_wins">Výhry: <xliff:g id="team" example="MEX">%1$s</xliff:g></string>
+    <string name="now_bar_draw">Remíza</string>
+    <string name="now_bar_scores_channel">Živé výsledky</string>
+    <string name="now_bar_touchdown">Touchdown</string>
+    <string name="now_bar_field_goal">Gól z trestného kopu</string>
+    <string name="qs_brightness_tile_label">"Jas"</string>
+    <string name="qs_brightness_tile_auto">Automaticky</string>
+    <string name="qs_brightness_tile_manual">"Ručne"</string>
+    <string name="qs_sound_tile_label">Režim zvuku</string>
+    <string name="qs_sound_tile_ring">Zvonenie</string>
+    <string name="qs_sound_tile_vibrate">"Vibrovať"</string>
+    <string name="qs_sound_tile_silent">"Tiché"</string>
+    <string name="qs_network_tile_label">"Sieť"</string>
+    <string name="qs_focus_tile_label">Zaostrenie</string>
+    <string name="qs_workbench_tile_label">Pracovný stôl</string>
+    <string name="qs_usb_tile_label">Prístup k USB</string>
+    <string name="qs_usb_tile_always">"Vždy"</string>
+    <string name="qs_usb_tile_unlocked">Po odomknutí</string>
+    <string name="qs_usb_tile_blocked">"Blokované"</string>
+    <string name="qs_custom_corner_round">Zaoblené</string>
+    <string name="qs_custom_corner_sharp">Ostré</string>
+    <string name="qs_custom_corner_smooth">Plynule</string>
+    <string name="qs_custom_corner_style">Štýl rohov</string>
+    <string name="qs_custom_free_placement">Voľné umiestnenie</string>
+    <string name="qs_custom_group_apps">"Skratky aplikácií"</string>
+    <string name="qs_custom_group_connection">Stav pripojenia</string>
+    <string name="qs_custom_group_display">Zobrazenie a jas</string>
+    <string name="qs_custom_group_modules">Moduly</string>
+    <string name="qs_custom_group_permissions">"Povolenia"</string>
+    <string name="qs_custom_group_tools">"Nástroje"</string>
+    <string name="qs_custom_network_chips">Prepínače v poradí, v akom ich ťuknete</string>
+    <string name="qs_custom_preset_origin">Pôvodné</string>
+    <string name="qs_custom_presets">Predvoľby</string>
+    <string name="qs_custom_search">Hľadať karty</string>
+    <string name="qs_custom_search_clear">"Vymazať vyhľadávanie"</string>
+    <string name="qs_custom_search_none">Žiadne karty nezodpovedajú</string>
+    <string name="qs_custom_sliders_layout">"Rozloženie"</string>
+    <string name="qs_custom_sliders_pair">A · Dvojica po stranách</string>
+    <string name="qs_custom_sliders_split">B · Rozdelený rad</string>
+    <string name="qs_custom_sliders_rails">C · Lišty</string>
+    <string name="qs_custom_sliders_corner">D · Roh</string>
+    <string name="qs_custom_sliders_percent">Percentá</string>
+    <string name="qs_custom_sliders_always">"Vždy"</string>
+    <string name="qs_custom_sliders_dragging">Počas ťahania</string>
+    <string name="qs_custom_sliders_sound">Prepínač režimu zvuku</string>
+    <string name="qs_custom_sliders_bar">Lišta jasu</string>
+    <string name="qs_custom_slider_follow">Podľa motívu</string>
+    <string name="qs_custom_slider_solid">Plný</string>
+    <string name="qs_custom_slider_knob">Gombík</string>
+    <string name="qs_custom_slider_liquid">Tekuté</string>
+    <string name="qs_custom_theme_origin">Pôvodné</string>
+    <string name="quick_settings_screenshot_label">"Snímka obrazovky"</string>
+    <string name="rr_island_details">Zobraziť podrobnosti</string>
+    <string name="rr_island_open">"Otvoriť aplikáciu"</string>
+    <string name="rr_island_hide">"Zavrieť"</string>
+    <string name="rr_island_swap">Vymeniť s ostrovom</string>
+    <string name="rr_island_minimize">"Minimalizovať"</string>
+    <string name="rr_island_expand">"Rozbaliť"</string>
+    <string name="rr_island_new"><xliff:g id="count" example="2">%1$d</xliff:g> nových</string>
+    <string name="rr_island_reply">"Odpovedať"</string>
+    <string name="rr_island_torch_hint">Potiahnutím nastavte silu</string>
+    <string name="rr_island_position"><xliff:g id="elapsed" example="1:12">%1$s</xliff:g> z <xliff:g id="total" example="4:18">%2$s</xliff:g></string>
+    <string name="rr_island_silent">"Tiché"</string>
+    <string name="rr_workbench_app">"Aplikácia"</string>
+    <string name="rr_workbench_window"><xliff:g id="app" example="Photos">%1$s</xliff:g>, malé okno <xliff:g id="slot" example="1">%2$d</xliff:g></string>
+    <string name="rr_workbench_swap">Vymeniť</string>
+    <string name="rr_workbench_remove">Odstrániť</string>
+    <string name="rr_workbench_pin">"Pripnúť"</string>
+    <string name="rr_workbench_unpin">Odopnúť</string>
+    <string name="rr_workbench_close">Zavrieť</string>
+    <string name="rr_workbench_add">Pridať aplikáciu</string>
+    <string name="rr_workbench_strip_top">Presunúť lištu nahor</string>
+    <string name="rr_workbench_strip_left">Presunúť lištu doľava</string>
+    <string name="rr_workbench_exit">Zavrieť pracovný stôl</string>
+    <string name="accessibility_smartspace_previous_page">Predchádzajúca stránka</string>
+    <string name="accessibility_smartspace_next_page">Ďalšia stránka</string>
 </resources>

@@ -7,4 +7,10 @@
     <string name="weather_condition_snow">ຫິມະຕົກ</string>
     <string name="weather_condition_wind">ລົມແຮງ</string>
     <string name="weather_condition_mist">ໝອກ</string>
+    <string name="quick_settings_preferred_network_label">ເຄືອຂ່າຍທີ່ຕ້ອງການ</string>
+    <string name="quick_settings_preferred_network_unsupported">"ບໍ່ຮອງຮັບ"</string>
+    <string name="app_volume_panel_title">ສຽງແອັບ</string>
+    <string name="app_volume_panel_subtitle_idle">ປັບລະດັບສຽງສຳລັບແຕ່ລະແອັບທີ່ກຳລັງຫຼິ້ນສຽງ</string>
+    <string name="app_volume_panel_empty">ຕອນນີ້ບໍ່ມີແອັບໃດກຳລັງຫຼິ້ນສຽງ</string>
+    <string name="app_volume_panel_percent"><xliff:g id="percent" example="50">%d</xliff:g> ເປີເຊັນ</string>
 </resources>

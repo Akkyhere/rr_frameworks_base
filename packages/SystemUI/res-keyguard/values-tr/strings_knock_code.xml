@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <string name="kg_knock_code_instructions">Vuruş kodunuza dokunun</string>
+    <string name="kg_knock_code_wrong">Vuruş kodu yanlış. Tekrar deneyin.</string>
+    <string name="kg_knock_code_duplicate_guess">Bu vuruş kodunu zaten denediniz. Başka bir kod deneyin.</string>
+    <string name="kg_knock_code_prompt_restart">Cihazınız yeniden başlatıldı. Vuruş kodunuzu girin.</string>
+    <string name="kg_knock_code_prompt_timeout">Kilidi açmak için vuruş kodunuzu girin.</string>
+    <string name="kg_knock_code_prompt_device_admin">Yöneticiniz vuruş kodunuzu girmenizi istiyor.</string>
+    <string name="kg_knock_code_prompt_prepare_for_update">Güncellemeye hazırlanmak için vuruş kodunuzu girin.</string>
+    <string name="kg_knock_code_prompt_user_request">Kilidi açmak için vuruş kodunuzu girin.</string>
+    <string name="kg_knock_code_prompt_non_strong_biometric_timeout">Kilidi açmak için vuruş kodunuzu girin.</string>
+    <string name="keyguard_accessibility_knock_code_area">Vuruş kodu dokunma alanı</string>
+    <string name="kg_knock_code_taps"><xliff:g id="count" example="3">%1$d</xliff:g> vuruş girildi</string>
+    <string name="kg_too_many_failed_knock_code_attempts_dialog_message">Vuruş kodunu <xliff:g id="number">%1$d</xliff:g> kez yanlış girdiniz. \n\n<xliff:g id="number">%2$d</xliff:g> saniye sonra tekrar deneyin.</string>
+</resources>

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <string name="kg_knock_code_instructions">Stuknij swój kod pukania</string>
+    <string name="kg_knock_code_wrong">Nieprawidłowy kod pukania. Spróbuj ponownie.</string>
+    <string name="kg_knock_code_duplicate_guess">Ten kod pukania już był użyty. Spróbuj inny.</string>
+    <string name="kg_knock_code_prompt_restart">Urządzenie zostało uruchomione ponownie. Wprowadź swój kod pukania.</string>
+    <string name="kg_knock_code_prompt_timeout">Wprowadź kod pukania, aby odblokować.</string>
+    <string name="kg_knock_code_prompt_device_admin">Administrator wymaga wprowadzenia kodu pukania.</string>
+    <string name="kg_knock_code_prompt_prepare_for_update">Wprowadź kod pukania, aby przygotować aktualizację.</string>
+    <string name="kg_knock_code_prompt_user_request">Wprowadź kod pukania, aby odblokować.</string>
+    <string name="kg_knock_code_prompt_non_strong_biometric_timeout">Wprowadź kod pukania, aby odblokować.</string>
+    <string name="keyguard_accessibility_knock_code_area">Obszar kodu pukania</string>
+    <string name="kg_knock_code_taps">Wprowadzono stuknięć: <xliff:g id="count" example="3">%1$d</xliff:g></string>
+    <string name="kg_too_many_failed_knock_code_attempts_dialog_message">Nieprawidłowo wprowadzono kod pukania <xliff:g id="number">%1$d</xliff:g> razy. \n\nSpróbuj ponownie za <xliff:g id="number">%2$d</xliff:g> s.</string>
+</resources>

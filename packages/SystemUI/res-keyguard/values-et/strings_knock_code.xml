@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <string name="kg_knock_code_instructions">Puuduta oma koputuskoodi</string>
+    <string name="kg_knock_code_wrong">Vale koputuskood. Proovi uuesti.</string>
+    <string name="kg_knock_code_duplicate_guess">Seda koputuskoodi oled juba proovinud. Proovi mõnda teist.</string>
+    <string name="kg_knock_code_prompt_restart">Seade taaskäivitati. Sisesta oma koputuskood.</string>
+    <string name="kg_knock_code_prompt_timeout">Lukustuse avamiseks sisesta oma koputuskood.</string>
+    <string name="kg_knock_code_prompt_device_admin">Administraator nõuab koputuskoodi sisestamist.</string>
+    <string name="kg_knock_code_prompt_prepare_for_update">Värskenduseks valmistumiseks sisesta oma koputuskood.</string>
+    <string name="kg_knock_code_prompt_user_request">Lukustuse avamiseks sisesta oma koputuskood.</string>
+    <string name="kg_knock_code_prompt_non_strong_biometric_timeout">Lukustuse avamiseks sisesta oma koputuskood.</string>
+    <string name="keyguard_accessibility_knock_code_area">Koputuskoodi puuteala</string>
+    <string name="kg_knock_code_taps">Sisestatud koputusi: <xliff:g id="count" example="3">%1$d</xliff:g></string>
+    <string name="kg_too_many_failed_knock_code_attempts_dialog_message">Oled koputuskoodi valesti sisestanud <xliff:g id="number">%1$d</xliff:g> korda. \n\nProovi uuesti <xliff:g id="number">%2$d</xliff:g> sekundi pärast.</string>
+</resources>

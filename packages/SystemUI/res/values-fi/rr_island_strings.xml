@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <string name="rr_island_charging_power">Virta</string>
+    <string name="rr_island_charging_current">Nykyinen</string>
+    <string name="rr_island_charging_voltage">Jännite</string>
+    <string name="rr_island_charging_temperature">"Lämpötila"</string>
+    <string name="rr_island_left_earbud">"Vasen"</string>
+    <string name="rr_island_right_earbud">"Oikea"</string>
+    <string name="rr_island_earbuds_case">"Kotelo"</string>
+    <string name="rr_island_screen_recording">Näytön tallennus</string>
+    <string name="rr_island_screen_record_starting">Tallennus alkaa</string>
+    <string name="rr_island_stop">"Lopeta"</string>
+    <string name="rr_island_hide_pill">Piilota pilleri</string>
+    <string name="rr_island_stopwatch">Sekuntikello</string>
+    <string name="rr_island_stopwatch_running">"Käynnissä"</string>
+    <string name="rr_island_stopwatch_paused">Keskeytetty</string>
+    <string name="rr_island_ringer_ring">Soittoääni</string>
+    <string name="rr_island_ringer_vibrate">"Värinä"</string>
+    <string name="rr_island_charging_wireless">Langaton lataus</string>
+    <string name="rr_island_bt_connected">"Yhdistetty"</string>
+    <string name="rr_island_bt_disconnect">"Katkaise yhteys"</string>
+    <string name="rr_island_bt_settings">"Asetukset"</string>
+    <string name="rr_island_hotspot">"Hotspot"</string>
+    <string name="rr_island_hotspot_on">"Päällä"</string>
+    <string name="rr_island_hotspot_none">Ei yhdistettyjä laitteita</string>
+    <string name="rr_island_hotspot_one">1 laite yhdistetty</string>
+    <string name="rr_island_hotspot_many"><xliff:g id="count" example="2">%1$d</xliff:g> laitetta yhdistetty</string>
+    <string name="rr_island_vpn">VPN</string>
+    <string name="rr_island_vpn_active">"Yhdistetty"</string>
+    <string name="rr_island_now_playing">"Musiikintunnistus"</string>
+    <string name="rr_island_like">Tykkää</string>
+    <string name="rr_island_liked">Tykätty</string>
+    <string name="rr_island_play">Toista</string>
+    <string name="rr_island_cast">"Lähetetään"</string>
+    <string name="rr_island_cast_connected">"Näyttöä striimataan"</string>
+    <string name="rr_island_cast_stop">"Lopeta striimaus"</string>
+    <string name="rr_island_low_battery">"Virta vähissä"</string>
+    <string name="rr_island_low_battery_desc"><xliff:g id="percent" example="15">%1$d</xliff:g>%% jäljellä</string>
+    <string name="rr_island_battery_saver">"Virransäästö"</string>
+    <string name="rr_island_battery_saver_on">"Virransäästö päällä"</string>
+    <string name="rr_island_dnd">"Älä häiritse"</string>
+    <string name="rr_island_dnd_short">DND</string>
+    <string name="rr_island_dnd_priority">"Vain tärkeät"</string>
+    <string name="rr_island_dnd_alarms">"Vain herätykset"</string>
+    <string name="rr_island_dnd_total">"Täydellinen hiljaisuus"</string>
+    <string name="rr_island_dnd_off">"Pois päältä"</string>
+    <string name="rr_island_clipboard">"Kopioitu"</string>
+    <string name="rr_island_clipboard_sensitive">Arkaluonteinen sisältö kopioitu</string>
+</resources>

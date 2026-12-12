@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <string name="rr_island_charging_power">Aflrofi</string>
+    <string name="rr_island_charging_current">Núverandi</string>
+    <string name="rr_island_charging_voltage">Spenna</string>
+    <string name="rr_island_charging_temperature">"Hitastig"</string>
+    <string name="rr_island_left_earbud">"Vinstri"</string>
+    <string name="rr_island_right_earbud">"Hægri"</string>
+    <string name="rr_island_earbuds_case">"Hulstur"</string>
+    <string name="rr_island_screen_recording">Skjáupptaka</string>
+    <string name="rr_island_screen_record_starting">Byrja upptöku</string>
+    <string name="rr_island_stop">"Stöðva"</string>
+    <string name="rr_island_hide_pill">Fela pillu</string>
+    <string name="rr_island_stopwatch">Skeiðklukka</string>
+    <string name="rr_island_stopwatch_running">"Í gangi"</string>
+    <string name="rr_island_stopwatch_paused">Í bið</string>
+    <string name="rr_island_ringer_ring">Hringing</string>
+    <string name="rr_island_ringer_vibrate">"Titringur"</string>
+    <string name="rr_island_charging_wireless">Þráðlaus hleðsla</string>
+    <string name="rr_island_bt_connected">"Tengt"</string>
+    <string name="rr_island_bt_disconnect">"Aftengja"</string>
+    <string name="rr_island_bt_settings">"Stillingar"</string>
+    <string name="rr_island_hotspot">"Heitur reitur"</string>
+    <string name="rr_island_hotspot_on">"Kveikt"</string>
+    <string name="rr_island_hotspot_none">Engin tæki tengd</string>
+    <string name="rr_island_hotspot_one">1 tæki tengt</string>
+    <string name="rr_island_hotspot_many"><xliff:g id="count" example="2">%1$d</xliff:g> tæki tengd</string>
+    <string name="rr_island_vpn">VPN</string>
+    <string name="rr_island_vpn_active">"Tengt"</string>
+    <string name="rr_island_now_playing">"Í spilun"</string>
+    <string name="rr_island_like">Líkar</string>
+    <string name="rr_island_liked">Líkað</string>
+    <string name="rr_island_play">Spila</string>
+    <string name="rr_island_cast">"Sendir út"</string>
+    <string name="rr_island_cast_connected">"Varpar skjá"</string>
+    <string name="rr_island_cast_stop">"Hætta að varpa"</string>
+    <string name="rr_island_low_battery">"Rafhlaða að tæmast"</string>
+    <string name="rr_island_low_battery_desc"><xliff:g id="percent" example="15">%1$d</xliff:g>%% eftir</string>
+    <string name="rr_island_battery_saver">"Rafhlöðusparnaður"</string>
+    <string name="rr_island_battery_saver_on">"Kveikt á rafhlöðusparnaði"</string>
+    <string name="rr_island_dnd">"Ónáðið ekki"</string>
+    <string name="rr_island_dnd_short">Ónáðið ekki</string>
+    <string name="rr_island_dnd_priority">"Aðeins forgangur"</string>
+    <string name="rr_island_dnd_alarms">"Aðeins vekjarar"</string>
+    <string name="rr_island_dnd_total">"Algjör þögn"</string>
+    <string name="rr_island_dnd_off">"Slökkt"</string>
+    <string name="rr_island_clipboard">"Afritað"</string>
+    <string name="rr_island_clipboard_sensitive">Viðkvæmt efni afritað</string>
+</resources>

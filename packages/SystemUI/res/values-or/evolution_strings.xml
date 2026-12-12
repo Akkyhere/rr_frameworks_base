@@ -7,4 +7,10 @@
     <string name="weather_condition_snow">ତୁଷାର</string>
     <string name="weather_condition_wind">ପବନ</string>
     <string name="weather_condition_mist">କୁହୁଡ଼ି</string>
+    <string name="quick_settings_preferred_network_label">ପସନ୍ଦର ନେଟୱାର୍କ</string>
+    <string name="quick_settings_preferred_network_unsupported">"ସପୋର୍ଟ କରୁନାହିଁ"</string>
+    <string name="app_volume_panel_title">ଆପ ଭଲ୍ୟୁମ</string>
+    <string name="app_volume_panel_subtitle_idle">ଅଡିଓ ବଜାଉଥିବା ପ୍ରତ୍ୟେକ ଆପ ପାଇଁ ଭଲ୍ୟୁମ ସମାୟୋଜନ କରନ୍ତୁ</string>
+    <string name="app_volume_panel_empty">ବର୍ତ୍ତମାନ କୌଣସି ଆପ ଅଡିଓ ବଜାଉନାହିଁ</string>
+    <string name="app_volume_panel_percent"><xliff:g id="percent" example="50">%d</xliff:g> ପ୍ରତିଶତ</string>
 </resources>

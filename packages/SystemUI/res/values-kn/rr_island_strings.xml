@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <string name="rr_island_charging_power">ಪವರ್</string>
+    <string name="rr_island_charging_current">ಪ್ರಸ್ತುತ</string>
+    <string name="rr_island_charging_voltage">ವೋಲ್ಟೇಜ್</string>
+    <string name="rr_island_charging_temperature">"ತಾಪಮಾನ"</string>
+    <string name="rr_island_left_earbud">"ಎಡ"</string>
+    <string name="rr_island_right_earbud">"ಬಲ"</string>
+    <string name="rr_island_earbuds_case">"ಕೇಸ್"</string>
+    <string name="rr_island_screen_recording">ಸ್ಕ್ರೀನ್ ರೆಕಾರ್ಡಿಂಗ್</string>
+    <string name="rr_island_screen_record_starting">ರೆಕಾರ್ಡಿಂಗ್ ಪ್ರಾರಂಭವಾಗುತ್ತಿದೆ</string>
+    <string name="rr_island_stop">"ನಿಲ್ಲಿಸಿ"</string>
+    <string name="rr_island_hide_pill">ಪಿಲ್ ಮರೆಮಾಡಿ</string>
+    <string name="rr_island_stopwatch">ಸ್ಟಾಪ್‌ವಾಚ್</string>
+    <string name="rr_island_stopwatch_running">"ಚಾಲನೆಯಲ್ಲಿದೆ"</string>
+    <string name="rr_island_stopwatch_paused">"ವಿರಾಮಗೊಳಿಸಲಾಗಿದೆ"</string>
+    <string name="rr_island_ringer_ring">ರಿಂಗ್</string>
+    <string name="rr_island_ringer_vibrate">"ವೈಬ್ರೇಟ್‌"</string>
+    <string name="rr_island_charging_wireless">ವೈರ್‌ಲೆಸ್ ಚಾರ್ಜಿಂಗ್</string>
+    <string name="rr_island_bt_connected">"ಕನೆಕ್ಟ್ ಆಗಿದೆ"</string>
+    <string name="rr_island_bt_disconnect">"ಡಿಸ್‌ಕನೆಕ್ಟ್ ಮಾಡಿ"</string>
+    <string name="rr_island_bt_settings">"ಸೆಟ್ಟಿಂಗ್‌ಗಳು"</string>
+    <string name="rr_island_hotspot">"ಹಾಟ್‌ಸ್ಪಾಟ್"</string>
+    <string name="rr_island_hotspot_on">"ಆನ್"</string>
+    <string name="rr_island_hotspot_none">ಯಾವುದೇ ಸಾಧನ ಸಂಪರ್ಕಗೊಂಡಿಲ್ಲ</string>
+    <string name="rr_island_hotspot_one">1 ಸಾಧನ ಸಂಪರ್ಕಗೊಂಡಿದೆ</string>
+    <string name="rr_island_hotspot_many"><xliff:g id="count" example="2">%1$d</xliff:g> ಸಾಧನಗಳು ಸಂಪರ್ಕಗೊಂಡಿವೆ</string>
+    <string name="rr_island_vpn">VPN</string>
+    <string name="rr_island_vpn_active">"ಕನೆಕ್ಟ್ ಆಗಿದೆ"</string>
+    <string name="rr_island_now_playing">ಈಗ ಪ್ಲೇ ಆಗುತ್ತಿದೆ</string>
+    <string name="rr_island_like">ಇಷ್ಟ</string>
+    <string name="rr_island_liked">ಇಷ್ಟವಾಗಿದೆ</string>
+    <string name="rr_island_play">ಪ್ಲೇ</string>
+    <string name="rr_island_cast">"ಬಿತ್ತರಿಸಲಾಗುತ್ತಿದೆ"</string>
+    <string name="rr_island_cast_connected">"ಸ್ಕ್ರೀನ್ ಅನ್ನು ಬಿತ್ತರಿಸಲಾಗುತ್ತಿದೆ"</string>
+    <string name="rr_island_cast_stop">"ಕ್ಯಾಸ್ಟಿಂಗ್ ನಿಲ್ಲಿಸಿ"</string>
+    <string name="rr_island_low_battery">"ಬ್ಯಾಟರಿ ಕಡಿಮೆಯಿದೆ"</string>
+    <string name="rr_island_low_battery_desc"><xliff:g id="percent" example="15">%1$d</xliff:g>%% ಉಳಿದಿದೆ</string>
+    <string name="rr_island_battery_saver">"ಬ್ಯಾಟರಿ ಸೇವರ್"</string>
+    <string name="rr_island_battery_saver_on">"ಬ್ಯಾಟರಿ ಸೇವರ್ ಆನ್ ಆಗಿದೆ"</string>
+    <string name="rr_island_dnd">"ಅಡಚಣೆ ಮಾಡಬೇಡಿ"</string>
+    <string name="rr_island_dnd_short">ಅಡಚಣೆ ಮಾಡಬೇಡಿ</string>
+    <string name="rr_island_dnd_priority">"ಆದ್ಯತೆ ಮಾತ್ರ"</string>
+    <string name="rr_island_dnd_alarms">"ಅಲಾರಮ್‌ಗಳು ಮಾತ್ರ"</string>
+    <string name="rr_island_dnd_total">"ಸಂಪೂರ್ಣ ನಿಶ್ಯಬ್ಧ"</string>
+    <string name="rr_island_dnd_off">"ಆಫ್"</string>
+    <string name="rr_island_clipboard">"ಕಾಪಿ ಮಾಡಲಾಗಿದೆ"</string>
+    <string name="rr_island_clipboard_sensitive">ಸೂಕ್ಷ್ಮ ವಿಷಯವನ್ನು ನಕಲಿಸಲಾಗಿದೆ</string>
+</resources>

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <string name="kg_knock_code_instructions">Gusa Msimbo wako wa Knock</string>
+    <string name="kg_knock_code_wrong">Msimbo wa Knock si sahihi. Jaribu tena.</string>
+    <string name="kg_knock_code_duplicate_guess">Umejaribu Msimbo huo wa Knock tayari. Jaribu mwingine.</string>
+    <string name="kg_knock_code_prompt_restart">Kifaa chako kimeanzishwa upya. Weka Msimbo wako wa Knock.</string>
+    <string name="kg_knock_code_prompt_timeout">Weka Msimbo wako wa Knock ili kufungua.</string>
+    <string name="kg_knock_code_prompt_device_admin">Msimamizi wako anahitaji uweke Msimbo wako wa Knock.</string>
+    <string name="kg_knock_code_prompt_prepare_for_update">Weka Msimbo wako wa Knock ili ujiandae kwa sasisho.</string>
+    <string name="kg_knock_code_prompt_user_request">Weka Msimbo wako wa Knock ili kufungua.</string>
+    <string name="kg_knock_code_prompt_non_strong_biometric_timeout">Weka Msimbo wako wa Knock ili kufungua.</string>
+    <string name="keyguard_accessibility_knock_code_area">Eneo la kugusa la Msimbo wa Knock</string>
+    <string name="kg_knock_code_taps">Migongo <xliff:g id="count" example="3">%1$d</xliff:g> imeingizwa</string>
+    <string name="kg_too_many_failed_knock_code_attempts_dialog_message">Umeingiza Msimbo wako wa Knock vibaya mara <xliff:g id="number">%1$d</xliff:g>. \n\nJaribu tena baada ya sekunde <xliff:g id="number">%2$d</xliff:g>.</string>
+</resources>

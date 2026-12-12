@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <string name="rr_island_charging_power">Power</string>
+    <string name="rr_island_charging_current">Kasalukuyan</string>
+    <string name="rr_island_charging_voltage">Boltahe</string>
+    <string name="rr_island_charging_temperature">"Temperatura"</string>
+    <string name="rr_island_left_earbud">"Kaliwa"</string>
+    <string name="rr_island_right_earbud">"Kanan"</string>
+    <string name="rr_island_earbuds_case">Case</string>
+    <string name="rr_island_screen_recording">Pag-record ng screen</string>
+    <string name="rr_island_screen_record_starting">Sinisimulan ang pag-record</string>
+    <string name="rr_island_stop">"Ihinto"</string>
+    <string name="rr_island_hide_pill">Itago ang pill</string>
+    <string name="rr_island_stopwatch">Stopwatch</string>
+    <string name="rr_island_stopwatch_running">"Tumatakbo"</string>
+    <string name="rr_island_stopwatch_paused">"Naka-pause"</string>
+    <string name="rr_island_ringer_ring">Ring</string>
+    <string name="rr_island_ringer_vibrate">"I-vibrate"</string>
+    <string name="rr_island_charging_wireless">Wireless na pag-charge</string>
+    <string name="rr_island_bt_connected">"Nakakonekta"</string>
+    <string name="rr_island_bt_disconnect">"Idiskonekta"</string>
+    <string name="rr_island_bt_settings">"Mga Setting"</string>
+    <string name="rr_island_hotspot">"Hotspot"</string>
+    <string name="rr_island_hotspot_on">"Naka-on"</string>
+    <string name="rr_island_hotspot_none">Walang nakakonektang device</string>
+    <string name="rr_island_hotspot_one">1 device ang nakakonekta</string>
+    <string name="rr_island_hotspot_many"><xliff:g id="count" example="2">%1$d</xliff:g> na device ang nakakonekta</string>
+    <string name="rr_island_vpn">VPN</string>
+    <string name="rr_island_vpn_active">"Nakakonekta"</string>
+    <string name="rr_island_now_playing">"Nagpi-play Ngayon"</string>
+    <string name="rr_island_like">Gusto</string>
+    <string name="rr_island_liked">Nagustuhan</string>
+    <string name="rr_island_play">I-play</string>
+    <string name="rr_island_cast">"Nagka-cast"</string>
+    <string name="rr_island_cast_connected">"Kina-cast ang screen"</string>
+    <string name="rr_island_cast_stop">"Ihinto ang pag-cast"</string>
+    <string name="rr_island_low_battery">"Paubos na ang baterya"</string>
+    <string name="rr_island_low_battery_desc"><xliff:g id="percent" example="15">%1$d</xliff:g>%% ang natitira</string>
+    <string name="rr_island_battery_saver">"Pantipid ng Baterya"</string>
+    <string name="rr_island_battery_saver_on">"I-on ang Pantipid ng Baterya"</string>
+    <string name="rr_island_dnd">"Huwag Istorbohin"</string>
+    <string name="rr_island_dnd_short">DND</string>
+    <string name="rr_island_dnd_priority">"Priyoridad lang"</string>
+    <string name="rr_island_dnd_alarms">"Mga alarm lang"</string>
+    <string name="rr_island_dnd_total">"Ganap na katahimikan"</string>
+    <string name="rr_island_dnd_off">"Naka-off"</string>
+    <string name="rr_island_clipboard">"Nakopya"</string>
+    <string name="rr_island_clipboard_sensitive">Nakopya ang sensitibong content</string>
+</resources>

@@ -7,4 +7,10 @@
     <string name="weather_condition_snow">Қарлы</string>
     <string name="weather_condition_wind">Желді</string>
     <string name="weather_condition_mist">Тұманды</string>
+    <string name="quick_settings_preferred_network_label">Таңдаулы желі</string>
+    <string name="quick_settings_preferred_network_unsupported">"Қолданылмайды"</string>
+    <string name="app_volume_panel_title">Қолданба дыбысы</string>
+    <string name="app_volume_panel_subtitle_idle">Дыбыс ойнатып тұрған әр қолданбаның дыбысын реттеу</string>
+    <string name="app_volume_panel_empty">Қазір дыбыс ойнатып тұрған қолданба жоқ</string>
+    <string name="app_volume_panel_percent"><xliff:g id="percent" example="50">%d</xliff:g> пайыз</string>
 </resources>

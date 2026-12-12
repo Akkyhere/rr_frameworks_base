@@ -250,4 +250,110 @@
     <string name="quick_settings_clear_voice_label">Voce clară</string>
     <string name="accessibility_quick_settings_clear_voice_on">Voce clară activată.</string>
     <string name="accessibility_quick_settings_clear_voice_off">Voce clară dezactivată.</string>
+    <string name="rr_shortcut_calculator">Calculator</string>
+    <string name="rr_shortcut_timer">Temporizator</string>
+    <string name="rr_shortcut_recorder">Înregistrator audio</string>
+    <string name="rr_shortcut_note">Notiță nouă</string>
+    <string name="now_bar_until">Până la <xliff:g id="time" example="7:00 AM">%1$s</xliff:g></string>
+    <string name="now_bar_battery_charging">"Încărcare"</string>
+    <string name="now_bar_full_at">Plin la <xliff:g id="time" example="6:05 PM">%1$s</xliff:g></string>
+    <string name="rr_charging_anim_normal">"Încărcare"</string>
+    <string name="rr_charging_anim_fast">"Încărcare rapidă"</string>
+    <string name="rr_charging_anim_super">Încărcare rapidă super</string>
+    <string name="weather_temp_in_words"><xliff:g id="temperature" example="Sixty-One">%1$s</xliff:g> grade</string>
+    <string name="clock_info_today">"Azi"</string>
+    <plurals name="clock_info_days_left">
+        <item quantity="one"><xliff:g id="days" example="12">%1$d</xliff:g> zi rămasă</item>
+        <item quantity="few"><xliff:g id="days" example="12">%1$d</xliff:g> zile rămase</item>
+        <item quantity="other"><xliff:g id="days" example="12">%1$d</xliff:g> de zile rămase</item>
+    </plurals>
+    <plurals name="clock_info_days_ago">
+        <item quantity="one"><xliff:g id="days" example="3">%1$d</xliff:g> zi în urmă</item>
+        <item quantity="few"><xliff:g id="days" example="3">%1$d</xliff:g> zile în urmă</item>
+        <item quantity="other"><xliff:g id="days" example="3">%1$d</xliff:g> de zile în urmă</item>
+    </plurals>
+    <string name="now_bar_goal">Obiectiv</string>
+    <string name="now_bar_full_time">Timp întreg</string>
+    <string name="now_bar_final">Final</string>
+    <string name="now_bar_wins"><xliff:g id="team" example="MEX">%1$s</xliff:g> victorii</string>
+    <string name="now_bar_draw">Egal</string>
+    <string name="now_bar_scores_channel">Scoruri live</string>
+    <string name="now_bar_touchdown">Touchdown</string>
+    <string name="now_bar_field_goal">Gol de teren</string>
+    <plurals name="now_bar_runs">
+        <item quantity="one"><xliff:g id="runs" example="2">%1$d</xliff:g> alergare</item>
+        <item quantity="few"><xliff:g id="runs" example="2">%1$d</xliff:g> alergări</item>
+        <item quantity="other"><xliff:g id="runs" example="2">%1$d</xliff:g> de alergări</item>
+    </plurals>
+    <string name="qs_brightness_tile_label">"Luminozitate"</string>
+    <string name="qs_brightness_tile_auto">"Automat"</string>
+    <string name="qs_brightness_tile_manual">Manual</string>
+    <string name="qs_sound_tile_label">Mod sunet</string>
+    <string name="qs_sound_tile_ring">Sonerie</string>
+    <string name="qs_sound_tile_vibrate">Vibrare</string>
+    <string name="qs_sound_tile_silent">Silențios</string>
+    <string name="qs_network_tile_label">"Rețea"</string>
+    <string name="qs_focus_tile_label">Focalizare</string>
+    <string name="qs_workbench_tile_label">Atelier</string>
+    <string name="qs_usb_tile_label">Acces USB</string>
+    <string name="qs_usb_tile_always">"Întotdeauna"</string>
+    <string name="qs_usb_tile_unlocked">Când este deblocat</string>
+    <string name="qs_usb_tile_blocked">"Blocat"</string>
+    <string name="qs_custom_corner_round">Rotunjit</string>
+    <string name="qs_custom_corner_sharp">Ascuțit</string>
+    <string name="qs_custom_corner_smooth">Fluid</string>
+    <string name="qs_custom_corner_style">Stil colțuri</string>
+    <string name="qs_custom_free_placement">Plasare liberă</string>
+    <string name="qs_custom_group_apps">"Comenzi rapide pentru aplicații"</string>
+    <string name="qs_custom_group_connection">Stare conexiune</string>
+    <string name="qs_custom_group_display">Afișaj și luminozitate</string>
+    <string name="qs_custom_group_modules">Module</string>
+    <string name="qs_custom_group_permissions">"Permisiuni"</string>
+    <string name="qs_custom_group_tools">"Instrumente"</string>
+    <string name="qs_custom_network_chips">Comutatoare, în ordinea în care le atingi</string>
+    <string name="qs_custom_preset_origin">Origin</string>
+    <string name="qs_custom_presets">Presetări</string>
+    <string name="qs_custom_search">Caută carduri</string>
+    <string name="qs_custom_search_clear">"Ștergeți căutarea"</string>
+    <string name="qs_custom_search_none">Niciun card nu se potrivește</string>
+    <string name="qs_custom_sliders_layout">"Aspect"</string>
+    <string name="qs_custom_sliders_pair">A · Pereche laterală</string>
+    <string name="qs_custom_sliders_split">B · Rând împărțit</string>
+    <string name="qs_custom_sliders_rails">C · Șine</string>
+    <string name="qs_custom_sliders_corner">D · Colț</string>
+    <string name="qs_custom_sliders_percent">Procent</string>
+    <string name="qs_custom_sliders_always">"Întotdeauna"</string>
+    <string name="qs_custom_sliders_dragging">În timpul trăgerii</string>
+    <string name="qs_custom_sliders_sound">Comutator mod sunet</string>
+    <string name="qs_custom_sliders_bar">Bară de luminozitate</string>
+    <string name="qs_custom_slider_follow">Urmează tema</string>
+    <string name="qs_custom_slider_solid">Solid</string>
+    <string name="qs_custom_slider_knob">Rotiță</string>
+    <string name="qs_custom_slider_liquid">Lichidă</string>
+    <string name="qs_custom_theme_origin">Origin</string>
+    <string name="quick_settings_screenshot_label">"Captură de ecran"</string>
+    <string name="rr_island_details">Afișează detaliile</string>
+    <string name="rr_island_open">"Deschide aplicația"</string>
+    <string name="rr_island_hide">"Închide"</string>
+    <string name="rr_island_swap">Schimbă cu insula</string>
+    <string name="rr_island_minimize">"Minimizează"</string>
+    <string name="rr_island_expand">"Extinde"</string>
+    <string name="rr_island_new"><xliff:g id="count" example="2">%1$d</xliff:g> noi</string>
+    <string name="rr_island_reply">"Răspunde"</string>
+    <string name="rr_island_torch_hint">Trage pentru a seta intensitatea</string>
+    <string name="rr_island_position"><xliff:g id="elapsed" example="1:12">%1$s</xliff:g> din <xliff:g id="total" example="4:18">%2$s</xliff:g></string>
+    <string name="rr_island_silent">Silențios</string>
+    <string name="rr_workbench_app">"Aplicație"</string>
+    <string name="rr_workbench_window"><xliff:g id="app" example="Photos">%1$s</xliff:g>, fereastră mică <xliff:g id="slot" example="1">%2$d</xliff:g></string>
+    <string name="rr_workbench_swap">Schimbă</string>
+    <string name="rr_workbench_remove">Elimină</string>
+    <string name="rr_workbench_pin">"Fixează"</string>
+    <string name="rr_workbench_unpin">Desprinde</string>
+    <string name="rr_workbench_close">Închide</string>
+    <string name="rr_workbench_add">Adaugă o aplicație</string>
+    <string name="rr_workbench_strip_top">Mută banda sus</string>
+    <string name="rr_workbench_strip_left">Mută banda în stânga</string>
+    <string name="rr_workbench_exit">Închide atelierul</string>
+    <string name="accessibility_smartspace_previous_page">Pagina anterioară</string>
+    <string name="accessibility_smartspace_next_page">Pagina următoare</string>
 </resources>

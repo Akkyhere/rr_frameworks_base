@@ -250,4 +250,95 @@
     <string name="quick_settings_clear_voice_label">क्लियर भ्वाइस</string>
     <string name="accessibility_quick_settings_clear_voice_on">क्लियर भ्वाइस सक्रिय।</string>
     <string name="accessibility_quick_settings_clear_voice_off">क्लियर भ्वाइस निष्क्रिय।</string>
+    <string name="rr_shortcut_calculator">"क्याल्कुलेटर"</string>
+    <string name="rr_shortcut_timer">घडी</string>
+    <string name="rr_shortcut_recorder">साउन्ड रेकर्डर</string>
+    <string name="rr_shortcut_note">नयाँ नोट</string>
+    <string name="now_bar_until"><xliff:g id="time" example="7:00 AM">%1$s</xliff:g> सम्म</string>
+    <string name="now_bar_battery_charging">"चार्ज हुँदै छ"</string>
+    <string name="now_bar_full_at"><xliff:g id="time" example="6:05 PM">%1$s</xliff:g> मा पूर्ण</string>
+    <string name="rr_charging_anim_normal">"चार्ज हुँदै छ"</string>
+    <string name="rr_charging_anim_fast">"फास्ट चार्जिङ"</string>
+    <string name="rr_charging_anim_super">सुपर फास्ट चार्जिङ</string>
+    <string name="weather_temp_in_words"><xliff:g id="temperature" example="Sixty-One">%1$s</xliff:g> डिग्री</string>
+    <string name="clock_info_today">"आज"</string>
+    <string name="now_bar_goal">लक्ष्य</string>
+    <string name="now_bar_full_time">पूर्ण समय</string>
+    <string name="now_bar_final">अन्तिम</string>
+    <string name="now_bar_wins"><xliff:g id="team" example="MEX">%1$s</xliff:g> जित</string>
+    <string name="now_bar_draw">बराबर</string>
+    <string name="now_bar_scores_channel">लाइभ स्कोर</string>
+    <string name="now_bar_touchdown">टचडाउन</string>
+    <string name="now_bar_field_goal">फिल्ड गोल</string>
+    <string name="qs_brightness_tile_label">"ब्राइटनेस"</string>
+    <string name="qs_brightness_tile_auto">"स्वतः"</string>
+    <string name="qs_brightness_tile_manual">"म्यानुअल"</string>
+    <string name="qs_sound_tile_label">ध्वनि मोड</string>
+    <string name="qs_sound_tile_ring">रिङ</string>
+    <string name="qs_sound_tile_vibrate">"भाइब्रेट गर्नुहोस्"</string>
+    <string name="qs_sound_tile_silent">"साइलेन्ट"</string>
+    <string name="qs_network_tile_label">"नेटवर्क"</string>
+    <string name="qs_focus_tile_label">फोकस</string>
+    <string name="qs_workbench_tile_label">वर्कबेन्च</string>
+    <string name="qs_usb_tile_label">USB पहुँच</string>
+    <string name="qs_usb_tile_always">"सधैँ"</string>
+    <string name="qs_usb_tile_unlocked">अनलक हुँदा</string>
+    <string name="qs_usb_tile_blocked">"ब्लक गरिएको छ"</string>
+    <string name="qs_custom_corner_round">गोलो</string>
+    <string name="qs_custom_corner_sharp">तीखो</string>
+    <string name="qs_custom_corner_smooth">सहज</string>
+    <string name="qs_custom_corner_style">कुनाको शैली</string>
+    <string name="qs_custom_free_placement">स्वतन्त्र स्थान</string>
+    <string name="qs_custom_group_apps">"एपका सर्टकटहरू"</string>
+    <string name="qs_custom_group_connection">जडानको स्थिति</string>
+    <string name="qs_custom_group_display">डिस्प्ले र चमक</string>
+    <string name="qs_custom_group_modules">मोड्युलहरू</string>
+    <string name="qs_custom_group_permissions">"अनुमतिहरू"</string>
+    <string name="qs_custom_group_tools">"टुलहरू"</string>
+    <string name="qs_custom_network_chips">टगलहरू, तपाईंले ट्याप गरेको क्रममा</string>
+    <string name="qs_custom_preset_origin">ओरिजिन</string>
+    <string name="qs_custom_presets">प्रिसेटहरू</string>
+    <string name="qs_custom_search">टाइलहरू खोज्नुहोस्</string>
+    <string name="qs_custom_search_clear">"खोजी सफा गर्नुहोस्"</string>
+    <string name="qs_custom_search_none">कुनै टाइल मेल खाएन</string>
+    <string name="qs_custom_sliders_layout">"लेआउट"</string>
+    <string name="qs_custom_sliders_pair">A · साइड जोडी</string>
+    <string name="qs_custom_sliders_split">B · विभाजित पङ्क्ति</string>
+    <string name="qs_custom_sliders_rails">C · रेलहरू</string>
+    <string name="qs_custom_sliders_corner">D · कुना</string>
+    <string name="qs_custom_sliders_percent">प्रतिशत</string>
+    <string name="qs_custom_sliders_always">"सधैँ"</string>
+    <string name="qs_custom_sliders_dragging">तान्दा</string>
+    <string name="qs_custom_sliders_sound">ध्वनि मोड स्विच</string>
+    <string name="qs_custom_sliders_bar">चमक बार</string>
+    <string name="qs_custom_slider_follow">थिमलाई पछ्याउनुहोस्</string>
+    <string name="qs_custom_slider_solid">ठोस</string>
+    <string name="qs_custom_slider_knob">नब</string>
+    <string name="qs_custom_slider_liquid">तरल</string>
+    <string name="qs_custom_theme_origin">ओरिजिन</string>
+    <string name="quick_settings_screenshot_label">"स्क्रिनसट"</string>
+    <string name="rr_island_details">विवरण देखाउनुहोस्</string>
+    <string name="rr_island_open">"एप खोल्नुहोस्"</string>
+    <string name="rr_island_hide">"खारेज गर्नुहोस्"</string>
+    <string name="rr_island_swap">आइल्यान्डसँग साट्नुहोस्</string>
+    <string name="rr_island_minimize">"सानो बनाउनुहोस्"</string>
+    <string name="rr_island_expand">"एक्स्पान्ड गर्नुहोस्"</string>
+    <string name="rr_island_new"><xliff:g id="count" example="2">%1$d</xliff:g> नयाँ</string>
+    <string name="rr_island_reply">"जवाफ दिनुहोस्"</string>
+    <string name="rr_island_torch_hint">बल सेट गर्न तान्नुहोस्</string>
+    <string name="rr_island_position"><xliff:g id="elapsed" example="1:12">%1$s</xliff:g> मध्ये <xliff:g id="total" example="4:18">%2$s</xliff:g></string>
+    <string name="rr_island_silent">"साइलेन्ट"</string>
+    <string name="rr_workbench_app">"एप"</string>
+    <string name="rr_workbench_window"><xliff:g id="app" example="Photos">%1$s</xliff:g>, सानो विन्डो <xliff:g id="slot" example="1">%2$d</xliff:g></string>
+    <string name="rr_workbench_swap">साट्नुहोस्</string>
+    <string name="rr_workbench_remove">हटाउनुहोस्</string>
+    <string name="rr_workbench_pin">"पिन गर्नुहोस्"</string>
+    <string name="rr_workbench_unpin">अनपिन गर्नुहोस्</string>
+    <string name="rr_workbench_close">बन्द गर्नुहोस्</string>
+    <string name="rr_workbench_add">एप थप्नुहोस्</string>
+    <string name="rr_workbench_strip_top">पट्टीलाई माथि सार्नुहोस्</string>
+    <string name="rr_workbench_strip_left">पट्टीलाई बायाँ सार्नुहोस्</string>
+    <string name="rr_workbench_exit">वर्कबेन्च बन्द गर्नुहोस्</string>
+    <string name="accessibility_smartspace_previous_page">अघिल्लो पृष्ठ</string>
+    <string name="accessibility_smartspace_next_page">अर्को पृष्ठ</string>
 </resources>

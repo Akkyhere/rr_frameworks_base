@@ -250,4 +250,95 @@
     <string name="quick_settings_clear_voice_label">Clear Voice</string>
     <string name="accessibility_quick_settings_clear_voice_on">Clear Voice күйүк.</string>
     <string name="accessibility_quick_settings_clear_voice_off">Clear Voice өчүк.</string>
+    <string name="rr_shortcut_calculator">"Эсептегич"</string>
+    <string name="rr_shortcut_timer">Таймер</string>
+    <string name="rr_shortcut_recorder">Үн жаздыргыч</string>
+    <string name="rr_shortcut_note">Жаңы eslatma</string>
+    <string name="now_bar_until"><xliff:g id="time" example="7:00 AM">%1$s</xliff:g> чейин</string>
+    <string name="now_bar_battery_charging">"Кубатталууда"</string>
+    <string name="now_bar_full_at"><xliff:g id="time" example="6:05 PM">%1$s</xliff:g> да толот</string>
+    <string name="rr_charging_anim_normal">"Кубатталууда"</string>
+    <string name="rr_charging_anim_fast">"Ыкчам кубаттоо"</string>
+    <string name="rr_charging_anim_super">Өтө ыкчам кубаттоо</string>
+    <string name="weather_temp_in_words"><xliff:g id="temperature" example="Sixty-One">%1$s</xliff:g> градус</string>
+    <string name="clock_info_today">"Бүгүн"</string>
+    <string name="now_bar_goal">Максат</string>
+    <string name="now_bar_full_time">Толук убакыт</string>
+    <string name="now_bar_final">Акыркы</string>
+    <string name="now_bar_wins"><xliff:g id="team" example="MEX">%1$s</xliff:g> утуш</string>
+    <string name="now_bar_draw">Беш</string>
+    <string name="now_bar_scores_channel">Жандуу упайлар</string>
+    <string name="now_bar_touchdown">Тачдаун</string>
+    <string name="now_bar_field_goal">Филд гол</string>
+    <string name="qs_brightness_tile_label">"Жарыктыгы"</string>
+    <string name="qs_brightness_tile_auto">"Авто"</string>
+    <string name="qs_brightness_tile_manual">"Кол менен"</string>
+    <string name="qs_sound_tile_label">Үн режими</string>
+    <string name="qs_sound_tile_ring">Шыңгыroo</string>
+    <string name="qs_sound_tile_vibrate">"Дирилдөө"</string>
+    <string name="qs_sound_tile_silent">"Үнсүз"</string>
+    <string name="qs_network_tile_label">"Тармак"</string>
+    <string name="qs_focus_tile_label">Фокус</string>
+    <string name="qs_workbench_tile_label">Иш тактасы</string>
+    <string name="qs_usb_tile_label">USB мүмкүнчүлүгү</string>
+    <string name="qs_usb_tile_always">"Ар дайым"</string>
+    <string name="qs_usb_tile_unlocked">Кулпусу ачылганда</string>
+    <string name="qs_usb_tile_blocked">"Бөгөттөлдү"</string>
+    <string name="qs_custom_corner_round">Тегерек</string>
+    <string name="qs_custom_corner_sharp">Курч</string>
+    <string name="qs_custom_corner_smooth">Жылмакай</string>
+    <string name="qs_custom_corner_style">Бурчтардын стили</string>
+    <string name="qs_custom_free_placement">Erkin жайгаштыруу</string>
+    <string name="qs_custom_group_apps">"Колдонмонун ыкчам баскычтары"</string>
+    <string name="qs_custom_group_connection">Туташуу абалы</string>
+    <string name="qs_custom_group_display">Экран жана жарык</string>
+    <string name="qs_custom_group_modules">Модулдар</string>
+    <string name="qs_custom_group_permissions">"Уруксаттар"</string>
+    <string name="qs_custom_group_tools">"Куралдар"</string>
+    <string name="qs_custom_network_chips">Басуу тартибинде өчүргүчтөр</string>
+    <string name="qs_custom_preset_origin">Origin</string>
+    <string name="qs_custom_presets">Даяр көрүнүштөр</string>
+    <string name="qs_custom_search">Карталарды издөө</string>
+    <string name="qs_custom_search_clear">"Изделип жаткан нерсени өчүрүү"</string>
+    <string name="qs_custom_search_none">Ылайыктуу карталар жок</string>
+    <string name="qs_custom_sliders_layout">"Калып"</string>
+    <string name="qs_custom_sliders_pair">A · Капталдагы жуп</string>
+    <string name="qs_custom_sliders_split">B · Бөлүнгөн катар</string>
+    <string name="qs_custom_sliders_rails">C · Рельстер</string>
+    <string name="qs_custom_sliders_corner">D · Бурч</string>
+    <string name="qs_custom_sliders_percent">Пайыз</string>
+    <string name="qs_custom_sliders_always">"Ар дайым"</string>
+    <string name="qs_custom_sliders_dragging">Сүйрөөдө</string>
+    <string name="qs_custom_sliders_sound">Үн режиминин которгучу</string>
+    <string name="qs_custom_sliders_bar">Жарык тилкеси</string>
+    <string name="qs_custom_slider_follow">Теманы ээрчүү</string>
+    <string name="qs_custom_slider_solid">Бир түстүү</string>
+    <string name="qs_custom_slider_knob">Туткуч</string>
+    <string name="qs_custom_slider_liquid">Суюк</string>
+    <string name="qs_custom_theme_origin">Origin</string>
+    <string name="quick_settings_screenshot_label">"Скриншот"</string>
+    <string name="rr_island_details">Чоо-жайын көрсөтүү</string>
+    <string name="rr_island_open">"Колдонмону ачуу"</string>
+    <string name="rr_island_hide">"Жабуу"</string>
+    <string name="rr_island_swap">Аралдын орду менен алмаштыруу</string>
+    <string name="rr_island_minimize">"Кичирейтүү"</string>
+    <string name="rr_island_expand">"Жайып көрсөтүү"</string>
+    <string name="rr_island_new"><xliff:g id="count" example="2">%1$d</xliff:g> жаңы</string>
+    <string name="rr_island_reply">"Жооп берүү"</string>
+    <string name="rr_island_torch_hint">Күчтү коюу үчүн сүйрөңүз</string>
+    <string name="rr_island_position"><xliff:g id="elapsed" example="1:12">%1$s</xliff:g>, <xliff:g id="total" example="4:18">%2$s</xliff:g> ичинен</string>
+    <string name="rr_island_silent">"Үнсүз"</string>
+    <string name="rr_workbench_app">"Колдонмо"</string>
+    <string name="rr_workbench_window"><xliff:g id="app" example="Photos">%1$s</xliff:g>, кичинекей терезе <xliff:g id="slot" example="1">%2$d</xliff:g></string>
+    <string name="rr_workbench_swap">Алмаштыруу</string>
+    <string name="rr_workbench_remove">Алып салуу</string>
+    <string name="rr_workbench_pin">"Кадоо"</string>
+    <string name="rr_workbench_unpin">Бошотуу</string>
+    <string name="rr_workbench_close">Жабуу</string>
+    <string name="rr_workbench_add">Колдонмо кошуу</string>
+    <string name="rr_workbench_strip_top">Тилкени үстүнкү жакка жылдыруу</string>
+    <string name="rr_workbench_strip_left">Тилкени солго жылдыруу</string>
+    <string name="rr_workbench_exit">Иш столун жабуу</string>
+    <string name="accessibility_smartspace_previous_page">Мурунку бет</string>
+    <string name="accessibility_smartspace_next_page">Кийинки бет</string>
 </resources>

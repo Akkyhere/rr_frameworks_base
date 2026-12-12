@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <string name="kg_knock_code_instructions">Πατήστε τον κωδικό Knock Code σας</string>
+    <string name="kg_knock_code_wrong">Λανθασμένος Knock Code. Δοκιμάστε ξανά.</string>
+    <string name="kg_knock_code_duplicate_guess">Έχετε δοκιμάσει ήδη αυτόν τον Knock Code. Δοκιμάστε άλλον.</string>
+    <string name="kg_knock_code_prompt_restart">Η συσκευή σας επανεκκινήθηκε. Εισαγάγετε τον κωδικό Knock Code σας.</string>
+    <string name="kg_knock_code_prompt_timeout">Εισαγάγετε τον Knock Code σας για ξεκλείδωμα.</string>
+    <string name="kg_knock_code_prompt_device_admin">Ο διαχειριστής σας απαιτεί να εισαγάγετε τον κωδικό Knock Code σας.</string>
+    <string name="kg_knock_code_prompt_prepare_for_update">Εισαγάγετε τον κωδικό Knock Code σας για να προετοιμαστείτε για την ενημέρωση.</string>
+    <string name="kg_knock_code_prompt_user_request">Εισαγάγετε τον Knock Code σας για ξεκλείδωμα.</string>
+    <string name="kg_knock_code_prompt_non_strong_biometric_timeout">Εισαγάγετε τον Knock Code σας για ξεκλείδωμα.</string>
+    <string name="keyguard_accessibility_knock_code_area">Περιοχή πατήματος Knock Code</string>
+    <string name="kg_knock_code_taps">Έχουν εισαχθεί <xliff:g id="count" example="3">%1$d</xliff:g> πατήματα</string>
+    <string name="kg_too_many_failed_knock_code_attempts_dialog_message">Εισαγάγατε λανθασμένα τον κωδικό Knock Code σας <xliff:g id="number">%1$d</xliff:g> φορές. \n\nΔοκιμάστε ξανά σε <xliff:g id="number">%2$d</xliff:g> δευτερόλεπτα.</string>
+</resources>

@@ -7,4 +7,14 @@
     <string name="weather_condition_snow">Sne</string>
     <string name="weather_condition_wind">Blæsende</string>
     <string name="weather_condition_mist">Dis</string>
+    <string name="quick_settings_preferred_network_label">Foretrukket netværk</string>
+    <string name="quick_settings_preferred_network_unsupported">"Understøttes ikke"</string>
+    <string name="app_volume_panel_title">App volumen</string>
+    <string name="app_volume_panel_subtitle_idle">Juster lydstyrke for hver app, der afspiller lyd</string>
+    <plurals name="app_volume_panel_subtitle_active">
+        <item quantity="one"><xliff:g id="count" example="3">%d</xliff:g> app afspiller lyd</item>
+        <item quantity="other"><xliff:g id="count" example="3">%d</xliff:g> apps afspiller lyd</item>
+    </plurals>
+    <string name="app_volume_panel_empty">Ingen apps afspiller lyd lige nu</string>
+    <string name="app_volume_panel_percent"><xliff:g id="percent" example="50">%d</xliff:g> procent</string>
 </resources>

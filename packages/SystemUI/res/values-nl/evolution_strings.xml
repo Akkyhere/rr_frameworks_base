@@ -7,4 +7,10 @@
     <string name="weather_condition_snow">Sneeuw</string>
     <string name="weather_condition_wind">Winderig</string>
     <string name="weather_condition_mist">Mistig</string>
+    <string name="quick_settings_preferred_network_label">Voorkeur netwerk</string>
+    <string name="quick_settings_preferred_network_unsupported">"Niet ondersteund"</string>
+    <string name="app_volume_panel_title">App-volume</string>
+    <string name="app_volume_panel_subtitle_idle">Volume per app aanpassen die audio afspeelt</string>
+    <string name="app_volume_panel_empty">Er worden momenteel geen apps audio afgespeeld</string>
+    <string name="app_volume_panel_percent"><xliff:g id="percent" example="50">%d</xliff:g> procent</string>
 </resources>

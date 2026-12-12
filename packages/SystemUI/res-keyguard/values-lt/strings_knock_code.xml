@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <string name="kg_knock_code_instructions">Bakstelėkite savo Knock Code</string>
+    <string name="kg_knock_code_wrong">Neteisingas Knock Code. Bandykite dar kartą.</string>
+    <string name="kg_knock_code_duplicate_guess">Šį Knock Code jau bandėte. Pabandykite kitą.</string>
+    <string name="kg_knock_code_prompt_restart">Įrenginys paleistas iš naujo. Įveskite savo Knock Code.</string>
+    <string name="kg_knock_code_prompt_timeout">Įveskite savo Knock Code, kad atrakintumėte.</string>
+    <string name="kg_knock_code_prompt_device_admin">Administratorius reikalauja įvesti jūsų Knock Code.</string>
+    <string name="kg_knock_code_prompt_prepare_for_update">Įveskite savo Knock Code, kad paruoštumėte atnaujinimą.</string>
+    <string name="kg_knock_code_prompt_user_request">Įveskite savo Knock Code, kad atrakintumėte.</string>
+    <string name="kg_knock_code_prompt_non_strong_biometric_timeout">Įveskite savo Knock Code, kad atrakintumėte.</string>
+    <string name="keyguard_accessibility_knock_code_area">Knock Code bakstelėjimų sritis</string>
+    <string name="kg_knock_code_taps">Įvesta bakstelėjimų: <xliff:g id="count" example="3">%1$d</xliff:g></string>
+    <string name="kg_too_many_failed_knock_code_attempts_dialog_message">Neteisingai įvedėte savo Knock Code <xliff:g id="number">%1$d</xliff:g> kartų. \n\nBandykite dar kartą po <xliff:g id="number">%2$d</xliff:g> sekundžių.</string>
+</resources>

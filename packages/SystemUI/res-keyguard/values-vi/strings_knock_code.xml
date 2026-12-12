@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <string name="kg_knock_code_instructions">Chạm vào Mã gõ</string>
+    <string name="kg_knock_code_wrong">Mã gõ sai. Vui lòng thử lại.</string>
+    <string name="kg_knock_code_duplicate_guess">Bạn đã thử mã gõ này rồi. Hãy thử mã khác.</string>
+    <string name="kg_knock_code_prompt_restart">Thiết bị đã khởi động lại. Nhập Mã gõ của bạn.</string>
+    <string name="kg_knock_code_prompt_timeout">Nhập Mã gõ để mở khóa.</string>
+    <string name="kg_knock_code_prompt_device_admin">Quản trị viên yêu cầu bạn nhập Mã gõ.</string>
+    <string name="kg_knock_code_prompt_prepare_for_update">Nhập Mã gõ của bạn để chuẩn bị cập nhật.</string>
+    <string name="kg_knock_code_prompt_user_request">Nhập Mã gõ để mở khóa.</string>
+    <string name="kg_knock_code_prompt_non_strong_biometric_timeout">Nhập Mã gõ để mở khóa.</string>
+    <string name="keyguard_accessibility_knock_code_area">Vùng chạm Mã gõ</string>
+    <string name="kg_knock_code_taps">Đã nhập <xliff:g id="count" example="3">%1$d</xliff:g> lần chạm</string>
+    <string name="kg_too_many_failed_knock_code_attempts_dialog_message">Bạn đã nhập sai Mã gõ <xliff:g id="number">%1$d</xliff:g> lần. \n\nThử lại sau <xliff:g id="number">%2$d</xliff:g> giây.</string>
+</resources>

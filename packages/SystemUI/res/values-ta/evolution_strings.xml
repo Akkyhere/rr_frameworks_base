@@ -7,4 +7,10 @@
     <string name="weather_condition_snow">பனி</string>
     <string name="weather_condition_wind">காற்று</string>
     <string name="weather_condition_mist">மூடுபனி</string>
+    <string name="quick_settings_preferred_network_label">விரும்பிய நெட்வொர்க்</string>
+    <string name="quick_settings_preferred_network_unsupported">"ஆதரிக்கப்படவில்லை"</string>
+    <string name="app_volume_panel_title">பயன்பாட்டின் அளவு</string>
+    <string name="app_volume_panel_subtitle_idle">ஆடியோ இயக்கும் ஒவ்வொரு பயன்பாட்டின் ஒலியளவையும் சரிசெய்யவும்</string>
+    <string name="app_volume_panel_empty">இப்போது எந்தப் பயன்பாடும் ஆடியோ இயக்கவில்லை</string>
+    <string name="app_volume_panel_percent"><xliff:g id="percent" example="50">%d</xliff:g> சதவீதம்</string>
 </resources>

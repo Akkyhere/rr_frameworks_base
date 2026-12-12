@@ -7,4 +7,10 @@
     <string name="weather_condition_snow">หิมะตก</string>
     <string name="weather_condition_wind">ลมแรง</string>
     <string name="weather_condition_mist">หมอก</string>
+    <string name="quick_settings_preferred_network_label">เครือข่ายที่ต้องการ</string>
+    <string name="quick_settings_preferred_network_unsupported">"ไม่สนับสนุน"</string>
+    <string name="app_volume_panel_title">ระดับเสียงของแอป</string>
+    <string name="app_volume_panel_subtitle_idle">ปรับระดับเสียงของแต่ละแอปที่กำลังเล่นเสียง</string>
+    <string name="app_volume_panel_empty">ตอนนี้ไม่มีแอปที่กำลังเล่นเสียง</string>
+    <string name="app_volume_panel_percent"><xliff:g id="percent" example="50">%d</xliff:g> เปอร์เซ็นต์</string>
 </resources>

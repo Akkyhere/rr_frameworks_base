@@ -7,4 +7,10 @@
     <string name="weather_condition_snow">ಹಿಮ</string>
     <string name="weather_condition_wind">ಗಾಳಿ</string>
     <string name="weather_condition_mist">ಮಂಜು</string>
+    <string name="quick_settings_preferred_network_label">ಆದ್ಯತೆಯ ನೆಟ್‌ವರ್ಕ್</string>
+    <string name="quick_settings_preferred_network_unsupported">"ಬೆಂಬಲಿತವಾಗಿಲ್ಲ"</string>
+    <string name="app_volume_panel_title">ಆ್ಯಪ್ ವಾಲ್ಯೂಮ್</string>
+    <string name="app_volume_panel_subtitle_idle">ಆಡಿಯೊ ಪ್ಲೇ ಮಾಡುತ್ತಿರುವ ಪ್ರತಿ ಆ್ಯಪ್‌ನ ವಾಲ್ಯೂಮ್ ಹೊಂದಿಸಿ</string>
+    <string name="app_volume_panel_empty">ಈಗ ಯಾವುದೇ ಆ್ಯಪ್ ಆಡಿಯೊ ಪ್ಲೇ ಮಾಡುತ್ತಿಲ್ಲ</string>
+    <string name="app_volume_panel_percent"><xliff:g id="percent" example="50">%d</xliff:g> ಪ್ರತಿಶತ</string>
 </resources>

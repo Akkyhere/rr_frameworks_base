@@ -250,4 +250,107 @@
     <string name="quick_settings_clear_voice_label">Veu clara</string>
     <string name="accessibility_quick_settings_clear_voice_on">Veu clara activada.</string>
     <string name="accessibility_quick_settings_clear_voice_off">Veu clara desactivada.</string>
+    <string name="rr_shortcut_calculator">"Calculadora"</string>
+    <string name="rr_shortcut_timer">Temporitzador</string>
+    <string name="rr_shortcut_recorder">Gravadora de so</string>
+    <string name="rr_shortcut_note">Nova nota</string>
+    <string name="now_bar_until">Fins a <xliff:g id="time" example="7:00 AM">%1$s</xliff:g></string>
+    <string name="now_bar_battery_charging">"S\'està carregant"</string>
+    <string name="now_bar_full_at">Ple a <xliff:g id="time" example="6:05 PM">%1$s</xliff:g></string>
+    <string name="rr_charging_anim_normal">"S\'està carregant"</string>
+    <string name="rr_charging_anim_fast">"Càrrega ràpida"</string>
+    <string name="rr_charging_anim_super">Càrrega ràpida super</string>
+    <string name="weather_temp_in_words"><xliff:g id="temperature" example="Sixty-One">%1$s</xliff:g> graus</string>
+    <string name="clock_info_today">"Avui"</string>
+    <plurals name="clock_info_days_left">
+        <item quantity="one">Queda <xliff:g id="days" example="12">%1$d</xliff:g> dia</item>
+        <item quantity="other">Queden <xliff:g id="days" example="12">%1$d</xliff:g> dies</item>
+    </plurals>
+    <plurals name="clock_info_days_ago">
+        <item quantity="one">Fa <xliff:g id="days" example="3">%1$d</xliff:g> dia</item>
+        <item quantity="other">Fa <xliff:g id="days" example="3">%1$d</xliff:g> dies</item>
+    </plurals>
+    <string name="now_bar_goal">Objectiu</string>
+    <string name="now_bar_full_time">Temps complet</string>
+    <string name="now_bar_final">Final</string>
+    <string name="now_bar_wins"><xliff:g id="team" example="MEX">%1$s</xliff:g> victòries</string>
+    <string name="now_bar_draw">Empat</string>
+    <string name="now_bar_scores_channel">Marcadors en directe</string>
+    <string name="now_bar_touchdown">Touchdown</string>
+    <string name="now_bar_field_goal">Gol de camp</string>
+    <plurals name="now_bar_runs">
+        <item quantity="one"><xliff:g id="runs" example="2">%1$d</xliff:g> execució</item>
+        <item quantity="other"><xliff:g id="runs" example="2">%1$d</xliff:g> execucions</item>
+    </plurals>
+    <string name="qs_brightness_tile_label">"Brillantor"</string>
+    <string name="qs_brightness_tile_auto">"Automàtic"</string>
+    <string name="qs_brightness_tile_manual">Manual</string>
+    <string name="qs_sound_tile_label">Mode de so</string>
+    <string name="qs_sound_tile_ring">Timbre</string>
+    <string name="qs_sound_tile_vibrate">Vibra</string>
+    <string name="qs_sound_tile_silent">Silenci</string>
+    <string name="qs_network_tile_label">"Xarxa"</string>
+    <string name="qs_focus_tile_label">Enfocament</string>
+    <string name="qs_workbench_tile_label">Taula de treball</string>
+    <string name="qs_usb_tile_label">Accés USB</string>
+    <string name="qs_usb_tile_always">"Sempre"</string>
+    <string name="qs_usb_tile_unlocked">Quan està desbloquejat</string>
+    <string name="qs_usb_tile_blocked">"Bloquejat"</string>
+    <string name="qs_custom_corner_round">Rodó</string>
+    <string name="qs_custom_corner_sharp">Nítid</string>
+    <string name="qs_custom_corner_smooth">Suau</string>
+    <string name="qs_custom_corner_style">Estil de cantonades</string>
+    <string name="qs_custom_free_placement">Col·locació lliure</string>
+    <string name="qs_custom_group_apps">"Dreceres d\'aplicacions"</string>
+    <string name="qs_custom_group_connection">Estat de la connexió</string>
+    <string name="qs_custom_group_display">Pantalla &amp; brillantor</string>
+    <string name="qs_custom_group_modules">Mòduls</string>
+    <string name="qs_custom_group_permissions">"Permisos"</string>
+    <string name="qs_custom_group_tools">"Eines"</string>
+    <string name="qs_custom_network_chips">Interruptors, en l\'ordre en què els toques</string>
+    <string name="qs_custom_preset_origin">Origen</string>
+    <string name="qs_custom_presets">Predefinits</string>
+    <string name="qs_custom_search">Cerca icones</string>
+    <string name="qs_custom_search_clear">"Esborra la cerca"</string>
+    <string name="qs_custom_search_none">Cap icona coincideix</string>
+    <string name="qs_custom_sliders_layout">"Disseny"</string>
+    <string name="qs_custom_sliders_pair">A · Parell lateral</string>
+    <string name="qs_custom_sliders_split">B · Fila dividida</string>
+    <string name="qs_custom_sliders_rails">C · Rails</string>
+    <string name="qs_custom_sliders_corner">D · Cantonada</string>
+    <string name="qs_custom_sliders_percent">Percentatge</string>
+    <string name="qs_custom_sliders_always">"Sempre"</string>
+    <string name="qs_custom_sliders_dragging">Mentre arrossegues</string>
+    <string name="qs_custom_sliders_sound">Canvi de mode de so</string>
+    <string name="qs_custom_sliders_bar">Barra de brillantor</string>
+    <string name="qs_custom_slider_follow">Segueix el tema</string>
+    <string name="qs_custom_slider_solid">Sòlid</string>
+    <string name="qs_custom_slider_knob">Botó</string>
+    <string name="qs_custom_slider_liquid">Líquid</string>
+    <string name="qs_custom_theme_origin">Origen</string>
+    <string name="quick_settings_screenshot_label">"Captura de pantalla"</string>
+    <string name="rr_island_details">Mostra els detalls</string>
+    <string name="rr_island_open">"Obre l\'aplicació"</string>
+    <string name="rr_island_hide">"Ignora"</string>
+    <string name="rr_island_swap">Intercanvia amb l\'illa</string>
+    <string name="rr_island_minimize">"Minimitza"</string>
+    <string name="rr_island_expand">"Desplega"</string>
+    <string name="rr_island_new"><xliff:g id="count" example="2">%1$d</xliff:g> nous</string>
+    <string name="rr_island_reply">"Respon"</string>
+    <string name="rr_island_torch_hint">Arrossega per definir la intensitat</string>
+    <string name="rr_island_position"><xliff:g id="elapsed" example="1:12">%1$s</xliff:g> de <xliff:g id="total" example="4:18">%2$s</xliff:g></string>
+    <string name="rr_island_silent">Silenci</string>
+    <string name="rr_workbench_app">"Aplicació"</string>
+    <string name="rr_workbench_window"><xliff:g id="app" example="Photos">%1$s</xliff:g>, finestra petita <xliff:g id="slot" example="1">%2$d</xliff:g></string>
+    <string name="rr_workbench_swap">Intercanvia</string>
+    <string name="rr_workbench_remove">Elimina</string>
+    <string name="rr_workbench_pin">"Fixa"</string>
+    <string name="rr_workbench_unpin">Desfixa</string>
+    <string name="rr_workbench_close">Tanca</string>
+    <string name="rr_workbench_add">Afegeix una aplicació</string>
+    <string name="rr_workbench_strip_top">Mou la franja a dalt</string>
+    <string name="rr_workbench_strip_left">Mou la franja a l\'esquerra</string>
+    <string name="rr_workbench_exit">Tanca la taula de treball</string>
+    <string name="accessibility_smartspace_previous_page">Pàgina anterior</string>
+    <string name="accessibility_smartspace_next_page">Pàgina següent</string>
 </resources>

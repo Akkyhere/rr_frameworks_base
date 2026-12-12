@@ -250,4 +250,95 @@
     <string name="quick_settings_clear_voice_label">Clear Voice</string>
     <string name="accessibility_quick_settings_clear_voice_on">Naka-on ang Clear Voice.</string>
     <string name="accessibility_quick_settings_clear_voice_off">Naka-off ang Clear Voice.</string>
+    <string name="rr_shortcut_calculator">Calculator</string>
+    <string name="rr_shortcut_timer">Timer</string>
+    <string name="rr_shortcut_recorder">Sound recorder</string>
+    <string name="rr_shortcut_note">Bagong tala</string>
+    <string name="now_bar_until">Hanggang <xliff:g id="time" example="7:00 AM">%1$s</xliff:g></string>
+    <string name="now_bar_battery_charging">"Nagcha-charge"</string>
+    <string name="now_bar_full_at">Puno sa <xliff:g id="time" example="6:05 PM">%1$s</xliff:g></string>
+    <string name="rr_charging_anim_normal">"Nagcha-charge"</string>
+    <string name="rr_charging_anim_fast">Mabilis na pag-charge</string>
+    <string name="rr_charging_anim_super">Mabilis na pag-charge</string>
+    <string name="weather_temp_in_words"><xliff:g id="temperature" example="Sixty-One">%1$s</xliff:g> degree</string>
+    <string name="clock_info_today">"Ngayon"</string>
+    <string name="now_bar_goal">Target</string>
+    <string name="now_bar_full_time">Buong oras</string>
+    <string name="now_bar_final">Final</string>
+    <string name="now_bar_wins"><xliff:g id="team" example="MEX">%1$s</xliff:g> panalo</string>
+    <string name="now_bar_draw">Tabla</string>
+    <string name="now_bar_scores_channel">Mga live na iskor</string>
+    <string name="now_bar_touchdown">Touchdown</string>
+    <string name="now_bar_field_goal">Field goal</string>
+    <string name="qs_brightness_tile_label">Liwanag</string>
+    <string name="qs_brightness_tile_auto">Auto</string>
+    <string name="qs_brightness_tile_manual">Manual</string>
+    <string name="qs_sound_tile_label">Sound mode</string>
+    <string name="qs_sound_tile_ring">Ring</string>
+    <string name="qs_sound_tile_vibrate">"I-vibrate"</string>
+    <string name="qs_sound_tile_silent">"Naka-silent"</string>
+    <string name="qs_network_tile_label">Network</string>
+    <string name="qs_focus_tile_label">Focus</string>
+    <string name="qs_workbench_tile_label">Workbench</string>
+    <string name="qs_usb_tile_label">Access sa USB</string>
+    <string name="qs_usb_tile_always">"Palagi"</string>
+    <string name="qs_usb_tile_unlocked">Kapag naka-unlock</string>
+    <string name="qs_usb_tile_blocked">"Naka-block"</string>
+    <string name="qs_custom_corner_round">Bilog</string>
+    <string name="qs_custom_corner_sharp">Matalas</string>
+    <string name="qs_custom_corner_smooth">Makinis</string>
+    <string name="qs_custom_corner_style">Istilo ng sulok</string>
+    <string name="qs_custom_free_placement">Malayang paglalagay</string>
+    <string name="qs_custom_group_apps">"Mga shortcut ng app"</string>
+    <string name="qs_custom_group_connection">Status ng koneksyon</string>
+    <string name="qs_custom_group_display">Display at liwanag</string>
+    <string name="qs_custom_group_modules">Mga module</string>
+    <string name="qs_custom_group_permissions">"Mga Pahintulot"</string>
+    <string name="qs_custom_group_tools">"Mga Tool"</string>
+    <string name="qs_custom_network_chips">Mga toggle, ayon sa pagkakapindot mo</string>
+    <string name="qs_custom_preset_origin">Origin</string>
+    <string name="qs_custom_presets">Mga preset</string>
+    <string name="qs_custom_search">Hanapin ang mga tile</string>
+    <string name="qs_custom_search_clear">"I-clear ang paghahanap"</string>
+    <string name="qs_custom_search_none">Walang tumutugma na tile</string>
+    <string name="qs_custom_sliders_layout">"Layout"</string>
+    <string name="qs_custom_sliders_pair">A · Magkatabing pares</string>
+    <string name="qs_custom_sliders_split">B · Hatiing hanay</string>
+    <string name="qs_custom_sliders_rails">C · Mga riles</string>
+    <string name="qs_custom_sliders_corner">D · Sulok</string>
+    <string name="qs_custom_sliders_percent">Porsyento</string>
+    <string name="qs_custom_sliders_always">"Palagi"</string>
+    <string name="qs_custom_sliders_dragging">Habang dinadrag</string>
+    <string name="qs_custom_sliders_sound">Switch ng sound mode</string>
+    <string name="qs_custom_sliders_bar">Bar ng liwanag</string>
+    <string name="qs_custom_slider_follow">Sundin ang tema</string>
+    <string name="qs_custom_slider_solid">Solid</string>
+    <string name="qs_custom_slider_knob">Knob</string>
+    <string name="qs_custom_slider_liquid">Likido</string>
+    <string name="qs_custom_theme_origin">Origin</string>
+    <string name="quick_settings_screenshot_label">"Screenshot"</string>
+    <string name="rr_island_details">Ipakita ang mga detalye</string>
+    <string name="rr_island_open">"Buksan ang app"</string>
+    <string name="rr_island_hide">"I-dismiss"</string>
+    <string name="rr_island_swap">Palitan ng island</string>
+    <string name="rr_island_minimize">"I-minimize"</string>
+    <string name="rr_island_expand">"I-expand"</string>
+    <string name="rr_island_new"><xliff:g id="count" example="2">%1$d</xliff:g> bago</string>
+    <string name="rr_island_reply">"Tumugon"</string>
+    <string name="rr_island_torch_hint">I-drag para itakda ang lakas</string>
+    <string name="rr_island_position"><xliff:g id="elapsed" example="1:12">%1$s</xliff:g> sa <xliff:g id="total" example="4:18">%2$s</xliff:g></string>
+    <string name="rr_island_silent">"Naka-silent"</string>
+    <string name="rr_workbench_app">App</string>
+    <string name="rr_workbench_window"><xliff:g id="app" example="Photos">%1$s</xliff:g>, maliit na window <xliff:g id="slot" example="1">%2$d</xliff:g></string>
+    <string name="rr_workbench_swap">Palitan</string>
+    <string name="rr_workbench_remove">Alisin</string>
+    <string name="rr_workbench_pin">"I-pin"</string>
+    <string name="rr_workbench_unpin">Alisin ang pin</string>
+    <string name="rr_workbench_close">Isara</string>
+    <string name="rr_workbench_add">Magdagdag ng app</string>
+    <string name="rr_workbench_strip_top">Ilipat ang strip sa itaas</string>
+    <string name="rr_workbench_strip_left">Ilipat ang strip sa kaliwa</string>
+    <string name="rr_workbench_exit">Isara ang workbench</string>
+    <string name="accessibility_smartspace_previous_page">Nakaraang page</string>
+    <string name="accessibility_smartspace_next_page">Susunod na page</string>
 </resources>

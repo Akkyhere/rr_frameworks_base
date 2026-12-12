@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <string name="kg_knock_code_instructions">הקישו על קוד הדפיקות שלכם</string>
+    <string name="kg_knock_code_wrong">קוד הדפיקות שגוי. נסו שוב.</string>
+    <string name="kg_knock_code_duplicate_guess">כבר ניסיתם את קוד הדפיקות הזה. נסו קוד אחר.</string>
+    <string name="kg_knock_code_prompt_restart">המכשיר הופעל מחדש. הזינו את קוד הדפיקות שלכם.</string>
+    <string name="kg_knock_code_prompt_timeout">הזינו את קוד הדפיקות כדי לבטל את הנעילה.</string>
+    <string name="kg_knock_code_prompt_device_admin">מנהל המערכת דורש הזנה של קוד הדפיקות שלכם.</string>
+    <string name="kg_knock_code_prompt_prepare_for_update">הזינו את קוד הדפיקות כדי להתכונן לעדכון.</string>
+    <string name="kg_knock_code_prompt_user_request">הזינו את קוד הדפיקות כדי לבטל את הנעילה.</string>
+    <string name="kg_knock_code_prompt_non_strong_biometric_timeout">הזינו את קוד הדפיקות כדי לבטל את הנעילה.</string>
+    <string name="keyguard_accessibility_knock_code_area">אזור הקשה של קוד הדפיקות</string>
+    <string name="kg_knock_code_taps">הוזנו <xliff:g id="count" example="3">%1$d</xliff:g> הקשות</string>
+    <string name="kg_too_many_failed_knock_code_attempts_dialog_message">הזנתם שגוי את קוד הדפיקות <xliff:g id="number">%1$d</xliff:g> פעמים. \n\nנסו שוב בעוד <xliff:g id="number">%2$d</xliff:g> שניות.</string>
+</resources>

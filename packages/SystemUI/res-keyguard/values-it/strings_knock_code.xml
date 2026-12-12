@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <string name="kg_knock_code_instructions">Tocca il tuo codice Knock</string>
+    <string name="kg_knock_code_wrong">Codice a tocchi errato. Riprova.</string>
+    <string name="kg_knock_code_duplicate_guess">Hai già provato questo codice a tocchi. Prova un altro.</string>
+    <string name="kg_knock_code_prompt_restart">Il dispositivo si è riavviato. Inserisci il tuo codice a tocchi.</string>
+    <string name="kg_knock_code_prompt_timeout">Inserisci il tuo codice Knock per sbloccare.</string>
+    <string name="kg_knock_code_prompt_device_admin">L\'amministratore richiede di inserire il codice a tocchi.</string>
+    <string name="kg_knock_code_prompt_prepare_for_update">Inserisci il tuo codice a tocchi per preparare l\'aggiornamento.</string>
+    <string name="kg_knock_code_prompt_user_request">Inserisci il tuo codice Knock per sbloccare.</string>
+    <string name="kg_knock_code_prompt_non_strong_biometric_timeout">Inserisci il tuo codice Knock per sbloccare.</string>
+    <string name="keyguard_accessibility_knock_code_area">Area del codice a tocchi</string>
+    <string name="kg_knock_code_taps"><xliff:g id="count" example="3">%1$d</xliff:g> tocchi inseriti</string>
+    <string name="kg_too_many_failed_knock_code_attempts_dialog_message">Hai inserito in modo errato il tuo codice Knock <xliff:g id="number">%1$d</xliff:g> volte. \n\nRiprova tra <xliff:g id="number">%2$d</xliff:g> secondi.</string>
+</resources>

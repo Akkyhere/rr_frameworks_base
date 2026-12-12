@@ -7,4 +7,14 @@
     <string name="weather_condition_snow">Sneeuerig</string>
     <string name="weather_condition_wind">Winderig</string>
     <string name="weather_condition_mist">Misterig</string>
+    <string name="quick_settings_preferred_network_label">Voorkeurnetwerk</string>
+    <string name="quick_settings_preferred_network_unsupported">"Niegesteunde"</string>
+    <string name="app_volume_panel_title">Programvolume</string>
+    <string name="app_volume_panel_subtitle_idle">Pas volume aan vir elke program wat klank speel</string>
+    <plurals name="app_volume_panel_subtitle_active">
+        <item quantity="one"><xliff:g id="count" example="3">%d</xliff:g> program speel tans klank</item>
+        <item quantity="other"><xliff:g id="count" example="3">%d</xliff:g> programme speel tans klank</item>
+    </plurals>
+    <string name="app_volume_panel_empty">Geen programme speel tans klank nie</string>
+    <string name="app_volume_panel_percent"><xliff:g id="percent" example="50">%d</xliff:g> persent</string>
 </resources>

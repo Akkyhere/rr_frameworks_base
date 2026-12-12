@@ -7,4 +7,10 @@
     <string name="weather_condition_snow">በረዷማ</string>
     <string name="weather_condition_wind">ነፋሻማ</string>
     <string name="weather_condition_mist">ጭጋጋማ</string>
+    <string name="quick_settings_preferred_network_label">የሚመረጥ አውታረ መረብ</string>
+    <string name="quick_settings_preferred_network_unsupported">"ያልተደገፉ"</string>
+    <string name="app_volume_panel_title">የመተግበሪያ ድምጽ</string>
+    <string name="app_volume_panel_subtitle_idle">ድምጽ ለሚያጫውት እያንዳንዱ መተግበሪያ ድምጽ አስተካክል</string>
+    <string name="app_volume_panel_empty">አሁን ምንም መተግበሪያ ድምጽ እያጫወተ አይደለም</string>
+    <string name="app_volume_panel_percent"><xliff:g id="percent" example="50">%d</xliff:g> በመቶ</string>
 </resources>

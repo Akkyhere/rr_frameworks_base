@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <string name="rr_island_left_earbud">Linkerkant</string>
+    <string name="rr_island_right_earbud">Rjochterkant</string>
+    <string name="rr_island_stop">Stopje</string>
+    <string name="rr_island_stopwatch_paused">Pausearre</string>
+    <string name="rr_island_ringer_vibrate">Trille</string>
+    <string name="rr_island_bt_settings">Ynstellingen</string>
+    <string name="rr_island_hotspot_on">Oan</string>
+    <string name="rr_island_low_battery">Lege batterijspanning</string>
+    <string name="rr_island_dnd">Net steure</string>
+    <string name="rr_island_dnd_off">Ut</string>
+</resources>

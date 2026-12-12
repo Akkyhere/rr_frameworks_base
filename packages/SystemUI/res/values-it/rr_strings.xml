@@ -250,4 +250,107 @@
     <string name="quick_settings_clear_voice_label">Chiarezza vocale</string>
     <string name="accessibility_quick_settings_clear_voice_on">Chiarezza vocale attiva.</string>
     <string name="accessibility_quick_settings_clear_voice_off">Chiarezza vocale disattivata.</string>
+    <string name="rr_shortcut_calculator">"Calcolatrice"</string>
+    <string name="rr_shortcut_timer">Timer</string>
+    <string name="rr_shortcut_recorder">Registratore audio</string>
+    <string name="rr_shortcut_note">Nuova nota</string>
+    <string name="now_bar_until">Fino alle <xliff:g id="time" example="7:00 AM">%1$s</xliff:g></string>
+    <string name="now_bar_battery_charging">"In carica"</string>
+    <string name="now_bar_full_at">Pieno alle <xliff:g id="time" example="6:05 PM">%1$s</xliff:g></string>
+    <string name="rr_charging_anim_normal">"In carica"</string>
+    <string name="rr_charging_anim_fast">"Ricarica rapida"</string>
+    <string name="rr_charging_anim_super">Ricarica super veloce</string>
+    <string name="weather_temp_in_words"><xliff:g id="temperature" example="Sixty-One">%1$s</xliff:g> gradi</string>
+    <string name="clock_info_today">"Oggi"</string>
+    <plurals name="clock_info_days_left">
+        <item quantity="one"><xliff:g id="days" example="12">%1$d</xliff:g> giorno rimasto</item>
+        <item quantity="other"><xliff:g id="days" example="12">%1$d</xliff:g> giorni rimasti</item>
+    </plurals>
+    <plurals name="clock_info_days_ago">
+        <item quantity="one"><xliff:g id="days" example="3">%1$d</xliff:g> giorno fa</item>
+        <item quantity="other"><xliff:g id="days" example="3">%1$d</xliff:g> giorni fa</item>
+    </plurals>
+    <string name="now_bar_goal">Obiettivo</string>
+    <string name="now_bar_full_time">Tempo pieno</string>
+    <string name="now_bar_final">Finale</string>
+    <string name="now_bar_wins"><xliff:g id="team" example="MEX">%1$s</xliff:g> vittorie</string>
+    <string name="now_bar_draw">Pareggio</string>
+    <string name="now_bar_scores_channel">Punteggi in tempo reale</string>
+    <string name="now_bar_touchdown">Touchdown</string>
+    <string name="now_bar_field_goal">Field goal</string>
+    <plurals name="now_bar_runs">
+        <item quantity="one"><xliff:g id="runs" example="2">%1$d</xliff:g> corsa</item>
+        <item quantity="other"><xliff:g id="runs" example="2">%1$d</xliff:g> corse</item>
+    </plurals>
+    <string name="qs_brightness_tile_label">"Luminosità"</string>
+    <string name="qs_brightness_tile_auto">"Automatica"</string>
+    <string name="qs_brightness_tile_manual">"Manuale"</string>
+    <string name="qs_sound_tile_label">Modalità suoneria</string>
+    <string name="qs_sound_tile_ring">Suoneria</string>
+    <string name="qs_sound_tile_vibrate">"Vibrazione"</string>
+    <string name="qs_sound_tile_silent">Silenzioso</string>
+    <string name="qs_network_tile_label">"Rete"</string>
+    <string name="qs_focus_tile_label">Messa a fuoco</string>
+    <string name="qs_workbench_tile_label">Workbench</string>
+    <string name="qs_usb_tile_label">Accesso USB</string>
+    <string name="qs_usb_tile_always">"Sempre"</string>
+    <string name="qs_usb_tile_unlocked">Quando sbloccato</string>
+    <string name="qs_usb_tile_blocked">"Bloccato"</string>
+    <string name="qs_custom_corner_round">Tondi</string>
+    <string name="qs_custom_corner_sharp">Netto</string>
+    <string name="qs_custom_corner_smooth">Fluido</string>
+    <string name="qs_custom_corner_style">Stile angoli</string>
+    <string name="qs_custom_free_placement">Posizionamento libero</string>
+    <string name="qs_custom_group_apps">"Scorciatoie app"</string>
+    <string name="qs_custom_group_connection">Stato connessione</string>
+    <string name="qs_custom_group_display">Display &amp; luminosità</string>
+    <string name="qs_custom_group_modules">Moduli</string>
+    <string name="qs_custom_group_permissions">"Autorizzazioni"</string>
+    <string name="qs_custom_group_tools">"Strumenti"</string>
+    <string name="qs_custom_network_chips">Interruttori, nell\'ordine in cui li tocchi</string>
+    <string name="qs_custom_preset_origin">Originale</string>
+    <string name="qs_custom_presets">Predefiniti</string>
+    <string name="qs_custom_search">Cerca riquadri</string>
+    <string name="qs_custom_search_clear">"Cancella ricerca"</string>
+    <string name="qs_custom_search_none">Nessun riquadro corrisponde</string>
+    <string name="qs_custom_sliders_layout">"Layout"</string>
+    <string name="qs_custom_sliders_pair">A · Coppia laterale</string>
+    <string name="qs_custom_sliders_split">B · Riga divisa</string>
+    <string name="qs_custom_sliders_rails">C · Binari</string>
+    <string name="qs_custom_sliders_corner">D · Angolo</string>
+    <string name="qs_custom_sliders_percent">Percentuale</string>
+    <string name="qs_custom_sliders_always">"Sempre"</string>
+    <string name="qs_custom_sliders_dragging">Durante il trascinamento</string>
+    <string name="qs_custom_sliders_sound">Interruttore modalità suono</string>
+    <string name="qs_custom_sliders_bar">Barra della luminosità</string>
+    <string name="qs_custom_slider_follow">Segui il tema</string>
+    <string name="qs_custom_slider_solid">Pieno</string>
+    <string name="qs_custom_slider_knob">Cursore</string>
+    <string name="qs_custom_slider_liquid">Liquido</string>
+    <string name="qs_custom_theme_origin">Originale</string>
+    <string name="quick_settings_screenshot_label">"Screenshot"</string>
+    <string name="rr_island_details">Mostra dettagli</string>
+    <string name="rr_island_open">"Apri app"</string>
+    <string name="rr_island_hide">"Ignora"</string>
+    <string name="rr_island_swap">Scambia con l\'isola</string>
+    <string name="rr_island_minimize">"Riduci"</string>
+    <string name="rr_island_expand">"Espandi"</string>
+    <string name="rr_island_new"><xliff:g id="count" example="2">%1$d</xliff:g> nuove</string>
+    <string name="rr_island_reply">"Rispondi"</string>
+    <string name="rr_island_torch_hint">Trascina per impostare l\'intensità</string>
+    <string name="rr_island_position"><xliff:g id="elapsed" example="1:12">%1$s</xliff:g> di <xliff:g id="total" example="4:18">%2$s</xliff:g></string>
+    <string name="rr_island_silent">Silenzioso</string>
+    <string name="rr_workbench_app">App</string>
+    <string name="rr_workbench_window"><xliff:g id="app" example="Photos">%1$s</xliff:g>, finestra piccola <xliff:g id="slot" example="1">%2$d</xliff:g></string>
+    <string name="rr_workbench_swap">Scambia</string>
+    <string name="rr_workbench_remove">Rimuovi</string>
+    <string name="rr_workbench_pin">"Fissa"</string>
+    <string name="rr_workbench_unpin">Rimuovi</string>
+    <string name="rr_workbench_close">Chiudi</string>
+    <string name="rr_workbench_add">Aggiungi un\'app</string>
+    <string name="rr_workbench_strip_top">Sposta la striscia in alto</string>
+    <string name="rr_workbench_strip_left">Sposta la striscia a sinistra</string>
+    <string name="rr_workbench_exit">Chiudi il workbench</string>
+    <string name="accessibility_smartspace_previous_page">Pagina precedente</string>
+    <string name="accessibility_smartspace_next_page">Pagina successiva</string>
 </resources>

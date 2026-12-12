@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <string name="kg_knock_code_instructions">Atinge codul tău Knock Code</string>
+    <string name="kg_knock_code_wrong">Cod Knock Code greșit. Încearcă din nou.</string>
+    <string name="kg_knock_code_duplicate_guess">Ai folosit deja acest cod Knock Code. Încearcă altul.</string>
+    <string name="kg_knock_code_prompt_restart">Dispozitivul a fost repornit. Introdu codul Knock Code.</string>
+    <string name="kg_knock_code_prompt_timeout">Introdu codul Knock Code pentru a debloca.</string>
+    <string name="kg_knock_code_prompt_device_admin">Administratorul impune introducerea codului Knock Code.</string>
+    <string name="kg_knock_code_prompt_prepare_for_update">Introdu codul Knock Code pentru a pregăti actualizarea.</string>
+    <string name="kg_knock_code_prompt_user_request">Introdu codul Knock Code pentru a debloca.</string>
+    <string name="kg_knock_code_prompt_non_strong_biometric_timeout">Introdu codul Knock Code pentru a debloca.</string>
+    <string name="keyguard_accessibility_knock_code_area">Zona pentru codul Knock Code</string>
+    <string name="kg_knock_code_taps"><xliff:g id="count" example="3">%1$d</xliff:g> atingeri introduse</string>
+    <string name="kg_too_many_failed_knock_code_attempts_dialog_message">Ai introdus greșit codul Knock Code de <xliff:g id="number">%1$d</xliff:g> ori. \n\nÎncearcă din nou peste <xliff:g id="number">%2$d</xliff:g> secunde.</string>
+</resources>

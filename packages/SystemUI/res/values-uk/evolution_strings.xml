@@ -7,4 +7,10 @@
     <string name="weather_condition_snow">Сніжно</string>
     <string name="weather_condition_wind">Вітряно</string>
     <string name="weather_condition_mist">Туманний</string>
+    <string name="quick_settings_preferred_network_label">Бажана мережа</string>
+    <string name="quick_settings_preferred_network_unsupported">"Не підтримується"</string>
+    <string name="app_volume_panel_title">Гучність програми</string>
+    <string name="app_volume_panel_subtitle_idle">Налаштування гучності для кожного додатка, що відтворює аудіо</string>
+    <string name="app_volume_panel_empty">Зараз жоден додаток не відтворює аудіо</string>
+    <string name="app_volume_panel_percent"><xliff:g id="percent" example="50">%d</xliff:g> відсотків</string>
 </resources>

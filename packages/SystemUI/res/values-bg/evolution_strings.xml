@@ -7,4 +7,10 @@
     <string name="weather_condition_snow">Сняг</string>
     <string name="weather_condition_wind">Вятър</string>
     <string name="weather_condition_mist">Мъгла</string>
+    <string name="quick_settings_preferred_network_label">Предпочитана връзка</string>
+    <string name="quick_settings_preferred_network_unsupported">"Не се поддържа"</string>
+    <string name="app_volume_panel_title">Обем на приложението</string>
+    <string name="app_volume_panel_subtitle_idle">Регулирай силата на звука за всяко приложение, което възпроизвежда звук</string>
+    <string name="app_volume_panel_empty">В момента никое приложение не възпроизвежда звук</string>
+    <string name="app_volume_panel_percent"><xliff:g id="percent" example="50">%d</xliff:g> процента</string>
 </resources>

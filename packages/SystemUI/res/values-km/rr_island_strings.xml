@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <string name="rr_island_charging_power">ថាមពល</string>
+    <string name="rr_island_charging_current">បច្ចុប្បន្ន</string>
+    <string name="rr_island_charging_voltage">វ៉ុលតាស</string>
+    <string name="rr_island_charging_temperature">"សីតុណ្ហភាព"</string>
+    <string name="rr_island_left_earbud">"ឆ្វេង"</string>
+    <string name="rr_island_right_earbud">"ស្ដាំ"</string>
+    <string name="rr_island_earbuds_case">"ប្រអប់"</string>
+    <string name="rr_island_screen_recording">ការថតអេក្រង់វីដេអូ</string>
+    <string name="rr_island_screen_record_starting">កំពុងចាប់ផ្តើមការថត</string>
+    <string name="rr_island_stop">"បញ្ឈប់"</string>
+    <string name="rr_island_hide_pill">លាក់ Pill</string>
+    <string name="rr_island_stopwatch">នាឡិកា​បញ្ឈប់</string>
+    <string name="rr_island_stopwatch_running">"កំពុង​ដំណើរការ"</string>
+    <string name="rr_island_stopwatch_paused">"បានផ្អាក"</string>
+    <string name="rr_island_ringer_ring">រង្វង់</string>
+    <string name="rr_island_ringer_vibrate">"ញ័រ"</string>
+    <string name="rr_island_charging_wireless">ការសាកថ្មឥតខ្សែ</string>
+    <string name="rr_island_bt_connected">"បានភ្ជាប់"</string>
+    <string name="rr_island_bt_disconnect">"ផ្ដាច់"</string>
+    <string name="rr_island_bt_settings">"ការកំណត់"</string>
+    <string name="rr_island_hotspot">"ហតស្ប៉ត"</string>
+    <string name="rr_island_hotspot_on">"បើក"</string>
+    <string name="rr_island_hotspot_none">មិនមានឧបករណ៍ភ្ជាប់ទេ</string>
+    <string name="rr_island_hotspot_one">ភ្ជាប់ឧបករណ៍ ១</string>
+    <string name="rr_island_hotspot_many">ភ្ជាប់ឧបករណ៍ <xliff:g id="count" example="2">%1$d</xliff:g></string>
+    <string name="rr_island_vpn">VPN</string>
+    <string name="rr_island_vpn_active">"បានភ្ជាប់"</string>
+    <string name="rr_island_now_playing">កំពុងចាក់</string>
+    <string name="rr_island_like">ចូលចិត្ត</string>
+    <string name="rr_island_liked">បានចូលចិត្ត</string>
+    <string name="rr_island_play">ចាក់</string>
+    <string name="rr_island_cast">"ការ​ចាត់​ថ្នាក់"</string>
+    <string name="rr_island_cast_connected">"កំពុង​បញ្ជូន​អេក្រង់"</string>
+    <string name="rr_island_cast_stop">"បញ្ឈប់ការបញ្ជូន"</string>
+    <string name="rr_island_low_battery">"ជិតអស់​ថ្មហើយ"</string>
+    <string name="rr_island_low_battery_desc">នៅសល់ <xliff:g id="percent" example="15">%1$d</xliff:g>%%</string>
+    <string name="rr_island_battery_saver">"មុខងារ​សន្សំ​ថ្ម"</string>
+    <string name="rr_island_battery_saver_on">"មុខងារសន្សំ​ថ្ម​ត្រូវបានបើក"</string>
+    <string name="rr_island_dnd">"កុំ​រំខាន"</string>
+    <string name="rr_island_dnd_short">DND</string>
+    <string name="rr_island_dnd_priority">"អាទិភាពប៉ុណ្ណោះ"</string>
+    <string name="rr_island_dnd_alarms">"សំឡេងរោទ៍ប៉ុណ្ណោះ"</string>
+    <string name="rr_island_dnd_total">"ស្ងៀមស្ងាត់ទាំងស្រុង"</string>
+    <string name="rr_island_dnd_off">"បិទ"</string>
+    <string name="rr_island_clipboard">"បានចម្លង"</string>
+    <string name="rr_island_clipboard_sensitive">បានចម្លងមាតិការសើប</string>
+</resources>

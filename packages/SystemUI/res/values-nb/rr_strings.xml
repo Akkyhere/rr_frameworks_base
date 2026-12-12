@@ -250,4 +250,95 @@
     <string name="quick_settings_clear_voice_label">Tydelig tale</string>
     <string name="accessibility_quick_settings_clear_voice_on">Tydelig tale på.</string>
     <string name="accessibility_quick_settings_clear_voice_off">Tydelig tale av.</string>
+    <string name="rr_shortcut_calculator">"Kalkulator"</string>
+    <string name="rr_shortcut_timer">Tidtaker</string>
+    <string name="rr_shortcut_recorder">Lydopptaker</string>
+    <string name="rr_shortcut_note">Nytt notat</string>
+    <string name="now_bar_until">Til <xliff:g id="time" example="7:00 AM">%1$s</xliff:g></string>
+    <string name="now_bar_battery_charging">"Lader"</string>
+    <string name="now_bar_full_at">Fullt kl. <xliff:g id="time" example="6:05 PM">%1$s</xliff:g></string>
+    <string name="rr_charging_anim_normal">"Lader"</string>
+    <string name="rr_charging_anim_fast">"Hurtiglading"</string>
+    <string name="rr_charging_anim_super">Superrask lading</string>
+    <string name="weather_temp_in_words"><xliff:g id="temperature" example="Sixty-One">%1$s</xliff:g> grader</string>
+    <string name="clock_info_today">"I dag"</string>
+    <string name="now_bar_goal">Mål</string>
+    <string name="now_bar_full_time">Full tid</string>
+    <string name="now_bar_final">Slutt</string>
+    <string name="now_bar_wins"><xliff:g id="team" example="MEX">%1$s</xliff:g> seire</string>
+    <string name="now_bar_draw">Uavgjort</string>
+    <string name="now_bar_scores_channel">Live-resultater</string>
+    <string name="now_bar_touchdown">Touchdown</string>
+    <string name="now_bar_field_goal">Feltmål</string>
+    <string name="qs_brightness_tile_label">"Lysstyrke"</string>
+    <string name="qs_brightness_tile_auto">Auto</string>
+    <string name="qs_brightness_tile_manual">"Manuelt"</string>
+    <string name="qs_sound_tile_label">Lydmodus</string>
+    <string name="qs_sound_tile_ring">Ring</string>
+    <string name="qs_sound_tile_vibrate">"Vibrer"</string>
+    <string name="qs_sound_tile_silent">"Lydløs"</string>
+    <string name="qs_network_tile_label">"Nettverk"</string>
+    <string name="qs_focus_tile_label">Fokus</string>
+    <string name="qs_workbench_tile_label">Arbeidsbenk</string>
+    <string name="qs_usb_tile_label">USB-tilgang</string>
+    <string name="qs_usb_tile_always">"Alltid"</string>
+    <string name="qs_usb_tile_unlocked">Når låst opp</string>
+    <string name="qs_usb_tile_blocked">"Blokkert"</string>
+    <string name="qs_custom_corner_round">Rund</string>
+    <string name="qs_custom_corner_sharp">Skarp</string>
+    <string name="qs_custom_corner_smooth">Jevn</string>
+    <string name="qs_custom_corner_style">Hjørnestil</string>
+    <string name="qs_custom_free_placement">Fri plassering</string>
+    <string name="qs_custom_group_apps">"App-snarveier"</string>
+    <string name="qs_custom_group_connection">Tilkoblingsstatus</string>
+    <string name="qs_custom_group_display">Skjerm og lysstyrke</string>
+    <string name="qs_custom_group_modules">Moduler</string>
+    <string name="qs_custom_group_permissions">"Tillatelser"</string>
+    <string name="qs_custom_group_tools">"Verktøy"</string>
+    <string name="qs_custom_network_chips">Brytere, i den rekkefølgen du trykker på dem</string>
+    <string name="qs_custom_preset_origin">Origin</string>
+    <string name="qs_custom_presets">Forhåndsinnstillinger</string>
+    <string name="qs_custom_search">Søk i brikker</string>
+    <string name="qs_custom_search_clear">"Slett søk"</string>
+    <string name="qs_custom_search_none">Ingen brikker samsvarer</string>
+    <string name="qs_custom_sliders_layout">"Oppsett"</string>
+    <string name="qs_custom_sliders_pair">A · Sidepar</string>
+    <string name="qs_custom_sliders_split">B · Delt rad</string>
+    <string name="qs_custom_sliders_rails">C · Skinner</string>
+    <string name="qs_custom_sliders_corner">D · Hjørne</string>
+    <string name="qs_custom_sliders_percent">Prosent</string>
+    <string name="qs_custom_sliders_always">"Alltid"</string>
+    <string name="qs_custom_sliders_dragging">Under dragning</string>
+    <string name="qs_custom_sliders_sound">Bryter for lydmodus</string>
+    <string name="qs_custom_sliders_bar">Lysstyrkelinje</string>
+    <string name="qs_custom_slider_follow">Følg tema</string>
+    <string name="qs_custom_slider_solid">Ensfarget</string>
+    <string name="qs_custom_slider_knob">Knapp</string>
+    <string name="qs_custom_slider_liquid">Flytende</string>
+    <string name="qs_custom_theme_origin">Origin</string>
+    <string name="quick_settings_screenshot_label">"Skjermbilde"</string>
+    <string name="rr_island_details">Vis detaljer</string>
+    <string name="rr_island_open">"Åpne appen"</string>
+    <string name="rr_island_hide">"Lukk"</string>
+    <string name="rr_island_swap">Bytt med øyet</string>
+    <string name="rr_island_minimize">"Minimer"</string>
+    <string name="rr_island_expand">"Vis"</string>
+    <string name="rr_island_new"><xliff:g id="count" example="2">%1$d</xliff:g> nye</string>
+    <string name="rr_island_reply">"Svar"</string>
+    <string name="rr_island_torch_hint">Dra for å angi styrken</string>
+    <string name="rr_island_position"><xliff:g id="elapsed" example="1:12">%1$s</xliff:g> av <xliff:g id="total" example="4:18">%2$s</xliff:g></string>
+    <string name="rr_island_silent">"Lydløs"</string>
+    <string name="rr_workbench_app">App</string>
+    <string name="rr_workbench_window"><xliff:g id="app" example="Photos">%1$s</xliff:g>, lite vindu <xliff:g id="slot" example="1">%2$d</xliff:g></string>
+    <string name="rr_workbench_swap">Bytt</string>
+    <string name="rr_workbench_remove">Fjern</string>
+    <string name="rr_workbench_pin">"Fest"</string>
+    <string name="rr_workbench_unpin">Løsne</string>
+    <string name="rr_workbench_close">Lukk</string>
+    <string name="rr_workbench_add">Legg til en app</string>
+    <string name="rr_workbench_strip_top">Flytt stripen til toppen</string>
+    <string name="rr_workbench_strip_left">Flytt stripen til venstre</string>
+    <string name="rr_workbench_exit">Lukk arbeidsbenken</string>
+    <string name="accessibility_smartspace_previous_page">Forrige side</string>
+    <string name="accessibility_smartspace_next_page">Neste side</string>
 </resources>

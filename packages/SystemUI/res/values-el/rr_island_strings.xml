@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <string name="rr_island_charging_power">Λειτουργία</string>
+    <string name="rr_island_charging_current">Τρέχουσα</string>
+    <string name="rr_island_charging_voltage">Τάση</string>
+    <string name="rr_island_charging_temperature">"Θερμοκρασία"</string>
+    <string name="rr_island_left_earbud">"Αριστερά"</string>
+    <string name="rr_island_right_earbud">"Δεξιά"</string>
+    <string name="rr_island_earbuds_case">"Θήκη"</string>
+    <string name="rr_island_screen_recording">Εγγραφή οθόνης</string>
+    <string name="rr_island_screen_record_starting">Έναρξη εγγραφής</string>
+    <string name="rr_island_stop">"Διακοπή"</string>
+    <string name="rr_island_hide_pill">Απόκρυψη γραμμής πλοήγησης</string>
+    <string name="rr_island_stopwatch">Χρονόμετρο</string>
+    <string name="rr_island_stopwatch_running">"Σε εξέλιξη"</string>
+    <string name="rr_island_stopwatch_paused">Σε παύση</string>
+    <string name="rr_island_ringer_ring">Ήχος κλήσεων</string>
+    <string name="rr_island_ringer_vibrate">"Δόνηση"</string>
+    <string name="rr_island_charging_wireless">Ασύρματη φόρτιση</string>
+    <string name="rr_island_bt_connected">"Συνδέθηκε"</string>
+    <string name="rr_island_bt_disconnect">"Αποσύνδεση"</string>
+    <string name="rr_island_bt_settings">"Ρυθμίσεις"</string>
+    <string name="rr_island_hotspot">"Σημείο πρόσβασης Wi-Fi"</string>
+    <string name="rr_island_hotspot_on">"Ενεργό"</string>
+    <string name="rr_island_hotspot_none">Δεν έχουν συνδεθεί συσκευές</string>
+    <string name="rr_island_hotspot_one">Συνδέθηκε 1 συσκευή</string>
+    <string name="rr_island_hotspot_many">Συνδεδεμένες συσκευές: <xliff:g id="count" example="2">%1$d</xliff:g></string>
+    <string name="rr_island_vpn">VPN</string>
+    <string name="rr_island_vpn_active">"Συνδέθηκε"</string>
+    <string name="rr_island_now_playing">"Ακούγεται τώρα"</string>
+    <string name="rr_island_like">Μου αρέσει</string>
+    <string name="rr_island_liked">Αρέσει</string>
+    <string name="rr_island_play">Αναπαραγωγή</string>
+    <string name="rr_island_cast">"Μετάδοση"</string>
+    <string name="rr_island_cast_connected">"Μετάδοση οθόνης"</string>
+    <string name="rr_island_cast_stop">"Διακοπή μετάδοσης"</string>
+    <string name="rr_island_low_battery">"Χαμηλή ισχύς μπαταρίας"</string>
+    <string name="rr_island_low_battery_desc">Απομένουν <xliff:g id="percent" example="15">%1$d</xliff:g>%%</string>
+    <string name="rr_island_battery_saver">"Εξοικονόμηση μπαταρίας"</string>
+    <string name="rr_island_battery_saver_on">"Η Εξοικονόμηση μπαταρίας είναι ενεργή"</string>
+    <string name="rr_island_dnd">"Μην ενοχλείτε"</string>
+    <string name="rr_island_dnd_short">DND</string>
+    <string name="rr_island_dnd_priority">"Μόνο προτεραιότητας"</string>
+    <string name="rr_island_dnd_alarms">"Μόνο ειδοποιήσεις"</string>
+    <string name="rr_island_dnd_total">"Πλήρης σίγαση"</string>
+    <string name="rr_island_dnd_off">"Ανενεργό"</string>
+    <string name="rr_island_clipboard">"Αντιγράφηκε"</string>
+    <string name="rr_island_clipboard_sensitive">Αντιγράφηκε ευαίσθητο περιεχόμενο</string>
+</resources>

@@ -7,4 +7,10 @@
     <string name="weather_condition_snow">മഞ്ഞുവീഴ്ച</string>
     <string name="weather_condition_wind">കാറ്റുള്ളത്</string>
     <string name="weather_condition_mist">മൂടൽമഞ്ഞ്</string>
+    <string name="quick_settings_preferred_network_label">ഇഷ്ടപ്പെട്ട നെറ്റ്‌വർക്ക്</string>
+    <string name="quick_settings_preferred_network_unsupported">"പിന്തുണയില്ല"</string>
+    <string name="app_volume_panel_title">ആപ്പ് വോളിയം</string>
+    <string name="app_volume_panel_subtitle_idle">ശബ്ദം പ്ലേ ചെയ്യുന്ന ഓരോ ആപ്പിനുമുള്ള വോളിയം ക്രമീകരിക്കുക</string>
+    <string name="app_volume_panel_empty">ഇപ്പോൾ ശബ്ദം പ്ലേ ചെയ്യുന്ന ആപ്പുകളൊന്നുമില്ല</string>
+    <string name="app_volume_panel_percent"><xliff:g id="percent" example="50">%d</xliff:g> ശതമാനം</string>
 </resources>

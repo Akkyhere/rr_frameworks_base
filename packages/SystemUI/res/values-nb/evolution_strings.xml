@@ -7,4 +7,10 @@
     <string name="weather_condition_snow">Snø</string>
     <string name="weather_condition_wind">Vind</string>
     <string name="weather_condition_mist">Tåke</string>
+    <string name="quick_settings_preferred_network_label">Foretrukket nettverk</string>
+    <string name="quick_settings_preferred_network_unsupported">"Støttes ikke"</string>
+    <string name="app_volume_panel_title">Appvolum</string>
+    <string name="app_volume_panel_subtitle_idle">Juster volumet for hver app som spiller av lyd</string>
+    <string name="app_volume_panel_empty">Ingen apper spiller av lyd akkurat nå</string>
+    <string name="app_volume_panel_percent"><xliff:g id="percent" example="50">%d</xliff:g> prosent</string>
 </resources>

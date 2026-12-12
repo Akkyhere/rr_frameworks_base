@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <string name="kg_knock_code_instructions">Koppintson a Koppintási kódjára</string>
+    <string name="kg_knock_code_wrong">Hibás Koppintási kód. Próbálja újra.</string>
+    <string name="kg_knock_code_duplicate_guess">Ezt a Koppintási kódot már megadta. Próbáljon másikat.</string>
+    <string name="kg_knock_code_prompt_restart">Az eszköz újraindult. Adja meg a Koppintási kódját.</string>
+    <string name="kg_knock_code_prompt_timeout">A feloldáshoz adja meg a Koppintási kódját.</string>
+    <string name="kg_knock_code_prompt_device_admin">A rendszergazda megköveteli a Koppintási kód megadását.</string>
+    <string name="kg_knock_code_prompt_prepare_for_update">A frissítés előkészítéséhez adja meg a Koppintási kódját.</string>
+    <string name="kg_knock_code_prompt_user_request">A feloldáshoz adja meg a Koppintási kódját.</string>
+    <string name="kg_knock_code_prompt_non_strong_biometric_timeout">A feloldáshoz adja meg a Koppintási kódját.</string>
+    <string name="keyguard_accessibility_knock_code_area">Koppintási kód terület</string>
+    <string name="kg_knock_code_taps"><xliff:g id="count" example="3">%1$d</xliff:g> koppintás rögzítve</string>
+    <string name="kg_too_many_failed_knock_code_attempts_dialog_message">Ötször hibásan adta meg a Koppintási kódját: <xliff:g id="number">%1$d</xliff:g> alkalommal. \n\nPróbálja újra <xliff:g id="number">%2$d</xliff:g> másodperc múlva.</string>
+</resources>

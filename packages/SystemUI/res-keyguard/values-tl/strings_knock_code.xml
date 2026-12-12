@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <string name="kg_knock_code_instructions">I-tap ang iyong Knock Code</string>
+    <string name="kg_knock_code_wrong">Mali ang Knock Code. Subukan ulit.</string>
+    <string name="kg_knock_code_duplicate_guess">Nasubukan mo na ang Knock Code na iyan. Subukan ang iba.</string>
+    <string name="kg_knock_code_prompt_restart">Nag-restart ang iyong device. Ilagay ang iyong Knock Code.</string>
+    <string name="kg_knock_code_prompt_timeout">Ilagay ang iyong Knock Code para i-unlock.</string>
+    <string name="kg_knock_code_prompt_device_admin">Kinakailangan ng iyong administrator na ilagay mo ang iyong Knock Code.</string>
+    <string name="kg_knock_code_prompt_prepare_for_update">Ilagay ang iyong Knock Code para maghanda sa update.</string>
+    <string name="kg_knock_code_prompt_user_request">Ilagay ang iyong Knock Code para i-unlock.</string>
+    <string name="kg_knock_code_prompt_non_strong_biometric_timeout">Ilagay ang iyong Knock Code para i-unlock.</string>
+    <string name="keyguard_accessibility_knock_code_area">Lugar ng pag-tap ng Knock Code</string>
+    <string name="kg_knock_code_taps"><xliff:g id="count" example="3">%1$d</xliff:g> na tap ang nailagay</string>
+    <string name="kg_too_many_failed_knock_code_attempts_dialog_message">Mali ang pagpasok mo ng Knock Code nang <xliff:g id="number">%1$d</xliff:g> beses. \n\nSubukan ulit sa loob ng <xliff:g id="number">%2$d</xliff:g> segundo.</string>
+</resources>

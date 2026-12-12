@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <string name="rr_island_charging_power">Սնուցում</string>
+    <string name="rr_island_charging_current">Ընթացիկ</string>
+    <string name="rr_island_charging_voltage">Լարում</string>
+    <string name="rr_island_charging_temperature">"Ջերմաստիճան"</string>
+    <string name="rr_island_left_earbud">"Ձախ"</string>
+    <string name="rr_island_right_earbud">"Աջ"</string>
+    <string name="rr_island_earbuds_case">"Պատյան"</string>
+    <string name="rr_island_screen_recording">Էկրանի ձայնագրում</string>
+    <string name="rr_island_screen_record_starting">Ձայնագրումը սկսվում է</string>
+    <string name="rr_island_stop">"Կանգնեցնել"</string>
+    <string name="rr_island_hide_pill">Թաքցնել pill-ը</string>
+    <string name="rr_island_stopwatch">Վայրկենաչափ</string>
+    <string name="rr_island_stopwatch_running">"Աշխատեցվում է"</string>
+    <string name="rr_island_stopwatch_paused">"Դադարեցված է"</string>
+    <string name="rr_island_ringer_ring">Զանգի ձայն</string>
+    <string name="rr_island_ringer_vibrate">"Թրթռոց"</string>
+    <string name="rr_island_charging_wireless">Անլար լիցքավորում</string>
+    <string name="rr_island_bt_connected">"Միացված է"</string>
+    <string name="rr_island_bt_disconnect">"Անջատել"</string>
+    <string name="rr_island_bt_settings">"Կարգավորումներ"</string>
+    <string name="rr_island_hotspot">"Թեժ կետ"</string>
+    <string name="rr_island_hotspot_on">"Միացված է"</string>
+    <string name="rr_island_hotspot_none">Սարքեր միացված չեն</string>
+    <string name="rr_island_hotspot_one">Միացված է 1 սարք</string>
+    <string name="rr_island_hotspot_many">Միացված է <xliff:g id="count" example="2">%1$d</xliff:g> սարք</string>
+    <string name="rr_island_vpn">VPN</string>
+    <string name="rr_island_vpn_active">"Միացված է"</string>
+    <string name="rr_island_now_playing">"Այժմ հնչում է"</string>
+    <string name="rr_island_like">Հավանել</string>
+    <string name="rr_island_liked">Հավանված</string>
+    <string name="rr_island_play">Նվագարկել</string>
+    <string name="rr_island_cast">"Հեռարձակում"</string>
+    <string name="rr_island_cast_connected">"Էկրանի հեռարձակում"</string>
+    <string name="rr_island_cast_stop">"Կանգնեցնել հեռարձակումը"</string>
+    <string name="rr_island_low_battery">"Մարտկոցի լիցքը քիչ է"</string>
+    <string name="rr_island_low_battery_desc"><xliff:g id="percent" example="15">%1$d</xliff:g>%% մնացել է</string>
+    <string name="rr_island_battery_saver">"Մարտկոցի տնտեսում"</string>
+    <string name="rr_island_battery_saver_on">"Մարտկոցի տնտեսումը միացված է"</string>
+    <string name="rr_island_dnd">"Չանհանգստացնել"</string>
+    <string name="rr_island_dnd_short">DND</string>
+    <string name="rr_island_dnd_priority">"Միայն կարևորները"</string>
+    <string name="rr_island_dnd_alarms">"Միայն զարթուցիչ"</string>
+    <string name="rr_island_dnd_total">"Կատարյալ լռություն"</string>
+    <string name="rr_island_dnd_off">"Անջատված է"</string>
+    <string name="rr_island_clipboard">"Պատճենվեց"</string>
+    <string name="rr_island_clipboard_sensitive">Զգայուն բովանդակությունը պատճենված է</string>
+</resources>

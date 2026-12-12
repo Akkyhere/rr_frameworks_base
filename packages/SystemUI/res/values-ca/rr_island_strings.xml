@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <string name="rr_island_charging_power">Poder</string>
+    <string name="rr_island_charging_current">Actual</string>
+    <string name="rr_island_charging_voltage">Voltatge</string>
+    <string name="rr_island_charging_temperature">"Temperatura"</string>
+    <string name="rr_island_left_earbud">"Esquerra"</string>
+    <string name="rr_island_right_earbud">"Dreta"</string>
+    <string name="rr_island_earbuds_case">"Funda"</string>
+    <string name="rr_island_screen_recording">Gravació de pantalla</string>
+    <string name="rr_island_screen_record_starting">Iniciant la gravació</string>
+    <string name="rr_island_stop">"Atura"</string>
+    <string name="rr_island_hide_pill">Amaga la píndola</string>
+    <string name="rr_island_stopwatch">Cronòmetre</string>
+    <string name="rr_island_stopwatch_running">"S\'està executant"</string>
+    <string name="rr_island_stopwatch_paused">Pausat</string>
+    <string name="rr_island_ringer_ring">Timbre</string>
+    <string name="rr_island_ringer_vibrate">Vibra</string>
+    <string name="rr_island_charging_wireless">Càrrega sense fils</string>
+    <string name="rr_island_bt_connected">"Connectat"</string>
+    <string name="rr_island_bt_disconnect">"Desconnecta"</string>
+    <string name="rr_island_bt_settings">"Configuració"</string>
+    <string name="rr_island_hotspot">"Punt d\'accés Wi-Fi"</string>
+    <string name="rr_island_hotspot_on">"Activat"</string>
+    <string name="rr_island_hotspot_none">No hi ha dispositius connectats</string>
+    <string name="rr_island_hotspot_one">1 dispositiu connectat</string>
+    <string name="rr_island_hotspot_many"><xliff:g id="count" example="2">%1$d</xliff:g> dispositius connectats</string>
+    <string name="rr_island_vpn">VPN</string>
+    <string name="rr_island_vpn_active">"Connectat"</string>
+    <string name="rr_island_now_playing">"Està sonant"</string>
+    <string name="rr_island_like">M\'agrada</string>
+    <string name="rr_island_liked">Agradat</string>
+    <string name="rr_island_play">Reprodueix</string>
+    <string name="rr_island_cast">"En emissió"</string>
+    <string name="rr_island_cast_connected">"S\'està emetent la pantalla"</string>
+    <string name="rr_island_cast_stop">"Atura l\'emissió"</string>
+    <string name="rr_island_low_battery">"Bateria baixa"</string>
+    <string name="rr_island_low_battery_desc"><xliff:g id="percent" example="15">%1$d</xliff:g>%% restant</string>
+    <string name="rr_island_battery_saver">"Estalvi de bateria"</string>
+    <string name="rr_island_battery_saver_on">"Estalvi de bateria activat"</string>
+    <string name="rr_island_dnd">"No molestis"</string>
+    <string name="rr_island_dnd_short">No molestis</string>
+    <string name="rr_island_dnd_priority">"Només amb prioritat"</string>
+    <string name="rr_island_dnd_alarms">"Només alarmes"</string>
+    <string name="rr_island_dnd_total">"Silenci total"</string>
+    <string name="rr_island_dnd_off">"Desactivat"</string>
+    <string name="rr_island_clipboard">"S\'ha copiat"</string>
+    <string name="rr_island_clipboard_sensitive">Contingut sensible copiat</string>
+</resources>

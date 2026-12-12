@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <string name="rr_island_charging_temperature">Teothachd</string>
+    <string name="rr_island_left_earbud">Clì</string>
+    <string name="rr_island_right_earbud">Deas</string>
+    <string name="rr_island_earbuds_case">Cèis</string>
+    <string name="rr_island_stop">Cuir stad air</string>
+    <string name="rr_island_stopwatch">Stad-uaireadair</string>
+    <string name="rr_island_stopwatch_running">A’ ruith</string>
+    <string name="rr_island_stopwatch_paused">’Na stad</string>
+    <string name="rr_island_ringer_vibrate">Dèan crith</string>
+    <string name="rr_island_charging_wireless">Teàirrdseadh gun uèir</string>
+    <string name="rr_island_bt_connected">Ceangailte</string>
+    <string name="rr_island_bt_disconnect">Bris an ceangal</string>
+    <string name="rr_island_bt_settings">Roghainnean</string>
+    <string name="rr_island_hotspot">Hotspot</string>
+    <string name="rr_island_hotspot_on">Air</string>
+    <string name="rr_island_vpn_active">Ceangailte</string>
+    <string name="rr_island_cast">Tilgeil</string>
+    <string name="rr_island_low_battery">Bataraidh fann</string>
+    <string name="rr_island_battery_saver">Caomhnaiche a’ bhataraidh</string>
+    <string name="rr_island_dnd">Na bris a-steach orm</string>
+    <string name="rr_island_dnd_priority">Le prìomhachas a-mhàin</string>
+    <string name="rr_island_dnd_alarms">Caismeachdan a-mhàin</string>
+    <string name="rr_island_dnd_total">Tost slàn</string>
+    <string name="rr_island_dnd_off">Dheth</string>
+</resources>

@@ -7,4 +7,10 @@
     <string name="weather_condition_snow">Kuyashona iqhwa</string>
     <string name="weather_condition_wind">Kuyaphepha</string>
     <string name="weather_condition_mist">Misty</string>
+    <string name="quick_settings_preferred_network_label">Inethiwekhi ekhethwayo</string>
+    <string name="quick_settings_preferred_network_unsupported">"Akusekelwe"</string>
+    <string name="app_volume_panel_title">Ivolumu yohlelo</string>
+    <string name="app_volume_panel_subtitle_idle">Lungisa ivolumu yohlelo ngalinye elidlala umsindo</string>
+    <string name="app_volume_panel_empty">Akukho zinhlelo ezidlala umsindo njengamanje</string>
+    <string name="app_volume_panel_percent"><xliff:g id="percent" example="50">%d</xliff:g> phesenti</string>
 </resources>

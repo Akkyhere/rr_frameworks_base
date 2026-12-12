@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <string name="kg_knock_code_instructions">Հպեք ձեր Knock Code-ը</string>
+    <string name="kg_knock_code_wrong">Սխալ Knock Code։ Փորձեք կրկին։</string>
+    <string name="kg_knock_code_duplicate_guess">Այդ Knock Code-ը արդեն փորձել եք։ Փորձեք մեկ այլ։</string>
+    <string name="kg_knock_code_prompt_restart">Ձեր սարքը վերագործարկվել է։ Մուտքագրեք ձեր Knock Code-ը։</string>
+    <string name="kg_knock_code_prompt_timeout">Մուտքագրեք ձեր Knock Code-ը՝ ապակողպելու համար։</string>
+    <string name="kg_knock_code_prompt_device_admin">Ձեր ադմինիստրատորը պահանջում է մուտքագրել ձեր Knock Code-ը։</string>
+    <string name="kg_knock_code_prompt_prepare_for_update">Մուտքագրեք ձեր Knock Code-ը՝ թարմացմանը նախապատրաստվելու համար։</string>
+    <string name="kg_knock_code_prompt_user_request">Մուտքագրեք ձեր Knock Code-ը՝ ապակողպելու համար։</string>
+    <string name="kg_knock_code_prompt_non_strong_biometric_timeout">Մուտքագրեք ձեր Knock Code-ը՝ ապակողպելու համար։</string>
+    <string name="keyguard_accessibility_knock_code_area">Knock Code-ի հպման տարածք</string>
+    <string name="kg_knock_code_taps">Մուտքագրված է <xliff:g id="count" example="3">%1$d</xliff:g> հպում</string>
+    <string name="kg_too_many_failed_knock_code_attempts_dialog_message">Դուք սխալ եք մուտքագրել ձեր Knock Code-ը <xliff:g id="number">%1$d</xliff:g> անգամ։ \n\nՓորձեք նորից <xliff:g id="number">%2$d</xliff:g> վայրկյանից։</string>
+</resources>

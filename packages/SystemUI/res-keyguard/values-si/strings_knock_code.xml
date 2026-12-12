@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <string name="kg_knock_code_instructions">ඔබේ Knock Code එක තට්ටු කරන්න</string>
+    <string name="kg_knock_code_wrong">වැරදි Knock Code එකකි. නැවත උත්සාහ කරන්න.</string>
+    <string name="kg_knock_code_duplicate_guess">ඔබ එම Knock Code එක දැනටමත් උත්සාහ කර ඇත. වෙනත් එකක් උත්සාහ කරන්න.</string>
+    <string name="kg_knock_code_prompt_restart">ඔබේ උපාංගය නැවත ආරම්භ විය. ඔබේ Knock Code එක ඇතුළත් කරන්න.</string>
+    <string name="kg_knock_code_prompt_timeout">අගුලු ඇැරීමට ඔබේ Knock Code එක ඇතුළත් කරන්න.</string>
+    <string name="kg_knock_code_prompt_device_admin">ඔබේ පරිපාලක ඔබේ Knock Code එක ඇතුළත් කිරීම අවශ්‍ය කරයි.</string>
+    <string name="kg_knock_code_prompt_prepare_for_update">යාවත්කාලීනයට සූදානම් වීමට ඔබේ Knock Code එක ඇතුළත් කරන්න.</string>
+    <string name="kg_knock_code_prompt_user_request">අගුලු ඇැරීමට ඔබේ Knock Code එක ඇතුළත් කරන්න.</string>
+    <string name="kg_knock_code_prompt_non_strong_biometric_timeout">අගුලු ඇැරීමට ඔබේ Knock Code එක ඇතුළත් කරන්න.</string>
+    <string name="keyguard_accessibility_knock_code_area">Knock Code තට්ටු කරන ප්‍රදේශය</string>
+    <string name="kg_knock_code_taps">තට්ටු <xliff:g id="count" example="3">%1$d</xliff:g> ඇතුළත් කර ඇත</string>
+    <string name="kg_too_many_failed_knock_code_attempts_dialog_message">ඔබ ඔබේ Knock Code එක <xliff:g id="number">%1$d</xliff:g> වතාවක් වැරදියට ඇතුළත් කර ඇත. \n\nතත්පර <xliff:g id="number">%2$d</xliff:g>කින් නැවත උත්සාහ කරන්න.</string>
+</resources>

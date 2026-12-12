@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <string name="rr_island_charging_power">الطاقة</string>
+    <string name="rr_island_charging_current">الحالي</string>
+    <string name="rr_island_charging_voltage">الجهد</string>
+    <string name="rr_island_charging_temperature">"درجة الحرارة"</string>
+    <string name="rr_island_left_earbud">اليسار</string>
+    <string name="rr_island_right_earbud">اليمين</string>
+    <string name="rr_island_earbuds_case">"الحافظة"</string>
+    <string name="rr_island_screen_recording">تسجيل الشاشة</string>
+    <string name="rr_island_screen_record_starting">بدء التسجيل</string>
+    <string name="rr_island_stop">"إيقاف"</string>
+    <string name="rr_island_hide_pill">إخفاء الحبة</string>
+    <string name="rr_island_stopwatch">ساعة إيقاف</string>
+    <string name="rr_island_stopwatch_running">"العملية جارية"</string>
+    <string name="rr_island_stopwatch_paused">موقف مؤقتاً</string>
+    <string name="rr_island_ringer_ring">الرنين</string>
+    <string name="rr_island_ringer_vibrate">"اهتزاز"</string>
+    <string name="rr_island_charging_wireless">الشحن اللاسلكي</string>
+    <string name="rr_island_bt_connected">"متصل"</string>
+    <string name="rr_island_bt_disconnect">"قطع الاتصال"</string>
+    <string name="rr_island_bt_settings">"الإعدادات"</string>
+    <string name="rr_island_hotspot">"نقطة اتصال"</string>
+    <string name="rr_island_hotspot_on">"الميزة مفعّلة"</string>
+    <string name="rr_island_hotspot_none">لا توجد أجهزة متصلة</string>
+    <string name="rr_island_hotspot_one">جهاز واحد متصل</string>
+    <string name="rr_island_hotspot_many"><xliff:g id="count" example="2">%1$d</xliff:g> أجهزة متصلة</string>
+    <string name="rr_island_vpn">"‏شبكة VPN"</string>
+    <string name="rr_island_vpn_active">"متصل"</string>
+    <string name="rr_island_now_playing">"التعرف التلقائي على الموسيقى"</string>
+    <string name="rr_island_like">إعجاب</string>
+    <string name="rr_island_liked">أُعجب بها</string>
+    <string name="rr_island_play">تشغيل</string>
+    <string name="rr_island_cast">"جارٍ الإرسال"</string>
+    <string name="rr_island_cast_connected">"جارٍ بث محتوى الشاشة"</string>
+    <string name="rr_island_cast_stop">"إيقاف البث"</string>
+    <string name="rr_island_low_battery">"طاقة البطارية منخفضة"</string>
+    <string name="rr_island_low_battery_desc">المتبقي <xliff:g id="percent" example="15">%1$d</xliff:g>%%</string>
+    <string name="rr_island_battery_saver">"توفير شحن البطارية"</string>
+    <string name="rr_island_battery_saver_on">"ميزة \"توفير شحن البطارية\" مفعّلة"</string>
+    <string name="rr_island_dnd">"عدم الإزعاج"</string>
+    <string name="rr_island_dnd_short">وضع عدم الإزعاج</string>
+    <string name="rr_island_dnd_priority">"الأولوية فقط"</string>
+    <string name="rr_island_dnd_alarms">"التنبيهات فقط"</string>
+    <string name="rr_island_dnd_total">"كتم الصوت تمامًا"</string>
+    <string name="rr_island_dnd_off">"الميزة غير مفعّلة"</string>
+    <string name="rr_island_clipboard">"تم النسخ."</string>
+    <string name="rr_island_clipboard_sensitive">تم نسخ المحتوى الحساس</string>
+</resources>

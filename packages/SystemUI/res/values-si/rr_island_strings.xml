@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <string name="rr_island_charging_power">බලය</string>
+    <string name="rr_island_charging_current">වත්මන්</string>
+    <string name="rr_island_charging_voltage">වෝල්ටීයතාව</string>
+    <string name="rr_island_charging_temperature">"උෂ්ණත්වය"</string>
+    <string name="rr_island_left_earbud">"වම"</string>
+    <string name="rr_island_right_earbud">"දකුණ"</string>
+    <string name="rr_island_earbuds_case">"කේස්"</string>
+    <string name="rr_island_screen_recording">තිර පටිගත කිරීම</string>
+    <string name="rr_island_screen_record_starting">පටිගත කිරීම ආරම්භ වෙමින්</string>
+    <string name="rr_island_stop">"නතර කරන්න"</string>
+    <string name="rr_island_hide_pill">පිල සඟවන්න</string>
+    <string name="rr_island_stopwatch">විරාම ඝටිකාව</string>
+    <string name="rr_island_stopwatch_running">"ධාවනය වෙමින්"</string>
+    <string name="rr_island_stopwatch_paused">"විරාමයි"</string>
+    <string name="rr_island_ringer_ring">රින්ග්</string>
+    <string name="rr_island_ringer_vibrate">"කම්පනය"</string>
+    <string name="rr_island_charging_wireless">රැහැන් රහිත චාජ් කිරීම</string>
+    <string name="rr_island_bt_connected">"සම්බන්ධිතයි"</string>
+    <string name="rr_island_bt_disconnect">"විසන්ධි කරන්න"</string>
+    <string name="rr_island_bt_settings">"සැකසීම්"</string>
+    <string name="rr_island_hotspot">"හොට්ස්පොට්"</string>
+    <string name="rr_island_hotspot_on">"ක්‍රියාත්මකයි"</string>
+    <string name="rr_island_hotspot_none">උපාංග සම්බන්ධ කර නැත</string>
+    <string name="rr_island_hotspot_one">උපාංග 1ක් සම්බන්ධ කර ඇත</string>
+    <string name="rr_island_hotspot_many">උපාංග <xliff:g id="count" example="2">%1$d</xliff:g>ක් සම්බන්ධ කර ඇත</string>
+    <string name="rr_island_vpn">VPN</string>
+    <string name="rr_island_vpn_active">"සම්බන්ධිතයි"</string>
+    <string name="rr_island_now_playing">දැන් වාදනය වෙමින්</string>
+    <string name="rr_island_like">කැමතියි</string>
+    <string name="rr_island_liked">කැමතියි ලෙස සලකුණු කර ඇත</string>
+    <string name="rr_island_play">ධාවනය</string>
+    <string name="rr_island_cast">"කාස්ට් කිරීම"</string>
+    <string name="rr_island_cast_connected">"විකාශ තිරය"</string>
+    <string name="rr_island_cast_stop">"විකාශය නවතන්න"</string>
+    <string name="rr_island_low_battery">"බැටරිය අඩුයි"</string>
+    <string name="rr_island_low_battery_desc"><xliff:g id="percent" example="15">%1$d</xliff:g>%% ඉතිරියි</string>
+    <string name="rr_island_battery_saver">"බැටරි සුරැකුම"</string>
+    <string name="rr_island_battery_saver_on">"බැටරි සුරැකුම ක්‍රියාත්මකයි"</string>
+    <string name="rr_island_dnd">"බාධා නොකරන්න"</string>
+    <string name="rr_island_dnd_short">බාධා නොකරන්න</string>
+    <string name="rr_island_dnd_priority">"ප්‍රමුඛතා පමණි"</string>
+    <string name="rr_island_dnd_alarms">"එලාම පමණි"</string>
+    <string name="rr_island_dnd_total">"සම්පූර්ණ නිහඬතාව"</string>
+    <string name="rr_island_dnd_off">"ක්‍රියාවිරහිතයි"</string>
+    <string name="rr_island_clipboard">"පිටපත් කරන ලදි"</string>
+    <string name="rr_island_clipboard_sensitive">සංවේදී අන්තර්ගතය පිටපත් කර ඇත</string>
+</resources>

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <string name="kg_knock_code_instructions">Ketik Kod Ketuk anda</string>
+    <string name="kg_knock_code_wrong">Kod Ketuk salah. Cuba lagi.</string>
+    <string name="kg_knock_code_duplicate_guess">Anda sudah mencuba Kod Ketuk itu. Cuba yang lain.</string>
+    <string name="kg_knock_code_prompt_restart">Peranti anda dimulakan semula. Masukkan Kod Ketuk anda.</string>
+    <string name="kg_knock_code_prompt_timeout">Masukkan Kod Ketuk anda untuk membuka kunci.</string>
+    <string name="kg_knock_code_prompt_device_admin">Pentadbir anda memerlukan anda memasukkan Kod Ketuk anda.</string>
+    <string name="kg_knock_code_prompt_prepare_for_update">Masukkan Kod Ketuk anda untuk menyediakan kemas kini.</string>
+    <string name="kg_knock_code_prompt_user_request">Masukkan Kod Ketuk anda untuk membuka kunci.</string>
+    <string name="kg_knock_code_prompt_non_strong_biometric_timeout">Masukkan Kod Ketuk anda untuk membuka kunci.</string>
+    <string name="keyguard_accessibility_knock_code_area">Kawasan ketuk Kod Ketuk</string>
+    <string name="kg_knock_code_taps"><xliff:g id="count" example="3">%1$d</xliff:g> ketukan dimasukkan</string>
+    <string name="kg_too_many_failed_knock_code_attempts_dialog_message">Anda telah memasukkan Kod Ketuk dengan salah <xliff:g id="number">%1$d</xliff:g> kali. \n\nCuba lagi dalam <xliff:g id="number">%2$d</xliff:g> saat.</string>
+</resources>

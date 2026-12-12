@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <string name="kg_knock_code_instructions">Knock Code kodingizni bosing</string>
+    <string name="kg_knock_code_wrong">Knock Code noto‘g‘ri. Qaytadan urinib ko‘ring.</string>
+    <string name="kg_knock_code_duplicate_guess">Bu Knock Code allaqachon sinab ko‘rilgan. Boshqasini kiriting.</string>
+    <string name="kg_knock_code_prompt_restart">Qurilma qayta ishga tushdi. Knock Code kodingizni kiriting.</string>
+    <string name="kg_knock_code_prompt_timeout">Qulfni ochish uchun Knock Code kodingizni kiriting.</string>
+    <string name="kg_knock_code_prompt_device_admin">Administratoringiz Knock Code kodingizni kiritishni talab qiladi.</string>
+    <string name="kg_knock_code_prompt_prepare_for_update">Yangilanishga tayyorlanish uchun Knock Code kodingizni kiriting.</string>
+    <string name="kg_knock_code_prompt_user_request">Qulfni ochish uchun Knock Code kodingizni kiriting.</string>
+    <string name="kg_knock_code_prompt_non_strong_biometric_timeout">Qulfni ochish uchun Knock Code kodingizni kiriting.</string>
+    <string name="keyguard_accessibility_knock_code_area">Knock Code bosish maydoni</string>
+    <string name="kg_knock_code_taps"><xliff:g id="count" example="3">%1$d</xliff:g> ta bosish kiritildi</string>
+    <string name="kg_too_many_failed_knock_code_attempts_dialog_message">Knock Code kodini <xliff:g id="number">%1$d</xliff:g> marta noto‘g‘ri kiritdingiz. \n\n<xliff:g id="number">%2$d</xliff:g> soniyadan keyin qaytadan urinib ko‘ring.</string>
+</resources>

@@ -250,4 +250,95 @@
     <string name="quick_settings_clear_voice_label">Zë i pastër</string>
     <string name="accessibility_quick_settings_clear_voice_on">Zëri i pastër është aktiv.</string>
     <string name="accessibility_quick_settings_clear_voice_off">Zëri i pastër është joaktiv.</string>
+    <string name="rr_shortcut_calculator">"Makina llogaritëse"</string>
+    <string name="rr_shortcut_timer">Kohëmatësi</string>
+    <string name="rr_shortcut_recorder">Regjistruesi i zërit</string>
+    <string name="rr_shortcut_note">Shënim i ri</string>
+    <string name="now_bar_until">Deri më <xliff:g id="time" example="7:00 AM">%1$s</xliff:g></string>
+    <string name="now_bar_battery_charging">"Po karikohet"</string>
+    <string name="now_bar_full_at">Plot në <xliff:g id="time" example="6:05 PM">%1$s</xliff:g></string>
+    <string name="rr_charging_anim_normal">"Po karikohet"</string>
+    <string name="rr_charging_anim_fast">"Karikim i shpejtë"</string>
+    <string name="rr_charging_anim_super">Karikim i shpejtë</string>
+    <string name="weather_temp_in_words"><xliff:g id="temperature" example="Sixty-One">%1$s</xliff:g> gradë</string>
+    <string name="clock_info_today">"Sot"</string>
+    <string name="now_bar_goal">Qëllimi</string>
+    <string name="now_bar_full_time">Koha e plotë</string>
+    <string name="now_bar_final">Përfundimi</string>
+    <string name="now_bar_wins"><xliff:g id="team" example="MEX">%1$s</xliff:g> fitore</string>
+    <string name="now_bar_draw">Barazim</string>
+    <string name="now_bar_scores_channel">Rezultatet live</string>
+    <string name="now_bar_touchdown">Touchdown</string>
+    <string name="now_bar_field_goal">Goli me goditje</string>
+    <string name="qs_brightness_tile_label">"Ndriçimi"</string>
+    <string name="qs_brightness_tile_auto">"Automatik"</string>
+    <string name="qs_brightness_tile_manual">"Manuale"</string>
+    <string name="qs_sound_tile_label">Modaliteti i zërit</string>
+    <string name="qs_sound_tile_ring">Zilja</string>
+    <string name="qs_sound_tile_vibrate">"Dridhje"</string>
+    <string name="qs_sound_tile_silent">"Në heshtje"</string>
+    <string name="qs_network_tile_label">"Rrjeti"</string>
+    <string name="qs_focus_tile_label">Fokusi</string>
+    <string name="qs_workbench_tile_label">Tavolina e punës</string>
+    <string name="qs_usb_tile_label">Qasja USB</string>
+    <string name="qs_usb_tile_always">"Gjithmonë"</string>
+    <string name="qs_usb_tile_unlocked">Kur është i zhbllokuar</string>
+    <string name="qs_usb_tile_blocked">"I bllokuar"</string>
+    <string name="qs_custom_corner_round">I rrumbullakët</string>
+    <string name="qs_custom_corner_sharp">E mprehtë</string>
+    <string name="qs_custom_corner_smooth">E butë</string>
+    <string name="qs_custom_corner_style">Stili i cepave</string>
+    <string name="qs_custom_free_placement">Vendosje e lirë</string>
+    <string name="qs_custom_group_apps">"Shkurtoret e aplikacionit"</string>
+    <string name="qs_custom_group_connection">Statusi i lidhjes</string>
+    <string name="qs_custom_group_display">Ekrani dhe ndriçimi</string>
+    <string name="qs_custom_group_modules">Modulet</string>
+    <string name="qs_custom_group_permissions">"Lejet"</string>
+    <string name="qs_custom_group_tools">"Veglat"</string>
+    <string name="qs_custom_network_chips">Ndërruesit, sipas radhës që i prek</string>
+    <string name="qs_custom_preset_origin">Origjina</string>
+    <string name="qs_custom_presets">Parafabrikuara</string>
+    <string name="qs_custom_search">Kërko pllakëzat</string>
+    <string name="qs_custom_search_clear">"Pastro kërkimin"</string>
+    <string name="qs_custom_search_none">Asnjë pllakëzë nuk përputhet</string>
+    <string name="qs_custom_sliders_layout">"Struktura"</string>
+    <string name="qs_custom_sliders_pair">A · Çift anësor</string>
+    <string name="qs_custom_sliders_split">B · Rresht i ndarë</string>
+    <string name="qs_custom_sliders_rails">C · Shina</string>
+    <string name="qs_custom_sliders_corner">D · Cep</string>
+    <string name="qs_custom_sliders_percent">Përqindja</string>
+    <string name="qs_custom_sliders_always">"Gjithmonë"</string>
+    <string name="qs_custom_sliders_dragging">Gjatë tërheqjes</string>
+    <string name="qs_custom_sliders_sound">Ndërruesi i modalitetit të zërit</string>
+    <string name="qs_custom_sliders_bar">Shiriti i ndriçimit</string>
+    <string name="qs_custom_slider_follow">Ndiq temën</string>
+    <string name="qs_custom_slider_solid">Solid</string>
+    <string name="qs_custom_slider_knob">Rrethi</string>
+    <string name="qs_custom_slider_liquid">Lëng</string>
+    <string name="qs_custom_theme_origin">Origjina</string>
+    <string name="quick_settings_screenshot_label">"Pamja e ekranit"</string>
+    <string name="rr_island_details">Shfaq detajet</string>
+    <string name="rr_island_open">"Hap aplikacionin"</string>
+    <string name="rr_island_hide">"Hiq"</string>
+    <string name="rr_island_swap">Ndërro me ishullin</string>
+    <string name="rr_island_minimize">"Minimizo"</string>
+    <string name="rr_island_expand">"Zgjero"</string>
+    <string name="rr_island_new"><xliff:g id="count" example="2">%1$d</xliff:g> të reja</string>
+    <string name="rr_island_reply">"Përgjigju"</string>
+    <string name="rr_island_torch_hint">Tërhiq për të caktuar intensitetin</string>
+    <string name="rr_island_position"><xliff:g id="elapsed" example="1:12">%1$s</xliff:g> nga <xliff:g id="total" example="4:18">%2$s</xliff:g></string>
+    <string name="rr_island_silent">"Në heshtje"</string>
+    <string name="rr_workbench_app">"Aplikacioni"</string>
+    <string name="rr_workbench_window"><xliff:g id="app" example="Photos">%1$s</xliff:g>, dritare e vogël <xliff:g id="slot" example="1">%2$d</xliff:g></string>
+    <string name="rr_workbench_swap">Ndërro</string>
+    <string name="rr_workbench_remove">Hiq</string>
+    <string name="rr_workbench_pin">"Gozhdo"</string>
+    <string name="rr_workbench_unpin">Hiq fiksimin</string>
+    <string name="rr_workbench_close">Mbyll</string>
+    <string name="rr_workbench_add">Shto një aplikacion</string>
+    <string name="rr_workbench_strip_top">Zhvendos shiritin lart</string>
+    <string name="rr_workbench_strip_left">Zhvendos shiritin majtas</string>
+    <string name="rr_workbench_exit">Mbyll tavolinën e punës</string>
+    <string name="accessibility_smartspace_previous_page">Faqja e mëparshme</string>
+    <string name="accessibility_smartspace_next_page">Faqja tjetër</string>
 </resources>

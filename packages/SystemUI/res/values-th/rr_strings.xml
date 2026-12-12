@@ -250,4 +250,95 @@
     <string name="quick_settings_clear_voice_label">เสียงชัดเจน</string>
     <string name="accessibility_quick_settings_clear_voice_on">เปิดเสียงชัดเจนแล้ว</string>
     <string name="accessibility_quick_settings_clear_voice_off">ปิดเสียงชัดเจนแล้ว</string>
+    <string name="rr_shortcut_calculator">"เครื่องคิดเลข"</string>
+    <string name="rr_shortcut_timer">ตัวจับเวลา</string>
+    <string name="rr_shortcut_recorder">เครื่องบันทึกเสียง</string>
+    <string name="rr_shortcut_note">บันทึกใหม่</string>
+    <string name="now_bar_until">จนถึง <xliff:g id="time" example="7:00 AM">%1$s</xliff:g></string>
+    <string name="now_bar_battery_charging">"กำลังชาร์จ"</string>
+    <string name="now_bar_full_at">เต็มที่เวลา <xliff:g id="time" example="6:05 PM">%1$s</xliff:g></string>
+    <string name="rr_charging_anim_normal">"กำลังชาร์จ"</string>
+    <string name="rr_charging_anim_fast">"ชาร์จเร็ว"</string>
+    <string name="rr_charging_anim_super">การชาร์จเร็วพิเศษ</string>
+    <string name="weather_temp_in_words"><xliff:g id="temperature" example="Sixty-One">%1$s</xliff:g> องศา</string>
+    <string name="clock_info_today">"วันนี้"</string>
+    <string name="now_bar_goal">เป้าหมาย</string>
+    <string name="now_bar_full_time">เวลาเต็ม</string>
+    <string name="now_bar_final">จบ</string>
+    <string name="now_bar_wins"><xliff:g id="team" example="MEX">%1$s</xliff:g> ชนะ</string>
+    <string name="now_bar_draw">เสมอ</string>
+    <string name="now_bar_scores_channel">คะแนนสด</string>
+    <string name="now_bar_touchdown">ทัชดาวน์</string>
+    <string name="now_bar_field_goal">ฟิลด์โกล</string>
+    <string name="qs_brightness_tile_label">"ความสว่าง"</string>
+    <string name="qs_brightness_tile_auto">"อัตโนมัติ"</string>
+    <string name="qs_brightness_tile_manual">"ด้วยตนเอง"</string>
+    <string name="qs_sound_tile_label">โหมดเสียง</string>
+    <string name="qs_sound_tile_ring">เสียงเรียก</string>
+    <string name="qs_sound_tile_vibrate">"สั่น"</string>
+    <string name="qs_sound_tile_silent">"ปิดเสียง"</string>
+    <string name="qs_network_tile_label">"เครือข่าย"</string>
+    <string name="qs_focus_tile_label">โฟกัส</string>
+    <string name="qs_workbench_tile_label">ม้านั่งงาน</string>
+    <string name="qs_usb_tile_label">การเข้าถึง USB</string>
+    <string name="qs_usb_tile_always">"ทุกครั้ง"</string>
+    <string name="qs_usb_tile_unlocked">เมื่อปลดล็อกแล้ว</string>
+    <string name="qs_usb_tile_blocked">"ถูกบล็อก"</string>
+    <string name="qs_custom_corner_round">มน</string>
+    <string name="qs_custom_corner_sharp">คม</string>
+    <string name="qs_custom_corner_smooth">นุ่มนวล</string>
+    <string name="qs_custom_corner_style">รูปแบบมุม</string>
+    <string name="qs_custom_free_placement">วางตำแหน่งอิสระ</string>
+    <string name="qs_custom_group_apps">"แป้นพิมพ์ลัดของแอป"</string>
+    <string name="qs_custom_group_connection">สถานะการเชื่อมต่อ</string>
+    <string name="qs_custom_group_display">จอแสดงผลและความสว่าง</string>
+    <string name="qs_custom_group_modules">โมดูล</string>
+    <string name="qs_custom_group_permissions">"สิทธิ์"</string>
+    <string name="qs_custom_group_tools">"เครื่องมือ"</string>
+    <string name="qs_custom_network_chips">สลับการตั้งค่า ตามลำดับที่แตะ</string>
+    <string name="qs_custom_preset_origin">Origin</string>
+    <string name="qs_custom_presets">ค่าที่ตั้งไว้</string>
+    <string name="qs_custom_search">ค้นหาการ์ด</string>
+    <string name="qs_custom_search_clear">"ล้างการค้นหา"</string>
+    <string name="qs_custom_search_none">ไม่มีการ์ดที่ตรงกัน</string>
+    <string name="qs_custom_sliders_layout">"เลย์เอาต์"</string>
+    <string name="qs_custom_sliders_pair">A · คู่ด้านข้าง</string>
+    <string name="qs_custom_sliders_split">B · แถวแยก</string>
+    <string name="qs_custom_sliders_rails">C · ราง</string>
+    <string name="qs_custom_sliders_corner">D · มุม</string>
+    <string name="qs_custom_sliders_percent">เปอร์เซ็นต์</string>
+    <string name="qs_custom_sliders_always">"ทุกครั้ง"</string>
+    <string name="qs_custom_sliders_dragging">ขณะลาก</string>
+    <string name="qs_custom_sliders_sound">สวิตช์โหมดเสียง</string>
+    <string name="qs_custom_sliders_bar">แถบความสว่าง</string>
+    <string name="qs_custom_slider_follow">ตามธีม</string>
+    <string name="qs_custom_slider_solid">ทึบ</string>
+    <string name="qs_custom_slider_knob">ปุ่มหมุน</string>
+    <string name="qs_custom_slider_liquid">ของเหลว</string>
+    <string name="qs_custom_theme_origin">Origin</string>
+    <string name="quick_settings_screenshot_label">"ภาพหน้าจอ"</string>
+    <string name="rr_island_details">แสดงรายละเอียด</string>
+    <string name="rr_island_open">"เปิดแอป"</string>
+    <string name="rr_island_hide">"ปิด"</string>
+    <string name="rr_island_swap">สลับกับไอแลนด์</string>
+    <string name="rr_island_minimize">"ย่อเล็กสุด"</string>
+    <string name="rr_island_expand">"ขยาย"</string>
+    <string name="rr_island_new">ใหม่ <xliff:g id="count" example="2">%1$d</xliff:g></string>
+    <string name="rr_island_reply">"ตอบ"</string>
+    <string name="rr_island_torch_hint">ลากเพื่อตั้งความแรง</string>
+    <string name="rr_island_position"><xliff:g id="elapsed" example="1:12">%1$s</xliff:g> จาก <xliff:g id="total" example="4:18">%2$s</xliff:g></string>
+    <string name="rr_island_silent">"ปิดเสียง"</string>
+    <string name="rr_workbench_app">"แอป"</string>
+    <string name="rr_workbench_window"><xliff:g id="app" example="Photos">%1$s</xliff:g> หน้าต่างเล็ก <xliff:g id="slot" example="1">%2$d</xliff:g></string>
+    <string name="rr_workbench_swap">สลับ</string>
+    <string name="rr_workbench_remove">ลบ</string>
+    <string name="rr_workbench_pin">"ปักหมุด"</string>
+    <string name="rr_workbench_unpin">เลิกปักหมุด</string>
+    <string name="rr_workbench_close">ปิด</string>
+    <string name="rr_workbench_add">เพิ่มแอป</string>
+    <string name="rr_workbench_strip_top">ย้ายแถบขึ้นด้านบน</string>
+    <string name="rr_workbench_strip_left">ย้ายแถบไปทางซ้าย</string>
+    <string name="rr_workbench_exit">ปิดม้านั่งงาน</string>
+    <string name="accessibility_smartspace_previous_page">หน้าก่อนหน้า</string>
+    <string name="accessibility_smartspace_next_page">หน้าถัดไป</string>
 </resources>

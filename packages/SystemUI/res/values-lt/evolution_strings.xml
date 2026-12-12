@@ -7,4 +7,10 @@
     <string name="weather_condition_snow">Sniegas</string>
     <string name="weather_condition_wind">Vėjuota</string>
     <string name="weather_condition_mist">Rūkana</string>
+    <string name="quick_settings_preferred_network_label">Pageidaujamas tinklas</string>
+    <string name="quick_settings_preferred_network_unsupported">"Nepalaikoma"</string>
+    <string name="app_volume_panel_title">Programos garsas</string>
+    <string name="app_volume_panel_subtitle_idle">Reguliuoti kiekvienos garsą leidžiančios programos garsumą</string>
+    <string name="app_volume_panel_empty">Šiuo metu jokios programos negroja garso</string>
+    <string name="app_volume_panel_percent"><xliff:g id="percent" example="50">%d</xliff:g> procentų</string>
 </resources>

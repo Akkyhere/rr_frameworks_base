@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <string name="rr_island_charging_power">پاور</string>
+    <string name="rr_island_charging_current">موجودہ</string>
+    <string name="rr_island_charging_voltage">وولٹیج</string>
+    <string name="rr_island_charging_temperature">"درجہ حرارت"</string>
+    <string name="rr_island_left_earbud">"بائیں"</string>
+    <string name="rr_island_right_earbud">"دائیں"</string>
+    <string name="rr_island_earbuds_case">"کیس"</string>
+    <string name="rr_island_screen_recording">اسکرین ریکارڈنگ</string>
+    <string name="rr_island_screen_record_starting">ریکارڈنگ شروع ہو رہی ہے</string>
+    <string name="rr_island_stop">"روکیں"</string>
+    <string name="rr_island_hide_pill">پل چھپائیں</string>
+    <string name="rr_island_stopwatch">اسٹاپ واچ</string>
+    <string name="rr_island_stopwatch_running">"دوڑ"</string>
+    <string name="rr_island_stopwatch_paused">"موقوف ہے"</string>
+    <string name="rr_island_ringer_ring">رنگ</string>
+    <string name="rr_island_ringer_vibrate">"وائبریٹ"</string>
+    <string name="rr_island_charging_wireless">وائرلیس چارجنگ</string>
+    <string name="rr_island_bt_connected">"منسلک ہے"</string>
+    <string name="rr_island_bt_disconnect">"غیر منسلک کریں"</string>
+    <string name="rr_island_bt_settings">"ترتیبات"</string>
+    <string name="rr_island_hotspot">"ہاٹ اسپاٹ"</string>
+    <string name="rr_island_hotspot_on">"آن ہے"</string>
+    <string name="rr_island_hotspot_none">کوئی آلہ منسلک نہیں</string>
+    <string name="rr_island_hotspot_one">1 آلہ منسلک</string>
+    <string name="rr_island_hotspot_many"><xliff:g id="count" example="2">%1$d</xliff:g> آلات منسلک</string>
+    <string name="rr_island_vpn">VPN</string>
+    <string name="rr_island_vpn_active">"منسلک ہے"</string>
+    <string name="rr_island_now_playing">اب چل رہا ہے</string>
+    <string name="rr_island_like">پسند</string>
+    <string name="rr_island_liked">پسند کیا</string>
+    <string name="rr_island_play">چلائیں</string>
+    <string name="rr_island_cast">"کاسٹنگ"</string>
+    <string name="rr_island_cast_connected">"اسکرین کاسٹ ہو رہی ہے"</string>
+    <string name="rr_island_cast_stop">"کاسٹ کرنا بند کریں"</string>
+    <string name="rr_island_low_battery">"بیٹری کم ہے"</string>
+    <string name="rr_island_low_battery_desc"><xliff:g id="percent" example="15">%1$d</xliff:g>%% باقی</string>
+    <string name="rr_island_battery_saver">"بیٹری سیور"</string>
+    <string name="rr_island_battery_saver_on">"بیٹری سیور آن ہے"</string>
+    <string name="rr_island_dnd">"ڈسٹرب نہ کریں"</string>
+    <string name="rr_island_dnd_short">DND</string>
+    <string name="rr_island_dnd_priority">"صرف ترجیحی"</string>
+    <string name="rr_island_dnd_alarms">"صرف الارمز"</string>
+    <string name="rr_island_dnd_total">"مکمل خاموشی"</string>
+    <string name="rr_island_dnd_off">"آف"</string>
+    <string name="rr_island_clipboard">"کاپی کر دیا گیا ہے"</string>
+    <string name="rr_island_clipboard_sensitive">حساس مواد کاپی ہو گیا</string>
+</resources>

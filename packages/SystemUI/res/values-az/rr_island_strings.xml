@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <string name="rr_island_charging_power">Qidalanma</string>
+    <string name="rr_island_charging_current">Cari</string>
+    <string name="rr_island_charging_voltage">Gərginlik</string>
+    <string name="rr_island_charging_temperature">"Temperatur"</string>
+    <string name="rr_island_left_earbud">"Sol"</string>
+    <string name="rr_island_right_earbud">"Sağ"</string>
+    <string name="rr_island_earbuds_case">"Qutu"</string>
+    <string name="rr_island_screen_recording">Ekran yazısı</string>
+    <string name="rr_island_screen_record_starting">Yazı başlayır</string>
+    <string name="rr_island_stop">"Dayandırın"</string>
+    <string name="rr_island_hide_pill">Pill-i gizlədin</string>
+    <string name="rr_island_stopwatch">Saniyəölçən</string>
+    <string name="rr_island_stopwatch_running">"Proses gedir"</string>
+    <string name="rr_island_stopwatch_paused">Fasilə verildi</string>
+    <string name="rr_island_ringer_ring">Zəng səsi</string>
+    <string name="rr_island_ringer_vibrate">"Vibrasiya"</string>
+    <string name="rr_island_charging_wireless">Naqilsiz doldurma</string>
+    <string name="rr_island_bt_connected">"Qoşulub"</string>
+    <string name="rr_island_bt_disconnect">"Ayırın"</string>
+    <string name="rr_island_bt_settings">"Ayarlar"</string>
+    <string name="rr_island_hotspot">"Hotspot"</string>
+    <string name="rr_island_hotspot_on">"Aktiv"</string>
+    <string name="rr_island_hotspot_none">Heç bir cihaz qoşulmayıb</string>
+    <string name="rr_island_hotspot_one">1 cihaz qoşulub</string>
+    <string name="rr_island_hotspot_many"><xliff:g id="count" example="2">%1$d</xliff:g> cihaz qoşulub</string>
+    <string name="rr_island_vpn">VPN</string>
+    <string name="rr_island_vpn_active">"Qoşulub"</string>
+    <string name="rr_island_now_playing">"İndi Efirdə"</string>
+    <string name="rr_island_like">Bəyən</string>
+    <string name="rr_island_liked">Bəyənildi</string>
+    <string name="rr_island_play">Oynat</string>
+    <string name="rr_island_cast">"Yayım"</string>
+    <string name="rr_island_cast_connected">"Ekran yayımlanır"</string>
+    <string name="rr_island_cast_stop">"Yayımı dayandırın"</string>
+    <string name="rr_island_low_battery">"Enerji azdır"</string>
+    <string name="rr_island_low_battery_desc"><xliff:g id="percent" example="15">%1$d</xliff:g>%% qalıb</string>
+    <string name="rr_island_battery_saver">"Enerjiyə qənaət"</string>
+    <string name="rr_island_battery_saver_on">"Enerjiyə qənaət aktivdir"</string>
+    <string name="rr_island_dnd">"Narahat etməyin"</string>
+    <string name="rr_island_dnd_short">NRT</string>
+    <string name="rr_island_dnd_priority">"İcazəli şəxslər"</string>
+    <string name="rr_island_dnd_alarms">"Bildirişlər"</string>
+    <string name="rr_island_dnd_total">"Tam sakitlik"</string>
+    <string name="rr_island_dnd_off">"Deaktiv"</string>
+    <string name="rr_island_clipboard">"Kopyalandı"</string>
+    <string name="rr_island_clipboard_sensitive">Həssas məzmun kopyalandı</string>
+</resources>

@@ -250,4 +250,95 @@
     <string name="quick_settings_clear_voice_label">Sauti safi</string>
     <string name="accessibility_quick_settings_clear_voice_on">Sauti safi imewashwa.</string>
     <string name="accessibility_quick_settings_clear_voice_off">Sauti safi imezimwa.</string>
+    <string name="rr_shortcut_calculator">"Kikokotoo"</string>
+    <string name="rr_shortcut_timer">Kipima wakati</string>
+    <string name="rr_shortcut_recorder">Kirekodi sauti</string>
+    <string name="rr_shortcut_note">Dokezo jipya</string>
+    <string name="now_bar_until">Hadi <xliff:g id="time" example="7:00 AM">%1$s</xliff:g></string>
+    <string name="now_bar_battery_charging">"Inachaji"</string>
+    <string name="now_bar_full_at">Imejaa saa <xliff:g id="time" example="6:05 PM">%1$s</xliff:g></string>
+    <string name="rr_charging_anim_normal">"Inachaji"</string>
+    <string name="rr_charging_anim_fast">"Inachaji kwa kasi"</string>
+    <string name="rr_charging_anim_super">Kuchaji kwa kasi zaidi</string>
+    <string name="weather_temp_in_words">Nyuzi <xliff:g id="temperature" example="Sixty-One">%1$s</xliff:g></string>
+    <string name="clock_info_today">"Leo"</string>
+    <string name="now_bar_goal">Lengo</string>
+    <string name="now_bar_full_time">Muda kamili</string>
+    <string name="now_bar_final">Mwisho</string>
+    <string name="now_bar_wins">Ushindi <xliff:g id="team" example="MEX">%1$s</xliff:g></string>
+    <string name="now_bar_draw">Sare</string>
+    <string name="now_bar_scores_channel">Alama za moja kwa moja</string>
+    <string name="now_bar_touchdown">Mguso</string>
+    <string name="now_bar_field_goal">Bao la kick</string>
+    <string name="qs_brightness_tile_label">"Ung\'avu"</string>
+    <string name="qs_brightness_tile_auto">"Otomatiki"</string>
+    <string name="qs_brightness_tile_manual">"Mwongozo"</string>
+    <string name="qs_sound_tile_label">Hali ya sauti</string>
+    <string name="qs_sound_tile_ring">Mlio</string>
+    <string name="qs_sound_tile_vibrate">"Kutetema"</string>
+    <string name="qs_sound_tile_silent">"Kimya"</string>
+    <string name="qs_network_tile_label">"Mtandao"</string>
+    <string name="qs_focus_tile_label">Kulenga</string>
+    <string name="qs_workbench_tile_label">Benchi la kazi</string>
+    <string name="qs_usb_tile_label">Ufikiaji wa USB</string>
+    <string name="qs_usb_tile_always">"Kila wakati"</string>
+    <string name="qs_usb_tile_unlocked">Ikifunguliwa</string>
+    <string name="qs_usb_tile_blocked">"Imezuiwa"</string>
+    <string name="qs_custom_corner_round">Mviringo</string>
+    <string name="qs_custom_corner_sharp">Kali</string>
+    <string name="qs_custom_corner_smooth">Laini</string>
+    <string name="qs_custom_corner_style">Mtindo wa kona</string>
+    <string name="qs_custom_free_placement">Mpangilio huru</string>
+    <string name="qs_custom_group_apps">"Njia za mikato za programu"</string>
+    <string name="qs_custom_group_connection">Hali ya muunganisho</string>
+    <string name="qs_custom_group_display">Onyesho na mwangaza</string>
+    <string name="qs_custom_group_modules">Moduli</string>
+    <string name="qs_custom_group_permissions">"Ruhusa"</string>
+    <string name="qs_custom_group_tools">"Zana"</string>
+    <string name="qs_custom_network_chips">Vigeuzi, kwa mpangilio unaozigusa</string>
+    <string name="qs_custom_preset_origin">Asili</string>
+    <string name="qs_custom_presets">Mipangilio iliyowekwa</string>
+    <string name="qs_custom_search">Tafuta vigae</string>
+    <string name="qs_custom_search_clear">"Futa utafutaji"</string>
+    <string name="qs_custom_search_none">Hakuna vigae vinavyolingana</string>
+    <string name="qs_custom_sliders_layout">"Muundo"</string>
+    <string name="qs_custom_sliders_pair">A · Jozi ya pembeni</string>
+    <string name="qs_custom_sliders_split">B · Safu iliyogawanywa</string>
+    <string name="qs_custom_sliders_rails">C · Reli</string>
+    <string name="qs_custom_sliders_corner">D · Kona</string>
+    <string name="qs_custom_sliders_percent">Asilimia</string>
+    <string name="qs_custom_sliders_always">"Kila wakati"</string>
+    <string name="qs_custom_sliders_dragging">Wakati wa kuburuta</string>
+    <string name="qs_custom_sliders_sound">Swichi ya hali ya sauti</string>
+    <string name="qs_custom_sliders_bar">Upau wa mwangaza</string>
+    <string name="qs_custom_slider_follow">Fuata mandhari</string>
+    <string name="qs_custom_slider_solid">Imara</string>
+    <string name="qs_custom_slider_knob">Kitufe</string>
+    <string name="qs_custom_slider_liquid">Kimiminika</string>
+    <string name="qs_custom_theme_origin">Asili</string>
+    <string name="quick_settings_screenshot_label">"Picha ya skrini"</string>
+    <string name="rr_island_details">Onyesha maelezo</string>
+    <string name="rr_island_open">"Fungua programu"</string>
+    <string name="rr_island_hide">"Ondoa"</string>
+    <string name="rr_island_swap">Badilishana na kisiwa</string>
+    <string name="rr_island_minimize">"Punguza"</string>
+    <string name="rr_island_expand">"Panua"</string>
+    <string name="rr_island_new"><xliff:g id="count" example="2">%1$d</xliff:g> mpya</string>
+    <string name="rr_island_reply">"Jibu"</string>
+    <string name="rr_island_torch_hint">Buruta kuweka nguvu</string>
+    <string name="rr_island_position"><xliff:g id="elapsed" example="1:12">%1$s</xliff:g> kati ya <xliff:g id="total" example="4:18">%2$s</xliff:g></string>
+    <string name="rr_island_silent">"Kimya"</string>
+    <string name="rr_workbench_app">"Programu"</string>
+    <string name="rr_workbench_window"><xliff:g id="app" example="Photos">%1$s</xliff:g>, dirisha dogo <xliff:g id="slot" example="1">%2$d</xliff:g></string>
+    <string name="rr_workbench_swap">Badilisha</string>
+    <string name="rr_workbench_remove">Ondoa</string>
+    <string name="rr_workbench_pin">"Bandika"</string>
+    <string name="rr_workbench_unpin">Ondoa kubandika</string>
+    <string name="rr_workbench_close">Funga</string>
+    <string name="rr_workbench_add">Ongeza programu</string>
+    <string name="rr_workbench_strip_top">Sogeza ukanda juu</string>
+    <string name="rr_workbench_strip_left">Sogeza ukanda kushoto</string>
+    <string name="rr_workbench_exit">Funga benchi kazi</string>
+    <string name="accessibility_smartspace_previous_page">Ukurasa uliotangulia</string>
+    <string name="accessibility_smartspace_next_page">Ukurasa unaofuata</string>
 </resources>

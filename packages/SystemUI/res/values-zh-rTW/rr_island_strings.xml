@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <string name="rr_island_charging_power">電源</string>
+    <string name="rr_island_charging_current">當前</string>
+    <string name="rr_island_charging_voltage">電壓</string>
+    <string name="rr_island_charging_temperature">"溫度"</string>
+    <string name="rr_island_left_earbud">"左"</string>
+    <string name="rr_island_right_earbud">"右"</string>
+    <string name="rr_island_earbuds_case">"充電盒"</string>
+    <string name="rr_island_screen_recording">螢幕錄影</string>
+    <string name="rr_island_screen_record_starting">正在開始錄製</string>
+    <string name="rr_island_stop">"停止"</string>
+    <string name="rr_island_hide_pill">隱藏膠囊</string>
+    <string name="rr_island_stopwatch">碼錶</string>
+    <string name="rr_island_stopwatch_running">"執行中"</string>
+    <string name="rr_island_stopwatch_paused">已暫停</string>
+    <string name="rr_island_ringer_ring">鈴聲</string>
+    <string name="rr_island_ringer_vibrate">"震動"</string>
+    <string name="rr_island_charging_wireless">無線充電</string>
+    <string name="rr_island_bt_connected">"已連線"</string>
+    <string name="rr_island_bt_disconnect">"中斷連線"</string>
+    <string name="rr_island_bt_settings">"設定"</string>
+    <string name="rr_island_hotspot">"熱點"</string>
+    <string name="rr_island_hotspot_on">"已開啟"</string>
+    <string name="rr_island_hotspot_none">未連線任何裝置</string>
+    <string name="rr_island_hotspot_one">1 台裝置已連線</string>
+    <string name="rr_island_hotspot_many">已連線 <xliff:g id="count" example="2">%1$d</xliff:g> 個裝置</string>
+    <string name="rr_island_vpn">VPN</string>
+    <string name="rr_island_vpn_active">"已連線"</string>
+    <string name="rr_island_now_playing">"聽聲辨曲"</string>
+    <string name="rr_island_like">點贊</string>
+    <string name="rr_island_liked">已點贊</string>
+    <string name="rr_island_play">播放</string>
+    <string name="rr_island_cast">"投放"</string>
+    <string name="rr_island_cast_connected">"正在投放畫面"</string>
+    <string name="rr_island_cast_stop">"停止投放"</string>
+    <string name="rr_island_low_battery">"電池電力不足"</string>
+    <string name="rr_island_low_battery_desc">剩餘 <xliff:g id="percent" example="15">%1$d</xliff:g>%%</string>
+    <string name="rr_island_battery_saver">"省電模式"</string>
+    <string name="rr_island_battery_saver_on">"省電模式已開啟"</string>
+    <string name="rr_island_dnd">"零打擾"</string>
+    <string name="rr_island_dnd_short">零打擾</string>
+    <string name="rr_island_dnd_priority">"僅限優先通知"</string>
+    <string name="rr_island_dnd_alarms">"僅限鬧鐘"</string>
+    <string name="rr_island_dnd_total">"完全靜音"</string>
+    <string name="rr_island_dnd_off">"關閉"</string>
+    <string name="rr_island_clipboard">"已複製"</string>
+    <string name="rr_island_clipboard_sensitive">已複製敏感內容</string>
+</resources>

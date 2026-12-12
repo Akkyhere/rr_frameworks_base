@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <string name="kg_knock_code_instructions">Knock Code-unuzu toxunun</string>
+    <string name="kg_knock_code_wrong">Yanlış Knock Code. Yenidən cəhd edin.</string>
+    <string name="kg_knock_code_duplicate_guess">Bu Knock Code-nu artıq sınamısınız. Başqasını daxil edin.</string>
+    <string name="kg_knock_code_prompt_restart">Cihaz yenidən başladıldı. Knock Code-unuzu daxil edin.</string>
+    <string name="kg_knock_code_prompt_timeout">Kilidi açmaq üçün Knock Code-unuzu daxil edin.</string>
+    <string name="kg_knock_code_prompt_device_admin">Administratorunuz Knock Code-unuzu daxil etməyinizi tələb edir.</string>
+    <string name="kg_knock_code_prompt_prepare_for_update">Yeniləməyə hazırlaşmaq üçün Knock Code-unuzu daxil edin.</string>
+    <string name="kg_knock_code_prompt_user_request">Kilidi açmaq üçün Knock Code-unuzu daxil edin.</string>
+    <string name="kg_knock_code_prompt_non_strong_biometric_timeout">Kilidi açmaq üçün Knock Code-unuzu daxil edin.</string>
+    <string name="keyguard_accessibility_knock_code_area">Knock Code toxunma sahəsi</string>
+    <string name="kg_knock_code_taps"><xliff:g id="count" example="3">%1$d</xliff:g> toxunuş daxil edildi</string>
+    <string name="kg_too_many_failed_knock_code_attempts_dialog_message">Knock Code-u <xliff:g id="number">%1$d</xliff:g> dəfə səhv daxil etmisiniz. \n\nYenidən cəhd edin: <xliff:g id="number">%2$d</xliff:g> saniyədən sonra.</string>
+</resources>

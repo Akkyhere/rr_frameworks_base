@@ -7,4 +7,10 @@
     <string name="weather_condition_storm">Tormentoso</string>
     <string name="weather_condition_snow">Nevado</string>
     <string name="weather_condition_mist">Neblina</string>
+    <string name="quick_settings_preferred_network_label">Red preferida</string>
+    <string name="quick_settings_preferred_network_unsupported">No soportado</string>
+    <string name="app_volume_panel_title">Volumen de la aplicación</string>
+    <string name="app_volume_panel_subtitle_idle">Ajustar el volumen de cada app que reproduce audio</string>
+    <string name="app_volume_panel_empty">Ahora mismo ninguna aplicación reproduce audio</string>
+    <string name="app_volume_panel_percent"><xliff:g id="percent" example="50">%d</xliff:g> por ciento</string>
 </resources>

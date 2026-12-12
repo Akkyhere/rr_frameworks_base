@@ -7,4 +7,10 @@
     <string name="weather_condition_snow">Ձնառատ</string>
     <string name="weather_condition_wind">Քամոտ</string>
     <string name="weather_condition_mist">Մառախլապատ</string>
+    <string name="quick_settings_preferred_network_label">Նախընտրելի ցանց</string>
+    <string name="quick_settings_preferred_network_unsupported">"Չի աջակցվում"</string>
+    <string name="app_volume_panel_title">Հավելվածի ձայն</string>
+    <string name="app_volume_panel_subtitle_idle">Կարգավորել յուրաքանչյուր ձայնային հավելվածի ձայնը</string>
+    <string name="app_volume_panel_empty">Այս պահին ոչ մի հավելված ձայն չի նվագարկում</string>
+    <string name="app_volume_panel_percent"><xliff:g id="percent" example="50">%d</xliff:g> տոկոս</string>
 </resources>

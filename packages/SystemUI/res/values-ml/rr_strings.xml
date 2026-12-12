@@ -250,4 +250,95 @@
     <string name="quick_settings_clear_voice_label">ക്ലിയർ വോയ്സ്</string>
     <string name="accessibility_quick_settings_clear_voice_on">ക്ലിയർ വോയ്സ് ഓൺ.</string>
     <string name="accessibility_quick_settings_clear_voice_off">ക്ലിയർ വോയ്സ് ഓഫ്.</string>
+    <string name="rr_shortcut_calculator">"കാൽക്കുലേറ്റർ"</string>
+    <string name="rr_shortcut_timer">ടൈമർ</string>
+    <string name="rr_shortcut_recorder">സൗണ്ട് റെക്കോർഡർ</string>
+    <string name="rr_shortcut_note">പുതിയ കുറിപ്പ്</string>
+    <string name="now_bar_until"><xliff:g id="time" example="7:00 AM">%1$s</xliff:g> വരെ</string>
+    <string name="now_bar_battery_charging">"ചാർജ് ചെയ്യുന്നു"</string>
+    <string name="now_bar_full_at"><xliff:g id="time" example="6:05 PM">%1$s</xliff:g>-ൽ പൂർണ്ണം</string>
+    <string name="rr_charging_anim_normal">"ചാർജ് ചെയ്യുന്നു"</string>
+    <string name="rr_charging_anim_fast">"അതിവേഗ ചാർജിംഗ്"</string>
+    <string name="rr_charging_anim_super">അതിവേഗ ചാർജിംഗ്</string>
+    <string name="weather_temp_in_words"><xliff:g id="temperature" example="Sixty-One">%1$s</xliff:g> ഡിഗ്രി</string>
+    <string name="clock_info_today">"ഇന്ന്"</string>
+    <string name="now_bar_goal">ലക്ഷ്യം</string>
+    <string name="now_bar_full_time">മുഴുവൻ സമയം</string>
+    <string name="now_bar_final">അവസാനം</string>
+    <string name="now_bar_wins"><xliff:g id="team" example="MEX">%1$s</xliff:g> വിജയങ്ങൾ</string>
+    <string name="now_bar_draw">സമനില</string>
+    <string name="now_bar_scores_channel">ലൈവ് സ്കോറുകൾ</string>
+    <string name="now_bar_touchdown">ടച്ച്ഡൗൺ</string>
+    <string name="now_bar_field_goal">ഫീൽഡ് ഗോൾ</string>
+    <string name="qs_brightness_tile_label">"തെളിച്ചം"</string>
+    <string name="qs_brightness_tile_auto">"യാന്ത്രികം"</string>
+    <string name="qs_brightness_tile_manual">"മാനുവൽ"</string>
+    <string name="qs_sound_tile_label">ശബ്ദ മോഡ്</string>
+    <string name="qs_sound_tile_ring">റിംഗ്</string>
+    <string name="qs_sound_tile_vibrate">"വൈബ്രേറ്റ് ചെയ്യുക"</string>
+    <string name="qs_sound_tile_silent">"നിശബ്‌ദം"</string>
+    <string name="qs_network_tile_label">"നെറ്റ്‌വർക്ക്"</string>
+    <string name="qs_focus_tile_label">ഫോക്കസ്</string>
+    <string name="qs_workbench_tile_label">വർക്ക്ബെഞ്ച്</string>
+    <string name="qs_usb_tile_label">USB ആക്സസ്</string>
+    <string name="qs_usb_tile_always">"എല്ലായ്‌പ്പോഴും"</string>
+    <string name="qs_usb_tile_unlocked">അൺലോക്ക് ചെയ്തപ്പോൾ</string>
+    <string name="qs_usb_tile_blocked">"ബ്ലോക്ക് ചെയ്‌തിരിക്കുന്നു"</string>
+    <string name="qs_custom_corner_round">വൃത്താകാരം</string>
+    <string name="qs_custom_corner_sharp">ഷാർപ്പ്</string>
+    <string name="qs_custom_corner_smooth">മൃദു</string>
+    <string name="qs_custom_corner_style">കോർണർ സ്റ്റൈൽ</string>
+    <string name="qs_custom_free_placement">സ്വതന്ത്ര സ്ഥാനം</string>
+    <string name="qs_custom_group_apps">"ആപ്പ് കുറുക്കുവഴികൾ"</string>
+    <string name="qs_custom_group_connection">കണക്ഷൻ നില</string>
+    <string name="qs_custom_group_display">ഡിസ്പ്ലേയും തെളിച്ചവും</string>
+    <string name="qs_custom_group_modules">മൊഡ്യൂളുകൾ</string>
+    <string name="qs_custom_group_permissions">"അനുമതികൾ"</string>
+    <string name="qs_custom_group_tools">"ടൂളുകൾ"</string>
+    <string name="qs_custom_network_chips">ടോഗിളുകൾ, നിങ്ങൾ ടാപ്പ് ചെയ്യുന്ന ക്രമത്തിൽ</string>
+    <string name="qs_custom_preset_origin">Origin</string>
+    <string name="qs_custom_presets">പ്രീസെറ്റുകൾ</string>
+    <string name="qs_custom_search">ടൈലുകൾ തിരയുക</string>
+    <string name="qs_custom_search_clear">"തിരയൽ മായ്ക്കുക"</string>
+    <string name="qs_custom_search_none">ഒരു ടൈലും പൊരുത്തപ്പെടുന്നില്ല</string>
+    <string name="qs_custom_sliders_layout">"ലേഔട്ട്"</string>
+    <string name="qs_custom_sliders_pair">A · സൈഡ് ജോഡി</string>
+    <string name="qs_custom_sliders_split">B · സ്പ്ലിറ്റ് വരി</string>
+    <string name="qs_custom_sliders_rails">C · റെയിലുകൾ</string>
+    <string name="qs_custom_sliders_corner">D · കോർണർ</string>
+    <string name="qs_custom_sliders_percent">ശതമാനം</string>
+    <string name="qs_custom_sliders_always">"എല്ലായ്‌പ്പോഴും"</string>
+    <string name="qs_custom_sliders_dragging">വലിച്ചിടുമ്പോൾ</string>
+    <string name="qs_custom_sliders_sound">സൗണ്ട് മോഡ് സ്വിച്ച്</string>
+    <string name="qs_custom_sliders_bar">ബ്രൈറ്റ്നെസ് ബാർ</string>
+    <string name="qs_custom_slider_follow">തീം പിന്തുടരുക</string>
+    <string name="qs_custom_slider_solid">സോളിഡ്</string>
+    <string name="qs_custom_slider_knob">നോബ്</string>
+    <string name="qs_custom_slider_liquid">ലിക്വിഡ്</string>
+    <string name="qs_custom_theme_origin">Origin</string>
+    <string name="quick_settings_screenshot_label">"സ്ക്രീൻഷോട്ട്"</string>
+    <string name="rr_island_details">വിശദാംശങ്ങൾ കാണിക്കുക</string>
+    <string name="rr_island_open">"ആപ്പ് തുറക്കുക"</string>
+    <string name="rr_island_hide">"ഡിസ്‌മിസ് ചെയ്യുക"</string>
+    <string name="rr_island_swap">ഐലൻഡുമായി മാറ്റുക</string>
+    <string name="rr_island_minimize">"ചെറുതാക്കുക"</string>
+    <string name="rr_island_expand">"വികസിപ്പിക്കുക"</string>
+    <string name="rr_island_new"><xliff:g id="count" example="2">%1$d</xliff:g> പുതിയത്</string>
+    <string name="rr_island_reply">"മറുപടി നൽകുക"</string>
+    <string name="rr_island_torch_hint">ശക്തി സജ്ജമാക്കാൻ വലിച്ചിടുക</string>
+    <string name="rr_island_position"><xliff:g id="elapsed" example="1:12">%1$s</xliff:g> / <xliff:g id="total" example="4:18">%2$s</xliff:g></string>
+    <string name="rr_island_silent">"നിശബ്‌ദം"</string>
+    <string name="rr_workbench_app">"ആപ്പ്"</string>
+    <string name="rr_workbench_window"><xliff:g id="app" example="Photos">%1$s</xliff:g>, ചെറിയ വിൻഡോ <xliff:g id="slot" example="1">%2$d</xliff:g></string>
+    <string name="rr_workbench_swap">സ്വാപ്പ്</string>
+    <string name="rr_workbench_remove">നീക്കം ചെയ്യുക</string>
+    <string name="rr_workbench_pin">"പിൻ ചെയ്യുക"</string>
+    <string name="rr_workbench_unpin">അൺപിൻ</string>
+    <string name="rr_workbench_close">അടയ്ക്കുക</string>
+    <string name="rr_workbench_add">ഒരു ആപ്പ് ചേർക്കുക</string>
+    <string name="rr_workbench_strip_top">സ്ട്രിപ്പ് മുകളിലേക്ക് നീക്കുക</string>
+    <string name="rr_workbench_strip_left">സ്ട്രിപ്പ് ഇടത്തേക്ക് നീക്കുക</string>
+    <string name="rr_workbench_exit">വർക്ക്ബെഞ്ച് അടയ്ക്കുക</string>
+    <string name="accessibility_smartspace_previous_page">മുമ്പത്തെ പേജ്</string>
+    <string name="accessibility_smartspace_next_page">അടുത്ത പേജ്</string>
 </resources>

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <string name="kg_knock_code_instructions">ଆପଣଙ୍କ ନକ୍ କୋଡ୍ ଟ୍ୟାପ କରନ୍ତୁ</string>
+    <string name="kg_knock_code_wrong">ଭୁଲ ନକ୍ କୋଡ୍। ପୁଣି ଚେଷ୍ଟା କରନ୍ତୁ।</string>
+    <string name="kg_knock_code_duplicate_guess">ଏହି ନକ୍ କୋଡ୍ ଆଗରୁ ଚେଷ୍ଟା କରାଯାଇଛି। ଅନ୍ୟ ଏକ ବାଛନ୍ତୁ।</string>
+    <string name="kg_knock_code_prompt_restart">ଆପଣଙ୍କ ଡିଭାଇସ ପୁଣି ଆରମ୍ଭ ହୋଇଛି। ଆପଣଙ୍କ ନକ୍ କୋଡ୍ ଲେଖନ୍ତୁ।</string>
+    <string name="kg_knock_code_prompt_timeout">ଅନଲକ କରିବାକୁ ଆପଣଙ୍କ ନକ୍ କୋଡ୍ ଲେଖନ୍ତୁ।</string>
+    <string name="kg_knock_code_prompt_device_admin">ଆପଣଙ୍କ ଆଡମିନିଷ୍ଟ୍ରେଟର ନକ୍ କୋଡ୍ ଲେଖିବା ଆବଶ୍ୟକ କରନ୍ତି।</string>
+    <string name="kg_knock_code_prompt_prepare_for_update">ଅପଡେଟ ପାଇଁ ପ୍ରସ୍ତୁତ ହେବାକୁ ଆପଣଙ୍କ ନକ୍ କୋଡ୍ ଲେଖନ୍ତୁ।</string>
+    <string name="kg_knock_code_prompt_user_request">ଅନଲକ କରିବାକୁ ଆପଣଙ୍କ ନକ୍ କୋଡ୍ ଲେଖନ୍ତୁ।</string>
+    <string name="kg_knock_code_prompt_non_strong_biometric_timeout">ଅନଲକ କରିବାକୁ ଆପଣଙ୍କ ନକ୍ କୋଡ୍ ଲେଖନ୍ତୁ।</string>
+    <string name="keyguard_accessibility_knock_code_area">ନକ୍ କୋଡ୍ ଟ୍ୟାପ ଅଞ୍ଚଳ</string>
+    <string name="kg_knock_code_taps"><xliff:g id="count" example="3">%1$d</xliff:g> ଟ୍ୟାପ ଦିଆଗଲା</string>
+    <string name="kg_too_many_failed_knock_code_attempts_dialog_message">ଆପଣ ନିଜ ନକ୍ କୋଡ୍ <xliff:g id="number">%1$d</xliff:g> ଥର ଭୁଲ ଭାବେ ଲେଖିଛନ୍ତି। \n\n<xliff:g id="number">%2$d</xliff:g> ସେକେଣ୍ଡ ପରେ ପୁଣି ଚେଷ୍ଟା କରନ୍ତୁ।</string>
+</resources>

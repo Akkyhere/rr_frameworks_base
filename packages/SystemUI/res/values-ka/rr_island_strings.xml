@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <string name="rr_island_charging_power">ჩართვა</string>
+    <string name="rr_island_charging_current">მიმდინარე</string>
+    <string name="rr_island_charging_voltage">ძაბვა</string>
+    <string name="rr_island_charging_temperature">"ტემპერატურა"</string>
+    <string name="rr_island_left_earbud">"მარცხენა"</string>
+    <string name="rr_island_right_earbud">"მარჯვენა"</string>
+    <string name="rr_island_earbuds_case">"ბუდე"</string>
+    <string name="rr_island_screen_recording">ეკრანის ჩაწერა</string>
+    <string name="rr_island_screen_record_starting">ჩაწერა იწყება</string>
+    <string name="rr_island_stop">"შეწყვეტა"</string>
+    <string name="rr_island_hide_pill">ზოლის დამალვა</string>
+    <string name="rr_island_stopwatch">წამმზომი</string>
+    <string name="rr_island_stopwatch_running">"სირბილი"</string>
+    <string name="rr_island_stopwatch_paused">შეჩერებულია</string>
+    <string name="rr_island_ringer_ring">ზარი</string>
+    <string name="rr_island_ringer_vibrate">"ვიბრაცია"</string>
+    <string name="rr_island_charging_wireless">უსადენო დამუხტვა</string>
+    <string name="rr_island_bt_connected">"დაკავშირებულია"</string>
+    <string name="rr_island_bt_disconnect">"კავშირის გაწყვეტა"</string>
+    <string name="rr_island_bt_settings">"პარამეტრები"</string>
+    <string name="rr_island_hotspot">"წვდომის წერტილი"</string>
+    <string name="rr_island_hotspot_on">"ჩართული"</string>
+    <string name="rr_island_hotspot_none">მოწყობილობები არ არის დაკავშირებული</string>
+    <string name="rr_island_hotspot_one">1 მოწყობილობა დაკავშირებულია</string>
+    <string name="rr_island_hotspot_many">დაკავშირებულია მოწყობილობები: <xliff:g id="count" example="2">%1$d</xliff:g></string>
+    <string name="rr_island_vpn">VPN</string>
+    <string name="rr_island_vpn_active">"დაკავშირებულია"</string>
+    <string name="rr_island_now_playing">"რა უკრავს"</string>
+    <string name="rr_island_like">მოწონება</string>
+    <string name="rr_island_liked">მოწონებულია</string>
+    <string name="rr_island_play">დაკვრა</string>
+    <string name="rr_island_cast">"გადაიცემა"</string>
+    <string name="rr_island_cast_connected">"მიმდინარეობს ეკრანის ტრანსლირება"</string>
+    <string name="rr_island_cast_stop">"ტრანსლირების შეწყვეტა"</string>
+    <string name="rr_island_low_battery">"ბატარეის დაბალი მუხტი"</string>
+    <string name="rr_island_low_battery_desc">დარჩენილია <xliff:g id="percent" example="15">%1$d</xliff:g>%%</string>
+    <string name="rr_island_battery_saver">"ბატარეის დამზოგი"</string>
+    <string name="rr_island_battery_saver_on">"ბატარეის დამზოგი ჩართულია"</string>
+    <string name="rr_island_dnd">"არ შემაწუხოთ"</string>
+    <string name="rr_island_dnd_short">არ შემაწუხოთ</string>
+    <string name="rr_island_dnd_priority">"მხოლოდ პრიორიტეტული"</string>
+    <string name="rr_island_dnd_alarms">"მხოლოდ გაფრთხილებები"</string>
+    <string name="rr_island_dnd_total">"სრული სიჩუმე"</string>
+    <string name="rr_island_dnd_off">"გამორთული"</string>
+    <string name="rr_island_clipboard">"კოპირებულია"</string>
+    <string name="rr_island_clipboard_sensitive">მგრძნობიარე შინაარსი დაკოპირებულია</string>
+</resources>

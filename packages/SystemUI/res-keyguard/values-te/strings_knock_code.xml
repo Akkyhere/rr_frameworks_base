@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <string name="kg_knock_code_instructions">మీ నాక్ కోడ్‌ను ట్యాప్ చేయండి</string>
+    <string name="kg_knock_code_wrong">తప్పు నాక్ కోడ్. మళ్లీ ప్రయత్నించండి.</string>
+    <string name="kg_knock_code_duplicate_guess">మీరు ఆ నాక్ కోడ్‌ను ఇప్పటికే ప్రయత్నించారు. వేరొకటి ప్రయత్నించండి.</string>
+    <string name="kg_knock_code_prompt_restart">మీ పరికరం రీస్టార్ట్ అయింది. మీ నాక్ కోడ్‌ను నమోదు చేయండి.</string>
+    <string name="kg_knock_code_prompt_timeout">అన్‌లాక్ చేయడానికి మీ నాక్ కోడ్‌ను నమోదు చేయండి.</string>
+    <string name="kg_knock_code_prompt_device_admin">మీ అడ్మినిస్ట్రేటర్ మీరు నాక్ కోడ్‌ను నమోదు చేయాలని కోరుతున్నారు.</string>
+    <string name="kg_knock_code_prompt_prepare_for_update">అప్‌డేట్‌కు సిద్ధం కావడానికి మీ నాక్ కోడ్‌ను నమోదు చేయండి.</string>
+    <string name="kg_knock_code_prompt_user_request">అన్‌లాక్ చేయడానికి మీ నాక్ కోడ్‌ను నమోదు చేయండి.</string>
+    <string name="kg_knock_code_prompt_non_strong_biometric_timeout">అన్‌లాక్ చేయడానికి మీ నాక్ కోడ్‌ను నమోదు చేయండి.</string>
+    <string name="keyguard_accessibility_knock_code_area">నాక్ కోడ్ ట్యాప్ ప్రాంతం</string>
+    <string name="kg_knock_code_taps"><xliff:g id="count" example="3">%1$d</xliff:g> ట్యాప్‌లు నమోదయ్యాయి</string>
+    <string name="kg_too_many_failed_knock_code_attempts_dialog_message">మీరు మీ నాక్ కోడ్‌ను <xliff:g id="number">%1$d</xliff:g> సార్లు తప్పుగా నమోదు చేశారు. \n\n<xliff:g id="number">%2$d</xliff:g> సెకన్ల తర్వాత మళ్లీ ప్రయత్నించండి.</string>
+</resources>

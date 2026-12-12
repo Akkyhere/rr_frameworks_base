@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <string name="kg_knock_code_instructions">Dodirnite svoj kod za kucanje</string>
+    <string name="kg_knock_code_wrong">Pogrešan kod za kucanje. Probajte ponovo.</string>
+    <string name="kg_knock_code_duplicate_guess">Već ste pokušali ovaj kod. Probajte drugi.</string>
+    <string name="kg_knock_code_prompt_restart">Uređaj se ponovo pokrenuo. Unesite kod za kucanje.</string>
+    <string name="kg_knock_code_prompt_timeout">Unesite kod za kucanje da biste otključali.</string>
+    <string name="kg_knock_code_prompt_device_admin">Administrator zahteva da unesete kod za kucanje.</string>
+    <string name="kg_knock_code_prompt_prepare_for_update">Unesite kod za kucanje da biste se pripremili za ažuriranje.</string>
+    <string name="kg_knock_code_prompt_user_request">Unesite kod za kucanje da biste otključali.</string>
+    <string name="kg_knock_code_prompt_non_strong_biometric_timeout">Unesite kod za kucanje da biste otključali.</string>
+    <string name="keyguard_accessibility_knock_code_area">Područje za kod za kucanje</string>
+    <string name="kg_knock_code_taps">Uneto dodira: <xliff:g id="count" example="3">%1$d</xliff:g></string>
+    <string name="kg_too_many_failed_knock_code_attempts_dialog_message">Pogrešno ste uneli kod za kucanje <xliff:g id="number">%1$d</xliff:g> puta. \n\nPokušajte ponovo za <xliff:g id="number">%2$d</xliff:g> sekundi.</string>
+</resources>

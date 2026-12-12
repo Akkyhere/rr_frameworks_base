@@ -7,4 +7,10 @@
     <string name="weather_condition_storm">Oluja</string>
     <string name="weather_condition_snow">Snijeg</string>
     <string name="weather_condition_mist">Magla</string>
+    <string name="quick_settings_preferred_network_label">Preferirana mreža</string>
+    <string name="quick_settings_preferred_network_unsupported">"Nije podržan"</string>
+    <string name="app_volume_panel_title">Glasnoća aplikacije</string>
+    <string name="app_volume_panel_subtitle_idle">Prilagodi glasnoću za svaku aplikaciju koja reproducira zvuk</string>
+    <string name="app_volume_panel_empty">Trenutačno nijedna aplikacija ne reproducira zvuk</string>
+    <string name="app_volume_panel_percent"><xliff:g id="percent" example="50">%d</xliff:g> posto</string>
 </resources>

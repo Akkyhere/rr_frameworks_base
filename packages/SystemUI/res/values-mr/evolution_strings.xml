@@ -7,4 +7,10 @@
     <string name="weather_condition_snow">बर्फाळ</string>
     <string name="weather_condition_wind">वाऱ्याचे</string>
     <string name="weather_condition_mist">धुकट</string>
+    <string name="quick_settings_preferred_network_label">पसंतीचे नेटवर्क</string>
+    <string name="quick_settings_preferred_network_unsupported">"सपोर्ट नसलेले"</string>
+    <string name="app_volume_panel_title">ॲप आवाज</string>
+    <string name="app_volume_panel_subtitle_idle">ऑडिओ वाजवणाऱ्या प्रत्येक ॲपचा आवाज समायोजित करा</string>
+    <string name="app_volume_panel_empty">सध्या कोणतेही ॲप ऑडिओ वाजवत नाही</string>
+    <string name="app_volume_panel_percent"><xliff:g id="percent" example="50">%d</xliff:g> टक्के</string>
 </resources>

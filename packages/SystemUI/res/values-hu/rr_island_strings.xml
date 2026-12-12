@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <string name="rr_island_charging_power">Bekapcsolás</string>
+    <string name="rr_island_charging_current">Jelenlegi</string>
+    <string name="rr_island_charging_voltage">Feszültség</string>
+    <string name="rr_island_charging_temperature">"Hőmérséklet"</string>
+    <string name="rr_island_left_earbud">"Bal"</string>
+    <string name="rr_island_right_earbud">"Jobb"</string>
+    <string name="rr_island_earbuds_case">"Tok"</string>
+    <string name="rr_island_screen_recording">Képernyőfelvétel</string>
+    <string name="rr_island_screen_record_starting">Felvétel indítása</string>
+    <string name="rr_island_stop">"Leállítás"</string>
+    <string name="rr_island_hide_pill">Sáv elrejtése</string>
+    <string name="rr_island_stopwatch">Stopperóra</string>
+    <string name="rr_island_stopwatch_running">"Fut"</string>
+    <string name="rr_island_stopwatch_paused">Szüneteltetve</string>
+    <string name="rr_island_ringer_ring">Csengő</string>
+    <string name="rr_island_ringer_vibrate">"Rezgés"</string>
+    <string name="rr_island_charging_wireless">Vezeték nélküli töltés</string>
+    <string name="rr_island_bt_connected">"Csatlakozva"</string>
+    <string name="rr_island_bt_disconnect">"Leválasztás"</string>
+    <string name="rr_island_bt_settings">"Beállítások"</string>
+    <string name="rr_island_hotspot">"Hotspot"</string>
+    <string name="rr_island_hotspot_on">"Be"</string>
+    <string name="rr_island_hotspot_none">Nincs csatlakoztatott eszköz</string>
+    <string name="rr_island_hotspot_one">1 készülék csatlakozva</string>
+    <string name="rr_island_hotspot_many"><xliff:g id="count" example="2">%1$d</xliff:g> eszköz csatlakoztatva</string>
+    <string name="rr_island_vpn">VPN</string>
+    <string name="rr_island_vpn_active">"Csatlakozva"</string>
+    <string name="rr_island_now_playing">Most játszott</string>
+    <string name="rr_island_like">Tetszik</string>
+    <string name="rr_island_liked">Tetszik</string>
+    <string name="rr_island_play">Lejátszás</string>
+    <string name="rr_island_cast">"Átküldés"</string>
+    <string name="rr_island_cast_connected">"Képernyőtartalom átküldése…"</string>
+    <string name="rr_island_cast_stop">"Átküldés leállítása"</string>
+    <string name="rr_island_low_battery">"Alacsony töltöttség"</string>
+    <string name="rr_island_low_battery_desc"><xliff:g id="percent" example="15">%1$d</xliff:g>%% van hátra</string>
+    <string name="rr_island_battery_saver">"Akkumulátorkímélő mód"</string>
+    <string name="rr_island_battery_saver_on">"Akkumulátorkímélő mód: Be"</string>
+    <string name="rr_island_dnd">"Ne zavarjanak"</string>
+    <string name="rr_island_dnd_short">Ne zavarjanak</string>
+    <string name="rr_island_dnd_priority">"Csak prioritásos"</string>
+    <string name="rr_island_dnd_alarms">"Csak ébresztések"</string>
+    <string name="rr_island_dnd_total">"Teljes némítás"</string>
+    <string name="rr_island_dnd_off">"Ki"</string>
+    <string name="rr_island_clipboard">"Másolva"</string>
+    <string name="rr_island_clipboard_sensitive">Érzékeny tartalom másolva</string>
+</resources>

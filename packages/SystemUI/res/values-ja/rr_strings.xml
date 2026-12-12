@@ -250,4 +250,95 @@
     <string name="quick_settings_clear_voice_label">Clear Voice</string>
     <string name="accessibility_quick_settings_clear_voice_on">Clear Voice をオンにしました。</string>
     <string name="accessibility_quick_settings_clear_voice_off">Clear Voice をオフにしました。</string>
+    <string name="rr_shortcut_calculator">"電卓"</string>
+    <string name="rr_shortcut_timer">タイマー</string>
+    <string name="rr_shortcut_recorder">サウンドレコーダー</string>
+    <string name="rr_shortcut_note">新しいメモ</string>
+    <string name="now_bar_until"><xliff:g id="time" example="7:00 AM">%1$s</xliff:g> まで</string>
+    <string name="now_bar_battery_charging">"充電中"</string>
+    <string name="now_bar_full_at"><xliff:g id="time" example="6:05 PM">%1$s</xliff:g> で満充電</string>
+    <string name="rr_charging_anim_normal">"充電中"</string>
+    <string name="rr_charging_anim_fast">"急速充電中"</string>
+    <string name="rr_charging_anim_super">急速充電</string>
+    <string name="weather_temp_in_words"><xliff:g id="temperature" example="Sixty-One">%1$s</xliff:g> 度</string>
+    <string name="clock_info_today">"今日"</string>
+    <string name="now_bar_goal">目標</string>
+    <string name="now_bar_full_time">試合時間</string>
+    <string name="now_bar_final">終了</string>
+    <string name="now_bar_wins"><xliff:g id="team" example="MEX">%1$s</xliff:g> 勝</string>
+    <string name="now_bar_draw">引き分け</string>
+    <string name="now_bar_scores_channel">ライブスコア</string>
+    <string name="now_bar_touchdown">タッチダウン</string>
+    <string name="now_bar_field_goal">フィールドゴール</string>
+    <string name="qs_brightness_tile_label">"明るさ"</string>
+    <string name="qs_brightness_tile_auto">"オート"</string>
+    <string name="qs_brightness_tile_manual">"手動"</string>
+    <string name="qs_sound_tile_label">サウンドモード</string>
+    <string name="qs_sound_tile_ring">着信音</string>
+    <string name="qs_sound_tile_vibrate">"バイブレーション"</string>
+    <string name="qs_sound_tile_silent">"マナー"</string>
+    <string name="qs_network_tile_label">"ネットワーク"</string>
+    <string name="qs_focus_tile_label">フォーカス</string>
+    <string name="qs_workbench_tile_label">ワークベンチ</string>
+    <string name="qs_usb_tile_label">USB アクセス</string>
+    <string name="qs_usb_tile_always">"常時"</string>
+    <string name="qs_usb_tile_unlocked">ロック解除時</string>
+    <string name="qs_usb_tile_blocked">"ブロック中"</string>
+    <string name="qs_custom_corner_round">丸型</string>
+    <string name="qs_custom_corner_sharp">シャープ</string>
+    <string name="qs_custom_corner_smooth">なめらか</string>
+    <string name="qs_custom_corner_style">角の形</string>
+    <string name="qs_custom_free_placement">自由な配置</string>
+    <string name="qs_custom_group_apps">"アプリのショートカット"</string>
+    <string name="qs_custom_group_connection">接続状態</string>
+    <string name="qs_custom_group_display">ディスプレイと明るさ</string>
+    <string name="qs_custom_group_modules">モジュール</string>
+    <string name="qs_custom_group_permissions">"権限"</string>
+    <string name="qs_custom_group_tools">"ツール"</string>
+    <string name="qs_custom_network_chips">タップした順にトグルを表示</string>
+    <string name="qs_custom_preset_origin">Origin</string>
+    <string name="qs_custom_presets">プリセット</string>
+    <string name="qs_custom_search">タイルを検索</string>
+    <string name="qs_custom_search_clear">"検索をクリア"</string>
+    <string name="qs_custom_search_none">一致するタイルがありません</string>
+    <string name="qs_custom_sliders_layout">"レイアウト"</string>
+    <string name="qs_custom_sliders_pair">A · 横並びのペア</string>
+    <string name="qs_custom_sliders_split">B · 分割した行</string>
+    <string name="qs_custom_sliders_rails">C · レール</string>
+    <string name="qs_custom_sliders_corner">D · 角</string>
+    <string name="qs_custom_sliders_percent">割合</string>
+    <string name="qs_custom_sliders_always">"常時"</string>
+    <string name="qs_custom_sliders_dragging">ドラッグ中</string>
+    <string name="qs_custom_sliders_sound">サウンド モードの切り替え</string>
+    <string name="qs_custom_sliders_bar">明るさバー</string>
+    <string name="qs_custom_slider_follow">テーマに従う</string>
+    <string name="qs_custom_slider_solid">ソリッド</string>
+    <string name="qs_custom_slider_knob">ノブ</string>
+    <string name="qs_custom_slider_liquid">リキッド</string>
+    <string name="qs_custom_theme_origin">Origin</string>
+    <string name="quick_settings_screenshot_label">"スクリーンショット"</string>
+    <string name="rr_island_details">詳細を表示</string>
+    <string name="rr_island_open">"アプリを開く"</string>
+    <string name="rr_island_hide">"閉じる"</string>
+    <string name="rr_island_swap">アイランドと入れ替え</string>
+    <string name="rr_island_minimize">"最小化"</string>
+    <string name="rr_island_expand">"開く"</string>
+    <string name="rr_island_new"><xliff:g id="count" example="2">%1$d</xliff:g> 件の新着</string>
+    <string name="rr_island_reply">"返信"</string>
+    <string name="rr_island_torch_hint">ドラッグして強さを設定</string>
+    <string name="rr_island_position"><xliff:g id="total" example="4:18">%2$s</xliff:g> 中 <xliff:g id="elapsed" example="1:12">%1$s</xliff:g></string>
+    <string name="rr_island_silent">"マナー"</string>
+    <string name="rr_workbench_app">"アプリ"</string>
+    <string name="rr_workbench_window"><xliff:g id="app" example="Photos">%1$s</xliff:g>、小さいウィンドウ <xliff:g id="slot" example="1">%2$d</xliff:g></string>
+    <string name="rr_workbench_swap">入れ替え</string>
+    <string name="rr_workbench_remove">削除</string>
+    <string name="rr_workbench_pin">"固定"</string>
+    <string name="rr_workbench_unpin">ピン留めを解除</string>
+    <string name="rr_workbench_close">閉じる</string>
+    <string name="rr_workbench_add">アプリを追加</string>
+    <string name="rr_workbench_strip_top">ストリップを上に移動</string>
+    <string name="rr_workbench_strip_left">ストリップを左に移動</string>
+    <string name="rr_workbench_exit">ワークベンチを閉じる</string>
+    <string name="accessibility_smartspace_previous_page">前のページ</string>
+    <string name="accessibility_smartspace_next_page">次のページ</string>
 </resources>
