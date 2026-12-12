@@ -15,6 +15,7 @@ import android.hardware.display.DisplayManager
 import android.media.AudioAttributes
 import android.media.AudioManager
 import android.media.AudioPlaybackConfiguration
+import android.net.Uri
 import android.os.Handler
 import android.os.Looper
 import android.os.UserHandle
@@ -28,14 +29,17 @@ import com.android.settingslib.Utils
 import com.android.systemui.CoreStartable
 import com.android.systemui.broadcast.BroadcastDispatcher
 import com.android.systemui.dagger.SysUISingleton
+import com.android.systemui.statusbar.NotificationLockscreenUserManager
+import com.android.systemui.statusbar.notification.collection.NotifPipeline
 import com.android.systemui.statusbar.policy.BatteryController
 import com.android.systemui.statusbar.policy.KeyguardStateController
+import dagger.Lazy
 import javax.inject.Inject
 
 /**
- * Edge light moments: incoming calls, alarms and timers, plugging in, low battery and unlocking.
- * Each one plays in its own overlay window, so it shows over the lock screen, the always-on
- * display and full screen call and alarm screens.
+ * Edge light moments: incoming calls, alarms and timers, plugging in, low battery, unlocking,
+ * alerting notifications and new tracks. Each one plays in its own overlay window, so it shows
+ * over the lock screen, the always-on display and full screen call and alarm screens.
  */
 @SysUISingleton
 class EdgeLightMomentsController
@@ -45,20 +49,27 @@ constructor(
     private val batteryController: BatteryController,
     private val keyguardStateController: KeyguardStateController,
     private val broadcastDispatcher: BroadcastDispatcher,
+    notifPipeline: Lazy<NotifPipeline>,
+    users: Lazy<NotificationLockscreenUserManager>,
 ) : CoreStartable {
 
     private enum class Moment(
+        val scene: String,
         val key: String,
         val kind: EdgeMomentView.Kind,
         val defaultOn: Boolean,
         /** 0 follows the accent. */
         val defaultColor: Int,
     ) {
-        CALL("edge_light_moment_calls", EdgeMomentView.Kind.PULSE, true, 0),
-        ALARM("edge_light_moment_alarms", EdgeMomentView.Kind.PULSE, true, AMBER),
-        PLUGGED("edge_light_moment_plugged", EdgeMomentView.Kind.RUN_UP, true, GREEN),
-        BATTERY_LOW("edge_light_moment_battery_low", EdgeMomentView.Kind.DOUBLE, false, RED),
-        UNLOCK("edge_light_moment_unlock", EdgeMomentView.Kind.SWEEP, false, 0);
+        CALL("call", "edge_light_moment_calls", EdgeMomentView.Kind.PULSE, true, 0),
+        ALARM("alarm", "edge_light_moment_alarms", EdgeMomentView.Kind.PULSE, true, AMBER),
+        PLUGGED("plugged", "edge_light_moment_plugged", EdgeMomentView.Kind.RUN_UP, true, GREEN),
+        BATTERY_LOW(
+            "battery_low", "edge_light_moment_battery_low", EdgeMomentView.Kind.DOUBLE, false, RED,
+        ),
+        UNLOCK("unlock", "edge_light_moment_unlock", EdgeMomentView.Kind.SWEEP, false, 0),
+        ALERT("alert", "edge_light_moment_alerts", EdgeMomentView.Kind.SWEEP, false, 0),
+        MEDIA("media", "edge_light_moment_media", EdgeMomentView.Kind.SWEEP, false, 0);
 
         val colorKey = key + "_color"
         val ringing get() = kind == EdgeMomentView.Kind.PULSE
@@ -66,11 +77,14 @@ constructor(
 
     private val handler = Handler(Looper.getMainLooper())
     private val resolver = context.contentResolver
+    private val alerts = EdgeMomentAlerts(notifPipeline, users) { onAlert() }
+    private val media = EdgeMomentMedia(context, handler) { onTrack() }
     private lateinit var display: Display
     private lateinit var windowManager: WindowManager
     private lateinit var windowContext: Context
     private var view: EdgeMomentView? = null
     private var current: Moment? = null
+    private var held = false
 
     private var enabled = false
     private var strokeWidth = 8
@@ -84,6 +98,7 @@ constructor(
     private var alarmPlaying = false
     private var level = -1
     private var pluggedIn = false
+    private var gaming = false
 
     private val receiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
@@ -104,7 +119,7 @@ constructor(
         override fun onDisplayChanged(displayId: Int) {
             if (displayId != Display.DEFAULT_DISPLAY) return
             // A one-shot ends when the screen turns off; ringing ones wait for it to come on.
-            if (!canShow() && current?.ringing == false) hide()
+            if (!canShow() && current != null && !held) hide()
             refresh()
         }
 
@@ -159,7 +174,11 @@ constructor(
 
         readSettings()
         val observer = object : ContentObserver(handler) {
-            override fun onChange(selfChange: Boolean) {
+            override fun onChange(selfChange: Boolean, uri: Uri?) {
+                if (uri?.lastPathSegment == KEY_PREVIEW) {
+                    preview()
+                    return
+                }
                 readSettings()
                 refresh()
             }
@@ -169,6 +188,9 @@ constructor(
                 Settings.System.getUriFor(key), false, observer, UserHandle.USER_ALL
             )
         }
+        resolver.registerContentObserver(
+            Settings.Secure.getUriFor(KEY_GAMING), false, observer, UserHandle.USER_ALL
+        )
         broadcastDispatcher.registerReceiver(
             receiver,
             IntentFilter().apply {
@@ -183,7 +205,7 @@ constructor(
     }
 
     private fun settingKeys() =
-        listOf(KEY_ENABLED, KEY_STROKE_WIDTH, KEY_PALETTE) +
+        listOf(KEY_ENABLED, KEY_STROKE_WIDTH, KEY_PALETTE, KEY_PREVIEW) +
             Moment.values().flatMap { listOf(it.key, it.colorKey) }
 
     private fun readSettings() {
@@ -197,13 +219,19 @@ constructor(
             momentOn[moment] = int(moment.key, if (moment.defaultOn) 1 else 0) == 1
             momentColor[moment] = int(moment.colorKey, 0)
         }
+        gaming =
+            Settings.Secure.getIntForUser(resolver, KEY_GAMING, 0, UserHandle.USER_CURRENT) == 1
         view?.strokeWidthDp = strokeWidth
+        alerts.listening = isOn(Moment.ALERT)
+        media.listening = isOn(Moment.MEDIA)
     }
 
     private fun isOn(moment: Moment) = enabled && momentOn[moment] == true
 
     /** Only while the screen is on or the always-on display can still draw. */
     private fun canShow() = display.state == Display.STATE_ON || display.state == Display.STATE_DOZE
+
+    private fun screenOn() = display.state == Display.STATE_ON
 
     private fun callActive(): Boolean {
         if (!isOn(Moment.CALL) || silenced) return false
@@ -221,16 +249,31 @@ constructor(
             else -> null
         }
         if (ringing != null) {
-            if (current != ringing) show(ringing)
-        } else if (current?.ringing == true) {
+            if (!held || current != ringing) show(ringing, hold = true)
+        } else if (held) {
             hide()
         }
     }
 
     private fun oneShot(moment: Moment) {
-        if (!isOn(moment) || !canShow() || current?.ringing == true) return
+        if (!isOn(moment) || !canShow() || held) return
         if (Settings.Global.getInt(resolver, Settings.Global.ZEN_MODE, 0) != 0) return
         show(moment)
+    }
+
+    private fun onAlert() {
+        if (!gaming && screenOn() && current != Moment.ALERT) oneShot(Moment.ALERT)
+    }
+
+    private fun onTrack() {
+        if (screenOn() && current != Moment.MEDIA) oneShot(Moment.MEDIA)
+    }
+
+    private fun preview() {
+        val scene = Settings.System.getStringForUser(resolver, KEY_PREVIEW, UserHandle.USER_CURRENT)
+            ?.substringBefore(':')
+        val moment = Moment.values().firstOrNull { it.scene == scene } ?: return
+        if (screenOn() && !held) show(moment)
     }
 
     private fun interruptionsFiltered(): Boolean {
@@ -251,17 +294,24 @@ constructor(
         else Utils.getColorAccentDefaultColor(context)
     }
 
-    private fun show(moment: Moment) {
+    private fun show(moment: Moment, hold: Boolean = false) {
         val view = view ?: addWindow() ?: return
         current = moment
+        held = hold
         view.strokeWidthDp = strokeWidth
-        view.play(moment.kind, colorFor(moment), prism = palette == PALETTE_PRISM) {
+        view.play(
+            moment.kind,
+            colorFor(moment),
+            prism = palette == PALETTE_PRISM,
+            pulses = if (moment.ringing && !hold) PREVIEW_PULSES else 0,
+        ) {
             if (current == moment) hide()
         }
     }
 
     private fun hide() {
         current = null
+        held = false
         val view = view ?: return
         view.stop()
         try {
@@ -307,6 +357,8 @@ constructor(
         private const val KEY_ENABLED = Settings.System.EDGE_LIGHT_ENABLED
         private const val KEY_STROKE_WIDTH = Settings.System.EDGE_LIGHT_STROKE_WIDTH
         private const val KEY_PALETTE = "rr_edge_scene_palette"
+        private const val KEY_PREVIEW = "rr_edge_scene_preview"
+        private const val KEY_GAMING = "ax_gaming_mode_active"
         private const val PALETTE_ACTIVITY = "activity"
         private const val PALETTE_CRIMSON = "crimson"
         private const val PALETTE_MONET = "monet"
@@ -315,6 +367,7 @@ constructor(
         private const val GREEN = 0xFF3DDC84.toInt()
         private const val RED = 0xFFFF3030.toInt()
         private const val CRIMSON = 0xFFFF003F.toInt()
+        private const val PREVIEW_PULSES = 2
         private val LOW_LEVELS = intArrayOf(15, 5)
     }
 }
