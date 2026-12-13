@@ -5,6 +5,8 @@
 package com.android.internal.rr;
 
 import android.content.Context;
+import android.content.Intent;
+import android.os.BatteryManager;
 import android.os.UserHandle;
 import android.provider.Settings;
 
@@ -51,7 +53,7 @@ public final class BypassChargeController {
         "/sys/class/oplus_chg/battery/cycle_count",
     };
 
-    private static final String[][] HEALTH_NODE_PAIRS = {
+    private static final String[][] CHARGE_NODE_PAIRS = {
         {
             "/sys/class/power_supply/battery/charge_full",
             "/sys/class/power_supply/battery/charge_full_design",
@@ -60,6 +62,9 @@ public final class BypassChargeController {
             "/sys/class/power_supply/bms/charge_full",
             "/sys/class/power_supply/bms/charge_full_design",
         },
+    };
+
+    private static final String[][] ENERGY_NODE_PAIRS = {
         {
             "/sys/class/power_supply/battery/energy_full",
             "/sys/class/power_supply/battery/energy_full_design",
@@ -116,12 +121,39 @@ public final class BypassChargeController {
         return -1;
     }
 
+    public static int readBatteryCycleCount(Intent battery) {
+        final int cycles = readBatteryCycleCount();
+        if (cycles >= 0 || battery == null) {
+            return cycles;
+        }
+        final int extra = battery.getIntExtra(BatteryManager.EXTRA_CYCLE_COUNT, -1);
+        return extra >= 0 ? extra : -1;
+    }
+
+    public static long[] readBatteryCapacityMah() {
+        for (String[] pair : CHARGE_NODE_PAIRS) {
+            final long full = toMilliAmpHours(readSysfsLong(pair[0]));
+            final long design = toMilliAmpHours(readSysfsLong(pair[1]));
+            if (full > 0 && design > 0) {
+                return new long[] {full, design};
+            }
+        }
+        return null;
+    }
+
     /**
      * Computes battery health percentage (1..100) from charge_full / charge_full_design
      * (or direct SOH sysfs node). Returns -1 if unavailable.
      */
     public static int readBatteryHealthPercent() {
-        for (String[] pair : HEALTH_NODE_PAIRS) {
+        final long[] capacity = readBatteryCapacityMah();
+        if (capacity != null) {
+            final int pct = Math.round((capacity[0] * 100f) / capacity[1]);
+            if (pct >= 1) {
+                return Math.min(100, pct);
+            }
+        }
+        for (String[] pair : ENERGY_NODE_PAIRS) {
             long full = readSysfsLong(pair[0]);
             long design = readSysfsLong(pair[1]);
             if (full <= 0 || design <= 0) {
@@ -147,6 +179,10 @@ public final class BypassChargeController {
             }
         }
         return -1;
+    }
+
+    private static long toMilliAmpHours(long raw) {
+        return raw > 100_000L ? Math.round(raw / 1000.0) : raw;
     }
 
     private static long readSysfsLong(String path) {
