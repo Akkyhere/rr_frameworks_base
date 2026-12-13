@@ -91,6 +91,7 @@ public class WallpaperDepthUtils {
     private static final String PARALLAX_KEY = "system:" + DepthSettings.PARALLAX;
     private static final String UNLOCK_LIFT_KEY = "system:" + DepthSettings.UNLOCK_LIFT;
     private static final String AOD_REVEAL_KEY = "system:" + DepthSettings.AOD_REVEAL;
+    private static final String AOD_FULLSCREEN_KEY = "system:" + DepthSettings.AOD_FULLSCREEN;
     private static final String FRAMING_KEY = "system:" + DepthSettings.FRAMING;
     private static final String CLOCK_SIZE_KEY = "system:" + DepthSettings.CLOCK_SIZE;
     private static final String CLOCK_X_KEY = "system:" + DepthSettings.CLOCK_X;
@@ -157,6 +158,8 @@ public class WallpaperDepthUtils {
     private boolean mWaking;
     private boolean mWakeFromInk;
     private boolean mAodReveal = DepthSettings.DEFAULT_AOD_REVEAL != 0;
+    private boolean mAodFullscreen = DepthSettings.DEFAULT_AOD_FULLSCREEN != 0;
+    private boolean mWakeFromFull;
     private int mFraming = DepthSettings.DEFAULT_FRAMING;
     private int mClockSize = DepthClockAdjust.DEFAULT_SIZE;
     private int mClockX;
@@ -171,6 +174,9 @@ public class WallpaperDepthUtils {
     private float mWakeProgress = 1f;
     private float mLayerScale = 1f;
     private float mCopyBlurPx;
+    private Drawable mFilteredCopy;
+    private float mCopyLuma = 1f;
+    private float mCopySaturation = 1f;
     private Drawable mDimmedSubject;
     private int mDimColor;
     private float mDimAlpha;
@@ -420,8 +426,8 @@ public class WallpaperDepthUtils {
         ValueAnimator.registerDurationScaleChangeListener(mDurationScaleListener);
         mAnimatorsEnabled = ValueAnimator.areAnimatorsEnabled();
         mTunerService.addTunable(mTunable, ENABLED_KEY, SUBJECT_ID_KEY, OPACITY_KEY, FADE_KEY,
-                PARALLAX_KEY, UNLOCK_LIFT_KEY, AOD_REVEAL_KEY, FRAMING_KEY, CLOCK_SIZE_KEY,
-                CLOCK_X_KEY, CLOCK_Y_KEY, NIGHTSTAND_KEY);
+                PARALLAX_KEY, UNLOCK_LIFT_KEY, AOD_REVEAL_KEY, AOD_FULLSCREEN_KEY, FRAMING_KEY,
+                CLOCK_SIZE_KEY, CLOCK_X_KEY, CLOCK_Y_KEY, NIGHTSTAND_KEY);
     }
 
     private final BroadcastReceiver mWallpaperChangedReceiver = new BroadcastReceiver() {
@@ -468,6 +474,7 @@ public class WallpaperDepthUtils {
         TransitionState state = step.getTransitionState();
         if (state == TransitionState.STARTED) {
             mWakeFromInk = step.getFrom() == KeyguardState.AOD && mAodReveal;
+            mWakeFromFull = step.getFrom() == KeyguardState.AOD && mAodFullscreen;
         }
         mWaking = state == TransitionState.STARTED || state == TransitionState.RUNNING;
         mWakeProgress = mWaking ? step.getValue() : 1f;
@@ -594,6 +601,12 @@ public class WallpaperDepthUtils {
                     updateDepthWallpaperVisibility();
                     break;
 
+                case AOD_FULLSCREEN_KEY:
+                    mAodFullscreen = TunerService.parseIntegerSwitch(newValue,
+                            DepthSettings.DEFAULT_AOD_FULLSCREEN != 0);
+                    updateDepthWallpaperVisibility();
+                    break;
+
                 case FRAMING_KEY:
                     mFraming = MathUtils.constrain(
                             TunerService.parseInteger(newValue, DepthSettings.DEFAULT_FRAMING),
@@ -684,6 +697,19 @@ public class WallpaperDepthUtils {
         subject.setColorFilter(
                 DepthMotion.subjectMatrix(mColorMatrix, luma, saturation, tint, dim)
                         ? new ColorMatrixColorFilter(mColorMatrix) : null);
+    }
+
+    private void applyCopyFilter(float luma, float saturation) {
+        Drawable copy = mLockScreenBackground.getBackground();
+        if (copy == null || (copy == mFilteredCopy && luma == mCopyLuma
+                && saturation == mCopySaturation)) {
+            return;
+        }
+        mFilteredCopy = copy;
+        mCopyLuma = luma;
+        mCopySaturation = saturation;
+        copy.setColorFilter(DepthMotion.subjectMatrix(mColorMatrix, luma, saturation, 0, 0f)
+                ? new ColorMatrixColorFilter(mColorMatrix) : null);
     }
 
     private void applyCopyBlur(float px) {
@@ -814,16 +840,22 @@ public class WallpaperDepthUtils {
     }
 
     private boolean canShowDepthWallpaper() {
-        return isDepthActive() && mLockscreenAmount > 0f && mShadeExpansion <= 0f;
+        return isDepthActive() && (mLockscreenAmount > 0f || fullAmount() > 0f)
+                && mShadeExpansion <= 0f;
     }
 
     private boolean canShowSubject() {
-        return isDepthActive() && (mLockscreenAmount > 0f || inkAmount() > 0f)
+        return isDepthActive()
+                && (mLockscreenAmount > 0f || inkAmount() > 0f || fullAmount() > 0f)
                 && mShadeExpansion < DepthMotion.SHADE_GONE;
     }
 
     private float inkAmount() {
         return mAodReveal ? mAodAmount : 0f;
+    }
+
+    private float fullAmount() {
+        return mAodFullscreen ? mAodAmount : 0f;
     }
 
     private void updateDepthWallpaperVisibility() {
@@ -837,8 +869,14 @@ public class WallpaperDepthUtils {
         float t = mWakeProgress;
         float density = mContext.getResources().getDisplayMetrics().density;
         float ink = inkAmount();
+        float full = fullAmount();
         float hairline = ink;
-        if (waking) {
+        boolean fromFull = waking && mWakeFromFull;
+        if (fromFull) {
+            full = DepthMotion.wakeFull(t, reduced);
+            hairline = mWakeFromInk ? DepthMotion.wakeInk(t, reduced) : 0f;
+        } else if (waking) {
+            full = 0f;
             float luma = DepthMotion.wakeLuma(t, reduced);
             float lit = (luma - DepthMotion.WAKE_LUMA) / (1f - DepthMotion.WAKE_LUMA);
             hairline = mWakeFromInk ? DepthMotion.wakeInk(t, reduced) : 0f;
@@ -848,14 +886,26 @@ public class WallpaperDepthUtils {
             } else {
                 applySubjectFilter(luma, 1f, 1f);
             }
-        } else if (showSubject) {
+        } else if (showSubject && full <= 0f) {
             applySubjectFilter(DepthMotion.lerp(1f, DepthMotion.INK_LUMA, ink),
                     DepthMotion.lerp(1f, DepthMotion.INK_SATURATION, ink), 1f - ink);
         }
+        float fullLuma = DepthMotion.lerp(1f, DepthMotion.FULL_LUMA, full);
+        if (showSubject && (full > 0f || fromFull)) {
+            applySubjectFilter(fullLuma, 1f - full, 1f - full);
+        }
+        applyCopyFilter(fullLuma, 1f - full);
         mLockScreenSubject.setVisibility(showSubject ? View.VISIBLE : View.GONE);
         mLockScreenBackground.setVisibility(show ? View.VISIBLE : View.GONE);
-        mLockScreenBackground.setAlpha(waking
-                ? DepthMotion.wakeCopyAlpha(t, mWakeFromInk, reduced) : mLockscreenAmount);
+        float copyAlpha = Math.min(1f, mLockscreenAmount + full);
+        if (fromFull) {
+            copyAlpha = 1f;
+        } else if (waking) {
+            copyAlpha = DepthMotion.wakeCopyAlpha(t, mWakeFromInk, reduced);
+        }
+        mLockScreenBackground.setAlpha(copyAlpha);
+        mLockScreenBackground.setTranslationX(mBurnInX * full);
+        mLockScreenBackground.setTranslationY(mBurnInY * full);
         float subjectAlpha;
         float liftScale = 1f;
         if (mUnlocking) {
@@ -867,19 +917,20 @@ public class WallpaperDepthUtils {
                 subjectAlpha = mLockscreenAmount;
             }
         } else if (waking) {
-            subjectAlpha = DepthMotion.wakeSubjectAlpha(t, mWakeFromInk, reduced);
+            subjectAlpha = DepthMotion.wakeSubjectAlpha(t, mWakeFromInk || fromFull, reduced);
         } else {
-            subjectAlpha = Math.min(1f, mLockscreenAmount + ink);
+            subjectAlpha = Math.min(1f, mLockscreenAmount + Math.max(ink, full));
         }
         subjectAlpha *= DepthMotion.shadeSubjectAlpha(mShadeExpansion);
         mLockScreenSubject.setAlpha(subjectAlpha);
-        mLockScreenSubject.setTranslationX(mBurnInX * hairline);
-        mLockScreenSubject.setTranslationY(mBurnInY * hairline);
+        float shift = Math.max(hairline, full);
+        mLockScreenSubject.setTranslationX(mBurnInX * shift);
+        mLockScreenSubject.setTranslationY(mBurnInY * shift);
         applyHairline(showSubject ? hairline * DepthMotion.HAIRLINE_ALPHA : 0f);
         applySweep(waking && !reduced && !mPowerSave ? DepthMotion.wakeSweep(t) : -1f);
         applyLift(liftScale);
-        applyCopyBlur(waking ? DepthMotion.wakeBlurDp(t, reduced) * density : 0f);
-        float layerScale = waking ? DepthMotion.wakeScale(t, reduced) : 1f;
+        applyCopyBlur(waking && !fromFull ? DepthMotion.wakeBlurDp(t, reduced) * density : 0f);
+        float layerScale = waking && !fromFull ? DepthMotion.wakeScale(t, reduced) : 1f;
         if (layerScale != mLayerScale) {
             mLayerScale = layerScale;
             applyWallpaperZoom();

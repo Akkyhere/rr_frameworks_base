@@ -13,6 +13,7 @@ object DepthSettings {
     const val FADE = "rr_depth_fade"
     const val PARALLAX = "rr_depth_parallax"
     const val AOD_REVEAL = "rr_depth_aod_reveal"
+    const val AOD_FULLSCREEN = "rr_depth_aod_fullscreen"
     const val UNLOCK_LIFT = "rr_depth_unlock_lift"
     const val FRAMING = "rr_depth_framing"
     const val CLOCK_SIZE = "rr_depth_clock_size"
@@ -31,6 +32,7 @@ object DepthSettings {
     private const val PARALLAX_STRONG_DP = 12f
 
     const val DEFAULT_AOD_REVEAL = 1
+    const val DEFAULT_AOD_FULLSCREEN = 0
     const val DEFAULT_UNLOCK_LIFT = 1
 
     const val FRAMING_BEHIND = 0

@@ -19,6 +19,7 @@ object DepthMotion {
     const val SHADE_GONE = 0.35f
     const val INK_LUMA = 0.08f
     const val INK_SATURATION = 0.4f
+    const val FULL_LUMA = 0.32f
     const val HAIRLINE_ALPHA = 0.9f
     const val HAIRLINE_DP = 1.75f
     const val BURN_IN_DP = 4f
@@ -61,6 +62,10 @@ object DepthMotion {
     @JvmStatic
     fun wakeInk(t: Float, reduced: Boolean): Float =
         1f - if (reduced) segment(t, 0f, REDUCED_END) else ms(t, 0f, 380f)
+
+    @JvmStatic
+    fun wakeFull(t: Float, reduced: Boolean): Float =
+        1f - if (reduced) segment(t, 0f, REDUCED_END) else ms(t, 0f, 460f)
 
     @JvmStatic
     fun wakeSubjectAlpha(t: Float, fromInk: Boolean, reduced: Boolean): Float =
