@@ -4,6 +4,7 @@
  */
 package com.android.systemui.edgelight
 
+import android.app.ActivityManager
 import android.app.NotificationManager
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -89,6 +90,7 @@ constructor(
     private val resolver = context.contentResolver
     private val alerts = EdgeMomentAlerts(notifPipeline, users, ::onAlert)
     private val media = EdgeMomentMedia(context, handler) { onTrack() }
+    private lateinit var displayManager: DisplayManager
     private lateinit var display: Display
     private lateinit var windowManager: WindowManager
     private lateinit var windowContext: Context
@@ -110,6 +112,7 @@ constructor(
     private var pluggedIn = false
     private var gaming = false
     private var filtering = false
+    private var listening = false
 
     private val peekFilter =
         object : VisualInterruptionFilter(setOf(VisualInterruptionType.PEEK), "RR game glow") {
@@ -119,15 +122,17 @@ constructor(
 
     private val receiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
-            when (intent.action) {
-                TelephonyManager.ACTION_PHONE_STATE_CHANGED -> {
-                    val ringing = intent.getStringExtra(TelephonyManager.EXTRA_STATE) ==
-                        TelephonyManager.EXTRA_STATE_RINGING
-                    if (!ringing) silenced = false
-                    callRinging = ringing
-                }
-                Intent.ACTION_USER_SWITCHED -> readSettings()
-            }
+            val ringing = intent.getStringExtra(TelephonyManager.EXTRA_STATE) ==
+                TelephonyManager.EXTRA_STATE_RINGING
+            if (!ringing) silenced = false
+            callRinging = ringing
+            refresh()
+        }
+    }
+
+    private val userReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            readSettings()
             refresh()
         }
     }
@@ -179,11 +184,8 @@ constructor(
     }
 
     override fun start() {
-        val displayManager = context.getSystemService(DisplayManager::class.java)
+        displayManager = context.getSystemService(DisplayManager::class.java)
         display = displayManager.getDisplay(Display.DEFAULT_DISPLAY)
-        displayManager.registerDisplayListener(
-            displayListener, handler, DisplayManager.EVENT_TYPE_DISPLAY_STATE
-        )
         windowContext = context.createWindowContext(
             display, WindowManager.LayoutParams.TYPE_NAVIGATION_BAR_PANEL, null
         )
@@ -210,16 +212,40 @@ constructor(
             Settings.Secure.getUriFor(KEY_GAMING), false, observer, UserHandle.USER_ALL
         )
         broadcastDispatcher.registerReceiver(
-            receiver,
-            IntentFilter().apply {
-                addAction(TelephonyManager.ACTION_PHONE_STATE_CHANGED)
-                addAction(Intent.ACTION_USER_SWITCHED)
-            },
+            userReceiver, IntentFilter(Intent.ACTION_USER_SWITCHED)
         )
-        context.getSystemService(AudioManager::class.java)
-            ?.registerAudioPlaybackCallback(playbackCallback, handler)
-        batteryController.addCallback(batteryCallback)
-        keyguardStateController.addCallback(keyguardCallback)
+    }
+
+    private fun setListening(on: Boolean) {
+        if (listening == on) return
+        listening = on
+        val audioManager = context.getSystemService(AudioManager::class.java)
+        if (on) {
+            displayManager.registerDisplayListener(
+                displayListener, handler, DisplayManager.EVENT_TYPE_DISPLAY_STATE
+            )
+            broadcastDispatcher.registerReceiver(
+                receiver, IntentFilter(TelephonyManager.ACTION_PHONE_STATE_CHANGED)
+            )
+            audioManager?.let {
+                it.registerAudioPlaybackCallback(playbackCallback, handler)
+                playbackCallback.onPlaybackConfigChanged(it.activePlaybackConfigurations)
+            }
+            batteryController.addCallback(batteryCallback)
+            keyguardStateController.addCallback(keyguardCallback)
+        } else {
+            displayManager.unregisterDisplayListener(displayListener)
+            broadcastDispatcher.unregisterReceiver(receiver)
+            audioManager?.unregisterAudioPlaybackCallback(playbackCallback)
+            batteryController.removeCallback(batteryCallback)
+            keyguardStateController.removeCallback(keyguardCallback)
+            level = -1
+            pluggedIn = false
+            callRinging = false
+            ringtonePlaying = false
+            silenced = false
+            alarmPlaying = false
+        }
     }
 
     private fun settingKeys() =
@@ -227,18 +253,17 @@ constructor(
             Moment.values().flatMap { listOfNotNull(it.key, it.colorKey) }
 
     private fun readSettings() {
-        fun int(key: String, def: Int) =
-            Settings.System.getIntForUser(resolver, key, def, UserHandle.USER_CURRENT)
+        val user = ActivityManager.getCurrentUser()
+        fun int(key: String, def: Int) = Settings.System.getIntForUser(resolver, key, def, user)
         enabled = int(KEY_ENABLED, 0) == 1
         strokeWidth = int(KEY_STROKE_WIDTH, 8)
-        palette = Settings.System.getStringForUser(resolver, KEY_PALETTE, UserHandle.USER_CURRENT)
+        palette = Settings.System.getStringForUser(resolver, KEY_PALETTE, user)
             ?: PALETTE_ACTIVITY
         for (moment in Moment.values()) {
             momentOn[moment] = int(moment.key, if (moment.defaultOn) 1 else 0) == 1
             momentColor[moment] = moment.colorKey?.let { int(it, 0) } ?: 0
         }
-        gaming =
-            Settings.Secure.getIntForUser(resolver, KEY_GAMING, 0, UserHandle.USER_CURRENT) == 1
+        gaming = Settings.Secure.getIntForUser(resolver, KEY_GAMING, 0, user) == 1
         view?.strokeWidthDp = strokeWidth
         alerts.listening = isOn(Moment.ALERT) || (gaming && isOn(Moment.GLOW))
         media.listening = isOn(Moment.MEDIA)
@@ -246,6 +271,7 @@ constructor(
             filtering = true
             interruptions.get().addFilter(peekFilter)
         }
+        setListening(Moment.values().any { isOn(it) })
     }
 
     private fun isOn(moment: Moment) = (enabled || !moment.edge) && momentOn[moment] == true
