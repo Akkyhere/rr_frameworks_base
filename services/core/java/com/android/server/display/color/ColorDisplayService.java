@@ -53,6 +53,7 @@ import android.database.ContentObserver;
 import android.hardware.display.ColorDisplayManager;
 import android.hardware.display.ColorDisplayManager.AutoMode;
 import android.hardware.display.ColorDisplayManager.ColorMode;
+import android.hardware.display.DisplayManager;
 import android.hardware.display.DisplayManagerInternal;
 import android.hardware.display.IColorDisplayManager;
 import android.hardware.display.Time;
@@ -125,6 +126,7 @@ public final class ColorDisplayService extends SystemService {
     private static final int MSG_APPLY_GLOBAL_SATURATION = 4;
     private static final int MSG_APPLY_DISPLAY_WHITE_BALANCE = 5;
     private static final int MSG_APPLY_REDUCE_BRIGHT_COLORS = 6;
+    private static final int MSG_APPLY_CIRCADIAN_EYE_COMFORT = 7;
 
     /**
      * Return value if a setting has not been set.
@@ -176,6 +178,8 @@ public final class ColorDisplayService extends SystemService {
                     LocalServices.getService(DisplayManagerInternal.class), mDisplayManagerFlags);
     private final NightDisplayTintController mNightDisplayTintController =
             new NightDisplayTintController();
+    private final CircadianEyeComfortTintController mCircadianEyeComfortTintController =
+            new CircadianEyeComfortTintController();
     private final TintController mGlobalSaturationTintController =
             new GlobalSaturationTintController();
     private final ReduceBrightColorsTintController mReduceBrightColorsTintController;
@@ -197,6 +201,7 @@ public final class ColorDisplayService extends SystemService {
     private ReduceBrightColorsListener mReduceBrightColorsListener;
 
     private NightDisplayAutoMode mNightDisplayAutoMode;
+    private CircadianEyeComfortScheduler mCircadianScheduler;
 
     /**
      * Map of color modes -> display composition colorspace
@@ -489,6 +494,14 @@ public final class ColorDisplayService extends SystemService {
                                 onReduceBrightColorsStrengthLevelChanged();
                                 mHandler.sendEmptyMessage(MSG_APPLY_REDUCE_BRIGHT_COLORS);
                                 break;
+                            case CircadianEyeComfortTintController.KEY_CIRCADIAN_EYE_COMFORT:
+                            case CircadianEyeComfortTintController.KEY_CIRCADIAN_KELVIN_MIN:
+                            case CircadianEyeComfortTintController.KEY_EYE_HEALTH_CURVE:
+                                updateCircadianEyeComfort(/* immediate= */ false);
+                                break;
+                            case CircadianEyeComfortTintController.KEY_DISPLAY_PWM_MODE:
+                                updateDisplayPwmMode(/* onlyIfEnabled= */ false);
+                                break;
                         }
                     }
                 }
@@ -519,6 +532,18 @@ public final class ColorDisplayService extends SystemService {
         cr.registerContentObserver(Secure.getUriFor(Secure.REDUCE_BRIGHT_COLORS_ACTIVATED),
                 false /* notifyForDescendants */, mContentObserver, mCurrentUser);
         cr.registerContentObserver(Secure.getUriFor(Secure.REDUCE_BRIGHT_COLORS_LEVEL),
+                false /* notifyForDescendants */, mContentObserver, mCurrentUser);
+        cr.registerContentObserver(
+                System.getUriFor(CircadianEyeComfortTintController.KEY_CIRCADIAN_EYE_COMFORT),
+                false /* notifyForDescendants */, mContentObserver, mCurrentUser);
+        cr.registerContentObserver(
+                System.getUriFor(CircadianEyeComfortTintController.KEY_CIRCADIAN_KELVIN_MIN),
+                false /* notifyForDescendants */, mContentObserver, mCurrentUser);
+        cr.registerContentObserver(
+                System.getUriFor(CircadianEyeComfortTintController.KEY_EYE_HEALTH_CURVE),
+                false /* notifyForDescendants */, mContentObserver, mCurrentUser);
+        cr.registerContentObserver(
+                System.getUriFor(CircadianEyeComfortTintController.KEY_DISPLAY_PWM_MODE),
                 false /* notifyForDescendants */, mContentObserver, mCurrentUser);
         if (Flags.enableColorCorrectionSaturation()) {
             cr.registerContentObserver(
@@ -574,6 +599,14 @@ public final class ColorDisplayService extends SystemService {
                 mHandler.sendEmptyMessage(MSG_APPLY_REDUCE_BRIGHT_COLORS);
             }
         }
+
+        if (mCircadianEyeComfortTintController.isAvailable(getContext())) {
+            mCircadianEyeComfortTintController.setUp(getContext(), dtm.needsLinearColorMatrix());
+            mCircadianEyeComfortTintController.setActivated(null);
+            mCircadianScheduler = new CircadianEyeComfortScheduler();
+            updateCircadianEyeComfort(/* immediate= */ true);
+        }
+        updateDisplayPwmMode(/* onlyIfEnabled= */ true);
     }
 
     private void setUpColorInversionAccessibility() {
@@ -634,12 +667,22 @@ public final class ColorDisplayService extends SystemService {
         if (mReduceBrightColorsTintController.isAvailable(getContext())) {
             mReduceBrightColorsTintController.setActivated(null);
         }
+
+        if (mCircadianScheduler != null) {
+            mCircadianScheduler.onStop();
+            mCircadianScheduler = null;
+        }
+        if (mCircadianEyeComfortTintController.isAvailable(getContext())) {
+            mCircadianEyeComfortTintController.endAnimator();
+            mCircadianEyeComfortTintController.setActivated(null);
+        }
     }
 
     // should be called in handler thread (same thread that started animation)
     @VisibleForTesting
     void cancelAllAnimators() {
         mNightDisplayTintController.cancelAnimator();
+        mCircadianEyeComfortTintController.cancelAnimator();
         mGlobalSaturationTintController.cancelAnimator();
         mReduceBrightColorsTintController.cancelAnimator();
         mDisplayWhiteBalanceTintController.cancelAnimator();
@@ -718,6 +761,7 @@ public final class ColorDisplayService extends SystemService {
 
         mReduceBrightColorsTintController.cancelAnimator();
         mNightDisplayTintController.cancelAnimator();
+        mCircadianEyeComfortTintController.cancelAnimator();
         mDisplayWhiteBalanceTintController.cancelAnimator();
 
         final DisplayTransformManager dtm = getLocalService(DisplayTransformManager.class);
@@ -742,6 +786,16 @@ public final class ColorDisplayService extends SystemService {
         dtm.setColorMode(mode, mNightDisplayTintController.getMatrix(),
                 mReduceBrightColorsTintController.getMatrix(),
                 getCompositionColorSpace(mode));
+
+        if (mCircadianEyeComfortTintController.isAvailable(getContext())) {
+            mCircadianEyeComfortTintController.setUp(getContext(),
+                    dtm.needsLinearColorMatrix(mode));
+            if (mCircadianEyeComfortTintController.isActivated()) {
+                dtm.setColorMatrix(mCircadianEyeComfortTintController.getLevel(),
+                        mCircadianEyeComfortTintController.computeMatrixForCct(
+                                mCircadianEyeComfortTintController.getAppliedCct()));
+            }
+        }
 
         if (mDisplayWhiteBalanceTintController.isAvailable(getContext())) {
             updateDisplayWhiteBalanceStatus();
@@ -986,6 +1040,208 @@ public final class ColorDisplayService extends SystemService {
                 valueAnimator.start();
             }
         }
+    }
+
+    private void updateCircadianEyeComfort(boolean immediate) {
+        if (mCurrentUser == UserHandle.USER_NULL
+                || !mCircadianEyeComfortTintController.isAvailable(getContext())) {
+            return;
+        }
+        final ContentResolver cr = getContext().getContentResolver();
+        final boolean circadianEnabled = System.getIntForUser(
+                cr, CircadianEyeComfortTintController.KEY_CIRCADIAN_EYE_COMFORT,
+                SETTINGS_DISABLED_VALUE, mCurrentUser) == SETTINGS_ENABLED_VALUE;
+        final boolean eyeCurveEnabled = System.getIntForUser(
+                cr, CircadianEyeComfortTintController.KEY_EYE_HEALTH_CURVE,
+                SETTINGS_DISABLED_VALUE, mCurrentUser) == SETTINGS_ENABLED_VALUE;
+        final int minKelvin = System.getIntForUser(
+                cr, CircadianEyeComfortTintController.KEY_CIRCADIAN_KELVIN_MIN,
+                CircadianEyeComfortTintController.KELVIN_MIN_DEFAULT, mCurrentUser);
+
+        if (mCircadianScheduler != null) {
+            mCircadianScheduler.updateState(circadianEnabled, eyeCurveEnabled);
+        }
+
+        final boolean nightDisplayActive = mNightDisplayTintController.isAvailable(getContext())
+                && mNightDisplayTintController.isActivated();
+        final LocalDateTime now = LocalDateTime.now();
+        final TwilightState twilight =
+                mCircadianScheduler != null ? mCircadianScheduler.getTwilightState() : null;
+
+        final int baseCct = (circadianEnabled && !nightDisplayActive)
+                ? CircadianEyeComfortTintController.computeCircadianCct(now, twilight, minKelvin)
+                : CircadianEyeComfortTintController.KELVIN_DAY_MAX;
+        final float eyeStrength = eyeCurveEnabled
+                ? CircadianEyeComfortTintController.computeEyeCurveStrength(
+                        now, readCurrentBrightnessNormalized())
+                : 0f;
+        final int targetCct = (eyeStrength > 0f && !nightDisplayActive)
+                ? CircadianEyeComfortTintController.applyEyeCurveKelvinShift(baseCct, eyeStrength)
+                : baseCct;
+
+        final boolean shouldActivate = (circadianEnabled || eyeCurveEnabled)
+                && (targetCct < CircadianEyeComfortTintController.KELVIN_DAY_MAX
+                        || eyeStrength > 0.005f);
+
+        final boolean wasActivated = mCircadianEyeComfortTintController.isActivated();
+        final int oldTargetCct = mCircadianEyeComfortTintController.getTargetCct();
+        final float oldEyeStrength = mCircadianEyeComfortTintController.getEyeCurveStrength();
+
+        if (!immediate
+                && !mCircadianEyeComfortTintController.isActivatedStateNotSet()
+                && shouldActivate == wasActivated
+                && (!shouldActivate
+                        || (Math.abs(targetCct - oldTargetCct) < 15
+                                && Math.abs(eyeStrength - oldEyeStrength) < 0.02f))) {
+            return;
+        }
+
+        mCircadianEyeComfortTintController.setEyeCurveStrength(shouldActivate ? eyeStrength : 0f);
+        mCircadianEyeComfortTintController.setTargetCct(
+                shouldActivate ? targetCct : CircadianEyeComfortTintController.KELVIN_DAY_MAX);
+        mCircadianEyeComfortTintController.setActivated(shouldActivate);
+
+        mHandler.removeMessages(MSG_APPLY_CIRCADIAN_EYE_COMFORT);
+        final Message msg = mHandler.obtainMessage(MSG_APPLY_CIRCADIAN_EYE_COMFORT);
+        msg.arg1 = immediate ? 1 : 0;
+        mHandler.sendMessage(msg);
+    }
+
+    private void applyCircadianTint(boolean immediate) {
+        synchronized (mCctTintApplierLock) {
+            mCircadianEyeComfortTintController.cancelAnimator();
+            final DisplayTransformManager dtm = getLocalService(DisplayTransformManager.class);
+            final int level = mCircadianEyeComfortTintController.getLevel();
+            final boolean activated = mCircadianEyeComfortTintController.isActivated();
+            final int from = mCircadianEyeComfortTintController.getAppliedCct();
+            final int to = activated
+                    ? mCircadianEyeComfortTintController.getTargetCct()
+                    : mCircadianEyeComfortTintController.getDisabledCct();
+
+            if (immediate) {
+                if (activated) {
+                    dtm.setColorMatrix(level,
+                            mCircadianEyeComfortTintController.computeMatrixForCct(to));
+                } else {
+                    dtm.setColorMatrix(level, null);
+                }
+                mCircadianEyeComfortTintController.setAppliedCct(to);
+                return;
+            }
+
+            if (!activated && dtm.getColorMatrix(level) == null) {
+                mCircadianEyeComfortTintController.setAppliedCct(to);
+                return;
+            }
+
+            if (from == to) {
+                final float[] fromMatrix = dtm.getColorMatrix(level);
+                final float[] toMatrix = activated
+                        ? mCircadianEyeComfortTintController.computeMatrixForCct(to)
+                        : MATRIX_IDENTITY;
+                TintValueAnimator matrixAnim = TintValueAnimator.ofMatrix(
+                        COLOR_MATRIX_EVALUATOR,
+                        fromMatrix == null ? MATRIX_IDENTITY : fromMatrix, toMatrix);
+                mCircadianEyeComfortTintController.setAnimator(matrixAnim);
+                matrixAnim.setDuration(
+                        mCircadianEyeComfortTintController.getTransitionDurationMilliseconds());
+                matrixAnim.setInterpolator(AnimationUtils.loadInterpolator(
+                        getContext(), android.R.interpolator.fast_out_slow_in));
+                matrixAnim.addUpdateListener((ValueAnimator animator) -> {
+                    synchronized (mCctTintApplierLock) {
+                        dtm.setColorMatrix(level, (float[]) animator.getAnimatedValue());
+                    }
+                });
+                matrixAnim.addListener(new AnimatorListenerAdapter() {
+                    private boolean mIsCancelled;
+
+                    @Override
+                    public void onAnimationCancel(Animator animator) {
+                        mIsCancelled = true;
+                    }
+
+                    @Override
+                    public void onAnimationEnd(Animator animator) {
+                        synchronized (mCctTintApplierLock) {
+                            if (!mIsCancelled) {
+                                dtm.setColorMatrix(level, activated ? toMatrix : null);
+                                mCircadianEyeComfortTintController.setAppliedCct(to);
+                            }
+                            mCircadianEyeComfortTintController.setAnimator(null);
+                        }
+                    }
+                });
+                matrixAnim.start();
+                return;
+            }
+
+            final ValueAnimator valueAnimator = ValueAnimator.ofInt(from, to);
+            mCircadianEyeComfortTintController.setAnimator(valueAnimator);
+            final CctEvaluator evaluator = mCircadianEyeComfortTintController.getEvaluator();
+            if (evaluator != null) {
+                valueAnimator.setEvaluator(evaluator);
+            }
+            valueAnimator.setDuration(
+                    mCircadianEyeComfortTintController.getTransitionDurationMilliseconds(
+                            to > from));
+            valueAnimator.setInterpolator(AnimationUtils.loadInterpolator(
+                    getContext(), android.R.interpolator.linear));
+            valueAnimator.addUpdateListener((ValueAnimator animator) -> {
+                synchronized (mCctTintApplierLock) {
+                    final int value = (int) animator.getAnimatedValue();
+                    if (value != mCircadianEyeComfortTintController.getAppliedCct()) {
+                        dtm.setColorMatrix(level,
+                                mCircadianEyeComfortTintController.computeMatrixForCct(value));
+                        mCircadianEyeComfortTintController.setAppliedCct(value);
+                    }
+                }
+            });
+            valueAnimator.addListener(new AnimatorListenerAdapter() {
+                private boolean mIsCancelled;
+
+                @Override
+                public void onAnimationCancel(Animator animator) {
+                    mIsCancelled = true;
+                }
+
+                @Override
+                public void onAnimationEnd(Animator animator) {
+                    synchronized (mCctTintApplierLock) {
+                        if (!mIsCancelled) {
+                            dtm.setColorMatrix(level, activated
+                                    ? mCircadianEyeComfortTintController.computeMatrixForCct(to)
+                                    : null);
+                            mCircadianEyeComfortTintController.setAppliedCct(to);
+                        }
+                        mCircadianEyeComfortTintController.setAnimator(null);
+                    }
+                }
+            });
+            valueAnimator.start();
+        }
+    }
+
+    private void updateDisplayPwmMode(boolean onlyIfEnabled) {
+        if (mCurrentUser == UserHandle.USER_NULL) {
+            return;
+        }
+        final boolean enabled = System.getIntForUser(getContext().getContentResolver(),
+                CircadianEyeComfortTintController.KEY_DISPLAY_PWM_MODE,
+                SETTINGS_DISABLED_VALUE, mCurrentUser) == SETTINGS_ENABLED_VALUE;
+        mCircadianEyeComfortTintController.applyPwmMode(enabled, onlyIfEnabled);
+    }
+
+    private float readCurrentBrightnessNormalized() {
+        final DisplayManager dm = getContext().getSystemService(DisplayManager.class);
+        if (dm != null) {
+            final float brightness = dm.getBrightness(Display.DEFAULT_DISPLAY);
+            if (!Float.isNaN(brightness) && brightness >= 0f && brightness <= 1f) {
+                return brightness;
+            }
+        }
+        final int legacy = System.getIntForUser(getContext().getContentResolver(),
+                System.SCREEN_BRIGHTNESS, 128, mCurrentUser);
+        return MathUtils.constrain(legacy / 255f, 0f, 1f);
     }
 
     /**
@@ -1326,6 +1582,13 @@ public final class ColorDisplayService extends SystemService {
             pw.println("    Not available");
         }
 
+        pw.println("Circadian eye comfort:");
+        if (mCircadianEyeComfortTintController.isAvailable(getContext())) {
+            mCircadianEyeComfortTintController.dump(pw);
+        } else {
+            pw.println("    Not available");
+        }
+
         pw.println("Color mode: " + getColorModeInternal());
         pw.println("mEvenDimmerSpline: " + mEvenDimmerSpline);
     }
@@ -1511,6 +1774,139 @@ public final class ColorDisplayService extends SystemService {
         }
     }
 
+    private final class CircadianEyeComfortScheduler implements
+            AlarmManager.OnAlarmListener, TwilightListener, DisplayManager.DisplayListener {
+
+        private static final String ALARM_TAG = "ColorDisplayService.Circadian";
+
+        private final AlarmManager mAlarmManager;
+        @Nullable
+        private final TwilightManager mTwilightManager;
+        @Nullable
+        private final DisplayManager mDisplayManager;
+
+        private boolean mTicksActive;
+        private boolean mTwilightRegistered;
+        private boolean mBrightnessRegistered;
+
+        private final BroadcastReceiver mReceiver = new BroadcastReceiver() {
+            @Override
+            public void onReceive(Context context, Intent intent) {
+                updateCircadianEyeComfort(/* immediate= */ false);
+                if (mTicksActive) {
+                    scheduleNextTick();
+                }
+            }
+        };
+
+        CircadianEyeComfortScheduler() {
+            mAlarmManager = getContext().getSystemService(AlarmManager.class);
+            mTwilightManager = getLocalService(TwilightManager.class);
+            mDisplayManager = getContext().getSystemService(DisplayManager.class);
+        }
+
+        void updateState(boolean circadianEnabled, boolean eyeCurveEnabled) {
+            final boolean needTicks = circadianEnabled || eyeCurveEnabled;
+            if (needTicks != mTicksActive) {
+                mTicksActive = needTicks;
+                if (needTicks) {
+                    final IntentFilter filter = new IntentFilter(Intent.ACTION_SCREEN_ON);
+                    filter.addAction(Intent.ACTION_TIME_CHANGED);
+                    filter.addAction(Intent.ACTION_TIMEZONE_CHANGED);
+                    getContext().registerReceiver(mReceiver, filter, null, mHandler);
+                    scheduleNextTick();
+                } else {
+                    cancelTick();
+                    try {
+                        getContext().unregisterReceiver(mReceiver);
+                    } catch (IllegalArgumentException ignored) {
+                    }
+                }
+            }
+
+            if (circadianEnabled != mTwilightRegistered) {
+                mTwilightRegistered = circadianEnabled;
+                if (mTwilightManager != null) {
+                    if (circadianEnabled) {
+                        mTwilightManager.registerListener(this, mHandler);
+                    } else {
+                        mTwilightManager.unregisterListener(this);
+                    }
+                }
+            }
+
+            if (eyeCurveEnabled != mBrightnessRegistered) {
+                mBrightnessRegistered = eyeCurveEnabled;
+                if (mDisplayManager != null) {
+                    if (eyeCurveEnabled) {
+                        mDisplayManager.registerDisplayListener(
+                                this, mHandler, DisplayManager.EVENT_TYPE_DISPLAY_BRIGHTNESS);
+                    } else {
+                        mDisplayManager.unregisterDisplayListener(this);
+                    }
+                }
+            }
+        }
+
+        @Nullable
+        TwilightState getTwilightState() {
+            return mTwilightManager != null ? mTwilightManager.getLastTwilightState() : null;
+        }
+
+        void onStop() {
+            updateState(/* circadianEnabled= */ false, /* eyeCurveEnabled= */ false);
+        }
+
+        private void scheduleNextTick() {
+            if (mAlarmManager == null) {
+                return;
+            }
+            cancelTick();
+            final long now = java.lang.System.currentTimeMillis();
+            final long step = CircadianEyeComfortTintController.TICK_INTERVAL_MS;
+            final long next = ((now / step) + 1L) * step;
+            final long triggerAt = Math.max(now + 60_000L, next);
+            mAlarmManager.set(AlarmManager.RTC, triggerAt, ALARM_TAG, this, mHandler);
+        }
+
+        private void cancelTick() {
+            if (mAlarmManager != null) {
+                mAlarmManager.cancel(this);
+            }
+        }
+
+        @Override
+        public void onAlarm() {
+            if (!mTicksActive) {
+                return;
+            }
+            updateCircadianEyeComfort(/* immediate= */ false);
+            scheduleNextTick();
+        }
+
+        @Override
+        public void onTwilightStateChanged(@Nullable TwilightState state) {
+            if (mTwilightRegistered) {
+                updateCircadianEyeComfort(/* immediate= */ false);
+            }
+        }
+
+        @Override
+        public void onDisplayAdded(int displayId) {
+        }
+
+        @Override
+        public void onDisplayRemoved(int displayId) {
+        }
+
+        @Override
+        public void onDisplayChanged(int displayId) {
+            if (mBrightnessRegistered && displayId == Display.DEFAULT_DISPLAY) {
+                updateCircadianEyeComfort(/* immediate= */ false);
+            }
+        }
+    }
+
     /**
      * Only animates matrices and saves min and max coefficients for logging.
      */
@@ -1680,6 +2076,11 @@ public final class ColorDisplayService extends SystemService {
 
             if (mDisplayWhiteBalanceTintController.isAvailable(getContext())) {
                 updateDisplayWhiteBalanceStatus();
+            }
+
+            if (mCircadianScheduler != null
+                    && mCircadianEyeComfortTintController.isAvailable(getContext())) {
+                updateCircadianEyeComfort(/* immediate= */ false);
             }
 
             mHandler.sendEmptyMessage(MSG_APPLY_NIGHT_DISPLAY_ANIMATED);
@@ -1962,6 +2363,9 @@ public final class ColorDisplayService extends SystemService {
                     break;
                 case MSG_APPLY_DISPLAY_WHITE_BALANCE:
                     applyTintByCct(mDisplayWhiteBalanceTintController, false);
+                    break;
+                case MSG_APPLY_CIRCADIAN_EYE_COMFORT:
+                    applyCircadianTint(msg.arg1 != 0);
                     break;
             }
         }

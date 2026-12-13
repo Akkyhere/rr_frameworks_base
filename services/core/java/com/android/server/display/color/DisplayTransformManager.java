@@ -48,6 +48,10 @@ public class DisplayTransformManager {
      */
     public static final int LEVEL_COLOR_MATRIX_NIGHT_DISPLAY = 100;
     /**
+     * Color transform level used by Circadian Eye Comfort and low-nit eye curve.
+     */
+    public static final int LEVEL_COLOR_MATRIX_CIRCADIAN_EYE_COMFORT = 110;
+    /**
      * Color transform level used by display white balance to adjust the display's white point.
      */
     public static final int LEVEL_COLOR_MATRIX_DISPLAY_WHITE_BALANCE = 125;
