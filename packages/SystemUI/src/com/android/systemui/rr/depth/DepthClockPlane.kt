@@ -10,6 +10,7 @@ import android.view.ViewGroup
 import com.android.systemui.plugins.keyguard.ui.clocks.ClockViewIds
 import com.android.systemui.res.R
 import com.android.systemui.rr.depth.render.DepthClockAdjust
+import com.android.systemui.shared.R as sharedR
 
 class DepthClockPlane {
 
@@ -39,6 +40,7 @@ class DepthClockPlane {
             R.id.clock_ls,
             ClockViewIds.LOCKSCREEN_CLOCK_VIEW_SMALL,
             ClockViewIds.LOCKSCREEN_CLOCK_VIEW_LARGE,
+            sharedR.id.date_smartspace_view_large,
         )
     private val views = arrayOfNulls<View>(ids.size)
     private val placed = Array(ids.size) { Placed() }

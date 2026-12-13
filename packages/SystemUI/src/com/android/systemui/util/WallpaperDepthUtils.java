@@ -48,8 +48,10 @@ import com.android.systemui.dagger.SysUISingleton;
 import com.android.systemui.dagger.qualifiers.LongRunning;
 import com.android.systemui.dagger.qualifiers.Main;
 import com.android.systemui.doze.util.BurnInHelperKt;
+import com.android.systemui.keyguard.domain.interactor.KeyguardClockInteractor;
 import com.android.systemui.keyguard.domain.interactor.KeyguardInteractor;
 import com.android.systemui.keyguard.domain.interactor.KeyguardTransitionInteractor;
+import com.android.systemui.keyguard.shared.model.ClockSize;
 import com.android.systemui.keyguard.shared.model.Edge;
 import com.android.systemui.keyguard.shared.model.KeyguardState;
 import com.android.systemui.keyguard.shared.model.TransitionState;
@@ -75,6 +77,8 @@ import com.android.systemui.statusbar.phone.ScrimState;
 import com.android.systemui.statusbar.policy.BatteryController;
 import com.android.systemui.tuner.TunerService;
 import com.android.systemui.util.kotlin.JavaAdapterKt;
+
+import dagger.Lazy;
 
 import java.util.Objects;
 import java.util.concurrent.Executor;
@@ -124,6 +128,7 @@ public class WallpaperDepthUtils {
     private final UserTracker mUserTracker;
     private final KeyguardTransitionInteractor mTransitionInteractor;
     private final KeyguardInteractor mKeyguardInteractor;
+    private final Lazy<KeyguardClockInteractor> mClockInteractor;
     private final ShadeInteractor mShadeInteractor;
     private final PowerInteractor mPowerInteractor;
     private final WallpaperController mWallpaperController;
@@ -161,6 +166,7 @@ public class WallpaperDepthUtils {
     private boolean mAodFullscreen = DepthSettings.DEFAULT_AOD_FULLSCREEN != 0;
     private boolean mWakeFromFull;
     private int mFraming = DepthSettings.DEFAULT_FRAMING;
+    private boolean mSmallClock;
     private int mClockSize = DepthClockAdjust.DEFAULT_SIZE;
     private int mClockX;
     private int mClockY;
@@ -199,7 +205,8 @@ public class WallpaperDepthUtils {
     public WallpaperDepthUtils(Context context, TunerService tunerService,
             BroadcastDispatcher broadcastDispatcher, UserTracker userTracker,
             KeyguardTransitionInteractor transitionInteractor,
-            KeyguardInteractor keyguardInteractor, ShadeInteractor shadeInteractor,
+            KeyguardInteractor keyguardInteractor,
+            Lazy<KeyguardClockInteractor> clockInteractor, ShadeInteractor shadeInteractor,
             PowerInteractor powerInteractor, WallpaperController wallpaperController,
             BatteryController batteryController,
             @Main Executor mainExecutor, @LongRunning Executor bgExecutor) {
@@ -209,6 +216,7 @@ public class WallpaperDepthUtils {
         mUserTracker = userTracker;
         mTransitionInteractor = transitionInteractor;
         mKeyguardInteractor = keyguardInteractor;
+        mClockInteractor = clockInteractor;
         mShadeInteractor = shadeInteractor;
         mPowerInteractor = powerInteractor;
         mWallpaperController = wallpaperController;
@@ -331,6 +339,8 @@ public class WallpaperDepthUtils {
                 Edge.create(KeyguardState.LOCKSCREEN, KeyguardState.GONE)), this::onUnlockStep);
         JavaAdapterKt.collectFlow(mSubjectHost, mKeyguardInteractor.getDozeTimeTick(),
                 this::onDozeTimeTick);
+        JavaAdapterKt.collectFlow(mSubjectHost, mClockInteractor.get().getClockSize(),
+                this::onClockSizeChanged);
         JavaAdapterKt.collectFlow(mSubjectHost, mShadeInteractor.getAnyExpansion(),
                 this::onShadeExpansionChanged);
         JavaAdapterKt.collectFlow(mSubjectHost, mPowerInteractor.isInteractive(),
@@ -400,7 +410,7 @@ public class WallpaperDepthUtils {
     }
 
     public float getSubjectElevation() {
-        return isDepthReady() && mFraming == DepthClockFace.FRAMING_IN_FRONT
+        return isDepthReady() && !mSmallClock && mFraming == DepthClockFace.FRAMING_IN_FRONT
                 ? SUBJECT_IN_FRONT_ELEVATION : SUBJECT_ELEVATION;
     }
 
@@ -787,13 +797,23 @@ public class WallpaperDepthUtils {
                         != Configuration.ORIENTATION_LANDSCAPE;
     }
 
+    private void onClockSizeChanged(ClockSize size) {
+        boolean small = size == ClockSize.SMALL;
+        if (small == mSmallClock) {
+            return;
+        }
+        mSmallClock = small;
+        applyFraming();
+    }
+
     private void applyFraming() {
         boolean active = isDepthReady();
-        boolean own = active && (mFraming == DepthClockFace.FRAMING_STACKED
+        boolean large = active && !mSmallClock;
+        boolean own = large && (mFraming == DepthClockFace.FRAMING_STACKED
                 || mFraming == DepthClockFace.FRAMING_FRAMED);
         mClockPlane.setUserClockHidden(own);
-        // The user's size and place hold only over a depth wallpaper.
-        if (active) {
+        // The user's size and place hold only over a depth wallpaper, on the large clock.
+        if (large) {
             mClockPlane.setAdjust(mClockSize, mClockX, mClockY);
         } else {
             mClockPlane.setAdjust(DepthClockAdjust.DEFAULT_SIZE, 0, 0);
