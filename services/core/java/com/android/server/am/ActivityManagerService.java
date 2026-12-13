@@ -21537,6 +21537,20 @@ public class ActivityManagerService extends IActivityManager.Stub
     }
 
     @Override
+    public boolean isSandboxNotificationQuiet(String packageName, int userId) {
+        enforceSandboxCallerOrSelf("isSandboxNotificationQuiet", packageName, userId);
+        final AxSandboxService sandbox = sandboxOrNull();
+        return sandbox != null && sandbox.isNotificationQuiet(packageName, userId);
+    }
+
+    @Override
+    public void setSandboxNotificationQuiet(String packageName, boolean quiet, int userId) {
+        enforceSandboxCaller("setSandboxNotificationQuiet");
+        final AxSandboxService sandbox = sandboxOrNull();
+        if (sandbox != null) sandbox.setNotificationQuiet(packageName, quiet, userId);
+    }
+
+    @Override
     public boolean isSandboxSpoofSettingEnabled(String packageName, String settingKey, int userId) {
         enforceSandboxCallerOrSelf("isSandboxSpoofSettingEnabled", packageName, userId);
         final AxSandboxService sandbox = sandboxOrNull();

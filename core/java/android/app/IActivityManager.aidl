@@ -1121,6 +1121,8 @@ interface IActivityManager {
     int[] getSandboxRestrictedGids(String packageName, int userId);
     boolean isSandboxDataIsolationEnabled(String packageName, int userId);
     void setSandboxDataIsolationEnabled(String packageName, boolean enabled, int userId);
+    boolean isSandboxNotificationQuiet(String packageName, int userId);
+    void setSandboxNotificationQuiet(String packageName, boolean quiet, int userId);
     boolean isSandboxSpoofSettingEnabled(String packageName, String settingKey, int userId);
     void setSandboxSpoofSettingEnabled(String packageName, String settingKey, boolean enabled, int userId);
     List<String> getSandboxEnabledSpoofSettings(String packageName, int userId);

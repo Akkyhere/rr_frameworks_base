@@ -9257,7 +9257,8 @@ public class NotificationManagerService extends SystemService {
             return;
         }
         final AxSandboxService sandbox = AxSandboxService.get();
-        if (sandbox != null && sandbox.isPackageHidden(pkg, userId)) {
+        if (sandbox != null && (sandbox.isPackageHidden(pkg, userId)
+                || sandbox.isNotificationQuiet(pkg, userId))) {
             sandbox.onHiddenNotificationRemoved(pkg + "|" + (tag != null ? tag : "") + "|" + id);
             return;
         }
@@ -9370,7 +9371,8 @@ public class NotificationManagerService extends SystemService {
                 callingUid, incomingUserId, true, false, "enqueueNotification", pkg);
         final UserHandle user = UserHandle.of(userId);
         final AxSandboxService sandbox = AxSandboxService.get();
-        if (sandbox != null && sandbox.isPackageHidden(pkg, userId)) {
+        if (sandbox != null && (sandbox.isPackageHidden(pkg, userId)
+                || sandbox.isNotificationQuiet(pkg, userId))) {
             try {
                 final String key = pkg + "|" + (tag != null ? tag : "") + "|" + id;
                 final Icon appIcon = notification.getSmallIcon();
