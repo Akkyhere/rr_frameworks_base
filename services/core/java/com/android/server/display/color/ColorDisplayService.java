@@ -64,6 +64,7 @@ import android.os.Handler;
 import android.os.Looper;
 import android.os.Message;
 import android.os.ParcelFileDescriptor;
+import android.os.PowerManager;
 import android.os.SystemProperties;
 import android.os.UserHandle;
 import android.provider.Settings.Global;
@@ -1112,6 +1113,8 @@ public final class ColorDisplayService extends SystemService {
     }
 
     private void applyCircadianTint(boolean immediate) {
+        final PowerManager pm = getContext().getSystemService(PowerManager.class);
+        final boolean instant = immediate || (pm != null && !pm.isInteractive());
         synchronized (mCctTintApplierLock) {
             mCircadianEyeComfortTintController.cancelAnimator();
             final DisplayTransformManager dtm = getLocalService(DisplayTransformManager.class);
@@ -1122,7 +1125,7 @@ public final class ColorDisplayService extends SystemService {
                     ? mCircadianEyeComfortTintController.getTargetCct()
                     : mCircadianEyeComfortTintController.getDisabledCct();
 
-            if (immediate) {
+            if (instant) {
                 if (activated) {
                     dtm.setColorMatrix(level,
                             mCircadianEyeComfortTintController.computeMatrixForCct(to));
@@ -1792,6 +1795,8 @@ public final class ColorDisplayService extends SystemService {
         private boolean mTicksActive;
         private boolean mTwilightRegistered;
         private boolean mBrightnessRegistered;
+        private boolean mCircadian;
+        private boolean mEyeCurve;
 
         private final BroadcastReceiver mReceiver = new BroadcastReceiver() {
             @Override
@@ -1810,6 +1815,9 @@ public final class ColorDisplayService extends SystemService {
         }
 
         void updateState(boolean circadianEnabled, boolean eyeCurveEnabled) {
+            final boolean changed = circadianEnabled != mCircadian || eyeCurveEnabled != mEyeCurve;
+            mCircadian = circadianEnabled;
+            mEyeCurve = eyeCurveEnabled;
             final boolean needTicks = circadianEnabled || eyeCurveEnabled;
             if (needTicks != mTicksActive) {
                 mTicksActive = needTicks;
@@ -1818,7 +1826,6 @@ public final class ColorDisplayService extends SystemService {
                     filter.addAction(Intent.ACTION_TIME_CHANGED);
                     filter.addAction(Intent.ACTION_TIMEZONE_CHANGED);
                     getContext().registerReceiver(mReceiver, filter, null, mHandler);
-                    scheduleNextTick();
                 } else {
                     cancelTick();
                     try {
@@ -1826,6 +1833,9 @@ public final class ColorDisplayService extends SystemService {
                     } catch (IllegalArgumentException ignored) {
                     }
                 }
+            }
+            if (changed && mTicksActive) {
+                scheduleNextTick();
             }
 
             if (circadianEnabled != mTwilightRegistered) {
@@ -1869,7 +1879,16 @@ public final class ColorDisplayService extends SystemService {
             final long now = java.lang.System.currentTimeMillis();
             final long step = CircadianEyeComfortTintController.TICK_INTERVAL_MS;
             final long next = ((now / step) + 1L) * step;
-            final long triggerAt = Math.max(now + 60_000L, next);
+            long triggerAt = Math.max(now + 60_000L, next);
+            final TwilightState twilight = getTwilightState();
+            final ZoneId zone = ZoneId.systemDefault();
+            final long end = triggerAt + 24L * 60L * 60L * 1000L;
+            while (triggerAt < end && !CircadianEyeComfortTintController.changesBetween(
+                    LocalDateTime.ofInstant(Instant.ofEpochMilli(triggerAt - step), zone),
+                    LocalDateTime.ofInstant(Instant.ofEpochMilli(triggerAt), zone),
+                    twilight, mCircadian, mEyeCurve)) {
+                triggerAt += step;
+            }
             mAlarmManager.set(AlarmManager.RTC, triggerAt, ALARM_TAG, this, mHandler);
         }
 
@@ -1892,6 +1911,9 @@ public final class ColorDisplayService extends SystemService {
         public void onTwilightStateChanged(@Nullable TwilightState state) {
             if (mTwilightRegistered) {
                 updateCircadianEyeComfort(/* immediate= */ false);
+                if (mTicksActive) {
+                    scheduleNextTick();
+                }
             }
         }
 

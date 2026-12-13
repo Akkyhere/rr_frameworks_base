@@ -335,6 +335,15 @@ final class CircadianEyeComfortTintController extends ColorTemperatureTintContro
         return clampCct(shifted);
     }
 
+    static boolean changesBetween(LocalDateTime from, LocalDateTime to,
+            @Nullable TwilightState twilight, boolean circadian, boolean eyeCurve) {
+        if (circadian && computeCircadianCct(from, twilight, KELVIN_MIN_LOWER)
+                != computeCircadianCct(to, twilight, KELVIN_MIN_LOWER)) {
+            return true;
+        }
+        return eyeCurve && computeEyeCurveStrength(from, 0f) != computeEyeCurveStrength(to, 0f);
+    }
+
     /**
      * Safely bridges {@link #KEY_DISPLAY_PWM_MODE} to a writable OEM anti-flicker/PWM sysfs node.
      * No-ops cleanly on unsupported devices.
