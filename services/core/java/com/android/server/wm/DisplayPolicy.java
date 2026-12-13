@@ -771,8 +771,8 @@ public class DisplayPolicy {
     }
 
     private void updateMinModeSettings() {
+        final boolean active = isMinModeActiveSetting();
         synchronized (mLock) {
-            final boolean active = isMinModeActiveSetting();
             if (mMinModeActive != active) {
                 mMinModeActive = active;
                 updateSystemBarAttributes();
