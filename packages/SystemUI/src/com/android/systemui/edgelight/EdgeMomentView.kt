@@ -95,6 +95,10 @@ class EdgeMomentView(context: Context) : View(context) {
         onDone: () -> Unit,
     ) {
         animator?.cancel()
+        setRequestedFrameRate(
+            if (kind == Kind.PULSE) REQUESTED_FRAME_RATE_CATEGORY_LOW
+            else REQUESTED_FRAME_RATE_CATEGORY_DEFAULT
+        )
         this.kind = kind
         this.color = color or 0xFF000000.toInt()
         this.prism = prism
