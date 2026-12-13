@@ -158,6 +158,45 @@ class IslandPhotos(
             side, side, Matrix().apply { setScale(f, f) }, true)
     }
 
+    fun blurred(bitmap: Bitmap, size: Int): Bitmap {
+        val small = scaled(bitmap, size)
+        val w = small.width
+        val h = small.height
+        val px = IntArray(w * h)
+        small.getPixels(px, 0, w, 0, 0, w, h)
+        repeat(BLUR_PASSES) {
+            boxBlur(px, w, h, rows = true)
+            boxBlur(px, w, h, rows = false)
+        }
+        return Bitmap.createBitmap(px, w, h, Bitmap.Config.ARGB_8888)
+    }
+
+    private fun boxBlur(px: IntArray, w: Int, h: Int, rows: Boolean) {
+        val lines = if (rows) h else w
+        val length = if (rows) w else h
+        val span = 2 * BLUR_RADIUS + 1
+        val line = IntArray(length)
+        val sum = IntArray(4)
+        for (l in 0 until lines) {
+            for (i in 0 until length) line[i] = px[if (rows) l * w + i else i * w + l]
+            sum.fill(0)
+            for (i in -BLUR_RADIUS..BLUR_RADIUS) add(sum, line[i.coerceIn(0, length - 1)], 1)
+            for (i in 0 until length) {
+                px[if (rows) l * w + i else i * w + l] = ((sum[0] / span) shl 24) or
+                    ((sum[1] / span) shl 16) or ((sum[2] / span) shl 8) or (sum[3] / span)
+                add(sum, line[(i + BLUR_RADIUS + 1).coerceAtMost(length - 1)], 1)
+                add(sum, line[(i - BLUR_RADIUS).coerceAtLeast(0)], -1)
+            }
+        }
+    }
+
+    private fun add(sum: IntArray, c: Int, sign: Int) {
+        sum[0] += sign * (c ushr 24)
+        sum[1] += sign * (c shr 16 and 0xFF)
+        sum[2] += sign * (c shr 8 and 0xFF)
+        sum[3] += sign * (c and 0xFF)
+    }
+
     private fun square(drawable: Drawable, size: Int): Bitmap? {
         if (drawable is BitmapDrawable) return drawable.bitmap?.let { scaled(it, size) }
         val w = drawable.intrinsicWidth
@@ -213,6 +252,8 @@ class IslandPhotos(
         private const val PILL_ENTRIES = 16
         private const val CARD_ENTRIES = 4
         private const val BACKDROP_ENTRIES = 4
+        private const val BLUR_RADIUS = 1
+        private const val BLUR_PASSES = 3
         private const val SCHEME_TEL = "tel"
         private const val TAG = "RRIslandPhotos"
         /** A load that found nothing. */

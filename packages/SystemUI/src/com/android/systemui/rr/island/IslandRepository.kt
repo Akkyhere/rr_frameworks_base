@@ -1090,7 +1090,7 @@ constructor(
         val raw = item.source?.art ?: item.art ?: return null
         val id = "backdrop:${item.key}:${raw.generationId}:${raw.width}x${raw.height}"
         return photos.get(id, IslandPhotos.BACKDROP,
-            { photos.scaled(raw, IslandPhotos.BACKDROP) }, onLoaded)
+            { photos.blurred(raw, IslandPhotos.BACKDROP) }, onLoaded)
     }
 
     /**

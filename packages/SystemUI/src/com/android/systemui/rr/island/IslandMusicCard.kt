@@ -11,8 +11,6 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
-import android.graphics.RenderEffect
-import android.graphics.Shader
 import android.media.MediaMetadata
 import android.media.session.MediaController
 import android.media.session.PlaybackState
@@ -80,7 +78,6 @@ class MusicCard : IslandCard() {
         backdrop = ImageView(context).apply {
             scaleType = ImageView.ScaleType.CENTER_CROP
             alpha = 0.24f
-            setRenderEffect(RenderEffect.createBlurEffect(18f, 18f, Shader.TileMode.CLAMP))
             visibility = View.GONE
         }
         frame.addView(backdrop, FrameLayout.LayoutParams(-1, -1))
