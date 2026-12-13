@@ -74,6 +74,7 @@ public final class BypassChargeService extends SystemService {
     private static final int CC_LIMIT_MAX = 99;
     private static final int ENGAGE_RETRIES = 3;
     private static final long RECHECK_DELAY_MS = 3000L;
+    private static final long RELEASE_RETRY_MAX_MS = 60_000L;
 
     private static final String[][] NODES = {
         {"/sys/class/oplus_chg/battery/mmi_charging_enable", "0", "1"},
@@ -107,6 +108,8 @@ public final class BypassChargeService extends SystemService {
     private long mReleaseAt = -1;
     private boolean mNodeEngaged;
     private int mEngageFailures;
+    private int mReleaseRetries;
+    private boolean mListening;
     private boolean mWriteFailed;
     private int[] mSavedCc;
     private int mAppliedLimit = -1;
@@ -115,19 +118,14 @@ public final class BypassChargeService extends SystemService {
     private final BroadcastReceiver mReceiver = new BroadcastReceiver() {
         @Override
         public void onReceive(Context context, Intent intent) {
-            final String action = intent.getAction();
-            if (Intent.ACTION_BATTERY_CHANGED.equals(action)) {
-                if (!readBattery(intent) && !mNodeEngaged && mEngageFailures == 0) {
-                    return;
-                }
-            } else if (Intent.ACTION_SCREEN_OFF.equals(action)) {
-                mScreenOffSince = SystemClock.elapsedRealtime();
-            } else if (Intent.ACTION_SCREEN_ON.equals(action)) {
-                mScreenOffSince = -1;
-            } else if (ACTION_SCREEN_OFF_RELEASE.equals(action)) {
-                mReleaseAt = -1;
-            }
-            update();
+            onBroadcast(intent);
+        }
+    };
+
+    private final BroadcastReceiver mBatteryReceiver = new BroadcastReceiver() {
+        @Override
+        public void onReceive(Context context, Intent intent) {
+            onBroadcast(intent);
         }
     };
 
@@ -248,13 +246,10 @@ public final class BypassChargeService extends SystemService {
                         .addFlags(Intent.FLAG_RECEIVER_REGISTERED_ONLY
                                 | Intent.FLAG_RECEIVER_FOREGROUND),
                 PendingIntent.FLAG_IMMUTABLE);
-        mContext.registerReceiver(mReceiver, new IntentFilter(ACTION_SCREEN_OFF_RELEASE), null,
-                mHandler, Context.RECEIVER_NOT_EXPORTED);
-
-        final PowerManager powerManager = mContext.getSystemService(PowerManager.class);
-        if (powerManager != null && !powerManager.isInteractive()) {
-            mScreenOffSince = SystemClock.elapsedRealtime();
-        }
+        final IntentFilter control = new IntentFilter(ACTION_SCREEN_OFF_RELEASE);
+        control.addAction(Intent.ACTION_USER_SWITCHED);
+        mContext.registerReceiver(mReceiver, control, null, mHandler,
+                Context.RECEIVER_NOT_EXPORTED);
 
         final ContentObserver observer = new ContentObserver(mHandler) {
             @Override
@@ -295,12 +290,51 @@ public final class BypassChargeService extends SystemService {
                         ccObserver, UserHandle.USER_ALL);
             }
         }
+    }
 
+    private void onBroadcast(Intent intent) {
+        final String action = intent.getAction();
+        if (Intent.ACTION_BATTERY_CHANGED.equals(action)) {
+            if (!readBattery(intent) && !mNodeEngaged && mEngageFailures == 0) {
+                return;
+            }
+        } else if (Intent.ACTION_SCREEN_OFF.equals(action)) {
+            mScreenOffSince = SystemClock.elapsedRealtime();
+        } else if (Intent.ACTION_SCREEN_ON.equals(action)) {
+            mScreenOffSince = -1;
+        } else if (ACTION_SCREEN_OFF_RELEASE.equals(action)) {
+            mReleaseAt = -1;
+        }
+        update();
+    }
+
+    private boolean isUsed() {
+        return mState != STATE_OFF || mNodeEngaged || mSavedCc != null
+                || systemInt(KEY_ENABLED, 0) != 0 || systemInt(KEY_GAME, 0) != 0
+                || systemInt(KEY_HOT, 0) != 0 || systemInt(KEY_SOC_LIMIT_ENABLED, 0) != 0
+                || isExternalRequested();
+    }
+
+    private void setListening(boolean listening) {
+        if (mListening == listening) {
+            return;
+        }
+        mListening = listening;
+        if (!listening) {
+            mContext.unregisterReceiver(mBatteryReceiver);
+            mPlugged = false;
+            mLevel = -1;
+            mHot = false;
+            mScreenOffSince = -1;
+            return;
+        }
+        final PowerManager powerManager = mContext.getSystemService(PowerManager.class);
+        mScreenOffSince = powerManager != null && !powerManager.isInteractive()
+                ? SystemClock.elapsedRealtime() : -1;
         final IntentFilter filter = new IntentFilter(Intent.ACTION_BATTERY_CHANGED);
         filter.addAction(Intent.ACTION_SCREEN_ON);
         filter.addAction(Intent.ACTION_SCREEN_OFF);
-        filter.addAction(Intent.ACTION_USER_SWITCHED);
-        final Intent battery = mContext.registerReceiver(mReceiver, filter, null, mHandler);
+        final Intent battery = mContext.registerReceiver(mBatteryReceiver, filter, null, mHandler);
         if (battery != null) {
             readBattery(battery);
         }
@@ -336,6 +370,7 @@ public final class BypassChargeService extends SystemService {
     }
 
     private void evaluate() {
+        setListening(isUsed());
         int state = decide();
         if (state != STATE_OFF && state != STATE_EXTERNAL && state != STATE_SOC_LIMIT
                 && mScreenOffSince >= 0 && systemInt(KEY_SCREEN_OFF, 1) != 0) {
@@ -356,11 +391,17 @@ public final class BypassChargeService extends SystemService {
             cancelRelease();
         }
         state = apply(state);
+        if (state == STATE_OFF && mNodeEngaged) {
+            retryRelease();
+        } else {
+            mReleaseRetries = 0;
+        }
         if (state != mState) {
             Slog.i(TAG, "state " + mState + " -> " + state + " at " + mLevel + "%");
             mState = state;
             Settings.Global.putInt(mResolver, KEY_STATE, state);
         }
+        setListening(isUsed());
     }
 
     private int decide() {
@@ -428,6 +469,14 @@ public final class BypassChargeService extends SystemService {
         releaseNode();
         restoreChargingControl();
         return STATE_OFF;
+    }
+
+    private void retryRelease() {
+        final long delay = Math.min(RELEASE_RETRY_MAX_MS,
+                RECHECK_DELAY_MS << Math.min(mReleaseRetries, 5));
+        mReleaseRetries++;
+        mHandler.removeCallbacks(mRecheck);
+        mHandler.postDelayed(mRecheck, delay);
     }
 
     private void scheduleRelease(long at) {
