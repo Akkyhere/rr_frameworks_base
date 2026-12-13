@@ -2199,8 +2199,8 @@ constructor(
         if (npTitle != null && settings.shows(IslandSettings.ID_NOW_PLAYING)) {
             if (now < nowPlayingAt + NOW_PLAYING_MS || KEY_NOW_PLAYING in openCards) {
                 if (now < nowPlayingAt + NOW_PLAYING_MS) wake(nowPlayingAt + NOW_PLAYING_MS)
-                val follows = NowPlayingIcons.islandFollows(context)
-                val style = NowPlayingIcons.style(context)
+                val follows = settings.nowPlayingFollows
+                val style = settings.nowPlayingStyle
                 val cover = nowPlaying.coverFor(npTitle)
                     ?.takeIf { !follows || style == NowPlayingIcons.ART }
                 val art = smallArt(KEY_NOW_PLAYING, cover)

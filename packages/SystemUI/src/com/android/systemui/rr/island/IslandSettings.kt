@@ -10,6 +10,7 @@ import android.os.UserHandle
 import android.provider.Settings
 import com.android.systemui.rr.island.render.IslandLens
 import com.android.systemui.rr.island.render.IslandRenderer
+import com.android.systemui.rr.island.render.NowPlayingIcons
 
 /** RR Island switches, kept in Settings.System per user and set from Remixer › Status bar › Island. */
 class IslandSettings(private val context: Context) {
@@ -74,6 +75,10 @@ class IslandSettings(private val context: Context) {
     var sweepGlow = true
         private set
     var musicArtBlur = true
+        private set
+    var nowPlayingStyle = NowPlayingIcons.PIXEL
+        private set
+    var nowPlayingFollows = false
         private set
     var cardSwipe = CARD_SWIPE_SMART
         private set
@@ -148,6 +153,9 @@ class IslandSettings(private val context: Context) {
         cardPager = int(KEY_CARD_PAGER, 1) == 1
         sweepGlow = int(KEY_SWEEP_GLOW, 1) == 1
         musicArtBlur = int(KEY_MUSIC_ART_BLUR, 1) == 1
+        nowPlayingStyle = int(NowPlayingIcons.SETTING, NowPlayingIcons.PIXEL)
+            .takeIf { it in NowPlayingIcons.PIXEL..NowPlayingIcons.ART } ?: NowPlayingIcons.PIXEL
+        nowPlayingFollows = int(NowPlayingIcons.ISLAND_SETTING, 0) != 0
         cardSwipe = int(KEY_CARD_SWIPE, CARD_SWIPE_SMART)
             .coerceIn(CARD_SWIPE_SMART, CARD_SWIPE_PAGER)
         sweepColor = int(KEY_SWEEP_COLOR, SWEEP_COLOR_ACTIVITY)
@@ -273,6 +281,7 @@ class IslandSettings(private val context: Context) {
             KEY_SURFACE, KEY_RIM_STRENGTH, KEY_CARD_DENSITY,
             KEY_TAP_ACTION, KEY_HOLD_ACTION, KEY_CARD_TIMEOUT, KEY_FULLSCREEN_MODE, KEY_OFFSET_Y,
             KEY_BATTERY_RING, KEY_BATTERY_RING_STYLE, KEY_BATTERY_RING_WIDTH, KEY_BATTERY_RING_GAP,
+            NowPlayingIcons.SETTING, NowPlayingIcons.ISLAND_SETTING,
         )
 
         const val ID_MUSIC = "music"

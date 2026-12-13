@@ -64,6 +64,8 @@ class IslandPreviewView @JvmOverloads constructor(
     private var listener: OnSampleChangeListener? = null
     private val next = Runnable { advance() }
     private val barFrame = Runnable { invalidate() }
+    private var clockText = ""
+    private var clockMinute = -1L
 
     private val art = makeArt()
     private val photo = makePhoto()
@@ -437,8 +439,12 @@ class IslandPreviewView @JvmOverloads constructor(
 
     private fun drawStatusBar(c: Canvas) {
         val cy = barCy
-        val time = DateFormat.format(if (DateFormat.is24HourFormat(context)) "H:mm" else "h:mm",
-            System.currentTimeMillis()).toString()
+        val now = System.currentTimeMillis()
+        if (now / MINUTE_MS != clockMinute) {
+            clockMinute = now / MINUTE_MS
+            clockText = DateFormat.format(if (DateFormat.is24HourFormat(context)) "H:mm" else "h:mm",
+                now).toString()
+        }
         var clockX = clockLeft
         var left = batteryLeft
         if (mode != IslandScene.MODE_CENTER) {
@@ -448,7 +454,7 @@ class IslandPreviewView @JvmOverloads constructor(
                 left = min(left, span.left - renderer.clearance - dp(BATTERY_WIDTH))
             }
         }
-        c.drawText(time, clockX, cy - (clockPaint.ascent() + clockPaint.descent()) / 2f, clockPaint)
+        c.drawText(clockText, clockX, cy - (clockPaint.ascent() + clockPaint.descent()) / 2f, clockPaint)
         box.set(left, cy - dp(5.5f), left + dp(BATTERY_WIDTH), cy + dp(5.5f))
         battery.style = Paint.Style.STROKE
         battery.strokeWidth = dp(1.5f)
@@ -692,6 +698,7 @@ class IslandPreviewView @JvmOverloads constructor(
         private const val SWAP_AT = 3500L
         private const val LENS_RADIUS = 6f
         private const val BATTERY_WIDTH = 22f
+        private const val MINUTE_MS = 60_000L
         private const val ASSET_PX = 72
 
         private const val PINK = 0xFFFF5C8A.toInt()

@@ -94,6 +94,7 @@ class BatteryRingView(context: Context, private val batteryController: BatteryCo
     }
 
     override fun onBatteryLevelChanged(level: Int, pluggedIn: Boolean, charging: Boolean) {
+        if (this.level == level && this.charging == charging && contentDescription != null) return
         this.level = level
         this.charging = charging
         contentDescription = context.getString(R.string.stage_battery_description, level)
