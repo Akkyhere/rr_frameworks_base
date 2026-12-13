@@ -60,8 +60,6 @@ class IslandPreviewView @JvmOverloads constructor(
     private var sweepGlow = true
     private var keepExpanded = false
     private var pressStretch = true
-    private var hotspotPill = true
-    private var recorderPill = true
     private var running = false
     private var listener: OnSampleChangeListener? = null
     private val next = Runnable { advance() }
@@ -145,14 +143,6 @@ class IslandPreviewView @JvmOverloads constructor(
         if (pressStretch == enabled) return
         pressStretch = enabled
         if (!enabled) scene.setPressed(false, now = SystemClock.uptimeMillis())
-    }
-
-    fun setHotspotPill(enabled: Boolean) {
-        hotspotPill = enabled
-    }
-
-    fun setRecorderPill(enabled: Boolean) {
-        recorderPill = enabled
     }
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
