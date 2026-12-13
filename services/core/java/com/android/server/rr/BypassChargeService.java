@@ -10,16 +10,22 @@ import static com.android.internal.rr.BypassChargeController.KEY_GAME;
 import static com.android.internal.rr.BypassChargeController.KEY_HOT;
 import static com.android.internal.rr.BypassChargeController.KEY_LEVEL;
 import static com.android.internal.rr.BypassChargeController.KEY_SCREEN_OFF;
+import static com.android.internal.rr.BypassChargeController.KEY_SOC_LIMIT;
+import static com.android.internal.rr.BypassChargeController.KEY_SOC_LIMIT_ENABLED;
 import static com.android.internal.rr.BypassChargeController.KEY_STATE;
 import static com.android.internal.rr.BypassChargeController.KEY_SUPPORTED;
 import static com.android.internal.rr.BypassChargeController.LEVEL_DEFAULT;
 import static com.android.internal.rr.BypassChargeController.LEVEL_MAX;
 import static com.android.internal.rr.BypassChargeController.LEVEL_MIN;
+import static com.android.internal.rr.BypassChargeController.SOC_LIMIT_DEFAULT;
+import static com.android.internal.rr.BypassChargeController.SOC_LIMIT_MAX;
+import static com.android.internal.rr.BypassChargeController.SOC_LIMIT_MIN;
 import static com.android.internal.rr.BypassChargeController.STATE_EXTERNAL;
 import static com.android.internal.rr.BypassChargeController.STATE_GAME;
 import static com.android.internal.rr.BypassChargeController.STATE_HOT;
 import static com.android.internal.rr.BypassChargeController.STATE_LEVEL;
 import static com.android.internal.rr.BypassChargeController.STATE_OFF;
+import static com.android.internal.rr.BypassChargeController.STATE_SOC_LIMIT;
 
 import android.app.AlarmManager;
 import android.app.PendingIntent;
@@ -257,7 +263,7 @@ public final class BypassChargeService extends SystemService {
             }
         };
         for (String key : new String[] {KEY_ENABLED, KEY_LEVEL, KEY_GAME, KEY_HOT,
-                KEY_SCREEN_OFF}) {
+                KEY_SCREEN_OFF, KEY_SOC_LIMIT_ENABLED, KEY_SOC_LIMIT}) {
             mResolver.registerContentObserver(Settings.System.getUriFor(key), false, observer,
                     UserHandle.USER_ALL);
         }
@@ -331,12 +337,18 @@ public final class BypassChargeService extends SystemService {
 
     private void evaluate() {
         int state = decide();
-        if (state != STATE_OFF && state != STATE_EXTERNAL && mScreenOffSince >= 0
-                && systemInt(KEY_SCREEN_OFF, 1) != 0) {
+        if (state != STATE_OFF && state != STATE_EXTERNAL && state != STATE_SOC_LIMIT
+                && mScreenOffSince >= 0 && systemInt(KEY_SCREEN_OFF, 1) != 0) {
             final long releaseAt = mScreenOffSince + SCREEN_OFF_RELEASE_MS;
             if (SystemClock.elapsedRealtime() >= releaseAt) {
                 cancelRelease();
-                state = isExternalRequested() ? STATE_EXTERNAL : STATE_OFF;
+                if (isExternalRequested()) {
+                    state = STATE_EXTERNAL;
+                } else if (isSocLimitReached()) {
+                    state = STATE_SOC_LIMIT;
+                } else {
+                    state = STATE_OFF;
+                }
             } else {
                 scheduleRelease(releaseAt);
             }
@@ -369,7 +381,23 @@ public final class BypassChargeService extends SystemService {
                 Math.min(LEVEL_MAX, systemInt(KEY_LEVEL, LEVEL_DEFAULT)))) {
             return STATE_LEVEL;
         }
+        if (isSocLimitReached()) {
+            return STATE_SOC_LIMIT;
+        }
         return STATE_OFF;
+    }
+
+    private boolean isSocLimitReached() {
+        if (systemInt(KEY_SOC_LIMIT_ENABLED, 0) == 0) {
+            return false;
+        }
+        final int limit = getSocLimit();
+        return mLevel >= limit;
+    }
+
+    private int getSocLimit() {
+        return Math.max(SOC_LIMIT_MIN,
+                Math.min(SOC_LIMIT_MAX, systemInt(KEY_SOC_LIMIT, SOC_LIMIT_DEFAULT)));
     }
 
     private boolean isExternalRequested() {
@@ -392,7 +420,7 @@ public final class BypassChargeService extends SystemService {
             mEngageFailures = 0;
             if (state != STATE_OFF) {
                 releaseNode();
-                if (engageChargingControl()) {
+                if (engageChargingControl(state)) {
                     return state;
                 }
             }
@@ -469,11 +497,12 @@ public final class BypassChargeService extends SystemService {
         }
     }
 
-    private boolean engageChargingControl() {
+    private boolean engageChargingControl(int state) {
         if (!mHalUsable || mLevel < CC_LEVEL_MIN) {
             return false;
         }
-        final int limit = Math.min(mLevel, CC_LIMIT_MAX);
+        final int target = state == STATE_SOC_LIMIT ? Math.min(mLevel, getSocLimit()) : mLevel;
+        final int limit = Math.max(CC_LEVEL_MIN, Math.min(target, CC_LIMIT_MAX));
         try {
             if (mSavedCc == null) {
                 mSavedCc = new int[] {

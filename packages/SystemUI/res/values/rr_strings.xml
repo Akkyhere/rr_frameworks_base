@@ -214,6 +214,11 @@
     <string name="qs_usb_tile_always">Always</string>
     <string name="qs_usb_tile_unlocked">When unlocked</string>
     <string name="qs_usb_tile_blocked">Blocked</string>
+    <string name="qs_bypass_charge_label">Bypass charging</string>
+    <string name="qs_bypass_charge_active">Active</string>
+    <string name="qs_bypass_charge_armed">At <xliff:g id="level" example="80">%1$d</xliff:g>%%</string>
+    <string name="qs_bypass_charge_limit">Limit <xliff:g id="level" example="80">%1$d</xliff:g>%%</string>
+    <string name="qs_bypass_charge_off">Off</string>
     <string name="qs_custom_volume_half">Half</string>
     <string name="qs_custom_volume_slider">Slider</string>
     <string name="qs_custom_volume_fill">Fill</string>

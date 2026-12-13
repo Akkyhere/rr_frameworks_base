@@ -5,7 +5,13 @@
 package com.android.internal.rr;
 
 import android.content.Context;
+import android.os.UserHandle;
 import android.provider.Settings;
+
+import java.io.BufferedReader;
+import java.io.File;
+import java.io.FileReader;
+import java.io.IOException;
 
 /**
  * @hide
@@ -19,20 +25,143 @@ public final class BypassChargeController {
     public static final String KEY_SCREEN_OFF = "rr_bypass_charge_screen_off";
     public static final String KEY_EXTERNAL = "rr_bypass_charge_external";
     public static final String KEY_STATE = "rr_bypass_charge_state";
+    public static final String KEY_SOC_LIMIT_ENABLED = "rr_charge_soc_limit_enabled";
+    public static final String KEY_SOC_LIMIT = "rr_charge_soc_limit";
 
     public static final int STATE_OFF = 0;
     public static final int STATE_LEVEL = 1;
     public static final int STATE_GAME = 2;
     public static final int STATE_HOT = 3;
     public static final int STATE_EXTERNAL = 4;
+    public static final int STATE_SOC_LIMIT = 5;
 
     public static final int LEVEL_MIN = 50;
     public static final int LEVEL_MAX = 95;
     public static final int LEVEL_DEFAULT = 80;
 
+    public static final int SOC_LIMIT_MIN = 70;
+    public static final int SOC_LIMIT_MAX = 100;
+    public static final int SOC_LIMIT_DEFAULT = 100;
+
+    public static final String METRIC_UNAVAILABLE = "--";
+
+    private static final String[] CYCLE_COUNT_NODES = {
+        "/sys/class/power_supply/battery/cycle_count",
+        "/sys/class/power_supply/bms/cycle_count",
+        "/sys/class/oplus_chg/battery/cycle_count",
+    };
+
+    private static final String[][] HEALTH_NODE_PAIRS = {
+        {
+            "/sys/class/power_supply/battery/charge_full",
+            "/sys/class/power_supply/battery/charge_full_design",
+        },
+        {
+            "/sys/class/power_supply/bms/charge_full",
+            "/sys/class/power_supply/bms/charge_full_design",
+        },
+        {
+            "/sys/class/power_supply/battery/energy_full",
+            "/sys/class/power_supply/battery/energy_full_design",
+        },
+        {
+            "/sys/class/power_supply/bms/energy_full",
+            "/sys/class/power_supply/bms/energy_full_design",
+        },
+    };
+
+    private static final String[] SOH_NODES = {
+        "/sys/class/power_supply/battery/soh",
+        "/sys/class/oplus_chg/battery/battery_soh",
+    };
+
     private BypassChargeController() {}
 
     public static boolean isSupported(Context context) {
         return Settings.Global.getInt(context.getContentResolver(), KEY_SUPPORTED, 0) == 1;
+    }
+
+    public static int getState(Context context) {
+        return Settings.Global.getInt(context.getContentResolver(), KEY_STATE, STATE_OFF);
+    }
+
+    public static boolean isActive(Context context) {
+        return getState(context) != STATE_OFF;
+    }
+
+    public static boolean isSocLimitEnabled(Context context) {
+        return Settings.System.getIntForUser(
+                context.getContentResolver(), KEY_SOC_LIMIT_ENABLED, 0,
+                UserHandle.USER_CURRENT) != 0;
+    }
+
+    public static int getSocLimit(Context context) {
+        final int raw = Settings.System.getIntForUser(
+                context.getContentResolver(), KEY_SOC_LIMIT, SOC_LIMIT_DEFAULT,
+                UserHandle.USER_CURRENT);
+        return Math.max(SOC_LIMIT_MIN, Math.min(SOC_LIMIT_MAX, raw));
+    }
+
+    /**
+     * Reads battery charge cycle count from power_supply sysfs.
+     * Returns a non-negative cycle count, or -1 if unavailable.
+     */
+    public static int readBatteryCycleCount() {
+        for (String path : CYCLE_COUNT_NODES) {
+            final long value = readSysfsLong(path);
+            if (value >= 0 && value <= Integer.MAX_VALUE) {
+                return (int) value;
+            }
+        }
+        return -1;
+    }
+
+    /**
+     * Computes battery health percentage (1..100) from charge_full / charge_full_design
+     * (or direct SOH sysfs node). Returns -1 if unavailable.
+     */
+    public static int readBatteryHealthPercent() {
+        for (String[] pair : HEALTH_NODE_PAIRS) {
+            long full = readSysfsLong(pair[0]);
+            long design = readSysfsLong(pair[1]);
+            if (full <= 0 || design <= 0) {
+                continue;
+            }
+            if (full > design * 10L) {
+                full /= 1000L;
+            } else if (design > full * 10L) {
+                design /= 1000L;
+            }
+            if (design <= 0) {
+                continue;
+            }
+            final int pct = Math.round((full * 100f) / design);
+            if (pct >= 1) {
+                return Math.min(100, pct);
+            }
+        }
+        for (String path : SOH_NODES) {
+            final long soh = readSysfsLong(path);
+            if (soh >= 1 && soh <= 100) {
+                return (int) soh;
+            }
+        }
+        return -1;
+    }
+
+    private static long readSysfsLong(String path) {
+        final File file = new File(path);
+        if (!file.exists() || !file.canRead()) {
+            return -1L;
+        }
+        try (BufferedReader reader = new BufferedReader(new FileReader(file))) {
+            final String line = reader.readLine();
+            if (line == null) {
+                return -1L;
+            }
+            return Long.parseLong(line.trim());
+        } catch (IOException | NumberFormatException | SecurityException ignored) {
+            return -1L;
+        }
     }
 }

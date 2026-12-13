@@ -8,6 +8,14 @@
     <string name="rr_island_charging_current">Current</string>
     <string name="rr_island_charging_voltage">Voltage</string>
     <string name="rr_island_charging_temperature">Temperature</string>
+    <string name="rr_island_charging_health">Health</string>
+    <string name="rr_island_charging_cycles">Cycles</string>
+    <string name="rr_island_charging_limit">Limit</string>
+    <string name="rr_island_charging_bypass_short">Bypass</string>
+    <string name="rr_island_charging_bypass_active">Bypass charging</string>
+    <string name="rr_island_charging_bypass_desc">Direct power \u00b7 battery idle</string>
+    <string name="rr_island_charging_soc_limit_held">Limit reached \u00b7 <xliff:g id="limit" example="80">%1$d</xliff:g>%%</string>
+    <string name="rr_island_charging_soc_limit_badge">Limit <xliff:g id="limit" example="80">%1$d</xliff:g>%%</string>
     <string name="rr_island_left_earbud">Left</string>
     <string name="rr_island_right_earbud">Right</string>
     <string name="rr_island_earbuds_case">Case</string>

@@ -8,24 +8,30 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.database.ContentObserver
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
+import android.os.Handler
+import android.os.Looper
+import android.os.UserHandle
+import android.provider.Settings
 import android.view.Gravity
 import android.view.View
 import android.widget.LinearLayout
 import android.widget.TextView
+import com.android.internal.rr.BypassChargeController
 import com.android.settingslib.utils.StringUtil
 import com.android.systemui.res.R
 import java.text.NumberFormat
 
-/** Expanded charging card: percentage, progress bar, ETA, and 2x2 telemetry tiles. */
+/** Expanded charging card: percentage, progress bar, ETA, and telemetry tiles. */
 class ChargingCard : IslandCard() {
     private lateinit var percent: TextView
     private lateinit var status: TextView
     private lateinit var eta: TextView
     private lateinit var bar: CardBar
     private lateinit var grid: LinearLayout
-    private val tileCells = ArrayList<TileCell>(4)
+    private val tileCells = ArrayList<TileCell>(6)
     private var registered = false
 
     private class TileCell(val label: TextView, val value: TextView)
@@ -33,6 +39,12 @@ class ChargingCard : IslandCard() {
     private val receiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             bindTelemetry(IslandChargingTelemetry.read(context, intent))
+        }
+    }
+
+    private val bypassObserver = object : ContentObserver(Handler(Looper.getMainLooper())) {
+        override fun onChange(selfChange: Boolean) {
+            bindTelemetry(IslandChargingTelemetry.read(context))
         }
     }
 
@@ -60,6 +72,15 @@ class ChargingCard : IslandCard() {
 
         context.registerReceiver(receiver, IntentFilter(Intent.ACTION_BATTERY_CHANGED),
             Context.RECEIVER_EXPORTED)
+        val resolver = context.contentResolver
+        resolver.registerContentObserver(
+            Settings.Global.getUriFor(BypassChargeController.KEY_STATE), false, bypassObserver)
+        resolver.registerContentObserver(
+            Settings.System.getUriFor(BypassChargeController.KEY_SOC_LIMIT_ENABLED),
+            false, bypassObserver, UserHandle.USER_ALL)
+        resolver.registerContentObserver(
+            Settings.System.getUriFor(BypassChargeController.KEY_SOC_LIMIT),
+            false, bypassObserver, UserHandle.USER_ALL)
         registered = true
         return column
     }
@@ -82,26 +103,45 @@ class ChargingCard : IslandCard() {
         if (registered) {
             registered = false
             runCatching { context.unregisterReceiver(receiver) }
+            runCatching { context.contentResolver.unregisterContentObserver(bypassObserver) }
         }
     }
 
     private fun bindTelemetry(snap: IslandChargingSnapshot?) {
         snap ?: return
-        val accent = if (snap.level <= 20) RED else EMERALD
+        val bypassActive = snap.bypassState != BypassChargeController.STATE_OFF
+        val socHeld = snap.bypassState == BypassChargeController.STATE_SOC_LIMIT
+        val accent = when {
+            bypassActive -> CYAN
+            snap.level <= 20 -> RED
+            else -> EMERALD
+        }
         percent.text = NumberFormat.getPercentInstance().format(snap.level / 100.0)
         percent.setTextColor(accent)
         bar.set(snap.level / 100f, accent)
 
         status.text = when {
+            socHeld -> context.getString(R.string.rr_island_charging_soc_limit_held, snap.socLimit)
+            bypassActive -> context.getString(R.string.rr_island_charging_bypass_active)
             snap.level >= 100 || !snap.charging -> context.getString(R.string.now_bar_charged)
             snap.wireless -> context.getString(R.string.rr_island_charging_wireless)
             else -> context.getString(R.string.now_bar_charging, snap.level)
         }
-        val etaText = if (snap.etaMs > 0L && snap.charging && snap.level < 100) {
-            context.getString(R.string.now_bar_full_in,
-                StringUtil.formatElapsedTime(context, snap.etaMs.toDouble(), false, true))
+        val etaText = if (bypassActive) {
+            context.getString(R.string.rr_island_charging_bypass_desc)
         } else {
-            item.text?.toString()
+            val baseEta = if (snap.etaMs > 0L && snap.charging && snap.level < 100) {
+                context.getString(R.string.now_bar_full_in,
+                    StringUtil.formatElapsedTime(context, snap.etaMs.toDouble(), false, true))
+            } else {
+                item.text?.toString()
+            }
+            if (snap.socLimitEnabled && snap.socLimit < BypassChargeController.SOC_LIMIT_MAX) {
+                val badge = context.getString(R.string.rr_island_charging_soc_limit_badge, snap.socLimit)
+                if (baseEta.isNullOrEmpty()) badge else "$baseEta \u00b7 $badge"
+            } else {
+                baseEta
+            }
         }
         eta.text = etaText
         eta.visibility = if (etaText.isNullOrEmpty()) View.GONE else View.VISIBLE
@@ -117,7 +157,7 @@ class ChargingCard : IslandCard() {
         if (sameLayout) {
             for (i in details.indices) {
                 val d = details[i]
-                tileCells[i].value.text = "${d.value} ${d.unit}"
+                tileCells[i].value.text = formatDetailValue(d)
             }
             return
         }
@@ -135,6 +175,9 @@ class ChargingCard : IslandCard() {
         }
     }
 
+    private fun formatDetailValue(detail: IslandChargingDetail): String =
+        if (detail.unit.isEmpty()) detail.value else "${detail.value} ${detail.unit}"
+
     private fun tile(detail: IslandChargingDetail): View {
         val box = stack(2f).apply {
             setPadding(dp(12f * padScale), dp(10f * padScale), dp(12f * padScale), dp(10f * padScale))
@@ -146,7 +189,7 @@ class ChargingCard : IslandCard() {
         val label = text(12f, color = MUTED).apply { text = detail.label }
         val value = text(16f, 700, TEXT).apply {
             fontFeatureSettings = "tnum"
-            text = "${detail.value} ${detail.unit}"
+            text = formatDetailValue(detail)
         }
         tileCells += TileCell(label, value)
         box.addView(label)
@@ -156,5 +199,6 @@ class ChargingCard : IslandCard() {
 
     private companion object {
         const val EMERALD = 0xFF34D399.toInt()
+        const val CYAN = 0xFF38BDF8.toInt()
     }
 }
