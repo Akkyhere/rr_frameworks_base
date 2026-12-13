@@ -51,7 +51,8 @@ class ChargingCard : IslandCard() {
     private fun refresh(intent: Intent?) {
         window.repository.bgExecutor.execute {
             if (intent != null) lastIntent = intent
-            val w = wear ?: IslandChargingTelemetry.readWear(lastIntent).also { wear = it }
+            val w = wear
+                ?: IslandChargingTelemetry.readWear(context, lastIntent).also { wear = it }
             val snap = IslandChargingTelemetry.read(context, lastIntent, w) ?: return@execute
             main.post {
                 if (!registered) return@post

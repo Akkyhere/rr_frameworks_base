@@ -37,9 +37,9 @@ data class IslandBatteryWear(val cycleCount: Int, val healthPercent: Int)
 
 /** Reads charging telemetry from BatteryStatus and BatteryManager on demand. */
 object IslandChargingTelemetry {
-    fun readWear(intent: Intent?): IslandBatteryWear = IslandBatteryWear(
+    fun readWear(context: Context, intent: Intent?): IslandBatteryWear = IslandBatteryWear(
         BypassChargeController.readBatteryCycleCount(intent),
-        BypassChargeController.readBatteryHealthPercent(),
+        BypassChargeController.readBatteryHealthPercent(context),
     )
 
     fun read(context: Context, intent: Intent?, wear: IslandBatteryWear): IslandChargingSnapshot? {

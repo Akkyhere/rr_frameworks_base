@@ -206,6 +206,24 @@ public final class BypassChargeController {
         return -1;
     }
 
+    /**
+     * Battery health percentage (1..100), asking BatteryManager where the
+     * caller cannot read the gauge itself. Returns -1 if unavailable.
+     */
+    public static int readBatteryHealthPercent(Context context) {
+        final int health = readBatteryHealthPercent();
+        if (health > 0) {
+            return health;
+        }
+        final BatteryManager manager = context.getSystemService(BatteryManager.class);
+        if (manager == null) {
+            return -1;
+        }
+        final int reported =
+                manager.getIntProperty(BatteryManager.BATTERY_PROPERTY_STATE_OF_HEALTH);
+        return reported >= 1 && reported <= 100 ? reported : -1;
+    }
+
     private static long toMilliAmpHours(long raw) {
         return raw > 100_000L ? Math.round(raw / 1000.0) : raw;
     }
