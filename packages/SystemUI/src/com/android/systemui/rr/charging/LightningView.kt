@@ -39,6 +39,10 @@ class LightningView(context: Context) : RrChargingView(context) {
 
     private val battery = context.getSystemService(BatteryManager::class.java)
     private val seed = 1f + Random.nextInt(48)
+    private val glow = vivid(context)
+    private val hot = context.getColor(android.R.color.system_accent1_10)
+    private val arc = blend(glow, hot, 0.4f)
+    private val tint = context.getColor(android.R.color.system_accent1_50)
     private val shaderPaint = Paint()
     private val wash = Paint()
     private val halo =
@@ -46,7 +50,7 @@ class LightningView(context: Context) : RrChargingView(context) {
             style = Paint.Style.STROKE
             strokeCap = Paint.Cap.ROUND
             strokeJoin = Paint.Join.ROUND
-            color = GLOW
+            color = glow
         }
     private val line =
         Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -82,6 +86,7 @@ class LightningView(context: Context) : RrChargingView(context) {
     private var runner = 0f
     private var ringSigma = 0f
     private var flare = 0f
+    private var tinted: RuntimeShader? = null
 
     override fun drawFrame(canvas: Canvas) {
         unit = u
@@ -90,7 +95,8 @@ class LightningView(context: Context) : RrChargingView(context) {
         if (t >= STRIKE) {
             val flash = FLASH * exp(-(t - STRIKE) / FLASH_MS)
             if (flash > 0.004f) {
-                wash.color = Color.argb((255 * flash).roundToInt(), 200, 222, 255)
+                wash.color = tint
+                wash.alpha = (255 * flash).roundToInt()
                 canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), wash)
             }
         }
@@ -163,10 +169,11 @@ class LightningView(context: Context) : RrChargingView(context) {
             return false
         }
         return try {
-            val built = compiled ?: RuntimeShader(SHADER).also {
-                it.setColorUniform("iColor", GLOW)
-                it.setColorUniform("iHot", HOT)
-                compiled = it
+            val built = compiled ?: RuntimeShader(SHADER).also { compiled = it }
+            if (tinted !== built) {
+                built.setColorUniform("iColor", glow)
+                built.setColorUniform("iHot", hot)
+                tinted = built
             }
             shaderPaint.shader = built
             shade(canvas, built)
@@ -239,7 +246,7 @@ class LightningView(context: Context) : RrChargingView(context) {
         }
         oval.set(cx - radius, cy - radius, cx + radius, cy + radius)
         line.strokeWidth = 2f * RING_HALF * unit
-        line.color = GLOW
+        line.color = glow
         line.alpha = (255 * TRACK * ramp(120f, 480f)).roundToInt()
         canvas.drawOval(oval, line)
         if (ignite > 0f) {
@@ -251,7 +258,7 @@ class LightningView(context: Context) : RrChargingView(context) {
         halo.strokeWidth = 2f * RING_HALF * unit + ringSigma
         halo.alpha = 150
         canvas.drawArc(oval, -90f, 360f * fill, false, halo)
-        line.color = ARC
+        line.color = arc
         canvas.drawArc(oval, -90f, 360f * fill, false, line)
         if (flare > 0f) {
             val turn = fill * TAU
@@ -262,7 +269,7 @@ class LightningView(context: Context) : RrChargingView(context) {
         val from = max(runner - RUN_TAIL, 0f)
         val to = min(runner, fill)
         if (to > from) {
-            line.color = HOT
+            line.color = hot
             canvas.drawArc(oval, 360f * from - 90f, 360f * (to - from), false, line)
         }
     }
@@ -292,7 +299,7 @@ class LightningView(context: Context) : RrChargingView(context) {
         halo.strokeWidth = 2f * half + boltSigma
         halo.alpha = (150 * a).roundToInt()
         line.strokeWidth = 2f * half
-        line.color = HOT
+        line.color = hot
         line.alpha = (255 * a).roundToInt()
         canvas.drawPath(path, halo)
         canvas.drawPath(path, line)
@@ -371,6 +378,29 @@ class LightningView(context: Context) : RrChargingView(context) {
 
     private fun fract(x: Float) = x - floor(x)
 
+    private fun vivid(context: Context): Int {
+        val hsv = FloatArray(3)
+        var best = Color.WHITE
+        var score = -1f
+        for (id in SCALE) {
+            val color = context.getColor(id)
+            Color.colorToHSV(color, hsv)
+            val s = hsv[1] * hsv[2] + 0.2f * hsv[2]
+            if (s > score) {
+                score = s
+                best = color
+            }
+        }
+        return best
+    }
+
+    private fun blend(a: Int, b: Int, f: Float) =
+        Color.rgb(
+            (Color.red(a) + (Color.red(b) - Color.red(a)) * f).roundToInt(),
+            (Color.green(a) + (Color.green(b) - Color.green(a)) * f).roundToInt(),
+            (Color.blue(a) + (Color.blue(b) - Color.blue(a)) * f).roundToInt(),
+        )
+
     private fun smooth(from: Float, to: Float, x: Float): Float {
         val k = ((x - from) / (to - from)).coerceIn(0f, 1f)
         return k * k * (3f - 2f * k)
@@ -379,9 +409,6 @@ class LightningView(context: Context) : RrChargingView(context) {
     private companion object {
         const val TAG = "LightningView"
         const val TAU = 6.2831855f
-        const val GLOW = 0xFF3FA0FF.toInt()
-        const val HOT = 0xFFF2F8FF.toInt()
-        const val ARC = 0xFF7EBFFF.toInt()
         const val LEADER = 280f
         const val STRIKE = 760f
         const val FILL_START = 920f
@@ -406,6 +433,15 @@ class LightningView(context: Context) : RrChargingView(context) {
         val SUPER = floatArrayOf(0f, 150f, 310f, 520f)
         val PEAKS = floatArrayOf(1f, 0.7f, 0.55f, 0.45f)
         val SAMPLER = ThreadPoolExecutor(0, 1, 2L, TimeUnit.SECONDS, LinkedBlockingQueue())
+        val SCALE =
+            intArrayOf(
+                android.R.color.system_accent1_100,
+                android.R.color.system_accent1_200,
+                android.R.color.system_accent1_300,
+                android.R.color.system_accent1_400,
+                android.R.color.system_accent1_500,
+                android.R.color.system_accent1_600,
+            )
         var shaderFailed = false
         var compiled: RuntimeShader? = null
         const val SHADER =
