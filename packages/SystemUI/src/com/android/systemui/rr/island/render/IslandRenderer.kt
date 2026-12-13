@@ -27,6 +27,7 @@ import android.text.TextUtils
 import android.util.LruCache
 import android.util.TypedValue
 import java.util.WeakHashMap
+import kotlin.math.ceil
 import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.min
@@ -987,18 +988,20 @@ class IslandRenderer(context: Context) {
         }
         image.colorFilter = tint
         image.alpha = (255 * alpha).roundToInt()
-        c.drawBitmap(b, cx - b.width / 2f, cy - b.height / 2f, image)
+        box.set(cx - size / 2f, cy - size / 2f, cx + size / 2f, cy + size / 2f)
+        c.drawBitmap(b, null, box, image)
         image.colorFilter = null
     }
 
     /**
-     * [d] drawn once into a [size] px square and kept while [d] lives. Drawn from a copy, so the
+     * [d] drawn once into a square and kept while [d] lives. Drawn from a copy, so the
      * shared drawable's bounds are left alone; [unmask] shows an adaptive icon square, to be
      * rounded off by the caller.
      */
     private fun raster(d: Drawable, size: Int, unmask: Boolean): Bitmap {
-        val s = size.coerceAtLeast(1)
-        rasters[d]?.takeIf { it.width == s }?.let { return it }
+        val want = size.coerceAtLeast(1)
+        rasters[d]?.takeIf { it.width >= want && it.width <= want * RASTER_REUSE }?.let { return it }
+        val s = ceil(want * RASTER_HEADROOM).toInt()
         val b = Bitmap.createBitmap(s, s, Bitmap.Config.ARGB_8888)
         val c = Canvas(b)
         val copy = d.constantState?.newDrawable(res)?.mutate() ?: d
@@ -1069,6 +1072,8 @@ class IslandRenderer(context: Context) {
         private const val GREY_RIM = 0x40959595
         private const val MOON = 0xFF4A4A4A.toInt()
         private const val SHADERS = 16
+        private const val RASTER_HEADROOM = 1.25f
+        private const val RASTER_REUSE = 1.5f
 
         /** The lock opens from 300 ms, the check draws from 550 ms. */
         const val LOCK_AT = 300L
