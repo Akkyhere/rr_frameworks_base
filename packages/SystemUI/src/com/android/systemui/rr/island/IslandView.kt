@@ -281,6 +281,7 @@ class IslandView @JvmOverloads constructor(
         sample = null
         shape = null
         recycleVelocity()
+        scene.setPressed(false, now = SystemClock.uptimeMillis())
         scene.cancelSweep()
         sweepSigs.clear()
         sweepPrimed = false
@@ -1049,6 +1050,10 @@ class IslandView @JvmOverloads constructor(
                 held = false
                 recycleVelocity()
                 trackVelocity(e)
+                if (settings.pressStretch && !state.minimized) {
+                    scene.setPressed(true, bubble = target == IslandScene.HIT_BUBBLE,
+                        now = SystemClock.uptimeMillis())
+                }
                 postDelayed(longPress, ViewConfiguration.getLongPressTimeout().toLong())
                 return true
             }
@@ -1060,6 +1065,7 @@ class IslandView @JvmOverloads constructor(
                 if (!moved && (abs(dx) > touchSlop || abs(dy) > touchSlop)) {
                     moved = true
                     removeCallbacks(longPress)
+                    scene.setPressed(false, now = SystemClock.uptimeMillis())
                     // Sideways dismisses the touched activity, and up folds the island into the camera;
                     // down still pulls the shade, which intercepts.
                     if (!held && abs(dx) > abs(dy)) {
@@ -1089,6 +1095,7 @@ class IslandView @JvmOverloads constructor(
             }
             MotionEvent.ACTION_UP -> {
                 removeCallbacks(longPress)
+                scene.setPressed(false, now = SystemClock.uptimeMillis())
                 trackVelocity(e)
                 velocity?.computeCurrentVelocity(1000)
                 val vx = velocity?.xVelocity ?: 0f
@@ -1142,6 +1149,7 @@ class IslandView @JvmOverloads constructor(
             }
             MotionEvent.ACTION_CANCEL -> {
                 removeCallbacks(longPress)
+                scene.setPressed(false, now = SystemClock.uptimeMillis())
                 recycleVelocity()
                 target = IslandScene.HIT_NONE
                 cycleArmed = false
@@ -1177,6 +1185,7 @@ class IslandView @JvmOverloads constructor(
 
     private fun hold() {
         held = true
+        scene.setPressed(false, now = SystemClock.uptimeMillis())
         val hit = target
         if (hit == IslandScene.HIT_NONE) return
         val item = pressed(bubble = hit == IslandScene.HIT_BUBBLE) ?: return

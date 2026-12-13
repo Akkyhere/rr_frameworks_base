@@ -123,6 +123,8 @@ class IslandScene(context: Context, private val invalidate: () -> Unit) {
     private val width = IslandSpring(threshold = 0.5f)
     private val drag = IslandSpring(threshold = 0.5f)
     private val bubbleDrag = IslandSpring(threshold = 0.5f)
+    private val press = IslandSpring(PRESS_STIFFNESS, PRESS_DAMPING, 0.001f)
+    private val bubblePress = IslandSpring(PRESS_STIFFNESS, PRESS_DAMPING, 0.001f)
     private var face: IslandFace? = null
     private var last: IslandFace? = null
     private var faceAt = 0L
@@ -394,6 +396,16 @@ class IslandScene(context: Context, private val invalidate: () -> Unit) {
         invalidate()
     }
 
+    /** Tactile spring press-stretch on the collapsed pill or [bubble]. */
+    fun setPressed(pressed: Boolean, bubble: Boolean = false, now: Long) {
+        val wantPill = if (pressed && !bubble) 1f else 0f
+        val wantBubble = if (pressed && bubble) 1f else 0f
+        if (press.target == wantPill && bubblePress.target == wantBubble) return
+        press.animateTo(wantPill, now)
+        bubblePress.animateTo(wantBubble, now)
+        invalidate()
+    }
+
     /** What is under ([x], [y]): one of the HIT_ constants. */
     fun hit(x: Float, y: Float): Int {
         if (phase != SHOWN || face == null || launching || !hasGeometry) return HIT_NONE
@@ -504,6 +516,7 @@ class IslandScene(context: Context, private val invalidate: () -> Unit) {
         pill.set(lerp(lensX - d - lensDx, full.left, p), lerp(lensY - d - lensDy, full.top, p),
             lerp(lensX + d + lensDx, full.right, p), lerp(lensY + d + lensDy, full.bottom, p))
         landPill(now)
+        stretchPill()
         layoutBubble(now, cy)
 
         c.save()
@@ -599,6 +612,16 @@ class IslandScene(context: Context, private val invalidate: () -> Unit) {
         val cy = pill.centerY()
         val hw = pill.width() / 2f * sx
         val hh = pill.height() / 2f * sy
+        pill.set(cx - hw, cy - hh, cx + hw, cy + hh)
+    }
+
+    private fun stretchPill() {
+        val s = press.value
+        if (ghost || s == 0f || pill.isEmpty) return
+        val cx = pill.centerX()
+        val cy = pill.centerY()
+        val hw = pill.width() / 2f * (1f + PRESS_STRETCH_X * s)
+        val hh = pill.height() / 2f * (1f + PRESS_STRETCH_Y * s)
         pill.set(cx - hw, cy - hh, cx + hw, cy + hh)
     }
 
@@ -712,7 +735,8 @@ class IslandScene(context: Context, private val invalidate: () -> Unit) {
         val r = renderer
         val b = grow.value
         val k = b.coerceIn(0f, 1f)
-        val size = lerp(min(dp(18f), r.bubbleSize * 0.6f), r.bubbleSize, b)
+        val size = lerp(min(dp(18f), r.bubbleSize * 0.6f), r.bubbleSize, b) *
+            (1f + PRESS_BUBBLE * bubblePress.value)
         val toLeft = mode == MODE_RIGHT
         val dir = if (toLeft) -1f else 1f
         val end = (if (toLeft) pill.left else pill.right) + dir * stackReach()
@@ -782,6 +806,8 @@ class IslandScene(context: Context, private val invalidate: () -> Unit) {
         width.update(now)
         drag.update(now)
         bubbleDrag.update(now)
+        press.update(now)
+        bubblePress.update(now)
         pinch.update(now)
         if (f != null && inAt == NEVER && now >= resizeAt &&
             (!width.running || abs(width.value - width.target) <= max(dp(4f), resizeSpan * 0.25f))) {
@@ -1116,7 +1142,7 @@ class IslandScene(context: Context, private val invalidate: () -> Unit) {
     private fun nextFrame(now: Long): Long {
         val f = face
         val moving = appear.running || width.running || drag.running || bubbleDrag.running || grow.running ||
-            pinch.running ||
+            press.running || bubblePress.running || pinch.running ||
             phase == EXIT || bubblePhase == EXIT || old != null || bubbleOld != null ||
             (f != null && contentAlpha(now) < 1f) || now < bubbleIn + FADE_IN ||
             (ringTo >= 0f && ringAt != 0L && now - ringAt < RING_MS) ||
@@ -1164,6 +1190,11 @@ class IslandScene(context: Context, private val invalidate: () -> Unit) {
         private const val LAND_WINDOW_MS = 300L
         /** How much smaller a swipe up makes the pill before it lets go. */
         private const val PINCH_SHRINK = 0.3f
+        private const val PRESS_STIFFNESS = 520f
+        private const val PRESS_DAMPING = 0.6f
+        private const val PRESS_STRETCH_X = 0.065f
+        private const val PRESS_STRETCH_Y = 0.035f
+        private const val PRESS_BUBBLE = 0.08f
 
         private const val LAND_NONE = 0
         private const val LAND_FLY = 1

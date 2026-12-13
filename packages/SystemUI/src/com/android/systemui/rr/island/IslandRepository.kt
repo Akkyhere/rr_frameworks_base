@@ -313,6 +313,7 @@ constructor(
     private var budsInitialized = false
     private var hotspotEnabled = false
     private var hotspotClients = 0
+    private var hotspotOnAt = 0L
     private var vpnEnabled = false
     private var vpnName: String? = null
     private var nowPlayingTitle: String? = null
@@ -475,6 +476,8 @@ constructor(
         override fun onHotspotChanged(enabled: Boolean, numDevices: Int) {
             handler.post {
                 if (hotspotEnabled == enabled && hotspotClients == numDevices) return@post
+                if (enabled && !hotspotEnabled) hotspotOnAt = SystemClock.elapsedRealtime()
+                else if (!enabled) hotspotOnAt = 0L
                 hotspotEnabled = enabled
                 hotspotClients = numDevices
                 recompute()
@@ -810,10 +813,12 @@ constructor(
                 hotspotController.addCallback(hotspotCallback)
                 hotspotEnabled = hotspotController.isHotspotEnabled
                 hotspotClients = hotspotController.numConnectedDevices
+                hotspotOnAt = if (hotspotEnabled) SystemClock.elapsedRealtime() else 0L
             } else {
                 hotspotController.removeCallback(hotspotCallback)
                 hotspotEnabled = false
                 hotspotClients = 0
+                hotspotOnAt = 0L
             }
         }
         val wantVpn = listening && settings.shows(IslandSettings.ID_VPN)
@@ -2091,6 +2096,7 @@ constructor(
                 text = subtitle,
                 shortText = if (clients > 0) clients.toString() else context.getString(R.string.rr_island_hotspot_on),
                 hotspotClients = clients,
+                at = hotspotOnAt,
             )
         }
         if (vpnEnabled && settings.shows(IslandSettings.ID_VPN)) {

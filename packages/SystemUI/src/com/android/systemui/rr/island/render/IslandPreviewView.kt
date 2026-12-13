@@ -24,6 +24,7 @@ import android.os.SystemClock
 import android.text.format.DateFormat
 import android.util.AttributeSet
 import android.util.TypedValue
+import android.view.MotionEvent
 import android.view.View
 import android.view.WindowInsets
 import android.view.WindowManager
@@ -57,6 +58,10 @@ class IslandPreviewView @JvmOverloads constructor(
     private var photoFirst = true
     private var statusBar = true
     private var sweepGlow = true
+    private var keepExpanded = false
+    private var pressStretch = true
+    private var hotspotPill = true
+    private var recorderPill = true
     private var running = false
     private var listener: OnSampleChangeListener? = null
     private val next = Runnable { advance() }
@@ -130,6 +135,49 @@ class IslandPreviewView @JvmOverloads constructor(
         if (scene.stackSwipe == enabled) return
         scene.stackSwipe = enabled
         invalidate()
+    }
+
+    fun setKeepExpanded(enabled: Boolean) {
+        keepExpanded = enabled
+    }
+
+    fun setPressStretch(enabled: Boolean) {
+        if (pressStretch == enabled) return
+        pressStretch = enabled
+        if (!enabled) scene.setPressed(false, now = SystemClock.uptimeMillis())
+    }
+
+    fun setHotspotPill(enabled: Boolean) {
+        hotspotPill = enabled
+    }
+
+    fun setRecorderPill(enabled: Boolean) {
+        recorderPill = enabled
+    }
+
+    override fun onTouchEvent(event: MotionEvent): Boolean {
+        if (!pressStretch || !running) return super.onTouchEvent(event)
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                val hit = scene.hit(event.x, event.y)
+                if (hit != IslandScene.HIT_NONE) {
+                    scene.setPressed(true, bubble = hit == IslandScene.HIT_BUBBLE,
+                        now = SystemClock.uptimeMillis())
+                    return true
+                }
+            }
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                scene.setPressed(false, now = SystemClock.uptimeMillis())
+                if (event.actionMasked == MotionEvent.ACTION_UP) performClick()
+                return true
+            }
+        }
+        return super.onTouchEvent(event)
+    }
+
+    override fun performClick(): Boolean {
+        super.performClick()
+        return true
     }
 
     fun setCalmBars(calm: Boolean) {

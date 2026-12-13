@@ -92,7 +92,8 @@ class IslandFaces(context: Context) {
                     trail = text(item.shortText), text = item.shortText, textColor = RECORDING_TEXT,
                     ring = item.ring(now), bubbleRing = true, description = description)
             } else {
-                IslandFace(key, color, lead = IslandFace.LEAD_DOT, trail = text(clock), text = clock,
+                val recClock = clock ?: "0:00"
+                IslandFace(key, color, lead = IslandFace.LEAD_DOT, trail = text(recClock), text = recClock,
                     textColor = RECORDING_TEXT, description = description)
             }
             IslandKind.STOPWATCH -> {

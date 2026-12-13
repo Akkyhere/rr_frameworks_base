@@ -64,6 +64,14 @@ class IslandSettings(private val context: Context) {
         private set
     var stackSwipe = true
         private set
+    var keepExpanded = false
+        private set
+    var pressStretch = true
+        private set
+    var hotspotPill = true
+        private set
+    var recorderPill = true
+        private set
     var cardPager = true
         private set
     var sweepGlow = true
@@ -135,6 +143,10 @@ class IslandSettings(private val context: Context) {
         bubbleSwipe = int(KEY_BUBBLE_SWIPE, BUBBLE_SWIPE_DISMISS)
             .coerceIn(BUBBLE_SWIPE_DISMISS, BUBBLE_SWIPE_SWAP)
         stackSwipe = int(KEY_STACK_SWIPE, 1) == 1
+        keepExpanded = int(KEY_KEEP_EXPANDED, 0) == 1
+        pressStretch = int(KEY_PRESS_STRETCH, 1) == 1
+        hotspotPill = int(KEY_HOTSPOT_PILL, 1) == 1
+        recorderPill = int(KEY_RECORDER_PILL, 1) == 1
         cardPager = int(KEY_CARD_PAGER, 1) == 1
         sweepGlow = int(KEY_SWEEP_GLOW, 1) == 1
         musicArtBlur = int(KEY_MUSIC_ART_BLUR, 1) == 1
@@ -178,7 +190,13 @@ class IslandSettings(private val context: Context) {
     }
 
     /** The island is on and [id] is allowed (opt-in ids default off). */
-    fun shows(id: String): Boolean = enabled && (if (id in OPTIN_IDS) id in optIn else id !in hidden)
+    fun shows(id: String): Boolean = when {
+        !enabled -> false
+        id == ID_HOTSPOT -> hotspotPill && id !in hidden
+        id == ID_SCREENRECORD -> recorderPill && id !in hidden
+        id in OPTIN_IDS -> id in optIn
+        else -> id !in hidden
+    }
 
     /** Whether EdgeSweep is enabled for [ev] ("alerts", "track", "charge", "card"). */
     fun sweepsOn(ev: String): Boolean = sweepGlow && ev in sweepEvents
@@ -212,6 +230,10 @@ class IslandSettings(private val context: Context) {
         const val KEY_ALL_POPUPS = "rr_island_all_popups"
         const val KEY_BUBBLE_SWIPE = "rr_island_bubble_swipe"
         const val KEY_STACK_SWIPE = "rr_island_stack_swipe"
+        const val KEY_KEEP_EXPANDED = "rr_island_keep_expanded"
+        const val KEY_PRESS_STRETCH = "rr_island_press_stretch"
+        const val KEY_HOTSPOT_PILL = "rr_island_hotspot_pill"
+        const val KEY_RECORDER_PILL = "rr_island_recorder_pill"
         const val KEY_CARD_PAGER = "rr_island_card_pager"
         const val KEY_SWEEP_GLOW = "rr_island_sweep_glow"
         const val KEY_MUSIC_ART_BLUR = "rr_island_music_art_blur"
@@ -251,7 +273,8 @@ class IslandSettings(private val context: Context) {
             KEY_PHOTO_FIRST, KEY_MESSAGES_POPUP, KEY_MESSAGE_PREVIEW, KEY_CALM_BARS,
             KEY_HIDE_FULLSCREEN, KEY_HIDE_LANDSCAPE, KEY_PILL, KEY_THICKNESS, KEY_LENS,
             KEY_CHARGING_PERSISTENT, KEY_BUDS_PERSISTENT, KEY_ALL_POPUPS, KEY_BUBBLE_SWIPE,
-            KEY_STACK_SWIPE, KEY_CARD_PAGER, KEY_SWEEP_GLOW, KEY_MUSIC_ART_BLUR,
+            KEY_STACK_SWIPE, KEY_KEEP_EXPANDED, KEY_PRESS_STRETCH, KEY_HOTSPOT_PILL,
+            KEY_RECORDER_PILL, KEY_CARD_PAGER, KEY_SWEEP_GLOW, KEY_MUSIC_ART_BLUR,
             KEY_CARD_SWIPE, KEY_SWEEP_COLOR, KEY_SWEEP_STYLE, KEY_SWEEP_EVENTS,
             KEY_SURFACE, KEY_RIM_STRENGTH, KEY_CARD_DENSITY,
             KEY_TAP_ACTION, KEY_HOLD_ACTION, KEY_CARD_TIMEOUT, KEY_FULLSCREEN_MODE, KEY_OFFSET_Y,
@@ -282,7 +305,7 @@ class IslandSettings(private val context: Context) {
         const val ID_DND = "dnd"
         const val ID_CLIPBOARD = "clipboard"
 
-        val OPTIN_IDS = setOf(ID_HOTSPOT, ID_VPN, ID_NOW_PLAYING, ID_DND, ID_CLIPBOARD)
+        val OPTIN_IDS = setOf(ID_VPN, ID_NOW_PLAYING, ID_DND, ID_CLIPBOARD)
 
         /** Every id in Remixer's order. */
         val IDS = arrayOf(

@@ -240,7 +240,7 @@ class IslandCardWindow private constructor(
         }
         val now = list.firstOrNull { it.key == key }
         if (now == null) {
-            if (!acted && items.size > 1) {
+            if ((!acted || repository.settings.keepExpanded) && items.size > 1) {
                 items = list
                 val nextIdx = pageIndex.coerceIn(0, list.lastIndex)
                 switchPageImmediate(list[nextIdx], nextIdx)
@@ -346,7 +346,7 @@ class IslandCardWindow private constructor(
 
     private fun scheduleAutoCollapse() {
         card.removeCallbacks(autoCollapse)
-        if (!shown || closing || removed) return
+        if (!shown || closing || removed || repository.settings.keepExpanded) return
         val sec = repository.settings.cardTimeoutSec
         if (sec <= 0 || imeActive || card.isInteracting() || card.findFocus() is EditText) return
         card.postDelayed(autoCollapse, sec * 1000L)
