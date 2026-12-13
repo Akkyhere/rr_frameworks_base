@@ -1908,7 +1908,8 @@ public final class ProcessList extends ProcessListInternal
             if (gids != null && app.info != null) {
                 try {
                     final AxSandboxService sandbox = AxSandboxService.get();
-                    final int[] restricted = sandbox == null ? null : sandbox.getRestrictedGids(
+                    final int[] restricted = sandbox == null || !sandbox.hasActiveSandbox()
+                            ? null : sandbox.getRestrictedGids(
                             app.info.packageName, UserHandle.getUserId(app.uid));
                     if (restricted != null && restricted.length > 0) {
                         final java.util.ArrayList<Integer> filtered = new java.util.ArrayList<>();
@@ -2523,7 +2524,7 @@ public final class ProcessList extends ProcessListInternal
         boolean sandboxIsolation = false;
         try {
             final AxSandboxService sandbox = AxSandboxService.get();
-            sandboxIsolation = sandbox != null && app.info != null
+            sandboxIsolation = sandbox != null && sandbox.hasActiveSandbox() && app.info != null
                     && sandbox.isSandboxDataIsolationEnabled(app.info.packageName,
                             UserHandle.getUserId(app.uid));
         } catch (RuntimeException ignored) {
@@ -2561,7 +2562,8 @@ public final class ProcessList extends ProcessListInternal
             boolean sandboxDataIsolation = false;
             try {
                 final AxSandboxService sandbox = AxSandboxService.get();
-                sandboxDataIsolation = sandbox != null && app.info != null
+                sandboxDataIsolation = sandbox != null && sandbox.hasActiveSandbox()
+                        && app.info != null
                         && sandbox.isSandboxDataIsolationEnabled(app.info.packageName,
                                 UserHandle.getUserId(app.uid));
             } catch (RuntimeException ignored) {

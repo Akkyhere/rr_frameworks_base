@@ -17,9 +17,15 @@ package com.axion.applocker
 
 import android.app.AxSandboxManager
 import android.app.AxSandboxManager.AppLockState
+import android.content.Context
+import android.database.ContentObserver
+import android.os.Handler
+import android.os.Looper
 import android.os.SystemClock
 import android.os.UserHandle
+import android.provider.Settings
 import android.util.Log
+import com.android.systemui.dagger.qualifiers.Application
 import com.android.internal.app.IAppLockStateListener
 import com.android.internal.app.IAppSessionListener
 import com.android.systemui.CoreStartable
@@ -37,6 +43,7 @@ import javax.inject.Inject
 
 @SysUISingleton
 class AxAppLockerHelper @Inject constructor(
+    @Application private val context: Context,
     private val qsController: Lazy<QuickSettingsControllerImpl>,
     private val shadeController: Lazy<ShadeController>,
     private val keyguardStateController: KeyguardStateController,
@@ -61,6 +68,12 @@ class AxAppLockerHelper @Inject constructor(
     }
 
     @Volatile private var listenersRegistered = false
+    private var keyguardWatching = false
+    private val settingsObserver = object : ContentObserver(Handler(Looper.getMainLooper())) {
+        override fun onChange(selfChange: Boolean) {
+            syncListeners()
+        }
+    }
     private val hasLockCache = ConcurrentHashMap<String, Boolean>()
     private val sessionAuthCache = ConcurrentHashMap<String, Boolean>()
     private val refreshListeners = CopyOnWriteArrayList<Runnable>()
@@ -156,8 +169,53 @@ class AxAppLockerHelper @Inject constructor(
     }
 
     override fun start() {
-        keyguardStateController.addCallback(keyguardCallback)
+        val manager = sandboxManager ?: return
+        context.contentResolver.registerContentObserver(
+            Settings.Secure.getUriFor(AxSandboxManager.SETTING_SANDBOX_CONFIG),
+            false,
+            settingsObserver,
+            UserHandle.USER_ALL,
+        )
+        syncListeners()
+    }
+
+    /** Listeners stay down while no app is locked, so an idle device does not wake for this. */
+    private fun syncListeners() {
+        val manager = sandboxManager ?: return
+        val locked = try {
+            manager.getLockedPackages(UserHandle.USER_SYSTEM).isNotEmpty()
+                    || manager.getLockedPackages(context.userId).isNotEmpty()
+        } catch (e: RuntimeException) {
+            Log.w(TAG, "lock list unavailable", e)
+            false
+        }
+        if (!locked) {
+            unregisterListeners()
+            if (keyguardWatching) {
+                keyguardStateController.removeCallback(keyguardCallback)
+                keyguardWatching = false
+            }
+            hasLockCache.clear()
+            sessionAuthCache.clear()
+            return
+        }
+        if (!keyguardWatching) {
+            keyguardStateController.addCallback(keyguardCallback)
+            keyguardWatching = true
+        }
         registerListeners()
+    }
+
+    private fun unregisterListeners() {
+        if (!listenersRegistered) return
+        val manager = sandboxManager ?: return
+        try {
+            manager.unregisterAppLockStateListener(lockStateListener)
+            manager.unregisterAppSessionListener(sessionListener)
+        } catch (e: RuntimeException) {
+            Log.w(TAG, "Failed to unregister listeners", e)
+        }
+        listenersRegistered = false
     }
 
     fun getState(packageName: String): AppLockState = getState(packageName, UserHandle.USER_SYSTEM)

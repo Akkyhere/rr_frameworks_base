@@ -1012,7 +1012,10 @@ public class ComputerEngine implements Computer {
     private boolean shouldHideSandboxPackage(int callingUid, String targetPackage, int targetUserId) {
         if (targetPackage == null) return false;
         final AxSandboxService sandbox = AxSandboxService.get();
-        if (sandbox == null || !sandbox.isPackageHidden(targetPackage, targetUserId)) return false;
+        if (sandbox == null || !sandbox.hasActiveSandbox()
+                || !sandbox.isPackageHidden(targetPackage, targetUserId)) {
+            return false;
+        }
         if (callingUid == Process.SYSTEM_UID || callingUid == Process.ROOT_UID) return false;
         if (Process.isIsolated(callingUid) || Process.isSdkSandboxUid(callingUid)) return false;
         final android.app.ActivityManagerInternal ami =

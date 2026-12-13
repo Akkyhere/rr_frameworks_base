@@ -1054,7 +1054,7 @@ public class LauncherAppsService extends SystemService {
             List<String> launcherHiddenPkgs = Collections.emptyList();
             if (!callerIsSandbox) {
                 final AxSandboxService sandbox = AxSandboxService.get();
-                if (sandbox != null) {
+                if (sandbox != null && sandbox.hasActiveSandbox()) {
                     try {
                         hiddenPkgs = sandbox.getHiddenPackages(user.getIdentifier());
                         launcherHiddenPkgs = sandbox.getHiddenFromLauncherPackages(
