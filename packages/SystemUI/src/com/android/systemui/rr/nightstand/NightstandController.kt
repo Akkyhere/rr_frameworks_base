@@ -180,11 +180,16 @@ constructor(
         const val KEY_ACTIVE = "rr_nightstand_active"
         /** The brightness cap on the always-on display while on, 1 to 255. */
         const val KEY_BRIGHTNESS = "rr_nightstand_brightness"
+        const val KEY_STYLE = "rr_nightstand_style"
+        const val KEY_MOTTO = "rr_nightstand_motto"
         private const val KEY_PREV_AOD = "rr_nightstand_prev_aod"
         private const val KEY_PREV_FACE = "rr_nightstand_prev_face"
         const val OFF = 0
         const val CHARGER_AT_NIGHT = 1
         const val SCHEDULE = 2
         const val BEDTIME = 3
+        const val STYLE_CLASSIC = 0
+        const val STYLE_MOTTO = 1
+        const val STYLE_SPLIT = 2
     }
 }
