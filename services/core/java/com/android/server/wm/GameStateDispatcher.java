@@ -44,15 +44,28 @@ class GameStateDispatcher {
     private final Context mContext;
     private final IActivityManager mActivityManager;
 
+    private int mSessionUserId = UserHandle.USER_NULL;
+
     GameStateDispatcher(Context context) {
         mContext = context;
         mActivityManager = ActivityManager.getService();
     }
 
     void dispatchGameState(boolean active, String packageName) {
+        final int userId;
+        if (active) {
+            userId = ActivityManager.getCurrentUser();
+            mSessionUserId = userId;
+        } else {
+            if (mSessionUserId == UserHandle.USER_NULL) {
+                return;
+            }
+            userId = mSessionUserId;
+            mSessionUserId = UserHandle.USER_NULL;
+        }
         Settings.Secure.putIntForUser(mContext.getContentResolver(), KEY_GAMING_MODE_ACTIVE,
-                active ? 1 : 0, UserHandle.USER_CURRENT);
-        updateGameSession(active, packageName);
+                active ? 1 : 0, userId);
+        updateGameSession(active, packageName, userId);
     }
 
     void clearHeldRefreshRate() {
@@ -85,15 +98,15 @@ class GameStateDispatcher {
         }
     }
 
-    private void updateGameSession(boolean active, String packageName) {
+    private void updateGameSession(boolean active, String packageName, int userId) {
         if (active) {
-            startGameSession(packageName);
+            startGameSession(packageName, userId);
             return;
         }
-        stopGameSession();
+        stopGameSession(userId);
     }
 
-    private void startGameSession(String packageName) {
+    private void startGameSession(String packageName, int userId) {
         if (packageName == null) {
             return;
         }
@@ -102,8 +115,7 @@ class GameStateDispatcher {
                 .putExtra(EXTRA_PACKAGE_NAME, packageName);
         try {
             final ComponentName result = mActivityManager.startService(null, intent, null, false,
-                    mContext.getOpPackageName(), mContext.getAttributionTag(),
-                    UserHandle.USER_CURRENT);
+                    mContext.getOpPackageName(), mContext.getAttributionTag(), userId);
             if (result == null) {
                 Slog.w(TAG, "GameSpace session service not found");
             }
@@ -112,10 +124,10 @@ class GameStateDispatcher {
         }
     }
 
-    private void stopGameSession() {
+    private void stopGameSession(int userId) {
         final Intent intent = new Intent().setComponent(GAME_SPACE_SESSION_COMPONENT);
         try {
-            mActivityManager.stopService(null, intent, null, UserHandle.USER_CURRENT);
+            mActivityManager.stopService(null, intent, null, userId);
         } catch (RemoteException | RuntimeException e) {
             Slog.w(TAG, "Failed to stop GameSpace session", e);
         }

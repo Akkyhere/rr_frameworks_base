@@ -66,6 +66,17 @@ public final class GameSpaceService extends SystemService {
         }
     }
 
+    @Override
+    public void onUserSwitching(TargetUser from, TargetUser to) {
+        mHandler.post(() -> {
+            if (mCurrentGame == null) {
+                return;
+            }
+            mCurrentGame = null;
+            stopOverlay();
+        });
+    }
+
     public void onAppFocusChanged(ActivityRecord record, Task task) {
         if (record == null || record.packageName == null) {
             return;
