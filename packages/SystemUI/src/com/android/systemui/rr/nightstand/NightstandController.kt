@@ -4,8 +4,12 @@
  */
 package com.android.systemui.rr.nightstand
 
+import android.app.AlarmManager
 import android.app.AutomaticZenRule
+import android.content.BroadcastReceiver
 import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.database.ContentObserver
 import android.os.Handler
 import android.os.Looper
@@ -13,11 +17,13 @@ import android.os.UserHandle
 import android.provider.Settings
 import android.util.Log
 import com.android.systemui.CoreStartable
+import com.android.systemui.broadcast.BroadcastDispatcher
 import com.android.systemui.dagger.SysUISingleton
 import com.android.systemui.dagger.qualifiers.Application
 import com.android.systemui.statusbar.policy.BatteryController
 import com.android.systemui.statusbar.policy.NextAlarmController
 import com.android.systemui.statusbar.policy.domain.interactor.ZenModeInteractor
+import com.android.systemui.util.AlarmTimeout
 import java.util.Calendar
 import javax.inject.Inject
 import kotlinx.coroutines.CoroutineScope
@@ -40,6 +46,8 @@ constructor(
     private val batteryController: BatteryController,
     private val nextAlarmController: NextAlarmController,
     private val zenModeInteractor: ZenModeInteractor,
+    private val broadcastDispatcher: BroadcastDispatcher,
+    alarmManager: AlarmManager,
     @Application private val scope: CoroutineScope,
 ) : CoreStartable {
     private val handler = Handler(Looper.getMainLooper())
@@ -54,7 +62,11 @@ constructor(
     private var active = false
     private var nextAlarm = 0L
 
-    private val tick = Runnable { evaluate() }
+    private val nextEdge = AlarmTimeout(alarmManager, { evaluate() }, TAG, handler)
+
+    private val timeReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) = evaluate()
+    }
 
     private val batteryCallback = object : BatteryController.BatteryStateChangeCallback {
         override fun onBatteryLevelChanged(level: Int, pluggedIn: Boolean, charging: Boolean) {
@@ -89,6 +101,14 @@ constructor(
         if (Settings.System.getIntForUser(resolver, KEY_ACTIVE, 0, UserHandle.USER_CURRENT) == 1) restore()
         batteryController.addCallback(batteryCallback)
         nextAlarmController.addCallback(alarmCallback)
+        broadcastDispatcher.registerReceiverWithHandler(
+            timeReceiver,
+            IntentFilter().apply {
+                addAction(Intent.ACTION_TIME_CHANGED)
+                addAction(Intent.ACTION_TIMEZONE_CHANGED)
+            },
+            handler,
+        )
         scope.launch {
             zenModeInteractor.modes
                 .map { modes -> modes.any { it.isActive && it.type == AutomaticZenRule.TYPE_BEDTIME } }
@@ -117,7 +137,7 @@ constructor(
     }
 
     private fun evaluate() {
-        handler.removeCallbacks(tick)
+        nextEdge.cancel()
         val wanted = when (mode) {
             CHARGER_AT_NIGHT -> pluggedIn && inWindow()
             SCHEDULE -> inWindow()
@@ -130,7 +150,8 @@ constructor(
             val now = Calendar.getInstance()
             val minute = now.get(Calendar.HOUR_OF_DAY) * 60 + now.get(Calendar.MINUTE)
             val edge = listOf(from, to).map { if (it > minute) it - minute else it + 24 * 60 - minute }.min()
-            handler.postDelayed(tick, edge * 60_000L - now.get(Calendar.SECOND) * 1000L + 1000L)
+            nextEdge.schedule(edge * 60_000L - now.get(Calendar.SECOND) * 1000L + 1000L,
+                AlarmTimeout.MODE_RESCHEDULE_IF_SCHEDULED)
         }
     }
 
