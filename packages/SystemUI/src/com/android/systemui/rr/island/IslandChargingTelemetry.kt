@@ -33,9 +33,16 @@ data class IslandChargingSnapshot(
     val healthPercent: Int = -1,
 )
 
+data class IslandBatteryWear(val cycleCount: Int, val healthPercent: Int)
+
 /** Reads charging telemetry from BatteryStatus and BatteryManager on demand. */
 object IslandChargingTelemetry {
-    fun read(context: Context, intent: Intent? = null): IslandChargingSnapshot? {
+    fun readWear(): IslandBatteryWear = IslandBatteryWear(
+        BypassChargeController.readBatteryCycleCount(),
+        BypassChargeController.readBatteryHealthPercent(),
+    )
+
+    fun read(context: Context, intent: Intent?, wear: IslandBatteryWear): IslandChargingSnapshot? {
         val sticky = intent ?: context.registerReceiver(
             null, IntentFilter(Intent.ACTION_BATTERY_CHANGED)) ?: return null
         val status = BatteryStatus(sticky)
@@ -43,8 +50,8 @@ object IslandChargingTelemetry {
         val bypassState = BypassChargeController.getState(context)
         val socLimitEnabled = BypassChargeController.isSocLimitEnabled(context)
         val socLimit = BypassChargeController.getSocLimit(context)
-        val cycleCount = BypassChargeController.readBatteryCycleCount()
-        val healthPercent = BypassChargeController.readBatteryHealthPercent()
+        val cycleCount = wear.cycleCount
+        val healthPercent = wear.healthPercent
         val etaMs = if (status.isPluggedIn && !status.isCharged
                 && bypassState == BypassChargeController.STATE_OFF) {
             runCatching { bm?.computeChargeTimeRemaining() ?: -1L }.getOrDefault(-1L)
@@ -92,17 +99,10 @@ object IslandChargingTelemetry {
             else -> 0f
         }
 
-        val liveRaw = bm?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CURRENT_NOW) ?: 0
-        val liveMa = if (liveRaw != 0 && liveRaw != Int.MIN_VALUE) {
-            val a = abs(liveRaw)
-            if (a > 20_000) a / 1000f else a.toFloat()
+        val currentMa = if (status.maxChargingCurrent > 0) {
+            status.maxChargingCurrent / 1000f
         } else {
-            0f
-        }
-        val currentMa = when {
-            status.maxChargingCurrent > 0 -> status.maxChargingCurrent / 1000f
-            liveMa > 0f -> liveMa
-            else -> 0f
+            liveCurrentMa(bm)
         }
 
         val oemWatts = intent.getIntExtra(BatteryManager.EXTRA_OEM_CHARGER_WATTS, 0)
@@ -169,5 +169,12 @@ object IslandChargingTelemetry {
                 ))
             }
         }
+    }
+
+    private fun liveCurrentMa(bm: BatteryManager?): Float {
+        val raw = bm?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CURRENT_NOW) ?: 0
+        if (raw == 0 || raw == Int.MIN_VALUE) return 0f
+        val a = abs(raw)
+        return if (a > 20_000) a / 1000f else a.toFloat()
     }
 }

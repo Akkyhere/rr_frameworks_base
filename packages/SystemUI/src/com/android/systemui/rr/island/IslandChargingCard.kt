@@ -33,18 +33,31 @@ class ChargingCard : IslandCard() {
     private lateinit var grid: LinearLayout
     private val tileCells = ArrayList<TileCell>(6)
     private var registered = false
+    private val main = Handler(Looper.getMainLooper())
+    private var last: IslandChargingSnapshot? = null
+    private var lastIntent: Intent? = null
+    private var wear: IslandBatteryWear? = null
 
     private class TileCell(val label: TextView, val value: TextView)
 
     private val receiver = object : BroadcastReceiver() {
-        override fun onReceive(context: Context, intent: Intent) {
-            bindTelemetry(IslandChargingTelemetry.read(context, intent))
-        }
+        override fun onReceive(context: Context, intent: Intent) = refresh(intent)
     }
 
-    private val bypassObserver = object : ContentObserver(Handler(Looper.getMainLooper())) {
-        override fun onChange(selfChange: Boolean) {
-            bindTelemetry(IslandChargingTelemetry.read(context))
+    private val bypassObserver = object : ContentObserver(main) {
+        override fun onChange(selfChange: Boolean) = refresh(null)
+    }
+
+    private fun refresh(intent: Intent?) {
+        window.repository.bgExecutor.execute {
+            if (intent != null) lastIntent = intent
+            val w = wear ?: IslandChargingTelemetry.readWear().also { wear = it }
+            val snap = IslandChargingTelemetry.read(context, lastIntent, w) ?: return@execute
+            main.post {
+                if (!registered) return@post
+                last = snap
+                bindTelemetry(snap)
+            }
         }
     }
 
@@ -86,7 +99,7 @@ class ChargingCard : IslandCard() {
     }
 
     override fun bind(old: IslandItem?, item: IslandItem) {
-        val snap = IslandChargingTelemetry.read(context)
+        val snap = last
         if (snap != null) {
             bindTelemetry(snap)
         } else {
@@ -107,8 +120,7 @@ class ChargingCard : IslandCard() {
         }
     }
 
-    private fun bindTelemetry(snap: IslandChargingSnapshot?) {
-        snap ?: return
+    private fun bindTelemetry(snap: IslandChargingSnapshot) {
         val bypassActive = snap.bypassState != BypassChargeController.STATE_OFF
         val socHeld = snap.bypassState == BypassChargeController.STATE_SOC_LIMIT
         val accent = when {
