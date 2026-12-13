@@ -186,7 +186,10 @@ class GameProfileController {
             return;
         }
         mThrottled = throttled;
-        setSustainedPerformance(throttled);
+        final WindowManagerInternal wm = LocalServices.getService(WindowManagerInternal.class);
+        if (wm != null) {
+            wm.setGameSustainedPerformance(throttled);
+        }
         try {
             Settings.Global.putInt(mContext.getContentResolver(), KEY_THROTTLED,
                     throttled ? 1 : 0);

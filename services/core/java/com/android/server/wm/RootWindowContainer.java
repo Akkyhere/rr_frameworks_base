@@ -192,6 +192,7 @@ class RootWindowContainer extends WindowContainer<DisplayContent>
 
     private boolean mSustainedPerformanceModeEnabled = false;
     private boolean mSustainedPerformanceModeCurrent = false;
+    private boolean mGameSustainedPerformance = false;
 
     private final Handler mHandler;
 
@@ -734,6 +735,14 @@ class RootWindowContainer extends WindowContainer<DisplayContent>
         return leakedSurface || killedApps;
     }
 
+    void setGameSustainedPerformance(boolean enabled) {
+        if (mGameSustainedPerformance == enabled) {
+            return;
+        }
+        mGameSustainedPerformance = enabled;
+        mWmService.requestTraversal();
+    }
+
     /**
      * This method should only be called from {@link WindowSurfacePlacer}. Otherwise the recursion
      * check and {@link WindowSurfacePlacer#isInLayout()} won't take effect.
@@ -840,8 +849,9 @@ class RootWindowContainer extends WindowContainer<DisplayContent>
                 .sendToTarget();
         mHandler.obtainMessage(SET_USER_ACTIVITY_TIMEOUT, mUserActivityTimeout).sendToTarget();
 
-        if (mSustainedPerformanceModeCurrent != mSustainedPerformanceModeEnabled) {
-            mSustainedPerformanceModeEnabled = mSustainedPerformanceModeCurrent;
+        final boolean sustained = mSustainedPerformanceModeCurrent || mGameSustainedPerformance;
+        if (sustained != mSustainedPerformanceModeEnabled) {
+            mSustainedPerformanceModeEnabled = sustained;
             mWmService.mPowerManagerInternal.setPowerMode(
                     Mode.SUSTAINED_PERFORMANCE,
                     mSustainedPerformanceModeEnabled);

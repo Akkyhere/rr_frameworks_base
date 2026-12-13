@@ -452,6 +452,8 @@ public abstract class WindowManagerInternal {
      */
     public abstract void requestTraversalFromDisplayManager();
 
+    public abstract void setGameSustainedPerformance(boolean enabled);
+
     /**
      * Called just before display manager has applied the device state to the displays
      * @param deviceState device state as defined by
