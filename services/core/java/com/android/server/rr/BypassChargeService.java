@@ -76,18 +76,6 @@ public final class BypassChargeService extends SystemService {
     private static final long RECHECK_DELAY_MS = 3000L;
     private static final long RELEASE_RETRY_MAX_MS = 60_000L;
 
-    private static final String[][] NODES = {
-        {"/sys/class/oplus_chg/battery/mmi_charging_enable", "0", "1"},
-        {"/sys/class/power_supply/battery/mmi_charging_enable", "0", "1"},
-        {"/sys/class/qcom-battery/battery_charging_enabled", "0", "1"},
-        {"/sys/class/power_supply/battery/battery_charging_enabled", "0", "1"},
-        {"/sys/class/power_supply/battery/charging_enabled", "0", "1"},
-        {"/sys/class/power_supply/battery/op_disable_charge", "1", "0"},
-        {"/sys/kernel/debug/google_charger/chg_suspend", "1", "0"},
-        {"/sys/class/power_supply/battery/chg_suspend", "1", "0"},
-        {"/sys/class/power_supply/battery/input_suspend", "1", "0"},
-    };
-
     private final Context mContext;
 
     private ContentResolver mResolver;
@@ -203,25 +191,18 @@ public final class BypassChargeService extends SystemService {
         if (!TextUtils.isEmpty(path)) {
             useNode(path, res.getString(R.string.config_bypassChargingOnValue),
                     res.getString(R.string.config_bypassChargingOffValue));
-            return;
-        }
-        for (String[] node : NODES) {
-            if (useNode(node[0], node[1], node[2])) {
-                return;
-            }
         }
     }
 
-    private boolean useNode(String path, String on, String off) {
+    private void useNode(String path, String on, String off) {
         final File node = new File(path);
         if (TextUtils.isEmpty(on) || TextUtils.isEmpty(off) || on.equals(off)
                 || !node.exists() || !node.canWrite()) {
-            return false;
+            return;
         }
         mNode = node;
         mNodeOn = on;
         mNodeOff = off;
-        return true;
     }
 
     private void resolveHealth() {
