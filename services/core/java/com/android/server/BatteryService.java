@@ -84,6 +84,7 @@ import com.android.internal.annotations.VisibleForTesting;
 import com.android.internal.app.IBatteryStats;
 import com.android.internal.logging.MetricsLogger;
 import com.android.internal.os.SomeArgs;
+import com.android.internal.rr.BypassChargeController;
 import com.android.internal.util.DumpUtils;
 import com.android.server.am.BatteryStatsService;
 import com.android.server.health.HealthServiceWrapper;
@@ -761,6 +762,12 @@ public final class BatteryService extends SystemService {
         Trace.traceCounter(Trace.TRACE_TAG_POWER, "BatteryCurrent", info.batteryCurrentMicroamps);
         Trace.traceCounter(Trace.TRACE_TAG_POWER, "PlugType", plugType(info));
         Trace.traceCounter(Trace.TRACE_TAG_POWER, "BatteryStatus", info.batteryStatus);
+
+        final long gaugeFullChargeUah = BypassChargeController.readGaugeFullChargeMah() * 1000L;
+        if (gaugeFullChargeUah > info.batteryFullChargeUah
+                && gaugeFullChargeUah <= Integer.MAX_VALUE) {
+            info.batteryFullChargeUah = (int) gaugeFullChargeUah;
+        }
 
         synchronized (mLock) {
             if (!mUpdatesStopped) {
@@ -2107,7 +2114,16 @@ public final class BatteryService extends SystemService {
                     break;
             }
 
-            return mHealthServiceWrapper.getProperty(id, prop);
+            final int result = mHealthServiceWrapper.getProperty(id, prop);
+            if (id == BatteryManager.BATTERY_PROPERTY_STATE_OF_HEALTH
+                    && (result != 0 || prop.getLong() <= 0)) {
+                final int gaugeHealth = BypassChargeController.readGaugeHealthPercent();
+                if (gaugeHealth > 0) {
+                    prop.setLong(gaugeHealth);
+                    return 0;
+                }
+            }
+            return result;
         }
         @Override
         public void scheduleUpdate() throws RemoteException {

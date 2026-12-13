@@ -53,9 +53,12 @@ public final class BypassChargeController {
         "/sys/class/oplus_chg/battery/cycle_count",
     };
 
+    private static final String GAUGE_FULL_CHARGE_NODE =
+            "/sys/class/oplus_chg/battery/battery_fcc";
+
     private static final String[][] CHARGE_NODE_PAIRS = {
         {
-            "/sys/class/oplus_chg/battery/battery_fcc",
+            GAUGE_FULL_CHARGE_NODE,
             "/sys/class/oplus_chg/battery/design_capacity",
         },
         {
@@ -156,6 +159,13 @@ public final class BypassChargeController {
             }
         }
         return -1;
+    }
+
+    /**
+     * The fuel gauge's own full charge capacity in mAh, or -1 when the kernel has none.
+     */
+    public static long readGaugeFullChargeMah() {
+        return toMilliAmpHours(readSysfsLong(GAUGE_FULL_CHARGE_NODE));
     }
 
     /**
