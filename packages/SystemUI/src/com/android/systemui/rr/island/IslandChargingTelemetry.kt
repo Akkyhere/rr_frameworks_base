@@ -48,7 +48,8 @@ object IslandChargingTelemetry {
         val status = BatteryStatus(sticky)
         val bm = context.getSystemService(BatteryManager::class.java)
         val bypassState = BypassChargeController.getState(context)
-        val socLimitEnabled = BypassChargeController.isSocLimitEnabled(context)
+        val socLimitEnabled = BypassChargeController.isSupported(context) &&
+            BypassChargeController.isSocLimitEnabled(context)
         val socLimit = BypassChargeController.getSocLimit(context)
         val cycleCount = wear.cycleCount
         val healthPercent = wear.healthPercent
