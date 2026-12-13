@@ -51,7 +51,7 @@ class IslandScene(context: Context, private val invalidate: () -> Unit) {
     var drawLens = false
 
     /** Shows stacked multi-capsule ears behind the pill when 2+ activities are active. */
-    var stackSwipe = true
+    var stackSwipe = false
         set(value) {
             if (field == value) return
             field = value

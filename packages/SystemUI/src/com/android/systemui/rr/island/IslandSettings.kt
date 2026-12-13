@@ -62,7 +62,7 @@ class IslandSettings(private val context: Context) {
         private set
     var bubbleSwipe = BUBBLE_SWIPE_DISMISS
         private set
-    var stackSwipe = true
+    var stackSwipe = false
         private set
     var keepExpanded = false
         private set
@@ -142,7 +142,7 @@ class IslandSettings(private val context: Context) {
         allPopups = int(KEY_ALL_POPUPS, 0) == 1
         bubbleSwipe = int(KEY_BUBBLE_SWIPE, BUBBLE_SWIPE_DISMISS)
             .coerceIn(BUBBLE_SWIPE_DISMISS, BUBBLE_SWIPE_SWAP)
-        stackSwipe = int(KEY_STACK_SWIPE, 1) == 1
+        stackSwipe = int(KEY_STACK_SWIPE, 0) == 1
         keepExpanded = int(KEY_KEEP_EXPANDED, 0) == 1
         pressStretch = int(KEY_PRESS_STRETCH, 1) == 1
         hotspotPill = int(KEY_HOTSPOT_PILL, 1) == 1
