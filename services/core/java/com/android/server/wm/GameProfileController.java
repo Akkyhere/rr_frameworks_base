@@ -26,7 +26,6 @@ class GameProfileController {
     private static final String KEY_OVERDRIVE_SUPPORTED = "rr_game_overdrive_supported";
     private static final String KEY_THROTTLED = "rr_game_profile_throttled";
     private static final String PROP_PROFILE = "sys.rr.game_profile";
-    private static final String PROP_POWER_MODE_PERF = "persist.sys.power_mode_perf";
 
     private static final int PROFILE_NONE = -1;
     private static final int PROFILE_ECO = 0;
@@ -56,9 +55,6 @@ class GameProfileController {
 
     void init() {
         setProperty(PROP_PROFILE, "none");
-        if (!"0".equals(SystemProperties.get(PROP_POWER_MODE_PERF))) {
-            setProperty(PROP_POWER_MODE_PERF, "0");
-        }
         try {
             final ContentResolver resolver = mContext.getContentResolver();
             mOverdriveSupported = mContext.getResources().getBoolean(
@@ -210,13 +206,8 @@ class GameProfileController {
         if (profile == mApplied) {
             return;
         }
-        final boolean wasPerformance = mApplied >= PROFILE_RISE;
-        final boolean performance = profile >= PROFILE_RISE;
         mApplied = profile;
         setProperty(PROP_PROFILE, profile == PROFILE_NONE ? "none" : PROFILE_NAMES[profile]);
-        if (performance != wasPerformance) {
-            setProperty(PROP_POWER_MODE_PERF, performance ? "1" : "0");
-        }
     }
 
     private void setProperty(String name, String value) {
