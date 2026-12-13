@@ -30,6 +30,7 @@ import android.util.Log
 import android.view.IWindowManager
 import com.android.systemui.dagger.SysUISingleton
 import com.android.systemui.dagger.qualifiers.Application
+import com.android.systemui.dagger.qualifiers.Background
 import com.android.systemui.power.domain.interactor.PowerInteractor
 import com.android.systemui.power.shared.model.WakefulnessState
 import com.android.systemui.shade.domain.interactor.ShadeInteractor
@@ -40,6 +41,7 @@ import dagger.Lazy
 import java.util.Optional
 import java.util.concurrent.CopyOnWriteArrayList
 import javax.inject.Inject
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -48,6 +50,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * Coordinates AOD MinMode lifecycle transitions between [MinModeProvider], [PowerInteractor],
@@ -60,6 +63,7 @@ constructor(
     private val context: Context,
     private val powerInteractor: PowerInteractor,
     @param:Application private val coroutineScope: CoroutineScope,
+    @param:Background private val bgDispatcher: CoroutineDispatcher,
     private val minModeStateDataSource: MinModeStateDataSource,
     private val activityTaskManager: ActivityTaskManager,
     private val powerManager: PowerManager,
@@ -77,6 +81,7 @@ constructor(
 
     private val clients = CopyOnWriteArrayList<MinModeManager.MinModeEventListener>()
     private val minModeTransitioning = MutableStateFlow(false)
+    private val activeSettingLock = Any()
 
     @Volatile private var minModeState: MinModeState = MinModeState()
     @Volatile private var canSetMinModeActiveSetting: Boolean = true
@@ -98,7 +103,7 @@ constructor(
             }
 
             override fun onTaskStackChanged() {
-                val topActivityName = getCurrentForegroundActivity()?.name ?: return
+                val topActivityName = topActivityName() ?: return
                 if (!wasMainOrMinModeActivityOnTop) {
                     onMinModeActivityInForeground(topActivityName)
                 }
@@ -113,7 +118,7 @@ constructor(
                     finalDeviceLockJob =
                         coroutineScope.launch {
                             delay(FINAL_DEVICE_LOCK_DELAY_MS)
-                            if (getCurrentForegroundActivity()?.name == minModeState.minModeActivity) {
+                            if (topActivityName() == minModeState.minModeActivity) {
                                 lockIfNeeded()
                             }
                         }
@@ -232,9 +237,10 @@ constructor(
                     .distinctUntilChanged()
                     .collect { canSetActive ->
                         canSetMinModeActiveSetting = canSetActive
-                        val isMinModeOnTop =
-                            getCurrentForegroundActivity()?.name == minModeState.minModeActivity
-                        setMinModeActiveSetting(isMinModeOnTop && canSetActive)
+                        withContext(bgDispatcher) {
+                            val isMinModeOnTop = topActivityName() == minModeState.minModeActivity
+                            setMinModeActiveSetting(isMinModeOnTop && canSetActive)
+                        }
                     }
             }
     }
@@ -346,10 +352,12 @@ constructor(
                         bubbles.map { it.isAppBubbleTask(task) }.orElse(false)
                 }
         }
-        val topTask = activityTaskManager.getTasks(1, true)?.firstOrNull() ?: return null
-        val topActivityName = topTask.topActivity?.className ?: return null
+        val topActivityName = topActivityName() ?: return null
         return MinModeActivityData(topActivityName, shouldGoHome)
     }
+
+    private fun topActivityName(): String? =
+        activityTaskManager.getTasks(1, true)?.firstOrNull()?.topActivity?.className
 
     private fun onMinModeActivityInForeground(topActivityName: String) {
         val isMinModeOnTop = topActivityName == minModeState.minModeActivity
@@ -386,19 +394,22 @@ constructor(
     }
 
     private fun setMinModeActiveSetting(active: Boolean) {
-        Log.d(TAG, "setMinModeActiveSetting: $active")
-        Settings.Global.putInt(
-            context.contentResolver,
-            Settings.Global.MINMODE_ACTIVE,
-            if (active) 1 else 0,
-        )
+        val value = if (active) 1 else 0
+        val resolver = context.contentResolver
+        synchronized(activeSettingLock) {
+            if (Settings.Global.getInt(resolver, Settings.Global.MINMODE_ACTIVE, 0) == value) {
+                return
+            }
+            Log.d(TAG, "setMinModeActiveSetting: $active")
+            Settings.Global.putInt(resolver, Settings.Global.MINMODE_ACTIVE, value)
+        }
     }
 
     private fun notifyClients() {
         val event =
             if (!isMinModeEnabled()) {
                 MinModeManager.STATE_NONE
-            } else if (getCurrentForegroundActivity()?.name == minModeState.minModeActivity) {
+            } else if (topActivityName() == minModeState.minModeActivity) {
                 MinModeManager.STATE_MINMODE_ACTIVE
             } else {
                 MinModeManager.STATE_MINMODE_ENABLED
