@@ -269,6 +269,8 @@ constructor(
     private var previous = HashMap<String, IslandItem>()
     private val tucked = HashMap<String, Tuck>()
     private var swapped: Pair<String, String>? = null
+    private var cycleHeadKey: String? = null
+    private var cycleAt = 0L
     // The island folded into the ring around the camera: what each item showed then, so one
     // that comes or shows something new opens it again.
     private var fold: Map<String, Any>? = null
@@ -707,6 +709,8 @@ constructor(
             tucked.clear()
             fakes.clear()
             swapped = null
+            cycleHeadKey = null
+            cycleAt = 0L
             fold = null
             lowBatteryAt = 0L
             dndAt = 0L
@@ -983,6 +987,25 @@ constructor(
         val secondary = state.secondary ?: return
         swapped = secondary.key to primary.key
         recompute()
+    }
+
+    /**
+     * Cycles the collapsed multi-capsule stack forward ([dir] > 0) or backward ([dir] < 0)
+     * across all active items without opening the expanded card pager.
+     */
+    fun cycle(dir: Int): Boolean {
+        if (dir == 0 || state.items.size < 2) return false
+        val base = previous.values.filter { shows(it) }.sortedWith(ORDER)
+        if (base.size < 2) return false
+        val currentKey = state.primary?.key ?: base.first().key
+        val curIdx = base.indexOfFirst { it.key == currentKey }.coerceAtLeast(0)
+        val step = if (dir > 0) 1 else -1
+        val nextIdx = (curIdx + step + base.size) % base.size
+        swapped = null
+        cycleHeadKey = if (nextIdx == 0) null else base[nextIdx].key
+        cycleAt = SystemClock.elapsedRealtime()
+        recompute()
+        return true
     }
 
     /** [key]'s card opened: it stays while the card shows, and its unread count clears. */
@@ -1573,7 +1596,7 @@ constructor(
         tucked.values.forEach { wake(it.until) }
         arts.keys.retainAll(previous.keys)
         timerLengths.keys.retainAll(previous.keys)
-        val ranked = swapIn(items.filter { shows(it) }.sortedWith(ORDER))
+        val ranked = swapIn(rotateIn(items.filter { shows(it) }.sortedWith(ORDER)))
         settleFold()
         val folded = fold != null
         // Folded, the island is the ring around the camera with no bubble, and a brief item
@@ -1581,7 +1604,13 @@ constructor(
         val primary = (if (folded) ranked.firstOrNull { it.transient } else null) ?: ranked.firstOrNull()
         val minimized = primary != null && folded && !primary.transient
         val secondary = if (settings.duo && !folded) ranked.getOrNull(1) else null
-        val more = if (secondary != null) ranked.size - 2 else 0
+        val more = if (secondary != null) {
+            (ranked.size - 2).coerceAtLeast(0)
+        } else if (primary != null && !folded) {
+            (ranked.size - 1).coerceAtLeast(0)
+        } else {
+            0
+        }
         val lead = if (topPackage == null) primary else leadOf(items)
         if (primary !== state.primary || secondary !== state.secondary || more != state.more ||
             lead !== state.lead || minimized != state.minimized || !sameList(ranked, state.items)) {
@@ -1687,12 +1716,35 @@ constructor(
 
     /** The pill's item as if nothing were in front, so Launcher3 knows where an app goes home to. */
     private fun leadOf(items: List<IslandItem>): IslandItem? {
-        val all = items.filter { shows(it, aside = false) }.sortedWith(ORDER)
+        val all = rotateIn(items.filter { shows(it, aside = false) }.sortedWith(ORDER))
         val pair = swapped
         if (pair != null && all.size >= 2 && setOf(all[0].key, all[1].key) == setOf(pair.first, pair.second)) {
             return if (all[0].key == pair.first) all[0] else all[1]
         }
         return all.firstOrNull()
+    }
+
+    private fun rotateIn(base: List<IslandItem>): List<IslandItem> {
+        val head = cycleHeadKey ?: return base
+        if (base.size < 2) {
+            cycleHeadKey = null
+            return base
+        }
+        val first = base.first()
+        if (first.kind == IslandKind.INCOMING_CALL) {
+            cycleHeadKey = null
+            return base
+        }
+        if (first.transient && first.at > cycleAt) {
+            return base
+        }
+        val idx = base.indexOfFirst { it.key == head }
+        if (idx < 0) {
+            cycleHeadKey = null
+            return base
+        }
+        if (idx == 0) return base
+        return base.subList(idx, base.size) + base.subList(0, idx)
     }
 
     private fun swapIn(ranked: List<IslandItem>): List<IslandItem> {

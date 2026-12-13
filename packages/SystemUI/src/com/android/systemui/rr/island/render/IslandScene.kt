@@ -50,6 +50,14 @@ class IslandScene(context: Context, private val invalidate: () -> Unit) {
     /** Draws a stand-in camera; for previews. */
     var drawLens = false
 
+    /** Shows stacked multi-capsule ears behind the pill when 2+ activities are active. */
+    var stackSwipe = true
+        set(value) {
+            if (field == value) return
+            field = value
+            invalidate()
+        }
+
     /**
      * Draws real glass in [r], the pill's or with [bubble] the bubble's, at [alpha], just before
      * that body; every frame it shows, as glass left undrawn for a frame goes.
@@ -96,6 +104,9 @@ class IslandScene(context: Context, private val invalidate: () -> Unit) {
     private var targetBubble: IslandFace? = null
     private var targetMore = false
     private var targetMini = false
+    private var targetStackCount = 0
+    private var targetStackColor1 = 0
+    private var targetStackColor2 = 0
     /** The pill shows minimized, folded into the ring around the lens as Ghost draws it. */
     private var mini = false
     /** A swipe up on the pill, 0 to 1 of the way to minimizing it. */
@@ -324,6 +335,23 @@ class IslandScene(context: Context, private val invalidate: () -> Unit) {
         invalidate()
     }
 
+    /** Queued active capsule count and trailing stacked activity tints for the collapsed stack ear. */
+    fun setStack(count: Int, color1: Int = 0, color2: Int = 0) {
+        val c = count.coerceAtLeast(0)
+        if (c == targetStackCount && color1 == targetStackColor1 && color2 == targetStackColor2) {
+            return
+        }
+        targetStackCount = c
+        targetStackColor1 = color1
+        targetStackColor2 = color2
+        invalidate()
+    }
+
+    private fun stackLayers(): Int =
+        if (!stackSwipe || ghostSoon || target == null) 0 else (targetStackCount - 1).coerceIn(0, 2)
+
+    private fun stackReach(): Float = stackLayers() * renderer.stackPeek
+
     /** Follows a swipe up on the pill, [k] of the way (0 to 1) to minimizing it: it shrinks toward the lens. */
     fun setPinch(k: Float) {
         pinch.snap(k.coerceIn(0f, 1f))
@@ -433,10 +461,14 @@ class IslandScene(context: Context, private val invalidate: () -> Unit) {
             return
         }
         bounds(f, out)
-        if (!fitsBubble(f)) return
         val r = renderer
-        val extra = r.bubbleGap + r.bubbleSize + if (targetMore) r.moonGap + r.moonWidth else 0f
-        if (mode == MODE_RIGHT) out.left -= extra else out.right += extra
+        var extra = stackReach()
+        if (fitsBubble(f)) {
+            extra += r.bubbleGap + r.bubbleSize + if (targetMore) r.moonGap + r.moonWidth else 0f
+        }
+        if (extra > 0f) {
+            if (mode == MODE_RIGHT) out.left -= extra else out.right += extra
+        }
     }
 
     /**
@@ -590,6 +622,12 @@ class IslandScene(context: Context, private val invalidate: () -> Unit) {
             val k = (flashFace.flashEnd - now) / FLASH_MS.toFloat()
             flash = IslandRenderer.withAlpha(flashFace.flash, if (k > 0.3f) 1f else k / 0.3f)
         }
+        val keep = 1f - pinch.value
+        val layers = if (ghost) 0 else stackLayers()
+        if (layers > 0) {
+            r.drawStack(c, pill, layers, targetStackColor1, targetStackColor2,
+                mode == MODE_RIGHT, (p * 2f - 0.5f).coerceIn(0f, 1f) * keep)
+        }
         if (r.onGlass) backdrop?.draw(c, pill, false, 1f)
         r.drawBody(c, pill, rim, flash, (p * 2.5f).coerceAtMost(1f))
         // The hole stays put while a swipe slides the pill, so its ring does too, never past
@@ -598,7 +636,6 @@ class IslandScene(context: Context, private val invalidate: () -> Unit) {
         r.drawWell(c, wx, lensY, lensR, lensDx,
             min(min(wx - lensDx - pill.left, pill.right - wx - lensDx), pill.height() / 2f), lensDy)
         // A swipe up fades the content as it shrinks the pill, rather than squeezing it.
-        val keep = 1f - pinch.value
         if (o != null && outAlpha * keep > 0f) drawFace(c, o, now, cy, outAlpha * keep, oldRing = true)
         if (f != null && inAlpha * keep > 0f) drawFace(c, f, now, cy, inAlpha * keep, oldRing = false)
         if (sweeping) {
@@ -677,8 +714,8 @@ class IslandScene(context: Context, private val invalidate: () -> Unit) {
         val k = b.coerceIn(0f, 1f)
         val size = lerp(min(dp(18f), r.bubbleSize * 0.6f), r.bubbleSize, b)
         val toLeft = mode == MODE_RIGHT
-        val end = if (toLeft) pill.left else pill.right
         val dir = if (toLeft) -1f else 1f
+        val end = (if (toLeft) pill.left else pill.right) + dir * stackReach()
         val cx = lerp(end - dir * r.bubbleSize / 2f, end + dir * (r.bubbleGap + r.bubbleSize / 2f), b)
         val stretch = 0.2f * sin(PI.toFloat() * k) + squish(now)
         val w = size * (1f + stretch)
@@ -988,7 +1025,7 @@ class IslandScene(context: Context, private val invalidate: () -> Unit) {
      */
     private fun cap(withBubble: Boolean, more: Boolean = targetMore, hard: Boolean = false): Float {
         val r = renderer
-        val extra = if (withBubble) {
+        val extra = stackReach() + if (withBubble) {
             r.bubbleGap + r.bubbleSize + if (more) r.moonGap + r.moonWidth else 0f
         } else {
             0f

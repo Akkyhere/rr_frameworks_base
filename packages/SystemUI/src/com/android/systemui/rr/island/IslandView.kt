@@ -158,6 +158,7 @@ class IslandView @JvmOverloads constructor(
     private var downY = 0f
     private var moved = false
     private var swiping = false
+    private var cycleArmed = false
     /** Swiping up on the pill, to fold the island into the camera, from [pinchY]. */
     private var pinching = false
     private var pinchY = 0f
@@ -454,6 +455,7 @@ class IslandView @JvmOverloads constructor(
             else -> IslandRenderer.GLASS_FROSTED
         }
         setGlass(glass)
+        scene.stackSwipe = settings.stackSwipe
         if (!settings.sweepGlow || repository?.fullscreen == true) scene.cancelSweep()
         // Sync an open card's glass, surface, rim strength and density.
         if (glass?.live == true) IslandCardWindow.current?.restoreGlass()
@@ -579,6 +581,11 @@ class IslandView @JvmOverloads constructor(
             secondaryFace = s?.let { faces.face(it, now) }
         }
         scene.setState(pillFace, secondaryFace, state.more > 0, state.minimized)
+        scene.setStack(
+            if (sample != null && p == null) 1 else state.items.size,
+            state.items.getOrNull(1)?.color ?: 0,
+            state.items.getOrNull(2)?.color ?: 0,
+        )
         setTicking(visible && (ticks(p) || ticks(s)))
     }
 
@@ -1037,6 +1044,7 @@ class IslandView @JvmOverloads constructor(
                 downY = e.y
                 moved = false
                 swiping = false
+                cycleArmed = false
                 pinching = false
                 held = false
                 recycleVelocity()
@@ -1064,7 +1072,17 @@ class IslandView @JvmOverloads constructor(
                         parent?.requestDisallowInterceptTouchEvent(true)
                     }
                 }
-                if (swiping) scene.setDrag(dx, bubble = target == IslandScene.HIT_BUBBLE)
+                if (swiping) {
+                    scene.setDrag(dx, bubble = target == IslandScene.HIT_BUBBLE)
+                    if (target == IslandScene.HIT_PILL && settings.stackSwipe &&
+                        state.items.size > 1 && !state.minimized) {
+                        val armed = abs(dx) >= touchSlop * CYCLE_SLOP_MULT
+                        if (armed != cycleArmed) {
+                            cycleArmed = armed
+                            if (armed) performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                        }
+                    }
+                }
                 // The pill sits at the top edge, so there's little room to swipe: it folds a few dp up.
                 if (pinching) scene.setPinch((pinchY - e.y) / (PINCH_DP * density))
                 return true
@@ -1076,13 +1094,28 @@ class IslandView @JvmOverloads constructor(
                 val vx = velocity?.xVelocity ?: 0f
                 recycleVelocity()
                 val hit = target
+                val wasArmed = cycleArmed
+                cycleArmed = false
                 target = IslandScene.HIT_NONE
                 if (swiping) {
                     swiping = false
                     val dx = e.x - downX
                     val flung = abs(dx) > FLING_MIN_DP * density &&
                         abs(vx) > FLING_TUCK_DP * density && dx * vx > 0f
+                    val cycleable = hit == IslandScene.HIT_PILL && settings.stackSwipe &&
+                        state.items.size > 1 && !state.minimized
+                    val cycleSlop = touchSlop * CYCLE_SLOP_MULT
+                    val cycleFlung = abs(dx) > touchSlop &&
+                        abs(vx) > FLING_TUCK_DP * density && dx * vx > 0f
                     when {
+                        cycleable -> {
+                            if (abs(dx) >= cycleSlop || cycleFlung) {
+                                val cycled = repository?.cycle(if (dx < 0f) 1 else -1) == true
+                                if (cycled && !wasArmed) {
+                                    performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                                }
+                            }
+                        }
                         abs(dx) <= TUCK_DP * density && !flung -> Unit
                         hit == IslandScene.HIT_BUBBLE &&
                             settings.bubbleSwipe == IslandSettings.BUBBLE_SWIPE_SWAP -> {
@@ -1111,6 +1144,7 @@ class IslandView @JvmOverloads constructor(
                 removeCallbacks(longPress)
                 recycleVelocity()
                 target = IslandScene.HIT_NONE
+                cycleArmed = false
                 if (swiping) scene.releaseDrag(SystemClock.uptimeMillis())
                 if (pinching) scene.releasePinch(SystemClock.uptimeMillis(), minimizing = false)
                 swiping = false
@@ -1362,6 +1396,7 @@ class IslandView @JvmOverloads constructor(
         private const val TUCK_DP = 40f
         private const val FLING_MIN_DP = 16f
         private const val FLING_TUCK_DP = 500f
+        private const val CYCLE_SLOP_MULT = 2.5f
         /** A swipe up this long takes the pill to its smallest before it folds into the camera. */
         private const val PINCH_DP = 12f
         /** A pill showing up this soon after a swipe home is where the app landed. */

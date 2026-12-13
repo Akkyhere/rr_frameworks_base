@@ -126,6 +126,12 @@ class IslandPreviewView @JvmOverloads constructor(
         restartSample()
     }
 
+    fun setStackSwipe(enabled: Boolean) {
+        if (scene.stackSwipe == enabled) return
+        scene.stackSwipe = enabled
+        invalidate()
+    }
+
     fun setCalmBars(calm: Boolean) {
         renderer.calmBars = calm
         invalidate()
@@ -474,6 +480,8 @@ class IslandPreviewView @JvmOverloads constructor(
         }
         face = primary
         scene.setState(primary, if (duo) secondary else null, false)
+        scene.setStack(if (secondary != null) 2 else if (primary != null) 1 else 0,
+            secondary?.color ?: 0, 0)
         removeCallbacks(next)
         postDelayed(next, (due.coerceAtMost(duration(showing)) - t).coerceAtLeast(16L))
     }

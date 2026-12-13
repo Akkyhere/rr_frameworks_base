@@ -62,6 +62,8 @@ class IslandSettings(private val context: Context) {
         private set
     var bubbleSwipe = BUBBLE_SWIPE_DISMISS
         private set
+    var stackSwipe = true
+        private set
     var cardPager = true
         private set
     var sweepGlow = true
@@ -132,6 +134,7 @@ class IslandSettings(private val context: Context) {
         allPopups = int(KEY_ALL_POPUPS, 0) == 1
         bubbleSwipe = int(KEY_BUBBLE_SWIPE, BUBBLE_SWIPE_DISMISS)
             .coerceIn(BUBBLE_SWIPE_DISMISS, BUBBLE_SWIPE_SWAP)
+        stackSwipe = int(KEY_STACK_SWIPE, 1) == 1
         cardPager = int(KEY_CARD_PAGER, 1) == 1
         sweepGlow = int(KEY_SWEEP_GLOW, 1) == 1
         musicArtBlur = int(KEY_MUSIC_ART_BLUR, 1) == 1
@@ -208,6 +211,7 @@ class IslandSettings(private val context: Context) {
         const val KEY_BUDS_PERSISTENT = "rr_island_buds_persistent"
         const val KEY_ALL_POPUPS = "rr_island_all_popups"
         const val KEY_BUBBLE_SWIPE = "rr_island_bubble_swipe"
+        const val KEY_STACK_SWIPE = "rr_island_stack_swipe"
         const val KEY_CARD_PAGER = "rr_island_card_pager"
         const val KEY_SWEEP_GLOW = "rr_island_sweep_glow"
         const val KEY_MUSIC_ART_BLUR = "rr_island_music_art_blur"
@@ -247,7 +251,7 @@ class IslandSettings(private val context: Context) {
             KEY_PHOTO_FIRST, KEY_MESSAGES_POPUP, KEY_MESSAGE_PREVIEW, KEY_CALM_BARS,
             KEY_HIDE_FULLSCREEN, KEY_HIDE_LANDSCAPE, KEY_PILL, KEY_THICKNESS, KEY_LENS,
             KEY_CHARGING_PERSISTENT, KEY_BUDS_PERSISTENT, KEY_ALL_POPUPS, KEY_BUBBLE_SWIPE,
-            KEY_CARD_PAGER, KEY_SWEEP_GLOW, KEY_MUSIC_ART_BLUR,
+            KEY_STACK_SWIPE, KEY_CARD_PAGER, KEY_SWEEP_GLOW, KEY_MUSIC_ART_BLUR,
             KEY_CARD_SWIPE, KEY_SWEEP_COLOR, KEY_SWEEP_STYLE, KEY_SWEEP_EVENTS,
             KEY_SURFACE, KEY_RIM_STRENGTH, KEY_CARD_DENSITY,
             KEY_TAP_ACTION, KEY_HOLD_ACTION, KEY_CARD_TIMEOUT, KEY_FULLSCREEN_MODE, KEY_OFFSET_Y,

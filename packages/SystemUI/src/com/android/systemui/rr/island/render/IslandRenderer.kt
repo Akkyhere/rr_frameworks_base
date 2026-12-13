@@ -101,6 +101,7 @@ class IslandRenderer(context: Context) {
     val moonWidth = dp(4f)
     val moonHeight: Float get() = dp(20f) * fitScale
     val moonGap = dp(3f)
+    val stackPeek = dp(3.5f)
     /** The pill keeps this far from the clock and the system icons. */
     val clearance = dp(8f)
     val ringStroke = dp(2f)
@@ -177,6 +178,7 @@ class IslandRenderer(context: Context) {
     private val matrix = Matrix()
     private val arc = Path()
     private val track = Path()
+    private val stackClip = Path()
     private val measure = PathMeasure()
     // A shader holds its bitmap, so a weak map would never let one go: keep a few.
     private val shaders = LruCache<Bitmap, BitmapShader>(SHADERS)
@@ -487,6 +489,64 @@ class IslandRenderer(context: Context) {
         fill.color = withAlpha(MOON, alpha)
         box.set(left, cy - moonHeight / 2f, left + moonWidth, cy + moonHeight / 2f)
         c.drawRoundRect(box, moonWidth / 2f, moonWidth / 2f, fill)
+    }
+
+    /**
+     * Stacked multi-capsule indicator behind the primary pill's trailing edge: up to two subtle
+     * concentric capsule ears tinted by queued activities, clipped outside [r] so translucent
+     * glass stays crystal clear.
+     */
+    fun drawStack(
+        c: Canvas,
+        r: RectF,
+        layers: Int,
+        color1: Int,
+        color2: Int,
+        toLeft: Boolean,
+        alpha: Float,
+    ) {
+        if (look == LOOK_GHOST || layers <= 0 || alpha <= 0f || r.isEmpty) return
+        val count = layers.coerceIn(1, 2)
+        val mainRadius = min(r.width(), r.height()) / 2f
+        val dir = if (toLeft) -1f else 1f
+        val s = rimStrengthScale.coerceIn(0.4f, 1.6f)
+        val rw = dp(rimWidthDpFor(s) * 0.9f)
+        val baseFill = when {
+            surface == SURFACE_AMOLED -> Color.BLACK
+            surface == SURFACE_MONET -> monetFill
+            else -> GLASS_FILL
+        }
+        c.save()
+        stackClip.rewind()
+        stackClip.addRoundRect(r, mainRadius, mainRadius, Path.Direction.CW)
+        c.clipOutPath(stackClip)
+        fill.shader = null
+        stroke.strokeWidth = rw
+        for (i in count downTo 1) {
+            val vInset = min(dp(2.2f) * i, r.height() * 0.24f)
+            val shift = dir * stackPeek * i
+            box.set(r.left + shift, r.top + vInset, r.right + shift, r.bottom - vInset)
+            if (box.height() <= dp(6f) || box.width() <= dp(6f)) continue
+            val rad = min(box.width(), box.height()) / 2f
+            val fade = (if (i == 1) 0.88f else 0.62f) * alpha
+            fill.color = scaleAlpha(baseFill, fade)
+            c.drawRoundRect(box, rad, rad, fill)
+            val rawColor = if (i == 1) color1 else color2
+            val rimTint = when {
+                look == LOOK_NEON || rimMode == RIM_ACCENT -> accent
+                rimMode == RIM_GREY -> GREY_RIM
+                rimMode == RIM_OFF -> 0
+                rawColor != 0 -> withAlpha(rawColor, 0.55f)
+                else -> GREY_RIM
+            }
+            if (Color.alpha(rimTint) > 0) {
+                stroke.color = scaleAlphaBoost(rimTint, fade * s)
+                box.inset(rw / 2f, rw / 2f)
+                c.drawRoundRect(box, (rad - rw / 2f).coerceAtLeast(0f),
+                    (rad - rw / 2f).coerceAtLeast(0f), stroke)
+            }
+        }
+        c.restore()
     }
 
     /**
