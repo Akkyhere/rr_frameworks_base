@@ -193,6 +193,7 @@ class IslandCardWindow private constructor(
         try {
             windowManager.addView(root, lp)
         } catch (e: RuntimeException) {
+            content.onClose()
             return false
         }
         shown = true
