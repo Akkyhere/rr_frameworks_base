@@ -55,6 +55,10 @@ public final class BypassChargeController {
 
     private static final String[][] CHARGE_NODE_PAIRS = {
         {
+            "/sys/class/oplus_chg/battery/battery_fcc",
+            "/sys/class/oplus_chg/battery/design_capacity",
+        },
+        {
             "/sys/class/power_supply/battery/charge_full",
             "/sys/class/power_supply/battery/charge_full_design",
         },
@@ -142,10 +146,27 @@ public final class BypassChargeController {
     }
 
     /**
-     * Computes battery health percentage (1..100) from charge_full / charge_full_design
-     * (or direct SOH sysfs node). Returns -1 if unavailable.
+     * The fuel gauge's own state of health (1..100), or -1 when the kernel has none.
+     */
+    public static int readGaugeHealthPercent() {
+        for (String path : SOH_NODES) {
+            final long soh = readSysfsLong(path);
+            if (soh >= 1 && soh <= 100) {
+                return (int) soh;
+            }
+        }
+        return -1;
+    }
+
+    /**
+     * Battery health percentage (1..100): the gauge's state of health, else
+     * charge_full / charge_full_design. Returns -1 if unavailable.
      */
     public static int readBatteryHealthPercent() {
+        final int gauge = readGaugeHealthPercent();
+        if (gauge > 0) {
+            return gauge;
+        }
         final long[] capacity = readBatteryCapacityMah();
         if (capacity != null) {
             final int pct = Math.round((capacity[0] * 100f) / capacity[1]);
@@ -170,12 +191,6 @@ public final class BypassChargeController {
             final int pct = Math.round((full * 100f) / design);
             if (pct >= 1) {
                 return Math.min(100, pct);
-            }
-        }
-        for (String path : SOH_NODES) {
-            final long soh = readSysfsLong(path);
-            if (soh >= 1 && soh <= 100) {
-                return (int) soh;
             }
         }
         return -1;
