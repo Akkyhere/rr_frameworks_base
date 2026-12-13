@@ -2106,7 +2106,7 @@ public final class ColorDisplayService extends SystemService {
 
             if (mCircadianScheduler != null
                     && mCircadianEyeComfortTintController.isAvailable(getContext())) {
-                updateCircadianEyeComfort(/* immediate= */ false);
+                mHandler.post(() -> updateCircadianEyeComfort(/* immediate= */ false));
             }
 
             mHandler.sendEmptyMessage(MSG_APPLY_NIGHT_DISPLAY_ANIMATED);
