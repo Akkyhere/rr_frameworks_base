@@ -24,6 +24,7 @@ import android.telecom.TelecomManager
 import android.telephony.TelephonyManager
 import android.util.Log
 import android.view.Display
+import android.view.View
 import android.view.WindowManager
 import com.android.internal.util.ContrastColorUtil
 import com.android.settingslib.Utils
@@ -197,6 +198,7 @@ constructor(
                 }
                 readSettings()
                 refresh()
+                if (Moment.values().none { isOn(it) }) removeWindow()
             }
         }
         for (key in settingKeys()) {
@@ -328,6 +330,7 @@ constructor(
 
     private fun show(moment: Moment, hold: Boolean = false, tint: Int = 0) {
         val view = view ?: addWindow() ?: return
+        view.visibility = View.VISIBLE
         current = moment
         held = hold
         view.strokeWidthDp = strokeWidth
@@ -346,6 +349,12 @@ constructor(
         held = false
         val view = view ?: return
         view.stop()
+        view.visibility = View.GONE
+    }
+
+    private fun removeWindow() {
+        hide()
+        val view = view ?: return
         try {
             windowManager.removeView(view)
         } catch (e: RuntimeException) {
