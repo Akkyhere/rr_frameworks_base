@@ -208,6 +208,18 @@ class IslandPreviewView @JvmOverloads constructor(
         invalidate()
     }
 
+    fun setGlassOptics(refractionPercent: Int, dispersionPercent: Int, rimWidthDp: Int) {
+        val refraction = refractionPercent.coerceIn(0, 100) / 100f
+        val dispersion = dispersionPercent.coerceIn(0, 100) / 100f
+        val rimWidth = rimWidthDp.coerceIn(4, 32).toFloat()
+        if (renderer.glassRefraction == refraction && renderer.glassDispersion == dispersion &&
+            renderer.glassRimWidthDp == rimWidth) return
+        renderer.glassRefraction = refraction
+        renderer.glassDispersion = dispersion
+        renderer.glassRimWidthDp = rimWidth
+        invalidate()
+    }
+
     /** Plays a single edge light sweep on the stage pill. */
     fun triggerSweep() {
         if (!running || renderer.look == IslandRenderer.LOOK_GHOST) return

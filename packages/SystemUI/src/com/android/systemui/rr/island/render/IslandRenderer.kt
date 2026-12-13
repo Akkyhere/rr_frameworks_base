@@ -60,6 +60,9 @@ class IslandRenderer(context: Context) {
     var surface = SURFACE_GLASS
     /** Rim stroke and Neon glow strength scale (0.4f..1.6f). */
     var rimStrengthScale = 1f
+    var glassRefraction = 0.5f
+    var glassDispersion = 0.5f
+    var glassRimWidthDp = 16f
     /** EdgeSweep color mode (0=activity, 1=accent, 2=prism, 3=white). */
     var sweepColorMode = EdgeSweep.SWEEP_COLOR_ACTIVITY
     /** EdgeSweep speed/style preset (0=crisp, 1=balanced, 2=silky, 3=double). */
@@ -185,6 +188,7 @@ class IslandRenderer(context: Context) {
     private val rasters = WeakHashMap<Drawable, Bitmap>()
     private var tintColor = 0
     private var tint: BlendModeColorFilter? = null
+    private val glassOptics by lazy { GlassOptics() }
     private var highlightShader: LinearGradient? = null
     private var highlightH = 0f
     private var lensShader: RadialGradient? = null
@@ -350,7 +354,10 @@ class IslandRenderer(context: Context) {
             c.drawRoundRect(r, radius, radius, fill)
         }
         val showHighlight = previewGlass || (look == LOOK_GLASS && !onGlass)
-        if (showHighlight) {
+        val hlAlpha = (rimAlpha * (0.6f + 0.4f * s)).coerceIn(0f, 1f)
+        val lit = previewGlass && glassOptics.draw(c, r, radius, dp(glassRimWidthDp),
+            glassRefraction, glassDispersion, hlAlpha)
+        if (showHighlight && !lit) {
             if (highlightShader == null || highlightH != pillHeight) {
                 highlightH = pillHeight
                 highlightShader = LinearGradient(0f, 0f, 0f, pillHeight / 2f,
@@ -360,7 +367,6 @@ class IslandRenderer(context: Context) {
             matrix.setTranslate(0f, r.top)
             shader.setLocalMatrix(matrix)
             highlight.shader = shader
-            val hlAlpha = (rimAlpha * (0.6f + 0.4f * s)).coerceIn(0f, 1f)
             highlight.alpha = (255 * hlAlpha).roundToInt()
             box.set(r)
             box.inset(dp(0.5f), dp(0.5f))
