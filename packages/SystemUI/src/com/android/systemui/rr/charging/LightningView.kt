@@ -56,7 +56,6 @@ class LightningView(context: Context) : RrChargingView(context) {
         }
     private val path = Path()
     private val oval = RectF()
-    private var shader: RuntimeShader? = null
     private var blurred = 0f
     private var current: String? = null
     private var sampledAt = 0f
@@ -164,18 +163,18 @@ class LightningView(context: Context) : RrChargingView(context) {
             return false
         }
         return try {
-            val built = shader ?: RuntimeShader(SHADER).also {
+            val built = compiled ?: RuntimeShader(SHADER).also {
                 it.setColorUniform("iColor", GLOW)
                 it.setColorUniform("iHot", HOT)
-                shader = it
-                shaderPaint.shader = it
+                compiled = it
             }
+            shaderPaint.shader = built
             shade(canvas, built)
             true
         } catch (e: RuntimeException) {
             Log.w(TAG, "Lightning shader failed, drawing with paint", e)
             shaderFailed = true
-            shader = null
+            compiled = null
             shaderPaint.shader = null
             false
         }
@@ -408,6 +407,7 @@ class LightningView(context: Context) : RrChargingView(context) {
         val PEAKS = floatArrayOf(1f, 0.7f, 0.55f, 0.45f)
         val SAMPLER = ThreadPoolExecutor(0, 1, 2L, TimeUnit.SECONDS, LinkedBlockingQueue())
         var shaderFailed = false
+        var compiled: RuntimeShader? = null
         const val SHADER =
             """
             uniform float iKind;
