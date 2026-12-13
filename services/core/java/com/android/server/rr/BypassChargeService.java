@@ -145,25 +145,20 @@ public final class BypassChargeService extends SystemService {
         if (phase != PHASE_BOOT_COMPLETED) {
             return;
         }
-        boolean supported = false;
         try {
             mResolver = mContext.getContentResolver();
-            resolveNode();
-            resolveHealth();
-            supported = mNode != null || mHalUsable;
-        } catch (Throwable t) {
-            Slog.e(TAG, "Failed to resolve a backend", t);
-        }
-        try {
             if (Settings.Global.getInt(mResolver, KEY_EXTERNAL, 0) != 0) {
                 Settings.Global.putInt(mResolver, KEY_EXTERNAL, 0);
             }
             Settings.Global.putInt(mResolver, KEY_STATE, STATE_OFF);
-            Settings.Global.putInt(mResolver, KEY_SUPPORTED, supported ? 1 : 0);
-            if (!supported) {
-                return;
+            try {
+                resolveNode();
+            } catch (Throwable t) {
+                Slog.e(TAG, "Failed to resolve the node", t);
             }
-            Slog.i(TAG, "node=" + mNode + " chargingControl=" + mHalUsable);
+            if (mNode != null) {
+                Settings.Global.putInt(mResolver, KEY_SUPPORTED, 1);
+            }
             final ServiceThread thread =
                     new ServiceThread(TAG, Process.THREAD_PRIORITY_BACKGROUND, true);
             thread.start();
@@ -175,6 +170,20 @@ public final class BypassChargeService extends SystemService {
     }
 
     private void init() {
+        resolveHealth();
+        final boolean supported = mNode != null || mHalUsable;
+        if (mNode == null) {
+            try {
+                Settings.Global.putInt(mResolver, KEY_SUPPORTED, supported ? 1 : 0);
+            } catch (Throwable t) {
+                Slog.e(TAG, "Failed to publish support", t);
+            }
+        }
+        if (!supported) {
+            mHandler.getLooper().quitSafely();
+            return;
+        }
+        Slog.i(TAG, "node=" + mNode + " chargingControl=" + mHalUsable);
         try {
             recover();
         } catch (Throwable t) {
