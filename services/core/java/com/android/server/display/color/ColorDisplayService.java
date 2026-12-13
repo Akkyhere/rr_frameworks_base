@@ -66,6 +66,7 @@ import android.os.Message;
 import android.os.ParcelFileDescriptor;
 import android.os.SystemProperties;
 import android.os.UserHandle;
+import android.provider.Settings.Global;
 import android.provider.Settings.Secure;
 import android.provider.Settings.System;
 import android.util.MathUtils;
@@ -606,6 +607,9 @@ public final class ColorDisplayService extends SystemService {
             mCircadianScheduler = new CircadianEyeComfortScheduler();
             updateCircadianEyeComfort(/* immediate= */ true);
         }
+        Global.putInt(getContext().getContentResolver(),
+                CircadianEyeComfortTintController.KEY_DISPLAY_PWM_SUPPORTED,
+                mCircadianEyeComfortTintController.isPwmSupported() ? 1 : 0);
         updateDisplayPwmMode(/* onlyIfEnabled= */ true);
     }
 

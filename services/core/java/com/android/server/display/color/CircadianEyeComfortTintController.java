@@ -12,6 +12,7 @@ import android.content.Context;
 import android.hardware.display.ColorDisplayManager;
 import android.opengl.Matrix;
 import android.os.FileUtils;
+import android.os.ServiceManager;
 import android.util.MathUtils;
 import android.util.Slog;
 
@@ -37,6 +38,7 @@ final class CircadianEyeComfortTintController extends ColorTemperatureTintContro
     static final String KEY_CIRCADIAN_KELVIN_MIN = "rr_circadian_kelvin_min";
     static final String KEY_EYE_HEALTH_CURVE = "rr_eye_health_curve";
     static final String KEY_DISPLAY_PWM_MODE = "rr_display_pwm_mode";
+    static final String KEY_DISPLAY_PWM_SUPPORTED = "rr_display_pwm_supported";
 
     static final int KELVIN_DAY_MAX = 6500;
     static final int KELVIN_MIN_LOWER = 2700;
@@ -53,9 +55,11 @@ final class CircadianEyeComfortTintController extends ColorTemperatureTintContro
     private static final float EYE_CURVE_MAX_LUMINANCE_ATTEN = 0.10f;
     private static final float EYE_CURVE_MAX_BLUE_ATTEN = 0.08f;
 
+    private static final String LIVEDISPLAY_ANTI_FLICKER =
+            "vendor.lineage.livedisplay.IAntiFlicker/default";
+
     private static final String[][] PWM_NODES = {
         {"/sys/kernel/oplus_display/dimlayer_bl_en", "1", "0"},
-        {"/sys/kernel/oplus_display/dimlayer_hbm", "1", "0"},
         {"/sys/devices/platform/soc/soc:qcom,dsi-display-primary/msm_fb_ea_enable", "1", "0"},
         {"/sys/devices/platform/soc/ae00000.qcom,mdss_mdp/drm/card0/card0-DSI-1/dimlayer_bl_en",
                 "1", "0"},
@@ -358,11 +362,21 @@ final class CircadianEyeComfortTintController extends ColorTemperatureTintContro
         }
     }
 
+    boolean isPwmSupported() {
+        synchronized (mLock) {
+            resolvePwmNodeLocked();
+            return mPwmNode != null;
+        }
+    }
+
     private void resolvePwmNodeLocked() {
         if (mPwmResolved) {
             return;
         }
         mPwmResolved = true;
+        if (ServiceManager.isDeclared(LIVEDISPLAY_ANTI_FLICKER)) {
+            return;
+        }
         for (String[] candidate : PWM_NODES) {
             try {
                 final File node = new File(candidate[0]);
