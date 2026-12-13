@@ -4,6 +4,7 @@
  */
 package com.android.systemui.rr.island
 
+import android.app.ActivityManager
 import android.content.Context
 import android.os.UserHandle
 import android.provider.Settings
@@ -116,7 +117,10 @@ class IslandSettings(private val context: Context) {
         read()
     }
 
+    private var userId = UserHandle.USER_CURRENT
+
     fun read() {
+        userId = ActivityManager.getCurrentUser()
         enabled = int(KEY_ENABLED, 1) == 1
         look = int(KEY_LOOK, LOOK_HALO).coerceIn(LOOK_HALO, LOOK_GHOST)
         rim = int(KEY_RIM, RIM_ACTIVITY).coerceIn(RIM_ACTIVITY, RIM_OFF)
@@ -151,7 +155,7 @@ class IslandSettings(private val context: Context) {
         sweepStyle = int(KEY_SWEEP_STYLE, SWEEP_STYLE_BALANCED)
             .coerceIn(SWEEP_STYLE_CRISP, SWEEP_STYLE_DOUBLE)
         val rawSweepEvents = Settings.System.getStringForUser(
-            context.contentResolver, KEY_SWEEP_EVENTS, UserHandle.USER_CURRENT)
+            context.contentResolver, KEY_SWEEP_EVENTS, userId)
         sweepEvents = if (rawSweepEvents == null) {
             DEFAULT_SWEEP_EVENTS
         } else {
@@ -194,10 +198,10 @@ class IslandSettings(private val context: Context) {
     fun sweepsOn(ev: String): Boolean = sweepGlow && ev in sweepEvents
 
     private fun int(key: String, def: Int) =
-        Settings.System.getIntForUser(context.contentResolver, key, def, UserHandle.USER_CURRENT)
+        Settings.System.getIntForUser(context.contentResolver, key, def, userId)
 
     private fun csv(key: String): Set<String> =
-        Settings.System.getStringForUser(context.contentResolver, key, UserHandle.USER_CURRENT)
+        Settings.System.getStringForUser(context.contentResolver, key, userId)
             ?.split(',')?.map { it.trim() }?.filter { it.isNotEmpty() }?.toSet() ?: emptySet()
 
     companion object {

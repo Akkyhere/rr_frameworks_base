@@ -673,10 +673,19 @@ constructor(
         val observer = object : ContentObserver(handler) {
             override fun onChange(selfChange: Boolean) = applySettings()
         }
-        // Liquid Glass's keys too: the Glass look follows its material, blur, tint and smoke.
-        for (key in IslandSettings.KEYS + GlassSettings.KEYS) {
+        for (key in IslandSettings.KEYS) {
             context.contentResolver.registerContentObserver(
                 Settings.System.getUriFor(key), false, observer, UserHandle.USER_ALL)
+        }
+        // Liquid Glass's keys too: the Glass look follows its material, blur, tint and smoke.
+        val glassObserver = object : ContentObserver(handler) {
+            override fun onChange(selfChange: Boolean) {
+                if (settings.enabled) applySettings()
+            }
+        }
+        for (key in GlassSettings.KEYS) {
+            context.contentResolver.registerContentObserver(
+                Settings.System.getUriFor(key), false, glassObserver, UserHandle.USER_ALL)
         }
         notifications.start()
         nowBar.addIslandListener(feedListener)
