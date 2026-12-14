@@ -362,12 +362,31 @@ public class PhoneStatusBarView extends FrameLayout {
         mStartRows.setDualRows(mDualRows.left(portrait), mDualRows.notifsTop(),
                 mDualRows.corners());
         mEndRows.setDualRows(endRows, mDualRows.iconsTop(), mDualRows.corners());
+        moveEndExtras(endRows);
         if (endRows) {
             newSystemIconsHeight = ViewGroup.LayoutParams.MATCH_PARENT;
         }
         if (layoutParams.height != newSystemIconsHeight) {
             layoutParams.height = newSystemIconsHeight;
             systemIconsContainer.setLayoutParams(layoutParams);
+        }
+    }
+
+    private void moveEndExtras(boolean intoRows) {
+        final ViewGroup content = findViewById(R.id.status_bar_end_side_content);
+        for (int id : new int[] {R.id.network_traffic_holder_end, R.id.status_bar_weather_end}) {
+            final View extra = findViewById(id);
+            final ViewGroup parent = (ViewGroup) extra.getParent();
+            if (parent == (intoRows ? mEndRows : content)) {
+                continue;
+            }
+            parent.removeView(extra);
+            if (intoRows) {
+                mEndRows.addView(extra,
+                        mEndRows.indexOfChild(mEndRows.findViewById(R.id.statusIcons)) + 1);
+            } else {
+                content.addView(extra, 0);
+            }
         }
     }
 
