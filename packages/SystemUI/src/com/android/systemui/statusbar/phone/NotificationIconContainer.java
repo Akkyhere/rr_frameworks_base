@@ -637,6 +637,10 @@ public class NotificationIconContainer extends ViewGroup {
         mMaxIcons = maxIcons;
     }
 
+    public int getMaxIconsAmount() {
+        return mMaxIcons;
+    }
+
     public int getIconSize() {
         return mIconSize;
     }

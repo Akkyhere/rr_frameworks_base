@@ -17,13 +17,16 @@ package com.android.systemui.statusbar.notification.icon.ui.viewmodel
 
 import android.content.res.Resources
 import android.graphics.Rect
+import android.provider.Settings
 import com.android.systemui.dagger.qualifiers.Background
 import com.android.systemui.dagger.qualifiers.Main
 import com.android.systemui.dump.DumpManager
 import com.android.systemui.keyguard.domain.interactor.KeyguardInteractor
 import com.android.systemui.plugins.DarkIconDispatcher
 import com.android.systemui.res.R
+import com.android.systemui.rr.statusbar.DualRowOptions
 import com.android.systemui.shade.domain.interactor.ShadeInteractor
+import com.android.systemui.shared.settings.data.repository.SystemSettingsRepository
 import com.android.systemui.statusbar.notification.icon.domain.interactor.StatusBarNotificationIconsInteractor
 import com.android.systemui.statusbar.phone.domain.interactor.DarkIconInteractor
 import com.android.systemui.statusbar.pipeline.shared.ui.view.StatusBarIconColor
@@ -35,7 +38,6 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOn
-import kotlinx.coroutines.flow.map
 
 /** View-model for the row of notification icons displayed in the status bar, */
 class NotificationIconContainerStatusBarViewModel
@@ -48,9 +50,19 @@ constructor(
     keyguardInteractor: KeyguardInteractor,
     @Main resources: Resources,
     shadeInteractor: ShadeInteractor,
+    systemSettings: SystemSettingsRepository,
 ) : FlowDumperImpl(dumpManager) {
 
     private val maxIcons = resources.getInteger(R.integer.max_notif_static_icons)
+
+    private val iconLimit: Flow<Int> =
+        combine(
+            systemSettings.intSetting(Settings.System.USE_DUAL_STATUSBAR_MOD),
+            systemSettings.intSetting(DualRowOptions.SIDES),
+            systemSettings.intSetting(DualRowOptions.NOTIF_ICONS, maxIcons),
+        ) { on, sides, limit ->
+            if (on != 0 && sides != DualRowOptions.RIGHT_ONLY) limit else maxIcons
+        }
 
     /** Are changes to the icon container animated? */
     val animationsEnabled: Flow<Boolean> =
@@ -84,11 +96,10 @@ constructor(
 
     /** [NotificationIconsViewData] indicating which icons to display in the view. */
     val icons: Flow<NotificationIconsViewData> =
-        iconsInteractor.statusBarNotifs
-            .map { entries ->
+        combine(iconsInteractor.statusBarNotifs, iconLimit) { entries, limit ->
                 NotificationIconsViewData(
                     visibleIcons = entries.mapNotNull { it.toIconInfo(it.statusBarIcon) },
-                    iconLimit = maxIcons,
+                    iconLimit = limit,
                 )
             }
             .flowOn(bgContext)

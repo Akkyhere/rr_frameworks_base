@@ -124,7 +124,6 @@ class IslandView @JvmOverloads constructor(
     // As the bar's icon containers read them.
     private var iconFrame = 0
     private var iconSpacing = 0
-    private var notificationLimit = 0
     private val digit = CharArray(1)
 
     // Liquid Glass behind the pill and the bubble, while the look is Glass and blur works.
@@ -666,7 +665,6 @@ class IslandView @JvmOverloads constructor(
         val clear = renderer.clearance
         iconFrame = resources.getDimensionPixelSize(com.android.internal.R.dimen.status_bar_icon_size_sp)
         iconSpacing = resources.getDimensionPixelSize(R.dimen.status_bar_system_icon_spacing)
-        notificationLimit = resources.getInteger(R.integer.max_notif_static_icons)
         for ((i, side) in arrayOf(startSide, endSide).withIndex()) {
             val half = halves[i]
             half.box = null
@@ -776,7 +774,9 @@ class IslandView @JvmOverloads constructor(
             // As its onMeasure adds them up: icons to the limit, and one more for the dot.
             is NotificationIconContainer -> {
                 var w = pads
-                for (i in 0 until min(v.childCount, notificationLimit + 1)) w += v.getChildAt(i).width
+                val limit = v.maxIconsAmount
+                val shown = if (limit < v.childCount) limit + 1 else v.childCount
+                for (i in 0 until shown) w += v.getChildAt(i).width
                 w
             }
             is StatusIconContainer -> pads + statusIconsWidth(v)
