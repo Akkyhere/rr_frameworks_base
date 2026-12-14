@@ -241,6 +241,7 @@ public class RrSpoofManager implements IRrSpoofManager {
                     if (mTrickyStoreOn) {
                         syncTrickyStoreBootState();
                     }
+                    updateChainKind();
                     return;
                 }
                 if (PIF_ENABLED_KEY.equals(last)) {
@@ -252,6 +253,7 @@ public class RrSpoofManager implements IRrSpoofManager {
                     onPifConfigChanged();
                 } else if (Settings.Secure.SPOOF_TRICKYSTORE_KEYBOX.equals(last)) {
                     syncTrickyStoreBootState();
+                    updateChainKind();
                 }
                 Log.i(TAG, "Spoof config refreshed: " + last);
             }
@@ -265,6 +267,7 @@ public class RrSpoofManager implements IRrSpoofManager {
         mResolver.registerContentObserver(Settings.System.getUriFor(PIF_ENABLED_KEY),
                 false, mObserver, UserHandle.USER_ALL);
         mTrickyStoreOn = readTrickyStoreOn();
+        mHandler.post(this::updateChainKind);
 
         mActivated = Settings.Secure.getIntForUser(
                 mResolver, ACTIVATED_KEY, 0, UserHandle.USER_SYSTEM) != 0;
@@ -383,6 +386,57 @@ public class RrSpoofManager implements IRrSpoofManager {
         syncTrickyStoreBootState();
         scheduleFirstRefresh();
         killGmsFamily();
+    }
+
+    /**
+     * Records in PixelDeviceRepository.CHAIN_RKP_KEY whether the attestation chain
+     * TrickyStore serves was issued through RKP, so the Pixel profile order can
+     * prefer prints that fit it. Run on mHandler.
+     */
+    private void updateChainKind() {
+        if (mResolver == null) return;
+        String value = null;
+        try {
+            if (mTrickyStoreOn) {
+                String served = getCached(Settings.Secure.SPOOF_TRICKYSTORE_KEYBOX);
+                String xml = served == null || served.trim().isEmpty()
+                        ? null : TrickyStoreService.decodeKeybox(served);
+                if (xml != null) value = isRkpKeybox(xml) ? "1" : "0";
+            }
+        } catch (Exception e) {
+            Log.w(TAG, "Couldn't tell the attestation chain kind: " + e.getMessage());
+        }
+        String current = Settings.Secure.getStringForUser(
+                mResolver, PixelDeviceRepository.CHAIN_RKP_KEY, UserHandle.USER_SYSTEM);
+        if (java.util.Objects.equals(current, value)) return;
+        Settings.Secure.putStringForUser(mResolver, PixelDeviceRepository.CHAIN_RKP_KEY,
+                value, UserHandle.USER_SYSTEM);
+    }
+
+    /**
+     * Whether [xml]'s chain was issued through RKP: certificates RKP provisions
+     * chain to Google's "Droid CA" intermediates, factory keyboxes to OEM ones.
+     */
+    private static boolean isRkpKeybox(String xml) {
+        KeyBoxManager parsed = new KeyBoxManager();
+        if (!parsed.parseKeybox(xml)) return false;
+        for (String algorithm : new String[] {"EC", "RSA"}) {
+            KeyBoxManager.KeyBox keybox = parsed.getKeybox(algorithm);
+            if (keybox == null) continue;
+            for (java.security.cert.Certificate c : keybox.certificates) {
+                if (!(c instanceof java.security.cert.X509Certificate)) continue;
+                java.security.cert.X509Certificate x = (java.security.cert.X509Certificate) c;
+                if (isRkpCa(x.getIssuerX500Principal()) || isRkpCa(x.getSubjectX500Principal())) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    private static boolean isRkpCa(javax.security.auth.x500.X500Principal principal) {
+        return principal.getName(javax.security.auth.x500.X500Principal.RFC2253)
+                .contains("CN=Droid CA");
     }
 
     private void syncTrickyStoreBootState() {
