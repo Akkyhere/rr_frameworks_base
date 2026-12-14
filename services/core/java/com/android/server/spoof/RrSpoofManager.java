@@ -33,6 +33,7 @@ import android.net.Uri;
 import android.os.Binder;
 import android.os.Handler;
 import android.os.HandlerThread;
+import android.os.SystemProperties;
 import android.os.UserHandle;
 import android.os.UserManager;
 import android.provider.Settings;
@@ -125,6 +126,8 @@ public class RrSpoofManager implements IRrSpoofManager {
 
     private static final String PIF_ENABLED_KEY = "spoof_pif_enabled";
     private static final String TRICKYSTORE_ENABLED_KEY = "spoof_trickystore_enabled";
+    private static final String PIF_DEFAULT_PROP = "ro.rr.spoof.pif";
+    private static final String TRICKYSTORE_DEFAULT_PROP = "ro.rr.spoof.trickystore";
     private static final String AUTO_TARGET_KEY = "spoof_trickystore_auto_target";
     private static final String LAST_AUTO_FETCH_KEY = "spoof_pif_last_auto_fetch";
     private static final long AUTO_FETCH_COOLDOWN_MS = TimeUnit.DAYS.toMillis(1);
@@ -193,7 +196,7 @@ public class RrSpoofManager implements IRrSpoofManager {
     // the config getters below return null, the refresh never starts and GMS is
     // left alone. Set once by enableSpoofing() and persisted in ACTIVATED_KEY.
     private volatile boolean mActivated;
-    private volatile boolean mTrickyStoreOn = true;
+    private volatile boolean mTrickyStoreOn = false;
     private TaskStackListener mTaskListener;
     private final Runnable mRefreshAfterClear = this::refreshNow;
     private final Runnable mRestartGms = this::stopGmsFamily;
@@ -466,8 +469,9 @@ public class RrSpoofManager implements IRrSpoofManager {
     }
 
     private boolean isPifEnabled() {
-        return mResolver == null || Settings.System.getIntForUser(
-                mResolver, PIF_ENABLED_KEY, 1, UserHandle.USER_SYSTEM) != 0;
+        final int def = SystemProperties.getBoolean(PIF_DEFAULT_PROP, true) ? 1 : 0;
+        return (mResolver == null ? def : Settings.System.getIntForUser(
+                mResolver, PIF_ENABLED_KEY, def, UserHandle.USER_SYSTEM)) != 0;
     }
 
     private static boolean isManuallyImportedPif(String config) {
@@ -715,8 +719,7 @@ public class RrSpoofManager implements IRrSpoofManager {
                 mResolver, AUTO_TARGET_KEY, 0, UserHandle.USER_SYSTEM) == 0) return;
         // Spoofing being active isn't enough: with TrickyStore switched off its target list
         // is none of our business.
-        if (Settings.System.getIntForUser(
-                mResolver, TRICKYSTORE_ENABLED_KEY, 1, UserHandle.USER_SYSTEM) == 0) return;
+        if (!readTrickyStoreOn()) return;
 
         String current = Settings.Secure.getStringForUser(
                 mResolver, Settings.Secure.SPOOF_TRICKYSTORE_TARGET, UserHandle.USER_SYSTEM);
@@ -775,16 +778,14 @@ public class RrSpoofManager implements IRrSpoofManager {
         boolean pifMissing = !PixelPropsUtils.isMainlinePixelDevice()
                 && isEmpty(Settings.Secure.getStringForUser(
                         mResolver, Settings.Secure.SPOOF_PIF_CONFIG, UserHandle.USER_SYSTEM))
-                && Settings.System.getIntForUser(
-                        mResolver, PIF_ENABLED_KEY, 1, UserHandle.USER_SYSTEM) != 0;
+                && isPifEnabled();
 
         String keyboxSource = Settings.Secure.getStringForUser(
                 mResolver, KEYBOX_SOURCE_KEY, UserHandle.USER_SYSTEM);
         boolean keyboxMissing = isEmpty(Settings.Secure.getStringForUser(
                         mResolver, Settings.Secure.SPOOF_TRICKYSTORE_KEYBOX, UserHandle.USER_SYSTEM))
                 && !KEYBOX_SOURCE_USER.equals(keyboxSource)
-                && Settings.System.getIntForUser(
-                        mResolver, TRICKYSTORE_ENABLED_KEY, 1, UserHandle.USER_SYSTEM) != 0;
+                && readTrickyStoreOn();
 
         return pifMissing || keyboxMissing;
     }
@@ -832,8 +833,7 @@ public class RrSpoofManager implements IRrSpoofManager {
         // A current Pixel (8+) is left native, so never crawl a Pixel fingerprint
         // onto it.
         if (PixelPropsUtils.isMainlinePixelDevice()) return;
-        if (Settings.System.getIntForUser(
-                mResolver, PIF_ENABLED_KEY, 1, UserHandle.USER_SYSTEM) == 0) {
+        if (!isPifEnabled()) {
             return;
         }
 
@@ -924,8 +924,7 @@ public class RrSpoofManager implements IRrSpoofManager {
      */
     private void refreshKeyboxIfStale() throws Exception {
         if (mResolver == null) return;
-        if (Settings.System.getIntForUser(
-                mResolver, TRICKYSTORE_ENABLED_KEY, 1, UserHandle.USER_SYSTEM) == 0) {
+        if (!readTrickyStoreOn()) {
             return;
         }
 
@@ -1474,8 +1473,9 @@ public class RrSpoofManager implements IRrSpoofManager {
     }
 
     private boolean readTrickyStoreOn() {
+        final int def = SystemProperties.getBoolean(TRICKYSTORE_DEFAULT_PROP, true) ? 1 : 0;
         return Settings.System.getIntForUser(
-                mResolver, TRICKYSTORE_ENABLED_KEY, 1, UserHandle.USER_SYSTEM) != 0;
+                mResolver, TRICKYSTORE_ENABLED_KEY, def, UserHandle.USER_SYSTEM) != 0;
     }
 
     private String getCached(String key) {
