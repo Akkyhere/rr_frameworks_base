@@ -50,6 +50,7 @@ import com.android.systemui.rr.island.render.IslandGlyphs
 import com.android.systemui.rr.island.render.IslandLens
 import com.android.systemui.rr.island.render.IslandRenderer
 import com.android.systemui.rr.island.render.IslandScene
+import com.android.systemui.rr.statusbar.DualRowLayout
 import com.android.systemui.statusbar.StatusBarState
 import com.android.systemui.statusbar.StatusIconDisplayable
 import com.android.systemui.statusbar.phone.NotificationIconContainer
@@ -709,12 +710,16 @@ class IslandView @JvmOverloads constructor(
      */
     private fun startKeep(side: View): Float {
         val row = startRow ?: return natural(side)
-        var keep = (row.paddingLeft + row.paddingRight).toFloat()
+        val rows = row as? DualRowLayout
+        val pads = (row.paddingLeft + row.paddingRight).toFloat()
+        var above = pads + (rows?.getRowInset(0) ?: 0)
+        var keep = pads
         var grows = false
         for (i in 0 until row.childCount) {
             val child = row.getChildAt(i)
             if (child.id == R.id.start_side_notif_and_chip_container) break
-            keep += natural(child) + margins(child)
+            val w = natural(child) + margins(child)
+            if (rows?.getRow(i) == 0) above += w else keep += w
             if (child.visibility != GONE && !child.measurable()) grows = true
         }
         val icons = notificationIcons
@@ -725,7 +730,7 @@ class IslandView @JvmOverloads constructor(
             grows -> iconFrame
             else -> 0
         }
-        return keep
+        return max(keep, above)
     }
 
     /** Whether [natural] works [this]'s width out rather than taking it as laid out. */
@@ -742,7 +747,10 @@ class IslandView @JvmOverloads constructor(
         if (icons == null || !icons.isShown || !icons.isInside(side)) return all
         // StatusIconContainer's dot takes one icon's frame.
         val own = natural(icons)
-        return all - own + min(own, (icons.paddingLeft + icons.paddingRight + iconFrame).toFloat())
+        val folded = min(own, (icons.paddingLeft + icons.paddingRight + iconFrame).toFloat())
+        val rows = icons.parent as? DualRowLayout
+        if (rows == null || rows.getRow(0) < 0) return all - own + folded
+        return all - natural(rows) + max(rowWidth(rows, 0) - own + folded, rowWidth(rows, 1))
     }
 
     private fun View.isInside(ancestor: View): Boolean {
@@ -777,9 +785,7 @@ class IslandView @JvmOverloads constructor(
             is TextView -> max(textWidth(v), v.minimumWidth.toFloat())
             is LinearLayout -> {
                 if (v.orientation != LinearLayout.HORIZONTAL) return v.width.toFloat()
-                var w = pads
-                for (i in 0 until v.childCount) w += v.getChildAt(i).let { natural(it) + margins(it) }
-                w
+                max(rowWidth(v, 0), rowWidth(v, 1))
             }
             is FrameLayout, is RelativeLayout -> {
                 val g = v as ViewGroup
@@ -789,6 +795,17 @@ class IslandView @JvmOverloads constructor(
             }
             else -> v.width.toFloat()
         }
+    }
+
+    /** One of [v]'s rows as [natural] adds it up. Without two rows, the first holds everything. */
+    private fun rowWidth(v: LinearLayout, row: Int): Float {
+        val rows = v as? DualRowLayout
+        var w = (v.paddingLeft + v.paddingRight).toFloat() + (rows?.getRowInset(row) ?: 0)
+        for (i in 0 until v.childCount) {
+            if (max(rows?.getRow(i) ?: 0, 0) != row) continue
+            w += v.getChildAt(i).let { natural(it) + margins(it) }
+        }
+        return w
     }
 
     /** StatusIconContainer's icons as its onMeasure adds them up, from the battery end: seven, or six and the dot. */
