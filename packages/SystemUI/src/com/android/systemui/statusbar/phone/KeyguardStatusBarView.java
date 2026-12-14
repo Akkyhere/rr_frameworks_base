@@ -48,6 +48,8 @@ import androidx.annotation.VisibleForTesting;
 import com.android.settingslib.Utils;
 import com.android.systemui.plugins.DarkIconDispatcher.DarkReceiver;
 import com.android.systemui.res.R;
+import com.android.systemui.rr.statusbar.DualRowLayout;
+import com.android.systemui.rr.statusbar.DualRowOptions;
 import com.android.systemui.statusbar.layout.StatusBarContentInsetsProvider;
 import com.android.systemui.statusbar.phone.SysuiDarkIconDispatcher.DarkChange;
 import com.android.systemui.statusbar.phone.ui.TintedIconManager;
@@ -90,6 +92,7 @@ public class KeyguardStatusBarView extends RelativeLayout {
     private int mMinDotWidth;
     private View mSystemIconsContainer;
     private View mSystemIcons;
+    private DualRowOptions mDualRows = new DualRowOptions();
     private final MutableStateFlow<DarkChange> mDarkChange = StateFlowKt.MutableStateFlow(
             DarkChange.EMPTY);
 
@@ -130,6 +133,7 @@ public class KeyguardStatusBarView extends RelativeLayout {
         super.onFinishInflate();
         mSystemIconsContainer = findViewById(R.id.system_icons_container);
         mSystemIcons = findViewById(R.id.system_icons);
+        ((DualRowLayout) mSystemIcons).setRows(R.id.statusIcons, true);
         mMultiUserAvatar = findViewById(R.id.multi_user_avatar);
         mCarrierLabel = findViewById(R.id.keyguard_carrier_text);
         mCutoutSpace = findViewById(R.id.cutout_space_view);
@@ -160,6 +164,7 @@ public class KeyguardStatusBarView extends RelativeLayout {
 
         // System icons
         updateSystemIconsLayoutParams();
+        updateDualRows();
 
         // Also pads mCarrierLabel, extra padding included.
         updatePaddings();
@@ -186,6 +191,18 @@ public class KeyguardStatusBarView extends RelativeLayout {
         updateCarrierLabelMargin();
 
         updateKeyguardStatusBarHeight();
+    }
+
+    void setDualRows(DualRowOptions dualRows) {
+        mDualRows = dualRows;
+        updateDualRows();
+    }
+
+    private void updateDualRows() {
+        ((DualRowLayout) mSystemIcons).setDualRows(mDualRows.lockscreen(
+                getResources().getConfiguration().orientation
+                        == Configuration.ORIENTATION_PORTRAIT),
+                mDualRows.iconsTop(), mDualRows.corners());
     }
 
     public void setUserSwitcherEnabled(boolean enabled) {

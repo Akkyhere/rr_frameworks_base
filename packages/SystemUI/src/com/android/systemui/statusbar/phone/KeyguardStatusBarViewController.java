@@ -66,6 +66,7 @@ import com.android.systemui.keyguard.ui.viewmodel.OccludedToLockscreenTransition
 import com.android.systemui.log.core.LogLevel;
 import com.android.systemui.plugins.statusbar.StatusBarStateController;
 import com.android.systemui.res.R;
+import com.android.systemui.rr.statusbar.DualRowOptions;
 import com.android.systemui.scene.shared.flag.SceneContainerFlag;
 import com.android.systemui.shade.ShadeDisplayAware;
 import com.android.systemui.shade.ShadeViewStateProvider;
@@ -171,6 +172,7 @@ public class KeyguardStatusBarViewController extends ViewController<KeyguardStat
     private final DreamViewModel mDreamViewModel;
     private final KeyguardInteractor mKeyguardInteractor;
     private final TunerService mTunerService;
+    private final DualRowOptions mDualRows = new DualRowOptions();
 
     @Nullable private ComposeView mBatteryComposeView;
     private ViewGroup mSystemIconsContainer;
@@ -519,6 +521,7 @@ public class KeyguardStatusBarViewController extends ViewController<KeyguardStat
         mTunerService.addTunable(this, STATUSBAR_EXTRA_PADDING_START);
         mTunerService.addTunable(this, STATUSBAR_EXTRA_PADDING_TOP);
         mTunerService.addTunable(this, STATUSBAR_EXTRA_PADDING_END);
+        mTunerService.addTunable(this, DualRowOptions.KEYS);
         updateUserSwitcher();
         StatusBarIconColor.init(mContext);
         StatusBarIconColor.addListener(mIconColorListener);
@@ -595,6 +598,10 @@ public class KeyguardStatusBarViewController extends ViewController<KeyguardStat
 
     @Override
     public void onTuningChanged(String key, String newValue) {
+        if (mDualRows.set(key, newValue)) {
+            mView.setDualRows(mDualRows);
+            return;
+        }
         switch (key) {
             case STATUSBAR_EXTRA_PADDING_START:
             case STATUSBAR_EXTRA_PADDING_TOP:
