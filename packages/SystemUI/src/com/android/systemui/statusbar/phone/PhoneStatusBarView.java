@@ -44,6 +44,7 @@ import androidx.annotation.NonNull;
 import com.android.internal.policy.SystemBarUtils;
 import com.android.systemui.Gefingerpoken;
 import com.android.systemui.res.R;
+import com.android.systemui.rr.statusbar.DualRowLayout;
 import com.android.systemui.statusbar.gesture.StatusBarLongPressGestureDetector;
 import com.android.systemui.statusbar.phone.userswitcher.StatusBarUserSwitcherContainer;
 import com.android.systemui.user.ui.binder.StatusBarUserChipViewBinder;
@@ -80,6 +81,10 @@ public class PhoneStatusBarView extends FrameLayout {
     private int mStatusBarPaddingStart = 0;
     private int mStatusBarPaddingTop = 0;
     private int mStatusBarPaddingEnd = 0;
+
+    private DualRowLayout mStartRows;
+    private DualRowLayout mEndRows;
+    private boolean mDualRows;
 
     /**
      * Draw this many pixels into the left/right side of the cutout to optimally use the space
@@ -128,6 +133,10 @@ public class PhoneStatusBarView extends FrameLayout {
     public void onFinishInflate() {
         super.onFinishInflate();
         mCutoutSpace = findViewById(R.id.cutout_space_view);
+        mStartRows = findViewById(R.id.status_bar_start_side_except_heads_up);
+        mEndRows = findViewById(R.id.system_icons);
+        mStartRows.setRows(R.id.status_bar_weather_start, false);
+        mEndRows.setRows(R.id.statusIcons, true);
 
         updateResources();
     }
@@ -195,6 +204,14 @@ public class PhoneStatusBarView extends FrameLayout {
 
         updateResources();
         requestLayout();
+    }
+
+    void setDualRows(boolean dualRows) {
+        if (mDualRows == dualRows) {
+            return;
+        }
+        mDualRows = dualRows;
+        updateResources();
     }
 
     private int convertToDip(int padding) {
@@ -341,6 +358,13 @@ public class PhoneStatusBarView extends FrameLayout {
         ViewGroup.LayoutParams layoutParams = systemIconsContainer.getLayoutParams();
         int newSystemIconsHeight =
                 getResources().getDimensionPixelSize(R.dimen.status_bar_icon_container_height);
+        boolean dualRows = mDualRows && getResources().getConfiguration().orientation
+                == Configuration.ORIENTATION_PORTRAIT;
+        mStartRows.setDualRows(dualRows);
+        mEndRows.setDualRows(dualRows);
+        if (dualRows) {
+            newSystemIconsHeight = ViewGroup.LayoutParams.MATCH_PARENT;
+        }
         if (layoutParams.height != newSystemIconsHeight) {
             layoutParams.height = newSystemIconsHeight;
             systemIconsContainer.setLayoutParams(layoutParams);

@@ -77,7 +77,7 @@
                      and DISABLE_NOTIFICATION_ICONS, respectively -->
                 <!-- IMPORTANT: The height of this view *must* be match_parent so that clickable
                      items in this container are large enough for accessibility. See b/446113663 -->
-                <LinearLayout
+                <com.android.systemui.rr.statusbar.DualRowLayout
                     android:id="@+id/status_bar_start_side_except_heads_up"
                     android:layout_height="match_parent"
                     android:layout_width="match_parent"
@@ -161,7 +161,7 @@
 
                     </com.android.systemui.statusbar.LineageStatusBarItemHolder>
 
-                </LinearLayout>
+                </com.android.systemui.rr.statusbar.DualRowLayout>
             </FrameLayout>
         </FrameLayout>
 

@@ -214,6 +214,7 @@ private constructor(
         tunerService.addTunable(this, STATUSBAR_EXTRA_PADDING_START)
         tunerService.addTunable(this, STATUSBAR_EXTRA_PADDING_TOP)
         tunerService.addTunable(this, STATUSBAR_EXTRA_PADDING_END)
+        tunerService.addTunable(this, USE_DUAL_STATUSBAR_MOD)
     }
 
     override fun onTuningChanged(key: String?, newValue: String?) {
@@ -224,6 +225,10 @@ private constructor(
                 extraTopDp = TunerService.parseInteger(newValue, 0)
             STATUSBAR_EXTRA_PADDING_END ->
                 extraEndDp = TunerService.parseInteger(newValue, 0)
+            USE_DUAL_STATUSBAR_MOD -> {
+                mView.setDualRows(TunerService.parseIntegerSwitch(newValue, false))
+                return
+            }
             else -> return
         }
 
@@ -477,6 +482,8 @@ private constructor(
             "system:" + Settings.System.STATUSBAR_EXTRA_PADDING_TOP
         private const val STATUSBAR_EXTRA_PADDING_END =
             "system:" + Settings.System.STATUSBAR_EXTRA_PADDING_END
+        private const val USE_DUAL_STATUSBAR_MOD =
+            "system:" + Settings.System.USE_DUAL_STATUSBAR_MOD
     }
 
     class Factory

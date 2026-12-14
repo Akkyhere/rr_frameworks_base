@@ -14,8 +14,9 @@
   ~ limitations under the License
   -->
 
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-              xmlns:systemui="http://schemas.android.com/apk/res-auto"
+<com.android.systemui.rr.statusbar.DualRowLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:systemui="http://schemas.android.com/apk/res-auto"
     android:id="@+id/system_icons"
     android:layout_width="wrap_content"
     android:layout_height="wrap_content"
@@ -54,4 +55,4 @@
         />
     </com.android.keyguard.AlphaOptimizedLinearLayout>
 
-</LinearLayout>
+</com.android.systemui.rr.statusbar.DualRowLayout>
