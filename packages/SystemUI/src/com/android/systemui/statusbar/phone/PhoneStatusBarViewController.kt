@@ -30,6 +30,7 @@ import com.android.systemui.Gefingerpoken
 import com.android.systemui.display.dagger.SystemUIDisplaySubcomponent.DisplayAware
 import com.android.systemui.plugins.DarkIconDispatcher
 import com.android.systemui.res.R
+import com.android.systemui.rr.statusbar.DualRowOptions
 import com.android.systemui.scene.shared.flag.SceneContainerFlag
 import com.android.systemui.scene.ui.view.WindowRootView
 import com.android.systemui.shade.ShadeController
@@ -100,6 +101,7 @@ private constructor(
     private val shadeInvocationSplitRatio: Float =
         resources.getFloat(R.dimen.config_invocationGestureSplitRatio)
 
+    private val dualRows = DualRowOptions()
     private var extraStartDp = 0
     private var extraTopDp = 0
     private var extraEndDp = 0
@@ -214,10 +216,14 @@ private constructor(
         tunerService.addTunable(this, STATUSBAR_EXTRA_PADDING_START)
         tunerService.addTunable(this, STATUSBAR_EXTRA_PADDING_TOP)
         tunerService.addTunable(this, STATUSBAR_EXTRA_PADDING_END)
-        tunerService.addTunable(this, USE_DUAL_STATUSBAR_MOD)
+        tunerService.addTunable(this, *DualRowOptions.KEYS)
     }
 
     override fun onTuningChanged(key: String?, newValue: String?) {
+        if (key != null && dualRows.set(key, newValue)) {
+            mView.setDualRows(dualRows)
+            return
+        }
         when (key) {
             STATUSBAR_EXTRA_PADDING_START ->
                 extraStartDp = TunerService.parseInteger(newValue, 0)
@@ -225,10 +231,6 @@ private constructor(
                 extraTopDp = TunerService.parseInteger(newValue, 0)
             STATUSBAR_EXTRA_PADDING_END ->
                 extraEndDp = TunerService.parseInteger(newValue, 0)
-            USE_DUAL_STATUSBAR_MOD -> {
-                mView.setDualRows(TunerService.parseIntegerSwitch(newValue, false))
-                return
-            }
             else -> return
         }
 
@@ -482,8 +484,6 @@ private constructor(
             "system:" + Settings.System.STATUSBAR_EXTRA_PADDING_TOP
         private const val STATUSBAR_EXTRA_PADDING_END =
             "system:" + Settings.System.STATUSBAR_EXTRA_PADDING_END
-        private const val USE_DUAL_STATUSBAR_MOD =
-            "system:" + Settings.System.USE_DUAL_STATUSBAR_MOD
     }
 
     class Factory

@@ -713,7 +713,7 @@ class IslandView @JvmOverloads constructor(
         val rows = row as? DualRowLayout
         val pads = (row.paddingLeft + row.paddingRight).toFloat()
         var above = pads + (rows?.getRowInset(0) ?: 0)
-        var keep = pads
+        var keep = pads + (rows?.getRowInset(1) ?: 0)
         var grows = false
         for (i in 0 until row.childCount) {
             val child = row.getChildAt(i)

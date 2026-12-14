@@ -1,0 +1,79 @@
+/*
+ * SPDX-FileCopyrightText: The Resurrected Remix Project
+ * SPDX-License-Identifier: Apache-2.0
+ */
+package com.android.systemui.rr.statusbar;
+
+import android.provider.Settings;
+
+import com.android.systemui.tuner.TunerService;
+
+public final class DualRowOptions {
+    public static final String SIDES = "dual_statusbar_sides";
+    public static final String LEFT_TOP = "dual_statusbar_left_top";
+    public static final String RIGHT_TOP = "dual_statusbar_right_top";
+    public static final String NOTIF_ICONS = "dual_statusbar_notif_icons";
+    public static final String CORNERS = "dual_statusbar_corners";
+    public static final String LOCKSCREEN = "dual_statusbar_lockscreen";
+    public static final String LANDSCAPE = "dual_statusbar_landscape";
+    public static final int LEFT_ONLY = 1;
+    public static final int RIGHT_ONLY = 2;
+
+    private static final String ON_KEY = "system:" + Settings.System.USE_DUAL_STATUSBAR_MOD;
+    private static final String SIDES_KEY = "system:" + SIDES;
+    private static final String LEFT_TOP_KEY = "system:" + LEFT_TOP;
+    private static final String RIGHT_TOP_KEY = "system:" + RIGHT_TOP;
+    private static final String CORNERS_KEY = "system:" + CORNERS;
+    private static final String LOCKSCREEN_KEY = "system:" + LOCKSCREEN;
+    private static final String LANDSCAPE_KEY = "system:" + LANDSCAPE;
+    public static final String[] KEYS = {ON_KEY, SIDES_KEY, LEFT_TOP_KEY, RIGHT_TOP_KEY,
+            CORNERS_KEY, LOCKSCREEN_KEY, LANDSCAPE_KEY};
+
+    private boolean mOn;
+    private int mSides;
+    private boolean mNotifsTop;
+    private boolean mIconsTop;
+    private boolean mCorners = true;
+    private boolean mLockscreen = true;
+    private boolean mLandscape;
+
+    public boolean set(String key, String value) {
+        switch (key) {
+            case ON_KEY -> mOn = TunerService.parseIntegerSwitch(value, false);
+            case SIDES_KEY -> mSides = TunerService.parseInteger(value, 0);
+            case LEFT_TOP_KEY -> mNotifsTop = TunerService.parseIntegerSwitch(value, false);
+            case RIGHT_TOP_KEY -> mIconsTop = TunerService.parseIntegerSwitch(value, false);
+            case CORNERS_KEY -> mCorners = TunerService.parseIntegerSwitch(value, true);
+            case LOCKSCREEN_KEY -> mLockscreen = TunerService.parseIntegerSwitch(value, true);
+            case LANDSCAPE_KEY -> mLandscape = TunerService.parseIntegerSwitch(value, false);
+            default -> {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    public boolean left(boolean portrait) {
+        return mOn && mSides != RIGHT_ONLY && (portrait || mLandscape);
+    }
+
+    public boolean right(boolean portrait) {
+        return mOn && mSides != LEFT_ONLY && (portrait || mLandscape);
+    }
+
+    public boolean lockscreen(boolean portrait) {
+        return mLockscreen && right(portrait);
+    }
+
+    public boolean notifsTop() {
+        return mNotifsTop;
+    }
+
+    public boolean iconsTop() {
+        return mIconsTop;
+    }
+
+    public boolean corners() {
+        return mCorners;
+    }
+}

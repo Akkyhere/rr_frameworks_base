@@ -22,6 +22,8 @@ public class DualRowLayout extends LinearLayout {
     private int mBreakId = NO_ID;
     private boolean mEndSide;
     private boolean mDualRows;
+    private boolean mFirstBelow;
+    private boolean mCorners;
     private int mIconSize;
     private int mInset;
     private int mSplit = -1;
@@ -37,14 +39,22 @@ public class DualRowLayout extends LinearLayout {
     public void setRows(int breakId, boolean endSide) {
         mBreakId = breakId;
         mEndSide = endSide;
+        mFirstBelow = endSide;
     }
 
-    public void setDualRows(boolean dualRows) {
+    public void setDualRows(boolean dualRows, boolean swap, boolean corners) {
         final int iconSize = dualRows ? getResources().getDimensionPixelSize(
                 com.android.internal.R.dimen.status_bar_system_icon_size) : 0;
-        if (mDualRows != dualRows || mIconSize != iconSize) {
+        final boolean firstBelow = mEndSide != swap;
+        if (mDualRows != dualRows || mIconSize != iconSize || mFirstBelow != firstBelow
+                || mCorners != corners) {
             mDualRows = dualRows;
             mIconSize = iconSize;
+            mFirstBelow = firstBelow;
+            mCorners = corners;
+            if (!corners) {
+                mInset = 0;
+            }
             requestLayout();
         }
     }
@@ -56,7 +66,7 @@ public class DualRowLayout extends LinearLayout {
 
     /** The room {@code row} leaves for the display's corner. */
     public int getRowInset(int row) {
-        return mSplit >= 0 && (row == 0) != mEndSide ? mInset : 0;
+        return mSplit >= 0 && (row == 0) != mFirstBelow ? mInset : 0;
     }
 
     @Override
@@ -82,8 +92,8 @@ public class DualRowLayout extends LinearLayout {
         final int rowWidthSpec = MeasureSpec.makeMeasureSpec(MeasureSpec.getSize(widthMeasureSpec),
                 widthMode == MeasureSpec.UNSPECIFIED ? widthMode : MeasureSpec.AT_MOST);
         final int rowHeightSpec = MeasureSpec.makeMeasureSpec(rowHeight, MeasureSpec.EXACTLY);
-        mRowWidth[0] = mEndSide ? 0 : mInset;
-        mRowWidth[1] = mEndSide ? mInset : 0;
+        mRowWidth[0] = mFirstBelow ? 0 : mInset;
+        mRowWidth[1] = mFirstBelow ? mInset : 0;
         for (int i = 0; i < count; i++) {
             final View child = getChildAt(i);
             if (child.getVisibility() == GONE) continue;
@@ -111,7 +121,7 @@ public class DualRowLayout extends LinearLayout {
         final boolean fromRight = mEndSide != rtl;
         final int rowHeight = (b - t - getPaddingTop() - getPaddingBottom()) / 2;
         for (int row = 0; row < 2; row++) {
-            final boolean top = (row == 0) != mEndSide;
+            final boolean top = (row == 0) != mFirstBelow;
             final int rowTop = getPaddingTop() + (top ? 0 : rowHeight);
             final int first = row == 0 ? 0 : mSplit + 1;
             final int last = row == 0 ? mSplit : getChildCount() - 1;
@@ -130,7 +140,8 @@ public class DualRowLayout extends LinearLayout {
                 x += width + lp.rightMargin;
             }
         }
-        final int inset = cornerInset(getPaddingTop() + (rowHeight - mIconSize) / 2, fromRight);
+        final int inset = mCorners
+                ? cornerInset(getPaddingTop() + (rowHeight - mIconSize) / 2, fromRight) : 0;
         if (inset != mInset) {
             mInset = inset;
             post(this::requestLayout);
