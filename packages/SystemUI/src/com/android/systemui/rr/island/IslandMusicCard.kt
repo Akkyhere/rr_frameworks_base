@@ -242,7 +242,7 @@ class MusicCard : IslandCard() {
     }
 
     private fun playing(item: IslandItem): Boolean =
-        playback?.let { it.state == PlaybackState.STATE_PLAYING } ?: item.playing
+        playback?.isActive ?: item.playing
 
     /** Where the music is now, from the last state and how fast it plays; -1 when unknown. */
     private fun position(): Long {

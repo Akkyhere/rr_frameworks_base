@@ -500,7 +500,8 @@ constructor(
         publish()
     }
 
-    private fun MediaController.isPlaying() = playbackState?.state == PlaybackState.STATE_PLAYING
+    // Buffering and skipping count as playing, so a song doesn't drop out while the next one loads.
+    private fun MediaController.isPlaying() = playbackState?.isActive == true
 
     private fun mediaItem(controller: MediaController, metadata: MediaMetadata): NowBarItem {
         val playing = controller.isPlaying()

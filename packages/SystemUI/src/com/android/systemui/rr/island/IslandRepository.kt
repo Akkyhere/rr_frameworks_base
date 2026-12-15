@@ -927,8 +927,7 @@ constructor(
     fun dismiss(key: String): Boolean {
         val item = state.items.firstOrNull { it.key == key } ?: return false
         if (item.kind == IslandKind.MUSIC) {
-            val playback = item.controller?.playbackState?.state
-            if (item.playing || playback == PlaybackState.STATE_PLAYING) {
+            if (item.playing || item.controller?.playbackState?.isActive == true) {
                 try {
                     item.controller?.transportControls?.pause()
                 } catch (e: RuntimeException) {
@@ -1152,8 +1151,7 @@ constructor(
         return when (item.kind) {
             IslandKind.MUSIC -> {
                 val controls = item.controller?.transportControls ?: return false
-                val st = item.controller.playbackState?.state
-                val playing = if (st != null) st == PlaybackState.STATE_PLAYING else item.playing
+                val playing = item.controller.playbackState?.isActive ?: item.playing
                 if (playing) controls.pause() else controls.play()
                 true
             }
