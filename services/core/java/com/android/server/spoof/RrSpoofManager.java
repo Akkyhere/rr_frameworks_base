@@ -265,6 +265,8 @@ public class RrSpoofManager implements IRrSpoofManager {
             mResolver.registerContentObserver(
                     Settings.Secure.getUriFor(key), false, mObserver, UserHandle.USER_ALL);
         }
+        seedSwitchDefault(TRICKYSTORE_ENABLED_KEY, TRICKYSTORE_DEFAULT_PROP);
+        seedSwitchDefault(PIF_ENABLED_KEY, PIF_DEFAULT_PROP);
         mResolver.registerContentObserver(Settings.System.getUriFor(TRICKYSTORE_ENABLED_KEY),
                 false, mObserver, UserHandle.USER_ALL);
         mResolver.registerContentObserver(Settings.System.getUriFor(PIF_ENABLED_KEY),
@@ -1476,6 +1478,12 @@ public class RrSpoofManager implements IRrSpoofManager {
         final int def = SystemProperties.getBoolean(TRICKYSTORE_DEFAULT_PROP, true) ? 1 : 0;
         return Settings.System.getIntForUser(
                 mResolver, TRICKYSTORE_ENABLED_KEY, def, UserHandle.USER_SYSTEM) != 0;
+    }
+
+    private void seedSwitchDefault(String key, String prop) {
+        if (SystemProperties.getBoolean(prop, true)) return;
+        if (Settings.System.getStringForUser(mResolver, key, UserHandle.USER_SYSTEM) != null) return;
+        Settings.System.putIntForUser(mResolver, key, 0, UserHandle.USER_SYSTEM);
     }
 
     private String getCached(String key) {
