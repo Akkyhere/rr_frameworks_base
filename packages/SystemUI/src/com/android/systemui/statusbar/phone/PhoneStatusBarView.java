@@ -100,6 +100,7 @@ public class PhoneStatusBarView extends FrameLayout {
      * Draw this many pixels into the left/right side of the cutout to optimally use the space
      */
     private int mCutoutSideNudge = 0;
+    private int mCutoutClearance;
 
     public PhoneStatusBarView(Context context, AttributeSet attrs) {
         super(context, attrs);
@@ -393,6 +394,13 @@ public class PhoneStatusBarView extends FrameLayout {
         ((LineageStatusBarItemHolder) findViewById(R.id.network_traffic_holder_end))
                 .setPill(endRows ? mDualRows.trafficPill() : 0);
         mBatteryLine.setShown(mDualRows.batteryLine() && (startRows || endRows) && rowsFit());
+        final int clearance = (startRows || endRows) && rowsFit()
+                ? mDualRows.clearance(getResources().getDisplayMetrics().density) : 0;
+        if (clearance != mCutoutClearance) {
+            mCutoutClearance = clearance;
+            updateCutoutLocation();
+            requestLayout();
+        }
         if (endRows) {
             newSystemIconsHeight = ViewGroup.LayoutParams.MATCH_PARENT;
         }
@@ -478,7 +486,7 @@ public class PhoneStatusBarView extends FrameLayout {
 
         bounds.left = bounds.left + mCutoutSideNudge;
         bounds.right = bounds.right - mCutoutSideNudge;
-        lp.width = bounds.width();
+        lp.width = bounds.width() + 2 * mCutoutClearance;
         lp.height = bounds.height();
     }
 
