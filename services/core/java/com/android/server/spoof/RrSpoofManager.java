@@ -42,7 +42,6 @@ import android.security.trickystore.AttestationUtils;
 import android.security.trickystore.KeyBoxManager;
 import android.security.trickystore.TrickyStoreService;
 import android.util.ArraySet;
-import android.util.Base64;
 import android.util.Log;
 
 import com.android.internal.util.rr.PixelDeviceRepository;
@@ -54,10 +53,7 @@ import com.android.server.pm.UserManagerInternal;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
-import java.net.HttpURLConnection;
-import java.net.URL;
 import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.Callable;
@@ -137,19 +133,6 @@ public class RrSpoofManager implements IRrSpoofManager {
     private static final long AUTO_FETCH_COOLDOWN_MS = TimeUnit.DAYS.toMillis(1);
     private static final Pattern PLAIN_DATE = Pattern.compile("\\d{4}-\\d{2}-\\d{2}");
 
-    private static final String KEYBOX_SOURCE_KEY = "spoof_trickystore_keybox_source";
-    private static final String KEYBOX_SOURCE_OFFICIAL = "official";
-    private static final String KEYBOX_SOURCE_USER = "user";
-    private static final String LAST_FETCHED_KEY = "spoof_trickystore_last_fetched";
-    private static final String LAST_REVOCATION_CHECK_KEY =
-            "spoof_trickystore_last_revocation_check";
-    private static final String LAST_REVOCATION_STATUS_KEY =
-            "spoof_trickystore_last_revocation_status";
-    private static final String LAST_REVOCATION_REASON_KEY =
-            "spoof_trickystore_last_revocation_reason";
-    private static final String OFFICIAL_KEYBOX_URL =
-            "https://gitea.com/Evolution-X/keybox/raw/branch/main/keybox.xml";
-
     private static final String VENDING_PACKAGE = "com.android.vending";
     private static final String[] GMS_FAMILY = {
             VENDING_PACKAGE,
@@ -191,10 +174,6 @@ public class RrSpoofManager implements IRrSpoofManager {
     private static final int PIF_CUSTOM_SLOT_MAX = 32;
     private static final int PROP_VALUE_MAX_CHARS = 91;
 
-    // Keybox and fingerprint work get their own executor: the fingerprint crawl
-    // is many sequential requests, and a stuck one (cancel() can't interrupt
-    // blocking URLConnection IO) must not hold up the keybox fetch behind it.
-    private final ExecutorService mNetworkExecutor = Executors.newSingleThreadExecutor();
     private final ExecutorService mFingerprintExecutor = Executors.newSingleThreadExecutor();
     private BroadcastReceiver mPackageAddedReceiver;
     private int mBootstrapRetries;
@@ -797,36 +776,19 @@ public class RrSpoofManager implements IRrSpoofManager {
     private boolean isBootstrapPending() {
         if (mResolver == null) return false;
 
-        boolean pifMissing = !PixelPropsUtils.isMainlinePixelDevice()
+        return !PixelPropsUtils.isMainlinePixelDevice()
                 && isEmpty(Settings.Secure.getStringForUser(
                         mResolver, Settings.Secure.SPOOF_PIF_CONFIG, UserHandle.USER_SYSTEM))
                 && isPifEnabled();
-
-        String keyboxSource = Settings.Secure.getStringForUser(
-                mResolver, KEYBOX_SOURCE_KEY, UserHandle.USER_SYSTEM);
-        boolean keyboxMissing = mAttestationMode != ATTESTATION_MODE_PIF_ONLY
-                && isEmpty(Settings.Secure.getStringForUser(
-                        mResolver, Settings.Secure.SPOOF_TRICKYSTORE_KEYBOX, UserHandle.USER_SYSTEM))
-                && !KEYBOX_SOURCE_USER.equals(keyboxSource)
-                && readTrickyStoreOn();
-
-        return pifMissing || keyboxMissing;
     }
 
     private static boolean isEmpty(String s) {
         return s == null || s.trim().isEmpty();
     }
 
-    /** One fingerprint + keybox pass, without touching the schedule. */
+    /** One fingerprint + keybox revocation pass, without touching the schedule. */
     private void refreshNow() {
         if (!mActivated) return;
-        // Keybox first: it is one small request, while the fingerprint crawl is
-        // the slow one and shouldn't be able to starve it.
-        try {
-            refreshKeyboxIfStale();
-        } catch (Exception e) {
-            Log.e(TAG, "Keybox refresh failed", e);
-        }
         if (mTrickyStoreOn) TrickyStoreService.getInstance().checkRevocationIfDue();
         try {
             refreshPixelFingerprintIfStale();
@@ -941,91 +903,6 @@ public class RrSpoofManager implements IRrSpoofManager {
     }
 
     /**
-     * Fetches the official keybox mirror and writes it to Settings.Secure if
-     * different from what's cached and structurally valid. Revocation checking
-     * is handled separately by TrickyStoreService and Remixer.
-     */
-    private void refreshKeyboxIfStale() throws Exception {
-        if (mResolver == null) return;
-        if (!readTrickyStoreOn()) {
-            return;
-        }
-
-        String source = Settings.Secure.getStringForUser(
-                mResolver, KEYBOX_SOURCE_KEY, UserHandle.USER_SYSTEM);
-        if (KEYBOX_SOURCE_USER.equals(source)) {
-            return; // user manages their own keybox — never overwrite it
-        }
-
-        String xml = runBounded(mNetworkExecutor, () -> {
-            HttpURLConnection conn = (HttpURLConnection) new URL(OFFICIAL_KEYBOX_URL).openConnection();
-            conn.setConnectTimeout(10_000);
-            conn.setReadTimeout(10_000);
-            if (conn.getResponseCode() != HttpURLConnection.HTTP_OK) return null;
-            return new String(conn.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
-        });
-        if (xml == null || xml.trim().isEmpty()) return;
-        if (!looksLikeKeybox(xml)) {
-            // A captive portal or error page can come back as a 200; never let
-            // that replace a working keybox.
-            Log.w(TAG, "Keybox mirror returned something that is not a keybox, keeping the current one");
-            return;
-        }
-
-        // The stored value is Base64 (that's how Remixer writes it) while the
-        // download is raw XML, so compare decoded XML with decoded XML.
-        String currentXml = decodeKeyboxXml(getCached(Settings.Secure.SPOOF_TRICKYSTORE_KEYBOX));
-        if (currentXml != null && sha256(currentXml).equals(sha256(xml))) {
-            return; // unchanged
-        }
-
-        String problem = KeyBoxManager.validate(xml);
-        if (problem != null) {
-            Log.w(TAG, "Official keybox failed validation (" + problem
-                    + "), keeping the current one");
-            return;
-        }
-
-        String encoded = Base64.encodeToString(xml.getBytes(StandardCharsets.UTF_8), Base64.NO_WRAP);
-        Settings.Secure.putStringForUser(
-                mResolver, Settings.Secure.SPOOF_TRICKYSTORE_KEYBOX, encoded, UserHandle.USER_SYSTEM);
-        Settings.Secure.putStringForUser(
-                mResolver, KEYBOX_SOURCE_KEY, KEYBOX_SOURCE_OFFICIAL, UserHandle.USER_SYSTEM);
-        Settings.Secure.putLongForUser(
-                mResolver, LAST_FETCHED_KEY, System.currentTimeMillis(), UserHandle.USER_SYSTEM);
-        // Clear cached revocation metadata for the previous keybox so Settings
-        // re-checks the replacement instead of displaying stale status.
-        Settings.Secure.putLongForUser(
-                mResolver, LAST_REVOCATION_CHECK_KEY, 0L, UserHandle.USER_SYSTEM);
-        Settings.Secure.putStringForUser(
-                mResolver, LAST_REVOCATION_STATUS_KEY, "", UserHandle.USER_SYSTEM);
-        Settings.Secure.putStringForUser(
-                mResolver, LAST_REVOCATION_REASON_KEY, "", UserHandle.USER_SYSTEM);
-
-        killGmsFamily();
-        Log.i(TAG, "Auto-refreshed official keybox");
-    }
-
-    /** Keybox XML from a stored value that is either raw XML or Base64 of it; null if neither. */
-    private static String decodeKeyboxXml(String payload) {
-        if (payload == null) return null;
-        String trimmed = payload.trim();
-        if (trimmed.startsWith("<")) return trimmed;
-        try {
-            String xml = new String(Base64.decode(trimmed, Base64.DEFAULT),
-                    StandardCharsets.UTF_8).trim();
-            return xml.startsWith("<") ? xml : null;
-        } catch (IllegalArgumentException e) {
-            return null;
-        }
-    }
-
-    private static boolean looksLikeKeybox(String xml) {
-        String head = xml.substring(0, Math.min(xml.length(), 4096));
-        return xml.trim().startsWith("<") && head.contains("Keybox");
-    }
-
-    /**
      * Keeps the TrickyStore attestation patch level in step with the fingerprint
      * that was just saved. With no patch set, attestation reports the device's
      * real patch while PIF spoofs the fingerprint's, and the two disagree. Same
@@ -1041,17 +918,6 @@ public class RrSpoofManager implements IRrSpoofManager {
         if (patch.equals(trimmed)) return;
         Settings.Secure.putStringForUser(
                 mResolver, Settings.Secure.SPOOF_TRICKYSTORE_PATCH, patch, UserHandle.USER_SYSTEM);
-    }
-
-    private static String sha256(String s) {
-        try {
-            byte[] digest = MessageDigest.getInstance("SHA-256").digest(s.trim().getBytes(StandardCharsets.UTF_8));
-            StringBuilder sb = new StringBuilder();
-            for (byte b : digest) sb.append(String.format("%02x", b));
-            return sb.toString();
-        } catch (Exception e) {
-            return s; // fall back to raw comparison, still correct, just heavier
-        }
     }
 
     private void killGmsFamily() {
