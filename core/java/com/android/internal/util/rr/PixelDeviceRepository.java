@@ -367,9 +367,9 @@ public final class PixelDeviceRepository {
 
     /**
      * Android release to report for [fingerprint] (brand/product/device:release/id/...).
-     * A Canary fingerprint carries the literal "CANARY" where the release goes, which no
-     * app can read as a version, so that case takes this ROM's own release instead. Null
-     * when there is neither.
+     * Canary and Developer Preview fingerprints carry non-numeric tokens ("CANARY", "DEV")
+     * where the release goes, which apps cannot read as a version, so those fall back to
+     * this ROM's own release instead. Null when there is neither.
      */
     public static String releaseFromFingerprint(String fingerprint) {
         if (fingerprint != null) {
@@ -377,7 +377,7 @@ public final class PixelDeviceRepository {
             final int slash = colon < 0 ? -1 : fingerprint.indexOf('/', colon + 1);
             if (slash > colon + 1) {
                 final String release = fingerprint.substring(colon + 1, slash);
-                if (!release.equalsIgnoreCase("CANARY")) return release;
+                if (!release.isEmpty() && Character.isDigit(release.charAt(0))) return release;
             }
         }
         final String own = Build.VERSION.RELEASE;

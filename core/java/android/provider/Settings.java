@@ -15067,6 +15067,13 @@ public final class Settings {
          * @hide
          */
         public static final String SPOOF_TRICKYSTORE_PATCH = "spoof_trickystore_patch";
+
+        /**
+         * Attestation mode for spoofing stack:
+         * 0 = Keybox + PIF (default), 1 = PIF Only (suppresses keybox & forces spoofProvider).
+         * @hide
+         */
+        public static final String SPOOF_ATTESTATION_MODE = "spoof_attestation_mode";
     }
 
     /**

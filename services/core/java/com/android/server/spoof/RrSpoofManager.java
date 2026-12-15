@@ -81,7 +81,11 @@ public class RrSpoofManager implements IRrSpoofManager {
             Settings.Secure.SPOOF_TRICKYSTORE_TARGET,
             Settings.Secure.SPOOF_TRICKYSTORE_KEYBOX,
             Settings.Secure.SPOOF_TRICKYSTORE_PATCH,
+            Settings.Secure.SPOOF_ATTESTATION_MODE,
     };
+
+    public static final int ATTESTATION_MODE_KEYBOX_AND_PIF = 0;
+    public static final int ATTESTATION_MODE_PIF_ONLY = 1;
 
     private static final long REFRESH_INTERVAL_MS = TimeUnit.HOURS.toMillis(6);
     // A fresh install has no keybox or PIF config yet, so don't make it wait for
@@ -157,6 +161,8 @@ public class RrSpoofManager implements IRrSpoofManager {
             "com.google.android.contactkeys",
             "com.google.android.safetycore",
             "com.google.android.googlequicksearchbox",
+            "com.google.android.apps.messaging",
+            "com.google.android.ims",
     };
 
     // Staging props for bionic's custom_rom_hide_get_prop_override(), which serves
@@ -197,6 +203,7 @@ public class RrSpoofManager implements IRrSpoofManager {
     // left alone. Set once by enableSpoofing() and persisted in ACTIVATED_KEY.
     private volatile boolean mActivated;
     private volatile boolean mTrickyStoreOn = false;
+    private volatile int mAttestationMode = ATTESTATION_MODE_KEYBOX_AND_PIF;
     private TaskStackListener mTaskListener;
     private final Runnable mRefreshAfterClear = this::refreshNow;
     private final Runnable mRestartGms = this::stopGmsFamily;
@@ -251,8 +258,18 @@ public class RrSpoofManager implements IRrSpoofManager {
                     onPifEnabledChanged();
                     return;
                 }
+                if (WALLET_RESET_KEY.equals(last)) {
+                    if (Settings.Secure.getIntForUser(
+                            mResolver, WALLET_RESET_KEY, 1, UserHandle.USER_SYSTEM) == 0) {
+                        clearStuckWallet(true);
+                    }
+                    return;
+                }
                 refreshKey(last);
-                if (Settings.Secure.SPOOF_PIF_CONFIG.equals(last)) {
+                if (Settings.Secure.SPOOF_ATTESTATION_MODE.equals(last)) {
+                    mAttestationMode = readAttestationMode();
+                    onAttestationModeChanged();
+                } else if (Settings.Secure.SPOOF_PIF_CONFIG.equals(last)) {
                     onPifConfigChanged();
                 } else if (Settings.Secure.SPOOF_TRICKYSTORE_KEYBOX.equals(last)) {
                     syncTrickyStoreBootState();
@@ -265,6 +282,8 @@ public class RrSpoofManager implements IRrSpoofManager {
             mResolver.registerContentObserver(
                     Settings.Secure.getUriFor(key), false, mObserver, UserHandle.USER_ALL);
         }
+        mResolver.registerContentObserver(
+                Settings.Secure.getUriFor(WALLET_RESET_KEY), false, mObserver, UserHandle.USER_ALL);
         seedSwitchDefault(TRICKYSTORE_ENABLED_KEY, TRICKYSTORE_DEFAULT_PROP);
         seedSwitchDefault(PIF_ENABLED_KEY, PIF_DEFAULT_PROP);
         mResolver.registerContentObserver(Settings.System.getUriFor(TRICKYSTORE_ENABLED_KEY),
@@ -272,6 +291,7 @@ public class RrSpoofManager implements IRrSpoofManager {
         mResolver.registerContentObserver(Settings.System.getUriFor(PIF_ENABLED_KEY),
                 false, mObserver, UserHandle.USER_ALL);
         mTrickyStoreOn = readTrickyStoreOn();
+        mAttestationMode = readAttestationMode();
         mHandler.post(this::updateChainKind);
 
         mActivated = Settings.Secure.getIntForUser(
@@ -402,7 +422,7 @@ public class RrSpoofManager implements IRrSpoofManager {
         if (mResolver == null) return;
         String value = null;
         try {
-            if (mTrickyStoreOn) {
+            if (mTrickyStoreOn && mAttestationMode != ATTESTATION_MODE_PIF_ONLY) {
                 String served = getCached(Settings.Secure.SPOOF_TRICKYSTORE_KEYBOX);
                 String xml = served == null || served.trim().isEmpty()
                         ? null : TrickyStoreService.decodeKeybox(served);
@@ -784,7 +804,8 @@ public class RrSpoofManager implements IRrSpoofManager {
 
         String keyboxSource = Settings.Secure.getStringForUser(
                 mResolver, KEYBOX_SOURCE_KEY, UserHandle.USER_SYSTEM);
-        boolean keyboxMissing = isEmpty(Settings.Secure.getStringForUser(
+        boolean keyboxMissing = mAttestationMode != ATTESTATION_MODE_PIF_ONLY
+                && isEmpty(Settings.Secure.getStringForUser(
                         mResolver, Settings.Secure.SPOOF_TRICKYSTORE_KEYBOX, UserHandle.USER_SYSTEM))
                 && !KEYBOX_SOURCE_USER.equals(keyboxSource)
                 && readTrickyStoreOn();
@@ -1132,7 +1153,12 @@ public class RrSpoofManager implements IRrSpoofManager {
      * clear does not run again after that.
      */
     private void clearStuckWalletOnce() {
-        if (mResolver == null || !mActivated || isBootstrapPending()) return;
+        clearStuckWallet(false);
+    }
+
+    private void clearStuckWallet(boolean force) {
+        if (mResolver == null) return;
+        if (!force && (!mActivated || isBootstrapPending())) return;
         if (Settings.Secure.getIntForUser(
                 mResolver, WALLET_RESET_KEY, 0, UserHandle.USER_SYSTEM) != 0) {
             return;
@@ -1144,7 +1170,7 @@ public class RrSpoofManager implements IRrSpoofManager {
                 mContext.registerReceiver(new BroadcastReceiver() {
                     @Override
                     public void onReceive(Context context, Intent intent) {
-                        mHandler.post(() -> clearStuckWalletOnce());
+                        mHandler.post(() -> clearStuckWallet(force));
                     }
                 }, new IntentFilter(Intent.ACTION_USER_UNLOCKED), null, mHandler);
             }
@@ -1157,7 +1183,7 @@ public class RrSpoofManager implements IRrSpoofManager {
         File settings = new File(GMS_DATA,
                 "shared_prefs/com.google.android.gms.tapandpay.settings.TapAndPaySettingsStorage.xml");
         File payDb = new File(GMS_DATA, "databases/android_pay");
-        if (!walletAttestationFailed(prefs, payDb)) {
+        if (!force && !walletAttestationFailed(prefs, payDb)) {
             markWalletReset();
             return;
         }
@@ -1490,14 +1516,66 @@ public class RrSpoofManager implements IRrSpoofManager {
         return mCache.get(key);
     }
 
+    private int readAttestationMode() {
+        final String raw = getCached(Settings.Secure.SPOOF_ATTESTATION_MODE);
+        if (raw == null || raw.trim().isEmpty()) {
+            return ATTESTATION_MODE_KEYBOX_AND_PIF;
+        }
+        try {
+            if (Integer.parseInt(raw.trim()) == ATTESTATION_MODE_PIF_ONLY) {
+                return ATTESTATION_MODE_PIF_ONLY;
+            }
+        } catch (NumberFormatException ignored) {
+        }
+        return ATTESTATION_MODE_KEYBOX_AND_PIF;
+    }
+
+    private void onAttestationModeChanged() {
+        Log.i(TAG, "Attestation mode changed to " + mAttestationMode);
+        if (mActivated) {
+            PlayIntegritySpoofService.getInstance().loadConfig();
+            if (mAttestationMode == ATTESTATION_MODE_PIF_ONLY) {
+                TrickyStoreService.getInstance().refreshTargets();
+                TrickyStoreService.getInstance().refreshKeyBox();
+            } else {
+                syncTrickyStoreBootState();
+            }
+            if (!isBootstrapPending()) {
+                releaseAppHold("attestation mode ready");
+                clearStuckWalletOnce();
+            }
+        }
+        updateChainKind();
+    }
+
+    private static String withForcedSpoofProvider(String config) {
+        if (config == null || config.trim().isEmpty()) {
+            return "{\"spoofProvider\":\"1\"}";
+        }
+        final String trimmed = config.trim();
+        if (trimmed.startsWith("{")) {
+            try {
+                final JSONObject json = new JSONObject(trimmed);
+                json.put("spoofProvider", "1");
+                return json.toString();
+            } catch (Exception e) {
+                Log.w(TAG, "Failed to inject spoofProvider into JSON PIF config", e);
+                return config;
+            }
+        }
+        return trimmed + "\nspoofProvider=1\n";
+    }
+
     @Override
     public String getPifConfig() {
         if (!mActivated || !isPifEnabled()) return null;
         final String stored = getCached(Settings.Secure.SPOOF_PIF_CONFIG);
-        if (useNativePixelPif(stored)) {
-            return buildNativePixelPifConfig(stored);
+        final String resolved = useNativePixelPif(stored)
+                ? buildNativePixelPifConfig(stored) : stored;
+        if (mAttestationMode == ATTESTATION_MODE_PIF_ONLY) {
+            return withForcedSpoofProvider(resolved);
         }
-        return stored;
+        return resolved;
     }
 
     @Override
@@ -1508,13 +1586,17 @@ public class RrSpoofManager implements IRrSpoofManager {
 
     @Override
     public String getTrickyStoreTarget() {
-        if (!mActivated || !mTrickyStoreOn) return null;
+        if (!mActivated || !mTrickyStoreOn || mAttestationMode == ATTESTATION_MODE_PIF_ONLY) {
+            return null;
+        }
         return getCached(Settings.Secure.SPOOF_TRICKYSTORE_TARGET);
     }
 
     @Override
     public String getTrickyStoreKeyBox() {
-        if (!mActivated || !mTrickyStoreOn) return null;
+        if (!mActivated || !mTrickyStoreOn || mAttestationMode == ATTESTATION_MODE_PIF_ONLY) {
+            return null;
+        }
         if (!canReadTrickyStoreKeybox()) return null;
         return getCached(Settings.Secure.SPOOF_TRICKYSTORE_KEYBOX);
     }
