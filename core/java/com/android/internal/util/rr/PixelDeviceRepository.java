@@ -70,6 +70,8 @@ public final class PixelDeviceRepository {
     /** PIF config keys holding the Android version / QPR of the fetched build. */
     public static final String CONFIG_ANDROID_VERSION_KEY = "_android_version";
     public static final String CONFIG_QPR_KEY = "_qpr";
+    /** Custom prop override key for board first API level on :DEV/ profiles. */
+    public static final String BOARD_FIRST_API_LEVEL_KEY = "ro.board.first_api_level";
 
     /** This build's device codename, set by the RR build system. */
     private static final String OWN_DEVICE_PROP = "ro.rr.device";
@@ -778,7 +780,8 @@ public final class PixelDeviceRepository {
     public static void putProfileMetadata(JSONObject config, PixelProfile profile)
             throws org.json.JSONException {
         for (String key : new String[] {CONFIG_CHANNEL_KEY, CONFIG_ANDROID_VERSION_KEY,
-                CONFIG_QPR_KEY, "_canary_month", "_canary_release_date"}) {
+                CONFIG_QPR_KEY, "_canary_month", "_canary_release_date",
+                BOARD_FIRST_API_LEVEL_KEY}) {
             config.remove(key);
         }
         final String channel;
@@ -799,6 +802,19 @@ public final class PixelDeviceRepository {
             if (month != null && month.length() == 7) config.put("_canary_month", month);
             if (profile.releaseDate != null) {
                 config.put("_canary_release_date", profile.releaseDate);
+            }
+        }
+        // Developer Preview (:DEV/) profiles for devices launching above SDK 32
+        // (e.g. Pixel 11 on SDK 37) need ro.board.first_api_level pinned to 32
+        // while keeping DEVICE_INITIAL_SDK_INT at the device's real launch SDK.
+        if (isDevFingerprint(profile.fingerprint)) {
+            int initialSdk = 0;
+            try {
+                initialSdk = Integer.parseInt(getInitialSdkInt(profile.device));
+            } catch (NumberFormatException ignored) {}
+            if (initialSdk > LEGACY_CHAIN_MAX_INITIAL_SDK) {
+                config.put(BOARD_FIRST_API_LEVEL_KEY,
+                        String.valueOf(LEGACY_CHAIN_MAX_INITIAL_SDK));
             }
         }
     }
