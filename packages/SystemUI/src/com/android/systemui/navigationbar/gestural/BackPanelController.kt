@@ -58,6 +58,8 @@ import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sign
+import lineageos.providers.LineageSettings
+import org.lineageos.internal.util.DeviceKeysConstants.Action
 
 private const val TAG = "BackPanelController"
 private const val ENABLE_FAILSAFE = true
@@ -424,6 +426,15 @@ constructor(
                 BackArrowSettings.DEFAULT_SIZE,
                 user,
             ),
+        )
+        mView.setLongSwipeAction(
+            LineageSettings.System.getIntForUser(
+                resolver,
+                LineageSettings.System.KEY_EDGE_LONG_SWIPE_ACTION,
+                Action.VOLUME_PANEL.ordinal,
+                user,
+            ),
+            Settings.System.getIntForUser(resolver, BackArrowSettings.LONG_SWIPE_ICON, 1, user) != 0,
         )
     }
 

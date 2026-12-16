@@ -44,6 +44,11 @@ class BackArrowRenderer {
     ) {
         if (f.alpha <= 0f) return
         paint.clearShadowLayer()
+        val icon = f.badge
+        if (f.twin && icon != null && style != BackArrowStyle.NONE) {
+            badge(c, f, p, icon)
+            return
+        }
         when (style) {
             BackArrowStyle.STOCK -> stock(c, f, p, tip)
             BackArrowStyle.CLASSIC -> classic(c, f, p, tip)
@@ -245,6 +250,18 @@ class BackArrowRenderer {
         c.drawPath(path, paint)
     }
 
+    private fun badge(c: Canvas, f: BackArrowFrame, p: BackArrowPalette, icon: Path) {
+        val radius = BADGE * f.scale
+        c.translate(f.translation + max(f.width, 2 * BADGE) / 2, 0f)
+        fill(p.accent, f.alpha)
+        c.drawCircle(0f, 0f, radius, paint)
+        val unit = radius * .95f / 24f
+        c.scale(if (f.mirrored) -unit else unit, unit)
+        c.translate(-12f, -12f)
+        fill(p.onAccent, f.alpha)
+        c.drawPath(icon, paint)
+    }
+
     private fun trail(front: Float, step: Float, half: Float) {
         path.addCircle(front, 0f, 1.5f, Path.Direction.CW)
         for (i in 1..3) {
@@ -313,4 +330,8 @@ class BackArrowRenderer {
     }
 
     private fun sat(value: Float): Float = value.coerceIn(0f, 1f)
+
+    private companion object {
+        const val BADGE = 20f
+    }
 }

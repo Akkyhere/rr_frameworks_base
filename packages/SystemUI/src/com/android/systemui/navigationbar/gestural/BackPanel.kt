@@ -13,6 +13,7 @@ import androidx.dynamicanimation.animation.SpringAnimation
 import androidx.dynamicanimation.animation.SpringForce
 import com.android.internal.util.LatencyTracker
 import com.android.systemui.navigationbar.gestural.BackPanelController.DelayedOnAnimationEndListener
+import com.android.systemui.rr.backarrow.BackArrowActions
 import com.android.systemui.rr.backarrow.BackArrowFrame
 import com.android.systemui.rr.backarrow.BackArrowPalette
 import com.android.systemui.rr.backarrow.BackArrowRenderer
@@ -49,6 +50,7 @@ class BackPanel(context: Context, private val latencyTracker: LatencyTracker) : 
     private var tint = BackArrowTint.AUTO
     private var size = BackArrowSettings.DEFAULT_SIZE
     private var backdropDark = true
+    private var badge: Path? = null
 
     val styled: Boolean
         get() = !style.stock(tint, size)
@@ -503,7 +505,7 @@ class BackPanel(context: Context, private val latencyTracker: LatencyTracker) : 
     override fun hasOverlappingRendering() = false
 
     override fun onDraw(canvas: Canvas) {
-        if (styled) {
+        if (styled || (triggerLongSwipe && badge != null)) {
             drawStyled(canvas)
             if (trackingBackArrowLatency) {
                 latencyTracker.onActionEnd(LatencyTracker.ACTION_SHOW_BACK_ARROW)
@@ -631,6 +633,10 @@ class BackPanel(context: Context, private val latencyTracker: LatencyTracker) : 
 
     fun setArmed(armed: Boolean) = arm.stretchTo(if (armed) 1f else 0f)
 
+    fun setLongSwipeAction(action: Int, showIcon: Boolean) {
+        badge = if (showIcon) BackArrowActions.icon(action) else null
+    }
+
     private fun updatePalette() = palette.set(context, style, tint, backdropDark)
 
     private fun drawStyled(canvas: Canvas) {
@@ -652,6 +658,8 @@ class BackPanel(context: Context, private val latencyTracker: LatencyTracker) : 
         frame.out = if (committed) 1f - backgroundAlpha.pos else 0f
         frame.room = width / unit
         frame.twin = triggerLongSwipe
+        frame.badge = badge
+        frame.mirrored = !isLeftPanel
 
         canvas.save()
         if (!isLeftPanel) canvas.scale(-1f, 1f, width / 2.0f, 0f)

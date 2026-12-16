@@ -7,11 +7,13 @@ package com.android.systemui.rr.backarrow
 import android.content.Context
 import android.content.res.Configuration
 import android.graphics.Color
+import android.graphics.Path
 
 object BackArrowSettings {
     const val STYLE = "rr_back_arrow_style"
     const val TINT = "rr_back_arrow_tint"
     const val SIZE = "rr_back_arrow_size"
+    const val LONG_SWIPE_ICON = "rr_back_long_swipe_icon"
 
     const val DEFAULT_SIZE = 100
     const val MIN_SIZE = 80
@@ -79,6 +81,8 @@ class BackArrowFrame {
     var out = 0f
     var room = 105f
     var twin = false
+    var badge: Path? = null
+    var mirrored = false
 }
 
 class BackArrowPalette {
