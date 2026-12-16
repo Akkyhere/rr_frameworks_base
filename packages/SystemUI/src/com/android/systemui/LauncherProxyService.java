@@ -340,6 +340,14 @@ public class LauncherProxyService implements CallbackController<LauncherProxyLis
         }
 
         @Override
+        public void onLongSwipeKeyEvent(int keycode, int displayId) {
+            verifyCallerAndClearCallingIdentityPostMain("onLongSwipeKeyEvent", () -> {
+                sendEvent(KeyEvent.ACTION_DOWN, keycode, displayId, 0, KeyEvent.FLAG_LONG_SWIPE);
+                sendEvent(KeyEvent.ACTION_UP, keycode, displayId, 0, KeyEvent.FLAG_LONG_SWIPE);
+            });
+        }
+
+        @Override
         public void onLongPressKeyEvent(int keycode, int displayId) throws RemoteException {
             verifyCallerAndClearCallingIdentityPostMain("onLongPressKeyEvent", () -> {
                 sendEvent(KeyEvent.ACTION_DOWN, keycode, displayId, 0, 0);

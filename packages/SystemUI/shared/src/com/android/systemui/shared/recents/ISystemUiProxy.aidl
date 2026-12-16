@@ -224,5 +224,11 @@ interface ISystemUiProxy {
      */
     oneway void openWorkbench(int taskId) = 65;
 
-    // Next id = 66
+    /**
+     * Sends a key press flagged as a long swipe, which the key policy turns into the action
+     * picked for that swipe (the bottom corner swipe sends KEYCODE_HOME).
+     */
+    oneway void onLongSwipeKeyEvent(int keycode, int displayId) = 66;
+
+    // Next id = 67
 }
