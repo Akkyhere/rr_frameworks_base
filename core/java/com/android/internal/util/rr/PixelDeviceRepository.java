@@ -70,8 +70,9 @@ public final class PixelDeviceRepository {
     /** PIF config keys holding the Android version / QPR of the fetched build. */
     public static final String CONFIG_ANDROID_VERSION_KEY = "_android_version";
     public static final String CONFIG_QPR_KEY = "_qpr";
-    /** Custom prop override key for board first API level on :DEV/ profiles. */
+    /** Custom prop override keys for board API level on :DEV/ profiles (Qualcomm + Tensor). */
     public static final String BOARD_FIRST_API_LEVEL_KEY = "ro.board.first_api_level";
+    public static final String BOARD_API_LEVEL_KEY = "ro.board.api_level";
 
     /** This build's device codename, set by the RR build system. */
     private static final String OWN_DEVICE_PROP = "ro.rr.device";
@@ -787,7 +788,7 @@ public final class PixelDeviceRepository {
             throws org.json.JSONException {
         for (String key : new String[] {CONFIG_CHANNEL_KEY, CONFIG_ANDROID_VERSION_KEY,
                 CONFIG_QPR_KEY, "_canary_month", "_canary_release_date",
-                BOARD_FIRST_API_LEVEL_KEY}) {
+                BOARD_FIRST_API_LEVEL_KEY, BOARD_API_LEVEL_KEY}) {
             config.remove(key);
         }
         final String channel;
@@ -821,6 +822,7 @@ public final class PixelDeviceRepository {
             if (initialSdk > LEGACY_CHAIN_MAX_INITIAL_SDK) {
                 final String legacy = String.valueOf(LEGACY_CHAIN_MAX_INITIAL_SDK);
                 config.put(BOARD_FIRST_API_LEVEL_KEY, legacy);
+                config.put(BOARD_API_LEVEL_KEY, legacy);
                 // Match the known-passing DEV config: DEVICE_INITIAL_SDK_INT 32 too.
                 config.put("DEVICE_INITIAL_SDK_INT", legacy);
             }

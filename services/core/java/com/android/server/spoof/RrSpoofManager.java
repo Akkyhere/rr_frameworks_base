@@ -475,90 +475,6 @@ public class RrSpoofManager implements IRrSpoofManager {
                 mResolver, PIF_ENABLED_KEY, def, UserHandle.USER_SYSTEM)) != 0;
     }
 
-    private static boolean isManuallyImportedPif(String config) {
-        if (config == null || config.trim().isEmpty()) return false;
-        final String trimmed = config.trim();
-        if (!trimmed.startsWith("{")) {
-            return true;
-        }
-        try {
-            return new JSONObject(trimmed).optBoolean("manually_imported", false);
-        } catch (Exception e) {
-            return false;
-        }
-    }
-
-    private static boolean useNativePixelPif(String config) {
-        return PixelPropsUtils.isMainlinePixelDevice() && !isManuallyImportedPif(config);
-    }
-
-    private static String resolveNativePixelSecurityPatch(String buildId) {
-        return firstNonEmpty(
-                PixelDeviceRepository.securityPatchFromBuildId(buildId),
-                android.os.SystemProperties.get("ro.vendor.build.security_patch", ""));
-    }
-
-    /**
-     * Synthesizes a PIF JSON config from this mainline Pixel's own fingerprint so
-     * PlayIntegritySpoofService aligns DroidGuard's Java Build/Build.VERSION fields
-     * (ID, DISPLAY, INCREMENTAL, SECURITY_PATCH, ...) with the bionic props staged by
-     * stageNativePixelProps(), instead of applying a crawled Canary profile or leaving
-     * DroidGuard's Java Build fields on the ROM's platform build ID and patch.
-     * Explicit spoof* and log flags from [storedConfig] are preserved.
-     */
-    private static String buildNativePixelPifConfig(String storedConfig) {
-        final String fingerprint = android.os.SystemProperties.get("ro.build.fingerprint", "");
-        final String[] head = fingerprintHead(fingerprint);
-        final String[] tail = fingerprintTail(fingerprint);
-        if (head == null || tail == null) return storedConfig;
-
-        final String buildId = buildIdFromFingerprint(fingerprint);
-        final String manufacturer = firstNonEmpty(
-                android.os.SystemProperties.get("ro.product.manufacturer", ""),
-                android.os.SystemProperties.get("ro.product.product.manufacturer", ""),
-                capitalize(head[0]));
-        final String model = firstNonEmpty(
-                android.os.SystemProperties.get("ro.product.model", ""),
-                android.os.SystemProperties.get("ro.product.product.model", ""));
-        final String release = PixelDeviceRepository.releaseFromFingerprint(fingerprint);
-        final String securityPatch = resolveNativePixelSecurityPatch(buildId);
-        final String initialSdk = firstNonEmpty(
-                PixelDeviceRepository.resolveInitialSdkInt(head[2], null),
-                android.os.SystemProperties.get("ro.product.first_api_level", ""));
-
-        try {
-            final JSONObject out = new JSONObject();
-            final Map<String, String> existing = parsePifConfig(storedConfig);
-            for (Map.Entry<String, String> e : existing.entrySet()) {
-                final String k = e.getKey();
-                if (k.startsWith("spoof") || "verboseLogs".equals(k) || "DEBUG".equals(k)) {
-                    out.put(k, e.getValue());
-                }
-            }
-            if (manufacturer != null) out.put("MANUFACTURER", manufacturer);
-            out.put("BRAND", head[0]);
-            if (model != null) out.put("MODEL", model);
-            out.put("PRODUCT", head[1]);
-            out.put("DEVICE", head[2]);
-            out.put("FINGERPRINT", fingerprint);
-            if (buildId != null) {
-                out.put("ID", buildId);
-                out.put("DISPLAY", buildId);
-            }
-            if (tail[2] != null) out.put("INCREMENTAL", tail[2]);
-            if (tail[3] != null) out.put("TYPE", tail[3]);
-            if (tail[4] != null) out.put("TAGS", tail[4]);
-            if (release != null) out.put("RELEASE", release);
-            if (securityPatch != null) out.put("SECURITY_PATCH", securityPatch);
-            if (initialSdk != null) out.put("DEVICE_INITIAL_SDK_INT", initialSdk);
-            out.put("manually_imported", false);
-            return out.toString();
-        } catch (Exception e) {
-            Log.w(TAG, "Failed to build native Pixel PIF config", e);
-            return storedConfig;
-        }
-    }
-
     /**
      * Called after SPOOF_PIF_CONFIG changes. If the config was cleared (reset
      * to defaults, or the user deleted it), drop the staged PIF props so
@@ -573,15 +489,6 @@ public class RrSpoofManager implements IRrSpoofManager {
             PlayIntegritySpoofService.getInstance().loadConfig();
         }
         final String config = getCached(Settings.Secure.SPOOF_PIF_CONFIG);
-        if (useNativePixelPif(config)) {
-            if (mActivated) {
-                stageNativePixelProps(config);
-                if (config == null || config.trim().isEmpty()) {
-                    killGmsFamily();
-                }
-            }
-            return;
-        }
         if (config != null && !config.trim().isEmpty()) {
             mHandler.removeCallbacks(mRefreshAfterClear);
             if (mActivated) stagePifPropOverrides(config);
@@ -594,73 +501,6 @@ public class RrSpoofManager implements IRrSpoofManager {
 
         mHandler.removeCallbacks(mRefreshAfterClear);
         mHandler.postDelayed(mRefreshAfterClear, REFRESH_AFTER_CLEAR_DELAY_MS);
-    }
-
-    /**
-     * Makes DroidGuard's build id, patch, type, incremental and description match
-     * this phone's own fingerprint without changing the model or the device, and
-     * keeps SPOOF_TRICKYSTORE_PATCH aligned with the same stock patch level.
-     */
-    private void stageNativePixelProps(String config) {
-        if (!isPifEnabled()) {
-            clearPifPropOverrides();
-            return;
-        }
-        final Map<String, String> fields = parsePifConfig(config);
-        if (!isSpoofPropsEnabled(fields)) {
-            clearPifPropOverrides();
-            return;
-        }
-        final String fingerprint = android.os.SystemProperties.get("ro.build.fingerprint", "");
-        final String[] head = fingerprintHead(fingerprint);
-        final String[] tail = fingerprintTail(fingerprint);
-        if (head == null || tail == null) {
-            clearPifPropOverrides();
-            return;
-        }
-        final String buildId = buildIdFromFingerprint(fingerprint);
-        final String product = head[1];
-        final String device = head[2];
-        final String type = tail[3];
-        final String tags = tail[4];
-        final String release = PixelDeviceRepository.releaseFromFingerprint(fingerprint);
-        final String incremental = tail[2];
-        final String securityPatch = resolveNativePixelSecurityPatch(buildId);
-        setStagedProp(PIF_PRODUCT_PROP_PREFIX + "manufacturer", firstNonEmpty(
-                android.os.SystemProperties.get("ro.product.manufacturer", ""),
-                android.os.SystemProperties.get("ro.product.product.manufacturer", ""),
-                capitalize(head[0])));
-        setStagedProp(PIF_PRODUCT_PROP_PREFIX + "brand", head[0]);
-        setStagedProp(PIF_PRODUCT_PROP_PREFIX + "model", firstNonEmpty(
-                android.os.SystemProperties.get("ro.product.model", ""),
-                android.os.SystemProperties.get("ro.product.product.model", "")));
-        setStagedProp(PIF_PRODUCT_PROP_PREFIX + "device", device);
-        setStagedProp(PIF_PRODUCT_PROP_PREFIX + "name", product);
-        setStagedProp(PIF_BUILD_ID_PROP, buildId);
-        setStagedProp(PIF_BUILD_TYPE_PROP, type);
-        setStagedProp(PIF_BUILD_TAGS_PROP, tags);
-        final boolean haveDescription = product != null && type != null && release != null
-                && buildId != null && incremental != null && tags != null;
-        setStagedProp(PIF_BUILD_DESCRIPTION_PROP, haveDescription
-                ? product + "-" + type + " " + release + " " + buildId + " "
-                        + incremental + " " + tags
-                : null);
-        setStagedProp(PIF_BUILD_FLAVOR_PROP,
-                product != null && type != null ? product + "-" + type : null);
-        setStagedProp(PIF_SECURITY_PATCH_PROP, securityPatch);
-        setStagedProp(PIF_API_LEVEL_PROP, firstNonEmpty(
-                PixelDeviceRepository.resolveInitialSdkInt(device, null),
-                android.os.SystemProperties.get("ro.product.first_api_level", "")));
-        final Map<String, String> customProps = new java.util.HashMap<>();
-        if (incremental != null && !incremental.isEmpty()) {
-            customProps.put("*.version.incremental", incremental);
-        }
-        if (buildId != null && !buildId.isEmpty()) {
-            customProps.put("ro.build.display.id", buildId);
-        }
-        stageCustomProps(customProps);
-        updatePatchIfSimple(securityPatch);
-        Log.i(TAG, "Aligned DroidGuard with this Pixel fingerprint " + fingerprint);
     }
 
     /**
@@ -777,8 +617,7 @@ public class RrSpoofManager implements IRrSpoofManager {
     private boolean isBootstrapPending() {
         if (mResolver == null) return false;
 
-        return !PixelPropsUtils.isMainlinePixelDevice()
-                && isEmpty(Settings.Secure.getStringForUser(
+        return isEmpty(Settings.Secure.getStringForUser(
                         mResolver, Settings.Secure.SPOOF_PIF_CONFIG, UserHandle.USER_SYSTEM))
                 && isPifEnabled();
     }
@@ -816,9 +655,6 @@ public class RrSpoofManager implements IRrSpoofManager {
 
     private void refreshPixelFingerprintIfStale() throws Exception {
         if (mResolver == null) return;
-        // A current Pixel (8+) is left native, so never crawl a Pixel fingerprint
-        // onto it.
-        if (PixelPropsUtils.isMainlinePixelDevice()) return;
         if (!isPifEnabled()) {
             return;
         }
@@ -1163,14 +999,6 @@ public class RrSpoofManager implements IRrSpoofManager {
             clearPifPropOverrides();
             return;
         }
-        if (useNativePixelPif(config)) {
-            // A current Pixel keeps its own model unless the user manually imported
-            // an override. The ROM fingerprint is a stock build for this device,
-            // while ro.build.id and the platform security patch are the ROM's own.
-            // Align DroidGuard's props and TrickyStore patch with this fingerprint.
-            stageNativePixelProps(config);
-            return;
-        }
         final Map<String, String> fields = parsePifConfig(config);
         if (!isSpoofPropsEnabled(fields)) {
             clearPifPropOverrides();
@@ -1448,12 +1276,10 @@ public class RrSpoofManager implements IRrSpoofManager {
     public String getPifConfig() {
         if (!mActivated || !isPifEnabled()) return null;
         final String stored = getCached(Settings.Secure.SPOOF_PIF_CONFIG);
-        final String resolved = useNativePixelPif(stored)
-                ? buildNativePixelPifConfig(stored) : stored;
         if (mAttestationMode == ATTESTATION_MODE_PIF_ONLY) {
-            return withForcedSpoofProvider(resolved);
+            return withForcedSpoofProvider(stored);
         }
-        return resolved;
+        return stored;
     }
 
     @Override
