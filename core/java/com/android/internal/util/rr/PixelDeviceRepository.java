@@ -761,13 +761,19 @@ public final class PixelDeviceRepository {
         return getProfiles(context, forceRefresh);
     }
 
-    /** The channel a PIF config was fetched from; Canary when it names none. */
+    /**
+     * The channel a PIF config was fetched from; defaults to {@link #CHANNEL_DEV}
+     * when unconfigured (clean flash / post-reset), while recognizing legacy
+     * Canary configs that carried {@code _canary_month} before {@code _channel}.
+     */
     public static String getConfigChannel(JSONObject config) {
-        if (config == null) return CHANNEL_CANARY;
+        if (config == null) return CHANNEL_DEV;
         String ch = config.optString(CONFIG_CHANNEL_KEY);
-        if (CHANNEL_DEV.equals(ch)) return CHANNEL_DEV;
+        if (CHANNEL_CANARY.equals(ch)) return CHANNEL_CANARY;
         if (CHANNEL_BETA.equals(ch)) return CHANNEL_BETA;
-        return CHANNEL_CANARY;
+        if (CHANNEL_DEV.equals(ch)) return CHANNEL_DEV;
+        if (config.has("_canary_month")) return CHANNEL_CANARY;
+        return CHANNEL_DEV;
     }
 
     /**
@@ -813,8 +819,10 @@ public final class PixelDeviceRepository {
                 initialSdk = Integer.parseInt(getInitialSdkInt(profile.device));
             } catch (NumberFormatException ignored) {}
             if (initialSdk > LEGACY_CHAIN_MAX_INITIAL_SDK) {
-                config.put(BOARD_FIRST_API_LEVEL_KEY,
-                        String.valueOf(LEGACY_CHAIN_MAX_INITIAL_SDK));
+                final String legacy = String.valueOf(LEGACY_CHAIN_MAX_INITIAL_SDK);
+                config.put(BOARD_FIRST_API_LEVEL_KEY, legacy);
+                // Match the known-passing DEV config: DEVICE_INITIAL_SDK_INT 32 too.
+                config.put("DEVICE_INITIAL_SDK_INT", legacy);
             }
         }
     }
@@ -840,23 +848,35 @@ public final class PixelDeviceRepository {
 
     /**
      * Network half of the auto-refresh: the profile [config] should be refreshed
-     * to on its own channel, or null when there is none. Canary moves to the
-     * default PIF device, or to Beta when Canary has no live canary build for
-     * it (see {@link #findBetaFallback}); DEV stays on the configured DEVICE
-     * (falling back to Beta for the same device once a cycle graduates out of
-     * :DEV/); Beta stays on the configured DEVICE and keeps the config as is
-     * when that device has no beta left. The caller compares the fingerprint to
-     * see whether anything changed. Must run off the main thread.
+     * to on its own channel, or null when there is none. An empty config
+     * (clean flash or after reset/delete) bootstraps from DEV first, falling
+     * back to Canary and then Beta when Google has no active :DEV/ preview.
+     * Configured DEV stays on the configured DEVICE (falling back to Beta once
+     * a cycle graduates out of :DEV/); Beta stays on the configured DEVICE;
+     * Canary moves to the default PIF device (or Beta when Canary has none).
+     * Must run off the main thread.
      */
     public static PixelProfile findRefreshProfile(Context context, JSONObject config) {
         PixelProfile matched;
         String channel = getConfigChannel(config);
         if (CHANNEL_DEV.equals(channel)) {
             String device = config.optString("DEVICE", "");
-            if (device.isEmpty()) return null;
-            matched = findByDevice(getDevProfiles(context, false), device);
-            if (matched == null) {
-                matched = findByDevice(getBetaProfiles(context, false), device);
+            if (!device.isEmpty()) {
+                matched = findByDevice(getDevProfiles(context, false), device);
+                if (matched == null) {
+                    matched = findByDevice(getBetaProfiles(context, false), device);
+                }
+            } else {
+                // Fresh bootstrap (clean flash or after reset/delete): prefer DEV,
+                // falling back to live Canary and then Beta if no :DEV/ OTA is live.
+                matched = defaultPifProfile(context, getDevProfiles(context, true));
+                if (matched == null || !isValidFingerprint(matched.fingerprint)) {
+                    matched = defaultPifProfile(context, getProfiles(context, true));
+                    if (!isLiveCanary(matched)) {
+                        PixelProfile beta = findBetaFallback(context);
+                        if (beta != null) matched = beta;
+                    }
+                }
             }
         } else if (CHANNEL_BETA.equals(channel)) {
             String device = config.optString("DEVICE", "");

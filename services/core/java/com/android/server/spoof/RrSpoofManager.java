@@ -583,6 +583,7 @@ public class RrSpoofManager implements IRrSpoofManager {
             return;
         }
         if (config != null && !config.trim().isEmpty()) {
+            mHandler.removeCallbacks(mRefreshAfterClear);
             if (mActivated) stagePifPropOverrides(config);
             return;
         }
@@ -829,10 +830,12 @@ public class RrSpoofManager implements IRrSpoofManager {
             return;
         }
 
-        String content = getCached(Settings.Secure.SPOOF_PIF_CONFIG);
-        JSONObject existing = (content != null && !content.isEmpty())
-                ? new JSONObject(content) : new JSONObject();
-        // Manual configs never, Canary near its expiry, Beta on every cooldown.
+        String content = Settings.Secure.getStringForUser(
+                mResolver, Settings.Secure.SPOOF_PIF_CONFIG, UserHandle.USER_SYSTEM);
+        String beforeNorm = content != null ? content.trim() : "";
+        JSONObject existing = !beforeNorm.isEmpty()
+                ? new JSONObject(beforeNorm) : new JSONObject();
+        // Manual configs never, Canary near its expiry, DEV/Beta on every cooldown.
         if (!PixelDeviceRepository.isRefreshDue(existing)) return;
 
         // Stays on the channel the config was fetched from (_channel).
@@ -846,6 +849,15 @@ public class RrSpoofManager implements IRrSpoofManager {
         }
         if (matched == null) {
             noteFetchFailed(existing);
+            return;
+        }
+        // Abort if the user manually fetched, imported, or edited a config while
+        // the background network crawl was in flight so we never clobber their choice.
+        String latestRaw = Settings.Secure.getStringForUser(
+                mResolver, Settings.Secure.SPOOF_PIF_CONFIG, UserHandle.USER_SYSTEM);
+        String latestNorm = latestRaw != null ? latestRaw.trim() : "";
+        if (!beforeNorm.equals(latestNorm)) {
+            Log.i(TAG, "PIF config changed during background refresh, keeping user config");
             return;
         }
         if (matched.fingerprint.equals(existing.optString("FINGERPRINT", ""))) {
