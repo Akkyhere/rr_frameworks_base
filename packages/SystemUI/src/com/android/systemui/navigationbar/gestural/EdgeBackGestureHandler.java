@@ -637,7 +637,7 @@ public class EdgeBackGestureHandler {
                         mIsLongSwipeEnabled = Action.fromIntSafe(
                                 LineageSettings.System.getInt(mContext.getContentResolver(),
                                         LineageSettings.System.KEY_EDGE_LONG_SWIPE_ACTION,
-                                        Action.NOTHING.ordinal())) != Action.NOTHING;
+                                        Action.VOLUME_PANEL.ordinal())) != Action.NOTHING;
                         updateLongSwipeWidth();
                     }
                 });

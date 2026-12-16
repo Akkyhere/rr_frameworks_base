@@ -3453,7 +3453,7 @@ public class PhoneWindowManager implements WindowManagerPolicy {
                 org.lineageos.platform.internal.R.integer.config_longPressOnAppSwitchBehavior));
         mAppSwitchDoubleTapAction = Action.NOTHING;
         mCornerLongSwipeAction = Action.SEARCH;
-        mEdgeLongSwipeAction = Action.NOTHING;
+        mEdgeLongSwipeAction = Action.VOLUME_PANEL;
 
         mBackLongPressAction = Action.fromSettings(resolver,
                 LineageSettings.System.KEY_BACK_LONG_PRESS_ACTION,
