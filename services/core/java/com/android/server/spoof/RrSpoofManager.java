@@ -238,13 +238,6 @@ public class RrSpoofManager implements IRrSpoofManager {
                     onPifEnabledChanged();
                     return;
                 }
-                if (WALLET_RESET_KEY.equals(last)) {
-                    if (Settings.Secure.getIntForUser(
-                            mResolver, WALLET_RESET_KEY, 1, UserHandle.USER_SYSTEM) == 0) {
-                        clearStuckWallet(true);
-                    }
-                    return;
-                }
                 refreshKey(last);
                 if (Settings.Secure.SPOOF_ATTESTATION_MODE.equals(last)) {
                     mAttestationMode = readAttestationMode();
@@ -262,8 +255,6 @@ public class RrSpoofManager implements IRrSpoofManager {
             mResolver.registerContentObserver(
                     Settings.Secure.getUriFor(key), false, mObserver, UserHandle.USER_ALL);
         }
-        mResolver.registerContentObserver(
-                Settings.Secure.getUriFor(WALLET_RESET_KEY), false, mObserver, UserHandle.USER_ALL);
         seedSwitchDefault(TRICKYSTORE_ENABLED_KEY, TRICKYSTORE_DEFAULT_PROP);
         seedSwitchDefault(PIF_ENABLED_KEY, PIF_DEFAULT_PROP);
         mResolver.registerContentObserver(Settings.System.getUriFor(TRICKYSTORE_ENABLED_KEY),
@@ -874,12 +865,8 @@ public class RrSpoofManager implements IRrSpoofManager {
      * clear does not run again after that.
      */
     private void clearStuckWalletOnce() {
-        clearStuckWallet(false);
-    }
-
-    private void clearStuckWallet(boolean force) {
         if (mResolver == null) return;
-        if (!force && (!mActivated || isBootstrapPending())) return;
+        if (!mActivated || isBootstrapPending()) return;
         if (Settings.Secure.getIntForUser(
                 mResolver, WALLET_RESET_KEY, 0, UserHandle.USER_SYSTEM) != 0) {
             return;
@@ -895,7 +882,7 @@ public class RrSpoofManager implements IRrSpoofManager {
                             mContext.unregisterReceiver(this);
                         } catch (IllegalArgumentException ignored) {
                         }
-                        mHandler.post(() -> clearStuckWallet(force));
+                        mHandler.post(RrSpoofManager.this::clearStuckWalletOnce);
                     }
                 }, new IntentFilter(Intent.ACTION_USER_UNLOCKED), null, mHandler);
             }
@@ -908,7 +895,7 @@ public class RrSpoofManager implements IRrSpoofManager {
         File settings = new File(GMS_DATA,
                 "shared_prefs/com.google.android.gms.tapandpay.settings.TapAndPaySettingsStorage.xml");
         File payDb = new File(GMS_DATA, "databases/android_pay");
-        if (!force && !walletAttestationFailed(prefs, payDb)) {
+        if (!walletAttestationFailed(prefs, payDb)) {
             markWalletReset();
             return;
         }
