@@ -116,7 +116,7 @@ constructor(
                         finalDeviceLockJob?.cancel()
                     }
                     finalDeviceLockJob =
-                        coroutineScope.launch {
+                        coroutineScope.launch(bgDispatcher) {
                             delay(FINAL_DEVICE_LOCK_DELAY_MS)
                             if (topActivityName() == minModeState.minModeActivity) {
                                 lockIfNeeded()
@@ -166,15 +166,17 @@ constructor(
             state.mainPackage.isNotEmpty()
     }
 
-    private fun handleMinModeStateChange(newState: MinModeState) {
+    private suspend fun handleMinModeStateChange(newState: MinModeState) {
         val prevState = minModeState
         if (prevState.minModeOn && !prevState.minModeForceExit && newState.minModeForceExit) {
             Log.d(TAG, "Going to sleep due to minmode force exit")
-            powerManager.goToSleep(SystemClock.uptimeMillis())
+            withContext(bgDispatcher) { powerManager.goToSleep(SystemClock.uptimeMillis()) }
         }
 
         Log.d(TAG, "Setting minModeState to $newState")
-        powerManager.suppressAmbientDisplay(SUPPRESS_AMBIENT_DISPLAY_TOKEN, newState.minModeOn)
+        withContext(bgDispatcher) {
+            powerManager.suppressAmbientDisplay(SUPPRESS_AMBIENT_DISPLAY_TOKEN, newState.minModeOn)
+        }
 
         val wasOn = prevState.minModeOn
         minModeState = newState
@@ -182,9 +184,13 @@ constructor(
 
         if (wasOn != isOn) {
             if (isOn) {
-                activityTaskManager.registerTaskStackListener(taskStackListener)
+                withContext(bgDispatcher) {
+                    activityTaskManager.registerTaskStackListener(taskStackListener)
+                }
             } else {
-                activityTaskManager.unregisterTaskStackListener(taskStackListener)
+                withContext(bgDispatcher) {
+                    activityTaskManager.unregisterTaskStackListener(taskStackListener)
+                }
                 startMinModeJob?.cancel()
                 finalDeviceLockJob?.cancel()
                 startMinModeFromKeyguard = false
@@ -197,7 +203,7 @@ constructor(
             minModeTransitioning.value = false
         }
         if (!isOn) {
-            setMinModeActiveSetting(false)
+            withContext(bgDispatcher) { setMinModeActiveSetting(false) }
         }
 
         notifyClients()
@@ -251,7 +257,7 @@ constructor(
                 if (!minModeState.minModeOn) {
                     return
                 }
-                val fg = getCurrentForegroundActivity()
+                val fg = withContext(bgDispatcher) { getCurrentForegroundActivity() }
                 if (
                     fg == null ||
                         !fg.shouldGoHomeWhenLeavingMinMode ||
@@ -275,7 +281,7 @@ constructor(
 
                 val isMinModeOnTop = fg.name == minModeState.minModeActivity
                 val isMainOnTop = fg.name == minModeState.mainActivity
-                val isKeyguardLocked = windowManager.isKeyguardLocked
+                val isKeyguardLocked = withContext(bgDispatcher) { windowManager.isKeyguardLocked }
                 val shouldGoHome = fg.shouldGoHomeWhenLeavingMinMode && isMinModeOnTop
                 wasMainOrMinModeActivityOnTop = isMainOnTop || isMinModeOnTop
 
@@ -321,7 +327,7 @@ constructor(
                     startMinModeFromKeyguard = false
                 }
                 if (minModeState.minModeOn) {
-                    lockIfNeeded()
+                    withContext(bgDispatcher) { lockIfNeeded() }
                 }
             }
             WakefulnessState.AWAKE -> {
@@ -405,11 +411,11 @@ constructor(
         }
     }
 
-    private fun notifyClients() {
+    private suspend fun notifyClients() {
         val event =
             if (!isMinModeEnabled()) {
                 MinModeManager.STATE_NONE
-            } else if (topActivityName() == minModeState.minModeActivity) {
+            } else if (withContext(bgDispatcher) { topActivityName() } == minModeState.minModeActivity) {
                 MinModeManager.STATE_MINMODE_ACTIVE
             } else {
                 MinModeManager.STATE_MINMODE_ENABLED

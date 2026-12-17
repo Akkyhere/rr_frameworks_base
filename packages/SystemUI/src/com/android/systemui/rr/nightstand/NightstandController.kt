@@ -27,6 +27,7 @@ import com.android.systemui.util.AlarmTimeout
 import java.util.Calendar
 import javax.inject.Inject
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -61,6 +62,8 @@ constructor(
     private var bedtime = false
     private var active = false
     private var nextAlarm = 0L
+    private var listening = false
+    private var zenJob: Job? = null
 
     private val nextEdge = AlarmTimeout(alarmManager, { evaluate() }, TAG, handler)
 
@@ -90,6 +93,7 @@ constructor(
         val observer = object : ContentObserver(handler) {
             override fun onChange(selfChange: Boolean) {
                 read()
+                setListening(mode != OFF)
                 evaluate()
             }
         }
@@ -99,28 +103,46 @@ constructor(
         read()
         // A reboot while active leaves the flag set; clear it and start over.
         if (Settings.System.getIntForUser(resolver, KEY_ACTIVE, 0, UserHandle.USER_CURRENT) == 1) restore()
-        batteryController.addCallback(batteryCallback)
-        nextAlarmController.addCallback(alarmCallback)
-        broadcastDispatcher.registerReceiverWithHandler(
-            timeReceiver,
-            IntentFilter().apply {
-                addAction(Intent.ACTION_TIME_CHANGED)
-                addAction(Intent.ACTION_TIMEZONE_CHANGED)
-            },
-            handler,
-        )
-        scope.launch {
-            zenModeInteractor.modes
-                .map { modes -> modes.any { it.isActive && it.type == AutomaticZenRule.TYPE_BEDTIME } }
-                .distinctUntilChanged()
-                .collect { on ->
-                    handler.post {
-                        bedtime = on
-                        evaluate()
-                    }
-                }
-        }
+        setListening(mode != OFF)
         evaluate()
+    }
+
+    private fun setListening(on: Boolean) {
+        if (listening == on) return
+        listening = on
+        if (on) {
+            batteryController.addCallback(batteryCallback)
+            nextAlarmController.addCallback(alarmCallback)
+            broadcastDispatcher.registerReceiverWithHandler(
+                timeReceiver,
+                IntentFilter().apply {
+                    addAction(Intent.ACTION_TIME_CHANGED)
+                    addAction(Intent.ACTION_TIMEZONE_CHANGED)
+                },
+                handler,
+            )
+            zenJob = scope.launch {
+                zenModeInteractor.modes
+                    .map { modes -> modes.any { it.isActive && it.type == AutomaticZenRule.TYPE_BEDTIME } }
+                    .distinctUntilChanged()
+                    .collect { activeBedtime ->
+                        handler.post {
+                            if (!listening) return@post
+                            bedtime = activeBedtime
+                            evaluate()
+                        }
+                    }
+            }
+        } else {
+            batteryController.removeCallback(batteryCallback)
+            nextAlarmController.removeCallback(alarmCallback)
+            broadcastDispatcher.unregisterReceiver(timeReceiver)
+            zenJob?.cancel()
+            zenJob = null
+            pluggedIn = false
+            bedtime = false
+            nextAlarm = 0L
+        }
     }
 
     private fun read() {

@@ -24,9 +24,11 @@ import android.util.Log
 import com.android.settingslib.utils.StringUtil
 import com.android.systemui.CoreStartable
 import com.android.systemui.dagger.SysUISingleton
+import com.android.systemui.dagger.qualifiers.Background
 import com.android.systemui.res.R
 import com.android.systemui.statusbar.policy.BatteryController
 import java.io.PrintWriter
+import java.util.concurrent.Executor
 import javax.inject.Inject
 import kotlin.math.abs
 import org.json.JSONArray
@@ -43,11 +45,13 @@ class ChargeReportController
 constructor(
     private val context: Context,
     private val batteryController: BatteryController,
+    @Background private val bgExecutor: Executor,
 ) : CoreStartable, BatteryController.BatteryStateChangeCallback {
 
     private val handler = Handler(Looper.getMainLooper())
     private var pluggedIn = false
     private var level = -1
+    private var sessionId = 0
     private var startLevel = 0
     private var startTime = 0L
     private var peakWatts = 0f
@@ -62,10 +66,24 @@ constructor(
 
     private val sampler = object : Runnable {
         override fun run() {
-            sample()
-            handler.postDelayed(this, SAMPLE_MS)
+            val activeSession = sessionId
+            val currentLevel = level
+            bgExecutor.execute {
+                if (Settings.System.getIntForUser(
+                        context.contentResolver, KEY_ENABLED, 1, UserHandle.USER_CURRENT) != 1) {
+                    return@execute
+                }
+                val reading = readSample()
+                handler.post {
+                    if (!pluggedIn || sessionId != activeSession) return@post
+                    if (reading != null) recordSample(reading, currentLevel)
+                    handler.postDelayed(this, SAMPLE_MS)
+                }
+            }
         }
     }
+
+    private data class SampleReading(val millivolts: Int, val temp: Float, val microamps: Int)
 
     override fun start() {
         batteryController.addCallback(this)
@@ -81,30 +99,47 @@ constructor(
         if (pluggedIn == this.pluggedIn) return
         this.pluggedIn = pluggedIn
         if (pluggedIn) {
+            val activeSession = ++sessionId
             startLevel = level
             startTime = System.currentTimeMillis()
             peakWatts = 0f
             wattSum = 0f
             samples = 0
             maxTemp = 0f
-            plugged = context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
-                ?.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) ?: 0
+            plugged = 0
             curve = JSONArray()
             stride = 1
             tick = 0
-            handler.post(sampler)
+            bgExecutor.execute {
+                val p = context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+                    ?.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) ?: 0
+                handler.post {
+                    if (!pluggedIn || sessionId != activeSession) return@post
+                    plugged = p
+                    handler.post(sampler)
+                }
+            }
         } else {
+            sessionId++
             handler.removeCallbacks(sampler)
             if (!first) finish()
         }
     }
 
-    private fun sample() {
-        val battery = context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED)) ?: return
+    private fun readSample(): SampleReading? {
+        val battery = context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+            ?: return null
         val millivolts = battery.getIntExtra(BatteryManager.EXTRA_VOLTAGE, 0)
         val temp = battery.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, 0) / 10f
         val microamps = context.getSystemService(BatteryManager::class.java)
             ?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CURRENT_NOW) ?: 0
+        return SampleReading(millivolts, temp, microamps)
+    }
+
+    private fun recordSample(reading: SampleReading, currentLevel: Int) {
+        val millivolts = reading.millivolts
+        val temp = reading.temp
+        val microamps = reading.microamps
         // Some drivers report mA, most µA.
         val amps = abs(microamps) / (if (abs(microamps) > 20_000) 1_000_000f else 1_000f)
         val watts = amps * millivolts / 1000f
@@ -114,7 +149,7 @@ constructor(
             samples++
             if (tick++ % stride == 0) {
                 curve.put(JSONArray().put(((System.currentTimeMillis() - startTime) / 1000))
-                    .put(Math.round(watts * 10) / 10.0).put(level).put(Math.round(temp * 10) / 10.0))
+                    .put(Math.round(watts * 10) / 10.0).put(currentLevel).put(Math.round(temp * 10) / 10.0))
                 if (curve.length() >= MAX_POINTS) {
                     val kept = JSONArray()
                     for (i in 0 until curve.length() step 2) kept.put(curve.get(i))
@@ -126,7 +161,7 @@ constructor(
         if (temp > 0) maxTemp = maxOf(maxTemp, temp)
     }
 
-    private fun chargerLabel() = context.getString(when (plugged) {
+    private fun chargerLabel(pluggedType: Int) = context.getString(when (pluggedType) {
         BatteryManager.BATTERY_PLUGGED_WIRELESS -> R.string.charge_report_wireless
         BatteryManager.BATTERY_PLUGGED_USB -> R.string.charge_report_usb
         BatteryManager.BATTERY_PLUGGED_DOCK -> R.string.charge_report_dock
@@ -134,8 +169,8 @@ constructor(
     })
 
     /** Watts as a filled curve in the accent, battery level as a line, for the expanded report. */
-    private fun curveBitmap(): Bitmap? {
-        val n = curve.length()
+    private fun curveBitmap(points: JSONArray): Bitmap? {
+        val n = points.length()
         if (n < 2) return null
         val w = 1024f
         val h = 512f
@@ -143,14 +178,14 @@ constructor(
         val bitmap = Bitmap.createBitmap(w.toInt(), h.toInt(), Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
         val accent = context.getColor(android.R.color.system_accent1_400)
-        val end = maxOf(1.0, curve.getJSONArray(n - 1).optDouble(0))
+        val end = maxOf(1.0, points.getJSONArray(n - 1).optDouble(0))
         var peak = 1.0
-        for (i in 0 until n) peak = maxOf(peak, curve.getJSONArray(i).optDouble(1))
-        fun x(i: Int) = (pad + (w - 2 * pad) * curve.getJSONArray(i).optDouble(0) / end).toFloat()
+        for (i in 0 until n) peak = maxOf(peak, points.getJSONArray(i).optDouble(1))
+        fun x(i: Int) = (pad + (w - 2 * pad) * points.getJSONArray(i).optDouble(0) / end).toFloat()
         fun y(value: Double, max: Double) = (h - pad - (h - 2 * pad) * value / max).toFloat()
         val area = Path().apply {
             moveTo(x(0), h - pad)
-            for (i in 0 until n) lineTo(x(i), y(curve.getJSONArray(i).optDouble(1), peak))
+            for (i in 0 until n) lineTo(x(i), y(points.getJSONArray(i).optDouble(1), peak))
             lineTo(x(n - 1), h - pad)
             close()
         }
@@ -165,7 +200,7 @@ constructor(
         }
         canvas.drawPath(Path().apply {
             for (i in 0 until n) {
-                val py = y(curve.getJSONArray(i).optDouble(1), peak)
+                val py = y(points.getJSONArray(i).optDouble(1), peak)
                 if (i == 0) moveTo(x(i), py) else lineTo(x(i), py)
             }
         }, line)
@@ -173,7 +208,7 @@ constructor(
         line.color = context.getColor(android.R.color.system_neutral1_400)
         canvas.drawPath(Path().apply {
             for (i in 0 until n) {
-                val py = y(curve.getJSONArray(i).optDouble(2), 100.0)
+                val py = y(points.getJSONArray(i).optDouble(2), 100.0)
                 if (i == 0) moveTo(x(i), py) else lineTo(x(i), py)
             }
         }, line)
@@ -181,45 +216,69 @@ constructor(
     }
 
     private fun finish() {
-        val added = level - startLevel
-        val minutes = (System.currentTimeMillis() - startTime) / 60000L
-        val resolver = context.contentResolver
-        if (Settings.System.getIntForUser(resolver, KEY_ENABLED, 1, UserHandle.USER_CURRENT) != 1) return
-        val minimum = Settings.System.getIntForUser(resolver, KEY_MINIMUM, 10, UserHandle.USER_CURRENT)
-        if (added < minimum || minutes < 1) return
+        val endLevel = level
+        val fromLevel = startLevel
+        val added = endLevel - fromLevel
+        val began = startTime
+        val minutes = (System.currentTimeMillis() - began) / 60000L
+        if (added <= 0 || minutes < 1) return
+        val peak = peakWatts
+        val temp = maxTemp
         val average = if (samples > 0) wattSum / samples else 0f
-        saveHistory(added, minutes, average)
-        val duration = StringUtil.formatElapsedTime(context, minutes * 60_000.0, false, true)
-        val summary = context.getString(R.string.charge_report_summary, added, duration,
-            String.format("%.1f", peakWatts), String.format("%.0f", maxTemp))
-        val details = context.getString(R.string.charge_report_details, chargerLabel(), startLevel,
-            level, String.format("%.1f", average))
-        val manager = context.getSystemService(NotificationManager::class.java) ?: return
-        manager.createNotificationChannel(NotificationChannel(CHANNEL,
-            context.getString(R.string.charge_report_channel), NotificationManager.IMPORTANCE_DEFAULT))
-        val open = Intent(ACTION_REPORTS).setPackage(SETTINGS)
-            .putExtra(EXTRA_START, startTime)
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        val graph = curveBitmap()
-        val style = if (graph != null) {
-            Notification.BigPictureStyle().bigPicture(graph).setSummaryText("$summary\n$details")
-        } else {
-            Notification.BigTextStyle().bigText("$summary\n$details")
+        val pluggedType = plugged
+        val points = curve
+        bgExecutor.execute {
+            val resolver = context.contentResolver
+            if (Settings.System.getIntForUser(resolver, KEY_ENABLED, 1, UserHandle.USER_CURRENT) != 1) return@execute
+            val minimum = Settings.System.getIntForUser(resolver, KEY_MINIMUM, 10, UserHandle.USER_CURRENT)
+            if (added < minimum) return@execute
+            saveHistory(began, fromLevel, endLevel, minutes, peak, average, temp, pluggedType, points)
+            val duration = StringUtil.formatElapsedTime(context, minutes * 60_000.0, false, true)
+            val summary = context.getString(R.string.charge_report_summary, added, duration,
+                String.format("%.1f", peak), String.format("%.0f", temp))
+            val details = context.getString(R.string.charge_report_details, chargerLabel(pluggedType), fromLevel,
+                endLevel, String.format("%.1f", average))
+            val manager = context.getSystemService(NotificationManager::class.java) ?: return@execute
+            manager.createNotificationChannel(NotificationChannel(CHANNEL,
+                context.getString(R.string.charge_report_channel), NotificationManager.IMPORTANCE_DEFAULT))
+            val open = Intent(ACTION_REPORTS).setPackage(SETTINGS)
+                .putExtra(EXTRA_START, began)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            val graph = curveBitmap(points)
+            try {
+                val style = if (graph != null) {
+                    Notification.BigPictureStyle().bigPicture(graph).setSummaryText("$summary\n$details")
+                } else {
+                    Notification.BigTextStyle().bigText("$summary\n$details")
+                }
+                manager.notifyAsUser(TAG, NOTIFICATION_ID, Notification.Builder(context, CHANNEL)
+                    .setSmallIcon(R.drawable.rr_nowbar_bolt)
+                    .setContentTitle(context.getString(R.string.charge_report_title))
+                    .setContentText(summary)
+                    .setStyle(style)
+                    .setContentIntent(PendingIntent.getActivityAsUser(context, 0, open,
+                        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT, null,
+                        UserHandle.CURRENT))
+                    .setAutoCancel(true)
+                    .setTimeoutAfter(TIMEOUT_MS)
+                    .build(), UserHandle.CURRENT)
+            } finally {
+                graph?.recycle()
+            }
         }
-        manager.notifyAsUser(TAG, NOTIFICATION_ID, Notification.Builder(context, CHANNEL)
-            .setSmallIcon(R.drawable.rr_nowbar_bolt)
-            .setContentTitle(context.getString(R.string.charge_report_title))
-            .setContentText(summary)
-            .setStyle(style)
-            .setContentIntent(PendingIntent.getActivityAsUser(context, 0, open,
-                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT, null,
-                UserHandle.CURRENT))
-            .setAutoCancel(true)
-            .setTimeoutAfter(TIMEOUT_MS)
-            .build(), UserHandle.CURRENT)
     }
 
-    private fun saveHistory(added: Int, minutes: Long, average: Float) {
+    private fun saveHistory(
+        began: Long,
+        fromLevel: Int,
+        endLevel: Int,
+        minutes: Long,
+        peak: Float,
+        average: Float,
+        temp: Float,
+        pluggedType: Int,
+        points: JSONArray,
+    ) {
         val resolver = context.contentResolver
         val old = try {
             JSONArray(Settings.System.getStringForUser(resolver, KEY_HISTORY, UserHandle.USER_CURRENT) ?: "[]")
@@ -230,10 +289,10 @@ constructor(
         val cutoff = System.currentTimeMillis() - days.coerceIn(1, 30) * DAY_MS
         val history = JSONArray()
         history.put(JSONObject()
-            .put("start", startTime).put("from", startLevel).put("to", level)
-            .put("minutes", minutes).put("peak", Math.round(peakWatts * 10) / 10.0)
-            .put("avg", Math.round(average * 10) / 10.0).put("temp", Math.round(maxTemp * 10) / 10.0)
-            .put("plugged", plugged).put("curve", thinned(curve)))
+            .put("start", began).put("from", fromLevel).put("to", endLevel)
+            .put("minutes", minutes).put("peak", Math.round(peak * 10) / 10.0)
+            .put("avg", Math.round(average * 10) / 10.0).put("temp", Math.round(temp * 10) / 10.0)
+            .put("plugged", pluggedType).put("curve", thinned(points)))
         for (i in 0 until old.length()) {
             val entry = old.optJSONObject(i) ?: continue
             if (entry.optLong("start") < cutoff || history.length() >= MAX_SESSIONS) continue

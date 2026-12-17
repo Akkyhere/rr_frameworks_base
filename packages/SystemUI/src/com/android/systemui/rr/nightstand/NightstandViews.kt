@@ -79,6 +79,7 @@ class BatteryRingView(context: Context, private val batteryController: BatteryCo
     private var charging = false
     var dozing = false
         set(value) {
+            if (field == value) return
             field = value
             invalidate()
         }
@@ -166,6 +167,7 @@ class NextAlarmView(context: Context, private val nextAlarmController: NextAlarm
 
     var dozing = false
         set(value) {
+            if (field == value) return
             field = value
             background = if (value) null else NightstandLook.slab(context)
             icon.imageTintList = android.content.res.ColorStateList.valueOf(
@@ -226,6 +228,7 @@ class SplitClockView(context: Context, private val batteryController: BatteryCon
     private val rule = Paint()
     private val motto = NightstandLook.motto(context)
     private var level = 100
+    private var receiverRegistered = false
     private val timeReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) = invalidate()
     }
@@ -241,16 +244,22 @@ class SplitClockView(context: Context, private val batteryController: BatteryCon
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
         batteryController.addCallback(this)
-        val filter = IntentFilter().apply {
-            addAction(Intent.ACTION_TIME_TICK)
-            addAction(Intent.ACTION_TIME_CHANGED)
-            addAction(Intent.ACTION_TIMEZONE_CHANGED)
+        if (!receiverRegistered) {
+            val filter = IntentFilter().apply {
+                addAction(Intent.ACTION_TIME_TICK)
+                addAction(Intent.ACTION_TIME_CHANGED)
+                addAction(Intent.ACTION_TIMEZONE_CHANGED)
+            }
+            context.registerReceiver(timeReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
+            receiverRegistered = true
         }
-        context.registerReceiver(timeReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
     }
 
     override fun onDetachedFromWindow() {
-        context.unregisterReceiver(timeReceiver)
+        if (receiverRegistered) {
+            runCatching { context.unregisterReceiver(timeReceiver) }
+            receiverRegistered = false
+        }
         batteryController.removeCallback(this)
         super.onDetachedFromWindow()
     }

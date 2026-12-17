@@ -1208,12 +1208,14 @@ public class WallpaperDepthUtils {
         mWaking = false;
         mWakeProgress = 1f;
         releaseDepthWallpaper();
-        mBroadcastDispatcher.unregisterReceiver(mWallpaperChangedReceiver);
-        mUserTracker.removeCallback(mUserChangedCallback);
-        mBatteryController.removeCallback(mBatteryCallback);
-        ValueAnimator.unregisterDurationScaleChangeListener(mDurationScaleListener);
-        mTunerService.removeTunable(mTunable);
-        mTunableRegistered = false;
+        if (mTunableRegistered) {
+            mBroadcastDispatcher.unregisterReceiver(mWallpaperChangedReceiver);
+            mUserTracker.removeCallback(mUserChangedCallback);
+            mBatteryController.removeCallback(mBatteryCallback);
+            ValueAnimator.unregisterDurationScaleChangeListener(mDurationScaleListener);
+            mTunerService.removeTunable(mTunable);
+            mTunableRegistered = false;
+        }
         mSpatialEffectController.destroy();
     }
 }
