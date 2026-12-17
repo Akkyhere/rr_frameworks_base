@@ -182,6 +182,7 @@ public class RrSpoofManager implements IRrSpoofManager {
     // left alone. Set once by enableSpoofing() and persisted in ACTIVATED_KEY.
     private volatile boolean mActivated;
     private volatile boolean mTrickyStoreOn = false;
+    private volatile boolean mPifOn = true;
     private volatile int mAttestationMode = ATTESTATION_MODE_KEYBOX_AND_PIF;
     private TaskStackListener mTaskListener;
     private final Runnable mRefreshAfterClear = this::refreshNow;
@@ -270,6 +271,7 @@ public class RrSpoofManager implements IRrSpoofManager {
         mResolver.registerContentObserver(Settings.System.getUriFor(PIF_ENABLED_KEY),
                 false, mObserver, UserHandle.USER_ALL);
         mTrickyStoreOn = readTrickyStoreOn();
+        mPifOn = readPifEnabled();
         mAttestationMode = readAttestationMode();
         mHandler.post(this::updateChainKind);
 
@@ -463,6 +465,7 @@ public class RrSpoofManager implements IRrSpoofManager {
     }
 
     private void onPifEnabledChanged() {
+        mPifOn = readPifEnabled();
         if (!mActivated) return;
         PlayIntegritySpoofService.getInstance().loadConfig();
         stagePifPropOverrides(getCached(Settings.Secure.SPOOF_PIF_CONFIG));
@@ -470,6 +473,10 @@ public class RrSpoofManager implements IRrSpoofManager {
     }
 
     private boolean isPifEnabled() {
+        return mPifOn;
+    }
+
+    private boolean readPifEnabled() {
         final int def = SystemProperties.getBoolean(PIF_DEFAULT_PROP, true) ? 1 : 0;
         return (mResolver == null ? def : Settings.System.getIntForUser(
                 mResolver, PIF_ENABLED_KEY, def, UserHandle.USER_SYSTEM)) != 0;
@@ -884,6 +891,10 @@ public class RrSpoofManager implements IRrSpoofManager {
                 mContext.registerReceiver(new BroadcastReceiver() {
                     @Override
                     public void onReceive(Context context, Intent intent) {
+                        try {
+                            mContext.unregisterReceiver(this);
+                        } catch (IllegalArgumentException ignored) {
+                        }
                         mHandler.post(() -> clearStuckWallet(force));
                     }
                 }, new IntentFilter(Intent.ACTION_USER_UNLOCKED), null, mHandler);

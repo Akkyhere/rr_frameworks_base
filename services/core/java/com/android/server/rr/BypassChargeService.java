@@ -139,14 +139,6 @@ public final class BypassChargeService extends SystemService {
                 Settings.Global.putInt(mResolver, KEY_EXTERNAL, 0);
             }
             Settings.Global.putInt(mResolver, KEY_STATE, STATE_OFF);
-            try {
-                resolveNode();
-            } catch (Throwable t) {
-                Slog.e(TAG, "Failed to resolve the node", t);
-            }
-            if (mNode != null) {
-                Settings.Global.putInt(mResolver, KEY_SUPPORTED, 1);
-            }
             final ServiceThread thread =
                     new ServiceThread(TAG, Process.THREAD_PRIORITY_BACKGROUND, true);
             thread.start();
@@ -158,14 +150,17 @@ public final class BypassChargeService extends SystemService {
     }
 
     private void init() {
+        try {
+            resolveNode();
+        } catch (Throwable t) {
+            Slog.e(TAG, "Failed to resolve the node", t);
+        }
         resolveHealth();
         final boolean supported = mNode != null || mHalUsable;
-        if (mNode == null) {
-            try {
-                Settings.Global.putInt(mResolver, KEY_SUPPORTED, supported ? 1 : 0);
-            } catch (Throwable t) {
-                Slog.e(TAG, "Failed to publish support", t);
-            }
+        try {
+            Settings.Global.putInt(mResolver, KEY_SUPPORTED, supported ? 1 : 0);
+        } catch (Throwable t) {
+            Slog.e(TAG, "Failed to publish support", t);
         }
         if (!supported) {
             mHandler.getLooper().quitSafely();

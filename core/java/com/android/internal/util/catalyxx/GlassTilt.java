@@ -174,6 +174,7 @@ public final class GlassTilt {
     /** {@code glass} stopped showing. */
     public static void onGlassHidden(Object glass) {
         sShownGlass.remove(glass);
+        requestCheckIfIdle();
     }
 
     /**
@@ -189,6 +190,21 @@ public final class GlassTilt {
     /** {@code glass}, from {@link #onOwnGlassShown}, stopped showing. */
     public static void onOwnGlassHidden(Object glass) {
         sShownOwnGlass.remove(glass);
+        requestCheckIfIdle();
+    }
+
+    private static void requestCheckIfIdle() {
+        if (!sShownGlass.isEmpty() || !sShownOwnGlass.isEmpty()) {
+            return;
+        }
+        final GlassTilt instance;
+        synchronized (GlassTilt.class) {
+            instance = sInstance;
+        }
+        if (instance != null && instance.mAwake) {
+            instance.mHandler.removeMessages(MSG_CHECK);
+            instance.mHandler.sendEmptyMessage(MSG_CHECK);
+        }
     }
 
     /** {@code listener} hears from now on when the light moves. */
@@ -331,7 +347,7 @@ public final class GlassTilt {
             return;
         }
         mAmount = amount;
-        if (SystemClock.uptimeMillis() - mSentAt >= CHECK_INTERVAL) {
+        if (mFlinger != null && SystemClock.uptimeMillis() - mSentAt >= CHECK_INTERVAL) {
             // A still phone gives no new light to send: ask whether the glass is still there
             send(mHasSent ? mSentAngle : USUAL_ANGLE);
         }
