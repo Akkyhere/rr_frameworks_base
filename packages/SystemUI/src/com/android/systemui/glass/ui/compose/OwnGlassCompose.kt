@@ -34,6 +34,7 @@ import androidx.compose.ui.graphics.ShaderBrush
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
@@ -76,6 +77,7 @@ fun Modifier.ownGlassRim(place: String, shape: Shape, touch: OwnGlassTouch? = nu
         val overLight = !isSystemInDarkTheme()
         val radii = remember { FloatArray(4) }
         val scope = rememberCoroutineScope()
+        val rimBrush = remember { GlassRimShader.shared?.let { ShaderBrush(it.shader) } }
 
         val touchModifier =
             if (touch != null) {
@@ -104,6 +106,7 @@ fun Modifier.ownGlassRim(place: String, shape: Shape, touch: OwnGlassTouch? = nu
 
         touchModifier.drawWithContent {
             drawContent()
+            if (!drawContext.canvas.nativeCanvas.isHardwareAccelerated) return@drawWithContent
             val rim = OwnGlass.rim(place, density) ?: return@drawWithContent
             outlineRadii(shape, size, layoutDirection, radii)
             val shader = GlassRimShader.shared ?: return@drawWithContent
@@ -122,7 +125,7 @@ fun Modifier.ownGlassRim(place: String, shape: Shape, touch: OwnGlassTouch? = nu
                     touchY = touch?.point?.y ?: 0f,
                 )
             if (ready) {
-                drawRect(ShaderBrush(shader.shader))
+                drawRect(rimBrush ?: ShaderBrush(shader.shader))
             }
         }
     }
@@ -196,7 +199,11 @@ fun Modifier.ownGlassTouchPool(place: String, shape: Shape, touch: OwnGlassTouch
         val density = LocalDensity.current.density
         val layoutDirection = LocalLayoutDirection.current
         val radii = remember { FloatArray(4) }
+        val poolBrush = remember { GlassRimShader.shared?.let { ShaderBrush(it.shader) } }
         drawBehind {
+            if (!drawContext.canvas.nativeCanvas.isHardwareAccelerated) {
+                return@drawBehind
+            }
             val glow = touch.glow.value
             if (glow <= 0f) {
                 return@drawBehind
@@ -223,7 +230,7 @@ fun Modifier.ownGlassTouchPool(place: String, shape: Shape, touch: OwnGlassTouch
                     pool = true,
                 )
             if (ready) {
-                drawRect(ShaderBrush(shader.shader))
+                drawRect(poolBrush ?: ShaderBrush(shader.shader))
             }
         }
     }

@@ -24,8 +24,9 @@ class OwnGlassViewRim(private val view: View, private val place: String) {
     private var visible = false
     private var shown = false
     private val onChange = Runnable {
+        val wasShown = shown
         updateShown()
-        view.invalidate()
+        if (wasShown || shown) view.invalidate()
     }
 
     fun onAttachedToWindow() {
@@ -61,7 +62,7 @@ class OwnGlassViewRim(private val view: View, private val place: String) {
         cornerRadii: FloatArray,
         alpha: Int,
     ) {
-        if (!attached || right <= left || bottom <= top || alpha <= 0) {
+        if (!attached || !canvas.isHardwareAccelerated || right <= left || bottom <= top || alpha <= 0) {
             return
         }
         val rim = OwnGlass.rim(place, view.resources.displayMetrics.density) ?: return

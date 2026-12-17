@@ -324,6 +324,8 @@ class IslandView @JvmOverloads constructor(
     }
 
     private fun cacheBarDimens() {
+        iconFrame = resources.getDimensionPixelSize(com.android.internal.R.dimen.status_bar_icon_size_sp)
+        iconSpacing = resources.getDimensionPixelSize(R.dimen.status_bar_system_icon_spacing)
     }
 
     override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
@@ -664,8 +666,6 @@ class IslandView @JvmOverloads constructor(
         var hardMin = 0f
         var hardMax = width.toFloat()
         val clear = renderer.clearance
-        iconFrame = resources.getDimensionPixelSize(com.android.internal.R.dimen.status_bar_icon_size_sp)
-        iconSpacing = resources.getDimensionPixelSize(R.dimen.status_bar_system_icon_spacing)
         for ((i, side) in arrayOf(startSide, endSide).withIndex()) {
             val half = halves[i]
             half.box = null

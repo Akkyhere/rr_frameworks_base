@@ -313,6 +313,7 @@ fun Modifier.ownGlassSliderLens(lens: OwnGlassSliderLens): Modifier = composed {
             clipPath(path) {
                 scale(magnify, magnify, bounds.center) { this@drawWithContent.drawContent() }
             }
+            if (!drawContext.canvas.nativeCanvas.isHardwareAccelerated) return@drawWithContent
             val rim = OwnGlass.rim(lens.place, density) ?: return@drawWithContent
             val shader = GlassRimShader.shared ?: return@drawWithContent
             radii.fill(radius)
@@ -328,7 +329,12 @@ fun Modifier.ownGlassSliderLens(lens: OwnGlassSliderLens): Modifier = composed {
                     overLight,
                 )
             if (ready) {
-                drawRect(ShaderBrush(shader.shader), bounds.topLeft, bounds.size, alpha = shown)
+                drawRect(
+                    cachedRimBrush(shader),
+                    bounds.topLeft,
+                    bounds.size,
+                    alpha = shown,
+                )
             }
         }
 }
@@ -340,5 +346,17 @@ fun Modifier.ownGlassSliderLens(lens: OwnGlassSliderLens): Modifier = composed {
 fun Modifier.ownGlassLensKnob(lens: OwnGlassSliderLens): Modifier =
     onPlaced { lens.onKnobPlaced(it) }
         .graphicsLayer { alpha = 1f - lens.presence.value.coerceIn(0f, 1f) }
+
+private var cachedShaderRef: GlassRimShader? = null
+private var cachedBrush: ShaderBrush? = null
+
+private fun cachedRimBrush(shader: GlassRimShader): ShaderBrush {
+    val existing = cachedBrush
+    if (cachedShaderRef === shader && existing != null) return existing
+    return ShaderBrush(shader.shader).also {
+        cachedShaderRef = shader
+        cachedBrush = it
+    }
+}
 
 private const val OPAQUE = 255

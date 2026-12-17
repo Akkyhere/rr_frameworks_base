@@ -169,7 +169,11 @@ constructor(
     }
 
     private fun onKeyguardShowingChanged(showing: Boolean) {
-        if (showing) updateView() else stop()
+        if (showing) {
+            if (currentSettings.isEnabled) edgeLightView.paintColor = getColor()
+        } else {
+            stop()
+        }
     }
 
     private fun onKeyguardFadingAwayChanged(fadingAway: Boolean) {

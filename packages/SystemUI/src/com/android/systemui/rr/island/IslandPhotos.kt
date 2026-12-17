@@ -117,8 +117,10 @@ class IslandPhotos(
         val largest = maxOf(source.width, source.height)
         if (largest <= 0 || largest <= maxDim) return source
         val f = maxDim.toFloat() / largest
-        return Bitmap.createBitmap(source, 0, 0, source.width, source.height,
+        val out = Bitmap.createBitmap(source, 0, 0, source.width, source.height,
             Matrix().apply { setScale(f, f) }, true)
+        if (source !== bitmap && source !== out) source.recycle()
+        return out
     }
 
     fun fromShortcut(shortcut: ShortcutInfo, size: Int): Bitmap? =
@@ -154,8 +156,10 @@ class IslandPhotos(
         val side = min(source.width, source.height)
         if (side <= 0 || (source.width == source.height && side <= size)) return source
         val f = min(size, side).toFloat() / side
-        return Bitmap.createBitmap(source, (source.width - side) / 2, (source.height - side) / 2,
+        val out = Bitmap.createBitmap(source, (source.width - side) / 2, (source.height - side) / 2,
             side, side, Matrix().apply { setScale(f, f) }, true)
+        if (source !== bitmap && source !== out) source.recycle()
+        return out
     }
 
     fun blurred(bitmap: Bitmap, size: Int): Bitmap {
@@ -164,6 +168,7 @@ class IslandPhotos(
         val h = small.height
         val px = IntArray(w * h)
         small.getPixels(px, 0, w, 0, 0, w, h)
+        if (small !== bitmap) small.recycle()
         repeat(BLUR_PASSES) {
             boxBlur(px, w, h, rows = true)
             boxBlur(px, w, h, rows = false)
@@ -219,15 +224,19 @@ class IslandPhotos(
             if (it.moveToFirst()) it.getString(0) else null
         }
 
-    private fun decode(resolver: ContentResolver, uri: Uri, size: Int): Bitmap =
-        scaled(ImageDecoder.decodeBitmap(ImageDecoder.createSource(resolver, uri)) { decoder, info, _ ->
+    private fun decode(resolver: ContentResolver, uri: Uri, size: Int): Bitmap {
+        val decoded = ImageDecoder.decodeBitmap(ImageDecoder.createSource(resolver, uri)) { decoder, info, _ ->
             decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
             val f = size.toFloat() / min(info.size.width, info.size.height).coerceAtLeast(1)
             if (f < 1f) {
                 decoder.setTargetSize((info.size.width * f).roundToInt().coerceAtLeast(1),
                     (info.size.height * f).roundToInt().coerceAtLeast(1))
             }
-        }, size)
+        }
+        val cropped = scaled(decoded, size)
+        if (cropped !== decoded) decoded.recycle()
+        return cropped
+    }
 
     private fun userContext(user: UserHandle): Context =
         if (user.identifier < 0 || user == context.user) {

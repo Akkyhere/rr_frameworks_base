@@ -38,8 +38,10 @@ class EdgeMomentView(context: Context) : View(context) {
 
     var strokeWidthDp = 8
         set(value) {
-            field = value.coerceIn(2, 32)
-            invalidate()
+            val clamped = value.coerceIn(2, 32)
+            if (field == clamped) return
+            field = clamped
+            if (animator != null) invalidate()
         }
 
     private var kind = Kind.PULSE
@@ -74,7 +76,6 @@ class EdgeMomentView(context: Context) : View(context) {
     private val matrix = Matrix()
     private val point = FloatArray(2)
     private val hsv = floatArrayOf(0f, 1f, 1f)
-    private var shader: RuntimeShader? = null
 
     init {
         importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
@@ -136,10 +137,11 @@ class EdgeMomentView(context: Context) : View(context) {
     }
 
     fun stop() {
+        val wasPlaying = animator != null || progress != 0f
         animator?.cancel()
         animator = null
         progress = 0f
-        invalidate()
+        if (wasPlaying) invalidate()
     }
 
     override fun onDetachedFromWindow() {
@@ -175,16 +177,18 @@ class EdgeMomentView(context: Context) : View(context) {
             return false
         }
         return try {
-            val built = shader ?: RuntimeShader(EdgeMomentShader.SOURCE).also {
-                shader = it
-                shaderPaint.shader = it
+            val built = compiledShader ?: RuntimeShader(EdgeMomentShader.SOURCE).also {
+                compiledShader = it
+            }
+            if (shaderPaint.shader !== built) {
+                shaderPaint.shader = built
             }
             shade(canvas, built, stroke)
             true
         } catch (e: RuntimeException) {
             Log.w(TAG, "Edge shader failed, drawing with paint", e)
             shaderFailed = true
-            shader = null
+            compiledShader = null
             shaderPaint.shader = null
             false
         }
@@ -436,5 +440,6 @@ class EdgeMomentView(context: Context) : View(context) {
         private const val PRISM_STOPS = 12
         private val EASE = PathInterpolator(0.2f, 0.7f, 0.2f, 1f)
         private var shaderFailed = false
+        private var compiledShader: RuntimeShader? = null
     }
 }

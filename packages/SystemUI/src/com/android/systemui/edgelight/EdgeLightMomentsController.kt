@@ -111,6 +111,7 @@ constructor(
     private var level = -1
     private var pluggedIn = false
     private var gaming = false
+    private var zenMode = 0
     private var filtering = false
     private var listening = false
 
@@ -211,6 +212,9 @@ constructor(
         resolver.registerContentObserver(
             Settings.Secure.getUriFor(KEY_GAMING), false, observer, UserHandle.USER_ALL
         )
+        resolver.registerContentObserver(
+            Settings.Global.getUriFor(Settings.Global.ZEN_MODE), false, observer
+        )
         broadcastDispatcher.registerReceiver(
             userReceiver, IntentFilter(Intent.ACTION_USER_SWITCHED)
         )
@@ -264,6 +268,7 @@ constructor(
             momentColor[moment] = moment.colorKey?.let { int(it, 0) } ?: 0
         }
         gaming = Settings.Secure.getIntForUser(resolver, KEY_GAMING, 0, user) == 1
+        zenMode = Settings.Global.getInt(resolver, Settings.Global.ZEN_MODE, 0)
         view?.strokeWidthDp = strokeWidth
         alerts.listening = isOn(Moment.ALERT) || (gaming && isOn(Moment.GLOW))
         media.listening = isOn(Moment.MEDIA)
@@ -276,8 +281,7 @@ constructor(
 
     private fun isOn(moment: Moment) = (enabled || !moment.edge) && momentOn[moment] == true
 
-    private fun glowing() = gaming && isOn(Moment.GLOW) &&
-        Settings.Global.getInt(resolver, Settings.Global.ZEN_MODE, 0) == 0
+    private fun glowing() = gaming && isOn(Moment.GLOW) && zenMode == 0
 
     /** Only while the screen is on or the always-on display can still draw. */
     private fun canShow() = display.state == Display.STATE_ON || display.state == Display.STATE_DOZE
@@ -308,7 +312,7 @@ constructor(
 
     private fun oneShot(moment: Moment) {
         if (!isOn(moment) || !canShow() || held) return
-        if (Settings.Global.getInt(resolver, Settings.Global.ZEN_MODE, 0) != 0) return
+        if (zenMode != 0) return
         show(moment)
     }
 

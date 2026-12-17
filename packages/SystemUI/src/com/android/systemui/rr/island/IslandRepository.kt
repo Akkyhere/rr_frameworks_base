@@ -285,6 +285,11 @@ constructor(
             size > APP_ICONS
     }
     private val iconsLoading = HashSet<String>()
+    private val appLabels = object : LinkedHashMap<String, CharSequence?>(16, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, CharSequence?>) =
+            size > APP_ICONS
+    }
+    private val labelsLoading = HashSet<String>()
     private var listening = false
     private var btListening = false
     private var hotspotListening = false
@@ -1558,15 +1563,27 @@ constructor(
         return null
     }
 
-    internal fun appLabel(packageName: String?): CharSequence? =
-        packageName?.let {
-            try {
-                context.packageManager.getApplicationLabel(
-                    context.packageManager.getApplicationInfo(it, 0))
-            } catch (e: PackageManager.NameNotFoundException) {
-                null
+    /** The app's label, or null while it loads on the background executor. */
+    internal fun appLabel(packageName: String?): CharSequence? {
+        packageName ?: return null
+        if (appLabels.containsKey(packageName)) return appLabels[packageName]
+        if (labelsLoading.add(packageName)) {
+            bgExecutor.execute {
+                val label = try {
+                    context.packageManager.getApplicationLabel(
+                        context.packageManager.getApplicationInfo(packageName, 0))
+                } catch (e: PackageManager.NameNotFoundException) {
+                    null
+                }
+                handler.post {
+                    labelsLoading.remove(packageName)
+                    appLabels[packageName] = label
+                    recompute()
+                }
             }
         }
+        return null
+    }
 
     // Merging
 
@@ -2068,7 +2085,11 @@ constructor(
                 val uri = meta?.iconUri
                 val pillArt = uri?.let { u ->
                     photos.get("bt_pill:$addr:$u", IslandPhotos.PILL, {
-                        IslandBluetoothMeta.decodeArtwork(context, u)?.let { photos.scaled(it, IslandPhotos.PILL) }
+                        IslandBluetoothMeta.decodeArtwork(context, u)?.let { raw ->
+                            val small = photos.scaled(raw, IslandPhotos.PILL)
+                            if (small !== raw) raw.recycle()
+                            small
+                        }
                     }, onImage)
                 }
                 out += IslandItem(

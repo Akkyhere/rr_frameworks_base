@@ -10,11 +10,9 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.RuntimeShader
+import android.os.Build
 
 internal class GlassOptics {
-    private val shader =
-        if (ActivityManager.isHighEndGfx()) runCatching { RuntimeShader(SOURCE) }.getOrNull()
-        else null
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
 
     fun draw(
@@ -26,8 +24,8 @@ internal class GlassOptics {
         dispersion: Float,
         alpha: Float,
     ): Boolean {
-        val s = shader ?: return false
         if (!c.isHardwareAccelerated) return false
+        val s = sharedShader() ?: return false
         s.setFloatUniform("uCenter", r.centerX(), r.centerY())
         s.setFloatUniform("uExtent", r.width() / 2f, r.height() / 2f)
         s.setFloatUniform("uRadius", radius)
@@ -41,6 +39,20 @@ internal class GlassOptics {
     }
 
     private companion object {
+        private var compiled: RuntimeShader? = null
+        private var failed = false
+
+        fun sharedShader(): RuntimeShader? {
+            if (failed || Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+                !ActivityManager.isHighEndGfx()) {
+                return null
+            }
+            return compiled ?: runCatching { RuntimeShader(SOURCE) }
+                .onFailure { failed = true }
+                .getOrNull()
+                ?.also { compiled = it }
+        }
+
         val SOURCE =
             """
             uniform float2 uCenter;

@@ -229,6 +229,7 @@ class MusicCard : IslandCard() {
 
     override fun onClose() {
         closed = true
+        backdrop.setImageDrawable(null)
         controller?.unregisterCallback(callback)
         controller = null
     }

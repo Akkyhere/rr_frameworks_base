@@ -45,28 +45,35 @@ class EdgeLightView(context: Context) : FrameLayout(context) {
 
     var userStrokeWidth: Int = 8
         set(value) {
-            field = value.coerceIn(2, 32)
+            val clamped = value.coerceIn(2, 32)
+            if (field == clamped) return
+            field = clamped
             edgePaint.strokeWidth = field * resources.displayMetrics.density
-            invalidate()
+            if (isVisible || pulseRunning) invalidate()
         }
 
     var userSpread: Float = EDGE_LIGHT_DEFAULT_SPREAD
         set(value) {
-            field = value.coerceIn(0.05f, 1f)
-            invalidate()
+            val clamped = value.coerceIn(0.05f, 1f)
+            if (field == clamped) return
+            field = clamped
+            if (isVisible || pulseRunning) invalidate()
         }
 
     var userIntensity: Float = EDGE_LIGHT_DEFAULT_INTENSITY
         set(value) {
-            field = value.coerceIn(0f, 1f)
-            invalidate()
+            val clamped = value.coerceIn(0f, 1f)
+            if (field == clamped) return
+            field = clamped
+            if (isVisible || pulseRunning) invalidate()
         }
 
     var edgeStyle: String = STYLE_DEFAULT
         set(value) {
+            if (field == value) return
             field = value
             if (useRainbowGradient) updateRainbowGradient()
-            invalidate()
+            if (isVisible || pulseRunning) invalidate()
         }
 
     var animationEffect: String = EFFECT_NONE
@@ -105,6 +112,19 @@ class EdgeLightView(context: Context) : FrameLayout(context) {
     private val sparkles = mutableListOf<Sparkle>()
 
     private val roundedPath = Path()
+    private val effectPath = Path()
+    private val pathMeasure = PathMeasure()
+    private val posScratch = FloatArray(2)
+    private val tanScratch = FloatArray(2)
+    private val effectPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeCap = Paint.Cap.ROUND
+    }
+    private val glowAlphas = FloatArray(5)
+    private val glowStops = FloatArray(5)
+    private val glowRevStops = FloatArray(5)
+    private val glowFwdColors = IntArray(5)
+    private val glowRevColors = IntArray(5)
     private val roundedRect = RectF()
     private var cornerRadius: Float = 0f
     private var pathLength: Float = 0f
@@ -131,7 +151,7 @@ class EdgeLightView(context: Context) : FrameLayout(context) {
                 glowBaseColor = RAINBOW[0]
                 updateRainbowGradient()
             }
-            invalidate()
+            if (isVisible || pulseRunning) invalidate()
         }
 
     var pulseRunning: Boolean
@@ -249,14 +269,24 @@ class EdgeLightView(context: Context) : FrameLayout(context) {
         }
     }
 
-    private fun buildGlowAlpha(baseAlpha: Float): FloatArray {
+    private fun fillGlowArrays(base: Int, baseAlpha: Float) {
         val a = (baseAlpha * userIntensity).coerceIn(0f, 1f)
-        return floatArrayOf(a, a * 0.65f, a * 0.28f, a * 0.08f, 0f)
-    }
-
-    private fun spreadStops(): FloatArray {
+        glowAlphas[0] = a
+        glowAlphas[1] = a * 0.65f
+        glowAlphas[2] = a * 0.28f
+        glowAlphas[3] = a * 0.08f
+        glowAlphas[4] = 0f
         val s = userSpread.coerceIn(0.05f, 1f)
-        return floatArrayOf(0f, s * 0.10f, s * 0.30f, s * 0.60f, s)
+        glowStops[0] = 0f
+        glowStops[1] = s * 0.10f
+        glowStops[2] = s * 0.30f
+        glowStops[3] = s * 0.60f
+        glowStops[4] = s
+        for (i in 0 until 5) {
+            glowFwdColors[i] = colorWithAlpha(base, glowAlphas[i])
+            glowRevColors[i] = colorWithAlpha(base, glowAlphas[4 - i])
+            glowRevStops[i] = 1f - glowStops[4 - i]
+        }
     }
 
     private fun colorWithAlpha(baseColor: Int, alphaFloat: Float): Int {
@@ -278,53 +308,43 @@ class EdgeLightView(context: Context) : FrameLayout(context) {
     private fun drawGlowDefault(canvas: Canvas) {
         if (userIntensity == 0f) return
         val base = effectiveGlowBaseColor() and 0x00FFFFFF
-        val alphas = buildGlowAlpha(currentGlowAlpha())
-        val stops = spreadStops()
+        fillGlowArrays(base, currentGlowAlpha())
         val spreadPx = width * userSpread
 
-        val leftColors  = IntArray(5) { colorWithAlpha(base, alphas[it]) }
-        val leftGradient = LinearGradient(
+        glowPaint.shader = LinearGradient(
             0f, 0f, spreadPx, 0f,
-            leftColors, stops, Shader.TileMode.CLAMP
+            glowFwdColors, glowStops, Shader.TileMode.CLAMP
         )
-        glowPaint.shader = leftGradient
         canvas.drawRect(0f, 0f, spreadPx, height.toFloat(), glowPaint)
 
-        val rightColors = IntArray(5) { colorWithAlpha(base, alphas[4 - it]) }
-        val rightGradient = LinearGradient(
+        glowPaint.shader = LinearGradient(
             width - spreadPx, 0f, width.toFloat(), 0f,
-            rightColors, stops.reversedArray().map { 1f - it }.toFloatArray(),
-            Shader.TileMode.CLAMP
+            glowRevColors, glowRevStops, Shader.TileMode.CLAMP
         )
-        glowPaint.shader = rightGradient
         canvas.drawRect(width - spreadPx, 0f, width.toFloat(), height.toFloat(), glowPaint)
     }
 
     private fun drawGlowRounded(canvas: Canvas) {
         if (userIntensity == 0f) return
         val base = effectiveGlowBaseColor() and 0x00FFFFFF
-        val alphas = buildGlowAlpha(currentGlowAlpha())
-        val stops = spreadStops()
+        fillGlowArrays(base, currentGlowAlpha())
         val spreadPxH = width  * userSpread
         val spreadPxV = height * userSpread
 
-        val buildColors = { a: FloatArray -> IntArray(5) { colorWithAlpha(base, a[it]) } }
-        val revStops = FloatArray(5) { 1f - stops[4 - it] }
-
         glowPaint.shader = LinearGradient(0f, 0f, spreadPxH, 0f,
-            buildColors(alphas), stops, Shader.TileMode.CLAMP)
+            glowFwdColors, glowStops, Shader.TileMode.CLAMP)
         canvas.drawRect(0f, 0f, spreadPxH, height.toFloat(), glowPaint)
 
         glowPaint.shader = LinearGradient(width - spreadPxH, 0f, width.toFloat(), 0f,
-            buildColors(FloatArray(5) { alphas[4 - it] }), revStops, Shader.TileMode.CLAMP)
+            glowRevColors, glowRevStops, Shader.TileMode.CLAMP)
         canvas.drawRect(width - spreadPxH, 0f, width.toFloat(), height.toFloat(), glowPaint)
 
         glowPaint.shader = LinearGradient(0f, 0f, 0f, spreadPxV,
-            buildColors(alphas), stops, Shader.TileMode.CLAMP)
+            glowFwdColors, glowStops, Shader.TileMode.CLAMP)
         canvas.drawRect(0f, 0f, width.toFloat(), spreadPxV, glowPaint)
 
         glowPaint.shader = LinearGradient(0f, height - spreadPxV, 0f, height.toFloat(),
-            buildColors(FloatArray(5) { alphas[4 - it] }), revStops, Shader.TileMode.CLAMP)
+            glowRevColors, glowRevStops, Shader.TileMode.CLAMP)
         canvas.drawRect(0f, height - spreadPxV, width.toFloat(), height.toFloat(), glowPaint)
     }
 
@@ -431,29 +451,27 @@ class EdgeLightView(context: Context) : FrameLayout(context) {
         edgePaint.alpha = 255
         edgePaint.maskFilter = null
 
-        val measure = PathMeasure(roundedPath, false)
-        pathLength = measure.length
+        pathMeasure.setPath(roundedPath, false)
+        pathLength = pathMeasure.length
         val segments = 100
         val waveAmplitude = edgePaint.strokeWidth * 0.5f
 
-        val wavePath = Path()
+        effectPath.rewind()
         for (i in 0..segments) {
             val distance = (i.toFloat() / segments) * pathLength
-            val pos = FloatArray(2)
-            val tan = FloatArray(2)
-            measure.getPosTan(distance, pos, tan)
+            pathMeasure.getPosTan(distance, posScratch, tanScratch)
 
             val waveOffset = sin((effectProgress * 2 * PI + (i.toFloat() / segments) * 4 * PI)).toFloat() * waveAmplitude
-            val normalX = -tan[1]
-            val normalY = tan[0]
+            val normalX = -tanScratch[1]
+            val normalY = tanScratch[0]
 
-            val x = pos[0] + normalX * waveOffset
-            val y = pos[1] + normalY * waveOffset
+            val x = posScratch[0] + normalX * waveOffset
+            val y = posScratch[1] + normalY * waveOffset
 
-            if (i == 0) wavePath.moveTo(x, y) else wavePath.lineTo(x, y)
+            if (i == 0) effectPath.moveTo(x, y) else effectPath.lineTo(x, y)
         }
 
-        canvas.drawPath(wavePath, edgePaint)
+        canvas.drawPath(effectPath, edgePaint)
     }
 
     private fun drawSparkleEffect(canvas: Canvas) {
@@ -478,15 +496,16 @@ class EdgeLightView(context: Context) : FrameLayout(context) {
             )
         }
 
-        val sparklePaint = Paint(edgePaint).apply { strokeCap = Paint.Cap.ROUND }
+        effectPaint.set(edgePaint)
+        effectPaint.strokeCap = Paint.Cap.ROUND
         sparkles.forEach { sparkle ->
             sparkle.lifetime -= 0.03f
             val alpha = (sparkle.lifetime * 255).toInt().coerceIn(0, 255)
             val size = sparkle.maxSize * sin(sparkle.lifetime * PI).toFloat()
 
-            sparklePaint.alpha = alpha
-            sparklePaint.strokeWidth = size
-            canvas.drawPoint(sparkle.x, sparkle.y, sparklePaint)
+            effectPaint.alpha = alpha
+            effectPaint.strokeWidth = size
+            canvas.drawPoint(sparkle.x, sparkle.y, effectPaint)
         }
     }
 
@@ -495,35 +514,35 @@ class EdgeLightView(context: Context) : FrameLayout(context) {
         edgePaint.maskFilter = null
         canvas.drawPath(roundedPath, edgePaint)
 
-        val measure = PathMeasure(roundedPath, false)
-        pathLength = measure.length
+        pathMeasure.setPath(roundedPath, false)
+        pathLength = pathMeasure.length
 
         sparkles.removeAll { it.lifetime <= 0f }
 
         if (sparkles.size < 20 && Random.nextFloat() < 0.3f) {
             val distance = Random.nextFloat() * pathLength
-            val pos = FloatArray(2)
-            measure.getPosTan(distance, pos, null)
+            pathMeasure.getPosTan(distance, posScratch, null)
 
             sparkles.add(
                 Sparkle(
-                    x = pos[0],
-                    y = pos[1],
+                    x = posScratch[0],
+                    y = posScratch[1],
                     lifetime = 1f,
                     maxSize = edgePaint.strokeWidth * (2f + Random.nextFloat() * 2f)
                 )
             )
         }
 
-        val sparklePaint = Paint(edgePaint).apply { strokeCap = Paint.Cap.ROUND }
+        effectPaint.set(edgePaint)
+        effectPaint.strokeCap = Paint.Cap.ROUND
         sparkles.forEach { sparkle ->
             sparkle.lifetime -= 0.03f
             val alpha = (sparkle.lifetime * 255).toInt().coerceIn(0, 255)
             val size = sparkle.maxSize * sin(sparkle.lifetime * PI).toFloat()
 
-            sparklePaint.alpha = alpha
-            sparklePaint.strokeWidth = size
-            canvas.drawPoint(sparkle.x, sparkle.y, sparklePaint)
+            effectPaint.alpha = alpha
+            effectPaint.strokeWidth = size
+            canvas.drawPoint(sparkle.x, sparkle.y, effectPaint)
         }
     }
 
@@ -537,11 +556,13 @@ class EdgeLightView(context: Context) : FrameLayout(context) {
         canvas.drawLine(halfStroke, 0f, halfStroke, height.toFloat(), edgePaint)
         canvas.drawLine(width - halfStroke, 0f, width - halfStroke, height.toFloat(), edgePaint)
 
+        effectPaint.set(edgePaint)
+        effectPaint.alpha = 255
         for (i in 0 until numChasers) {
             val offset = (effectProgress + i.toFloat() / numChasers) % 1f
             val centerY = offset * height
 
-            val gradient = LinearGradient(
+            effectPaint.shader = LinearGradient(
                 0f, centerY - segmentLength,
                 0f, centerY + segmentLength,
                 intArrayOf(
@@ -553,26 +574,22 @@ class EdgeLightView(context: Context) : FrameLayout(context) {
                 Shader.TileMode.CLAMP
             )
 
-            val chaserPaint = Paint(edgePaint).apply {
-                shader = gradient
-                alpha = 255
-            }
-
             canvas.drawLine(
                 halfStroke,
                 (centerY - segmentLength).coerceAtLeast(0f),
                 halfStroke,
                 (centerY + segmentLength).coerceAtMost(height.toFloat()),
-                chaserPaint
+                effectPaint
             )
             canvas.drawLine(
                 width - halfStroke,
                 (centerY - segmentLength).coerceAtLeast(0f),
                 width - halfStroke,
                 (centerY + segmentLength).coerceAtMost(height.toFloat()),
-                chaserPaint
+                effectPaint
             )
         }
+        effectPaint.shader = null
     }
 
     private fun drawChaseEffectRounded(canvas: Canvas) {
@@ -580,23 +597,23 @@ class EdgeLightView(context: Context) : FrameLayout(context) {
         edgePaint.maskFilter = null
         canvas.drawPath(roundedPath, edgePaint)
 
-        val measure = PathMeasure(roundedPath, false)
-        pathLength = measure.length
+        pathMeasure.setPath(roundedPath, false)
+        pathLength = pathMeasure.length
         val segmentLength = pathLength * 0.15f
         val numChasers = 3
 
+        effectPaint.set(edgePaint)
+        effectPaint.alpha = 255
         for (i in 0 until numChasers) {
             val offset = (effectProgress + i.toFloat() / numChasers) % 1f
             val centerDistance = offset * pathLength
 
-            val chaserPath = Path()
+            effectPath.rewind()
             val startDist = (centerDistance - segmentLength).coerceAtLeast(0f)
             val endDist = (centerDistance + segmentLength).coerceAtMost(pathLength)
 
-            measure.getSegment(startDist, endDist, chaserPath, true)
-
-            val chaserPaint = Paint(edgePaint).apply { alpha = 255 }
-            canvas.drawPath(chaserPath, chaserPaint)
+            pathMeasure.getSegment(startDist, endDist, effectPath, true)
+            canvas.drawPath(effectPath, effectPaint)
         }
     }
 
@@ -611,7 +628,8 @@ class EdgeLightView(context: Context) : FrameLayout(context) {
 
         val cometY = effectProgress * height
 
-        val gradient = LinearGradient(
+        effectPaint.set(edgePaint)
+        effectPaint.shader = LinearGradient(
             0f,
             (cometY - tailLength).coerceAtLeast(0f),
             0f,
@@ -620,27 +638,24 @@ class EdgeLightView(context: Context) : FrameLayout(context) {
             null,
             Shader.TileMode.CLAMP
         )
-
-        val cometPaint = Paint(edgePaint).apply {
-            shader = gradient
-            alpha = 255
-            strokeWidth = edgePaint.strokeWidth * 1.5f
-        }
+        effectPaint.alpha = 255
+        effectPaint.strokeWidth = edgePaint.strokeWidth * 1.5f
 
         canvas.drawLine(
             halfStroke,
             (cometY - tailLength).coerceAtLeast(0f),
             halfStroke,
             cometY,
-            cometPaint
+            effectPaint
         )
         canvas.drawLine(
             width - halfStroke,
             (cometY - tailLength).coerceAtLeast(0f),
             width - halfStroke,
             cometY,
-            cometPaint
+            effectPaint
         )
+        effectPaint.shader = null
     }
 
     private fun drawCometEffectRounded(canvas: Canvas) {
@@ -648,20 +663,19 @@ class EdgeLightView(context: Context) : FrameLayout(context) {
         edgePaint.maskFilter = null
         canvas.drawPath(roundedPath, edgePaint)
 
-        val measure = PathMeasure(roundedPath, false)
-        pathLength = measure.length
+        pathMeasure.setPath(roundedPath, false)
+        pathLength = pathMeasure.length
         val tailLength = pathLength * 0.2f
         val cometDistance = effectProgress * pathLength
 
-        val cometPath = Path()
+        effectPath.rewind()
         val startDist = (cometDistance - tailLength).coerceAtLeast(0f)
-        measure.getSegment(startDist, cometDistance, cometPath, true)
+        pathMeasure.getSegment(startDist, cometDistance, effectPath, true)
 
-        val cometPaint = Paint(edgePaint).apply {
-            alpha = 255
-            strokeWidth = edgePaint.strokeWidth * 1.5f
-        }
-        canvas.drawPath(cometPath, cometPaint)
+        effectPaint.set(edgePaint)
+        effectPaint.alpha = 255
+        effectPaint.strokeWidth = edgePaint.strokeWidth * 1.5f
+        canvas.drawPath(effectPath, effectPaint)
     }
 
     private fun updateRainbowGradient() {

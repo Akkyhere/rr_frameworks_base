@@ -6,6 +6,7 @@
 package com.android.systemui.glass.ui
 
 import android.graphics.RuntimeShader
+import android.os.Build
 import android.util.Log
 import androidx.annotation.MainThread
 
@@ -123,16 +124,20 @@ class GlassRimShader private constructor() {
         val shared: GlassRimShader?
             get() {
                 if (made == null && !failed) {
+                    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+                        failed = true
+                        return null
+                    }
                     try {
                         made = GlassRimShader()
-                    } catch (e: IllegalArgumentException) {
+                    } catch (e: RuntimeException) {
                         fail(e)
                     }
                 }
                 return made
             }
 
-        private fun fail(e: IllegalArgumentException) {
+        private fun fail(e: RuntimeException) {
             Log.e(TAG, "Glass rim shader failed, glass draws without its rim", e)
             failed = true
             made = null
