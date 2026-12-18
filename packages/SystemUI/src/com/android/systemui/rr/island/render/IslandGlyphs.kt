@@ -41,6 +41,13 @@ object IslandGlyphs {
     const val LOW_BATTERY = 24
     const val DND = 25
     const val CLIPBOARD = 26
+    const val PREVIOUS = 27
+    const val NEXT = 28
+    const val PLAY = 29
+    const val PAUSE = 30
+    const val SEND = 31
+    const val CHEVRON = 32
+    const val HEADPHONES = 33
 
     private const val STROKE = 2.2f
 
@@ -72,6 +79,13 @@ object IslandGlyphs {
         "M3 8.5A1.5 1.5 0 0 1 4.5 7h13A1.5 1.5 0 0 1 19 8.5v7a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 3 15.5zM21.5 10.5v3M11 10v2.5M11 14.8v.2",
         "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM8 12h8",
         "M9 4.5h6a1 1 0 0 1 1 1v1H8v-1a1 1 0 0 1 1-1zM8 5.5H6a1.5 1.5 0 0 0-1.5 1.5v12.5A1.5 1.5 0 0 0 6 21h12a1.5 1.5 0 0 0 1.5-1.5V7A1.5 1.5 0 0 0 18 5.5h-2M8.5 11.5h7M8.5 15.5h5",
+        "M18 6 9 12l9 6zM6 6v12",
+        "M6 6l9 6-9 6zM18 6v12",
+        "M8 5.5v13l10.5-6.5z",
+        "M9 6v12M15 6v12",
+        "M4 12l16-8-6 16-2-7z",
+        "M7 10l5 5 5-5",
+        "M4 15v-3a8 8 0 0 1 16 0v3M4.5 14h1A1.5 1.5 0 0 1 7 15.5v4A1.5 1.5 0 0 1 5.5 21h-1A1.5 1.5 0 0 1 3 19.5v-4A1.5 1.5 0 0 1 4.5 14zM18.5 14h1A1.5 1.5 0 0 1 21 15.5v4A1.5 1.5 0 0 1 19.5 21h-1A1.5 1.5 0 0 1 17 19.5v-4A1.5 1.5 0 0 1 18.5 14z",
     )
 
     private val paths = arrayOfNulls<Path>(DATA.size)
@@ -82,11 +96,13 @@ object IslandGlyphs {
     }
 
     /** Draws glyph [id] [size] px wide around ([cx], [cy]) with [paint]'s colour and alpha. */
-    fun draw(canvas: Canvas, id: Int, cx: Float, cy: Float, size: Float, paint: Paint) {
+    @JvmOverloads
+    fun draw(canvas: Canvas, id: Int, cx: Float, cy: Float, size: Float, paint: Paint,
+        stroke: Float = STROKE) {
         val path = path(id) ?: return
         val filled = id == BOLT
         paint.style = if (filled) Paint.Style.FILL else Paint.Style.STROKE
-        paint.strokeWidth = STROKE
+        paint.strokeWidth = stroke
         paint.strokeCap = Paint.Cap.ROUND
         paint.strokeJoin = Paint.Join.ROUND
         val s = size / 24f

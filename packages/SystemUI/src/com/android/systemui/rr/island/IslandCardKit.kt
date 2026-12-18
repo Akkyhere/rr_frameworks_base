@@ -20,7 +20,6 @@ import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.RippleDrawable
 import android.text.TextPaint
 import android.text.TextUtils
-import android.util.PathParser
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
@@ -358,17 +357,12 @@ abstract class IslandCard : IslandCardWindow.Content() {
 
 /** The cards' glyphs beside the pill's, on the same 24 unit grid. */
 internal object CardGlyphs {
-    val previous: Path by lazy { parse("M18 6 9 12l9 6zM6 6v12") }
-    val next: Path by lazy { parse("M6 6l9 6-9 6zM18 6v12") }
-    val play: Path by lazy { parse("M8 5.5v13l10.5-6.5z") }
-    val pause: Path by lazy { parse("M9 6v12M15 6v12") }
-    val send: Path by lazy { parse("M4 12l16-8-6 16-2-7z") }
-    val chevron: Path by lazy { parse("M7 10l5 5 5-5") }
-    val headphones: Path by lazy {
-        parse("M4 15v-3a8 8 0 0 1 16 0v3M4.5 14h1A1.5 1.5 0 0 1 7 15.5v4A1.5 1.5 0 0 1 5.5 21h-1A1.5 " +
-            "1.5 0 0 1 3 19.5v-4A1.5 1.5 0 0 1 4.5 14zM18.5 14h1A1.5 1.5 0 0 1 21 15.5v4A1.5 1.5 0 0 1 " +
-            "19.5 21h-1A1.5 1.5 0 0 1 17 19.5v-4A1.5 1.5 0 0 1 18.5 14z")
-    }
+    val previous: Path? get() = IslandGlyphs.path(IslandGlyphs.PREVIOUS)
+    val next: Path? get() = IslandGlyphs.path(IslandGlyphs.NEXT)
+    val play: Path? get() = IslandGlyphs.path(IslandGlyphs.PLAY)
+    val pause: Path? get() = IslandGlyphs.path(IslandGlyphs.PAUSE)
+    val send: Path? get() = IslandGlyphs.path(IslandGlyphs.SEND)
+    val headphones: Path? get() = IslandGlyphs.path(IslandGlyphs.HEADPHONES)
     val phone: Path? get() = IslandGlyphs.path(IslandGlyphs.PHONE)
     val hangUp: Path? get() = IslandGlyphs.path(IslandGlyphs.HANG_UP)
     val message: Path? get() = IslandGlyphs.path(IslandGlyphs.MESSAGE)
@@ -416,9 +410,9 @@ internal object CardGlyphs {
     })
 
     /** Strokes [path] [size] px wide from ([x], [y]), 2.2 units thick like the pill's. */
-    fun draw(canvas: Canvas, path: Path, x: Float, y: Float, size: Float, paint: Paint, stroke: Float = 2.2f) {
+    fun draw(canvas: Canvas, path: Path, x: Float, y: Float, size: Float, paint: Paint) {
         paint.style = Paint.Style.STROKE
-        paint.strokeWidth = stroke
+        paint.strokeWidth = 2.2f
         paint.strokeCap = Paint.Cap.ROUND
         paint.strokeJoin = Paint.Join.ROUND
         canvas.save()
@@ -427,8 +421,6 @@ internal object CardGlyphs {
         canvas.drawPath(path, paint)
         canvas.restore()
     }
-
-    private fun parse(data: String): Path = PathParser.createPathFromPathData(data)
 }
 
 /** A card's button: a pill holding a glyph, a label or both, centred. */

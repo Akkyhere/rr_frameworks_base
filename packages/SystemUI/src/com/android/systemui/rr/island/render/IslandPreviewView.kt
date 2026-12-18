@@ -36,7 +36,8 @@ import kotlin.math.min
 
 /**
  * Remixer's stage for RR Island: a mock status bar with a stand-in camera, and the island looping
- * through sample activities with the real renderer and springs. It only runs while shown.
+ * through sample activities with the real renderer and springs, or the card one opens into. It
+ * only runs while shown.
  */
 class IslandPreviewView @JvmOverloads constructor(
     context: Context,
@@ -45,6 +46,14 @@ class IslandPreviewView @JvmOverloads constructor(
 
     fun interface OnSampleChangeListener {
         fun onSampleChanged(sample: Int)
+    }
+
+    interface OnCardChangeListener {
+        /** A card is [open], or the stage has none; with one it needs [height] px. */
+        fun onCardChanged(open: Boolean, height: Int)
+
+        /** Another song is on, or this one stopped or went on. */
+        fun onSongChanged()
     }
 
     private val scene = IslandScene(context) { postInvalidateOnAnimation() }
@@ -67,7 +76,16 @@ class IslandPreviewView @JvmOverloads constructor(
     private var clockText = ""
     private var clockMinute = -1L
 
-    private val art = makeArt()
+    /** The music on the stage, for tiles to play along to. */
+    val beat = SampleBeat()
+    private val songs = SampleSongs(beat)
+    private var card: SampleCard? = null
+    private var cardListener: OnCardChangeListener? = null
+    private var cardHeight = 0
+    private var shownSong = songs.song
+    private var songPlays = true
+    private var onPill = false
+
     private val photo = makePhoto()
     private val messages: Drawable = BitmapDrawable(resources, makeAppIcon())
     private val crest1: Drawable = BitmapDrawable(resources, makeCrest(home = true))
@@ -105,6 +123,7 @@ class IslandPreviewView @JvmOverloads constructor(
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
         renderer.refreshTheme(context)
+        card?.content?.refreshTheme()
         invalidate()
     }
 
@@ -148,19 +167,25 @@ class IslandPreviewView @JvmOverloads constructor(
     }
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
-        if (!pressStretch || !running) return super.onTouchEvent(event)
+        if (!running) return super.onTouchEvent(event)
+        val now = SystemClock.uptimeMillis()
+        if (card?.touch(event, now) == true) return true
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 val hit = scene.hit(event.x, event.y)
-                if (hit != IslandScene.HIT_NONE) {
-                    scene.setPressed(true, bubble = hit == IslandScene.HIT_BUBBLE,
-                        now = SystemClock.uptimeMillis())
+                onPill = hit != IslandScene.HIT_NONE && (pressStretch || card != null)
+                if (onPill) {
+                    if (pressStretch) scene.setPressed(true, bubble = hit == IslandScene.HIT_BUBBLE, now = now)
                     return true
                 }
             }
-            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                scene.setPressed(false, now = SystemClock.uptimeMillis())
-                if (event.actionMasked == MotionEvent.ACTION_UP) performClick()
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> if (onPill) {
+                onPill = false
+                scene.setPressed(false, now = now)
+                if (event.actionMasked == MotionEvent.ACTION_UP) {
+                    performClick()
+                    if (scene.hit(event.x, event.y) != IslandScene.HIT_NONE) openCard()
+                }
                 return true
             }
         }
@@ -175,6 +200,137 @@ class IslandPreviewView @JvmOverloads constructor(
     fun setCalmBars(calm: Boolean) {
         renderer.calmBars = calm
         invalidate()
+    }
+
+    /** The pill's bars follow the stage's music instead of looping. */
+    fun setLiveBars(live: Boolean) {
+        renderer.bands = if (live) beat.bands else null
+        invalidate()
+    }
+
+    /** One of [IslandSpectrum]'s styles in one of [SpectrumPalette]'s colours. */
+    fun setSpectrum(style: Int, color: Int) {
+        renderer.spectrumStyle = style.coerceIn(IslandSpectrum.BARS, IslandSpectrum.MATRIX)
+        renderer.spectrumColor = color.coerceIn(SpectrumPalette.ALBUM, SpectrumPalette.RAINBOW)
+        settleCard()
+    }
+
+    fun setAlbumTint(tint: Boolean) {
+        renderer.albumTint = tint
+        invalidate()
+    }
+
+    /** How the springs feel: 0 for RR's, then [IslandSpring]'s Bouncy, Smooth and Snappy. */
+    fun setFeel(feel: Int) {
+        scene.feel = feel
+    }
+
+    /** One of [IslandDismiss]'s styles. */
+    fun setDismissStyle(style: Int) {
+        card?.style = style.coerceIn(IslandDismiss.THROW, IslandDismiss.BOUNCE)
+    }
+
+    /** What the music and the message card show: the [spectrum], the app's name and the queue. */
+    fun setCardParts(spectrum: Boolean, appName: Boolean, upNext: Boolean) {
+        val content = card?.content ?: return
+        content.spectrumOn = spectrum
+        content.appName = appName
+        content.upNext = upNext
+        settleCard()
+    }
+
+    /** The card's own words, in the phone's language. */
+    fun setCardWords(music: String, messages: String, now: String, unread: String, upNext: String,
+        reply: String) {
+        card?.content?.words = SampleContent.Words(music, messages, now, unread, upNext, reply)
+        invalidate()
+    }
+
+    /** With a [listener] a tap on the pill opens its card; without one the stage has none. */
+    fun setOnCardChangeListener(listener: OnCardChangeListener?) {
+        cardListener = listener
+        if (listener == null || card != null) return
+        val content = SampleContent(context, renderer, songs, beat, photo)
+        card = SampleCard(this, scene, songs, beat, content, ::fillCard, ::onCardMoved)
+        content.settle(0L, atOnce = true)
+        updateGeometry()
+    }
+
+    val isCardOpen: Boolean get() = card?.wanted == true
+
+    /** Opens the message's card while that's on the stage, else the music's. */
+    fun openCard() {
+        if (running && held == null && !isCardOpen) card?.open(SystemClock.uptimeMillis())
+    }
+
+    private fun fillCard() {
+        val card = card ?: return
+        card.content.message = showing == SAMPLE_MESSAGE
+        if (showing != SAMPLE_MESSAGE && showing != SAMPLE_MUSIC) show(SAMPLE_MUSIC)
+        card.content.rows = SONGS
+        card.content.settle(0L, atOnce = true)
+        val queue = if (card.content.queueOpen) 0f else dp(card.content.queueHeight)
+        val room = resources.displayMetrics.heightPixels * CARD_SHARE
+        if (card.bottom + queue + dp(UNDER_CARD) > room) card.content.rows = 1
+    }
+
+    fun closeCard() {
+        card?.close(SystemClock.uptimeMillis())
+    }
+
+    /** Folds an open card and opens it again, to show how that feels. */
+    fun replayFeel() {
+        card?.replay(SystemClock.uptimeMillis())
+    }
+
+    /** Sends an open card off and brings it back, to show how it leaves. */
+    fun replayDismiss() {
+        card?.send(1f, 0f, back = true, SystemClock.uptimeMillis())
+    }
+
+    /** Brings the loop round to the song, and plays on if it was paused. */
+    fun play() {
+        if (fixed == SAMPLE_LOOP && !isCardOpen) show(SAMPLE_MUSIC)
+        if (beat.playing) return
+        songs.play(true, SystemClock.uptimeMillis())
+        tellSong()
+    }
+
+    /** The cover of the song on the stage. */
+    val cover: Bitmap get() = songs.song.cover
+
+    /** Gives [palette] the stage's colours in [mode], one of [SpectrumPalette]'s. */
+    fun setPalette(palette: SpectrumPalette, mode: Int) =
+        palette.set(mode, renderer.accent, songs.song.color, songs.song.second)
+
+    private fun settleCard() {
+        card?.let { it.content.settle(SystemClock.uptimeMillis(), atOnce = !it.covers) }
+        tellCard()
+        invalidate()
+    }
+
+    private fun onCardMoved() {
+        sampleStart = SystemClock.uptimeMillis()
+        tellSong()
+        tellCard()
+        advance()
+        postInvalidateOnAnimation()
+    }
+
+    private fun tellCard() {
+        val card = card ?: return
+        val height = if (card.wanted) (card.bottom + dp(UNDER_CARD)).toInt() else 0
+        if (height == cardHeight) return
+        cardHeight = height
+        cardListener?.onCardChanged(height > 0, height)
+    }
+
+    private fun tellSong() {
+        if (songs.song === shownSong && beat.playing == songPlays) return
+        shownSong = songs.song
+        songPlays = beat.playing
+        advance()
+        cardListener?.onSongChanged()
     }
 
     fun setSweepGlow(enabled: Boolean) {
@@ -302,9 +458,17 @@ class IslandPreviewView @JvmOverloads constructor(
         invalidate()
     }
 
-    /** Holds the stage on one of the SAMPLE_ constants, or loops through all with [SAMPLE_LOOP]. */
+    /**
+     * Holds the stage on one of the SAMPLE_ constants, or loops through all with [SAMPLE_LOOP].
+     * An open card makes way for the sample's own, if it has one.
+     */
     fun setSample(sample: Int) {
         fixed = if (sample in 0 until SAMPLE_COUNT) sample else SAMPLE_LOOP
+        when (fixed) {
+            showing -> {}
+            SAMPLE_MUSIC, SAMPLE_MESSAGE -> replayFeel()
+            else -> closeCard()
+        }
         show(if (fixed == SAMPLE_LOOP) showing else fixed)
     }
 
@@ -350,6 +514,8 @@ class IslandPreviewView @JvmOverloads constructor(
         removeCallbacks(next)
         removeCallbacks(barFrame)
         scene.setVisible(run)
+        if (!run) card?.rest()
+        tellCard()
         if (run) {
             activePreview = WeakReference(this)
             if (batteryMode != IslandRenderer.BATTERY_OFF) {
@@ -426,18 +592,39 @@ class IslandPreviewView @JvmOverloads constructor(
         if (statusBar && mode == IslandScene.MODE_RIGHT) minX += dp(BATTERY_WIDTH) + renderer.clearance
         scene.setGeometry(lensX, paddingTop + placed.lensY, lensR, lensDx, lensDy, mode, minX, maxX,
             height.toFloat(), pillY = paddingTop + placed.pillY)
+        card?.place(paddingLeft + dp(10f), paddingTop + dp(6f),
+            w - paddingLeft - paddingRight - dp(20f), hole = camera)
+        if (isCardOpen) post { tellCard() }
     }
 
     override fun onDraw(canvas: Canvas) {
-        if (statusBar) drawStatusBar(canvas)
-        val delay = scene.draw(canvas, SystemClock.uptimeMillis())
+        val now = SystemClock.uptimeMillis()
+        val card = card
+        beat.step(now)
+        if (songs.step(now)) tellSong()
+        card?.step(now)
+        val covers = card?.covers == true
+        scene.setCovered(covers, covers)
+        scene.barsAllowed = !covers
+        // Only a real camera stays where it is under a card.
+        scene.drawLens = camera || !covers
+        if (statusBar) drawStatusBar(canvas, card?.barAlpha(now) ?: 1f)
+        var delay = scene.draw(canvas, now)
+        if (card != null) {
+            card.draw(canvas, face, now)
+            if (camera && card.drawn) scene.redrawLens(canvas)
+            val own = card.wait(now)
+            if (own in 0L until delay || delay < 0L) delay = own
+        }
         // One pending bar frame at most: every extra draw would start another chain.
         removeCallbacks(barFrame)
         if (!running) return
         if (delay == 0L) postInvalidateOnAnimation() else if (delay > 0L) postDelayed(barFrame, delay)
     }
 
-    private fun drawStatusBar(c: Canvas) {
+    private fun drawStatusBar(c: Canvas, alpha: Float) {
+        if (alpha <= 0f) return
+        clockPaint.color = IslandRenderer.withAlpha(BAR_TEXT, alpha)
         val cy = barCy
         val now = System.currentTimeMillis()
         if (now / MINUTE_MS != clockMinute) {
@@ -458,7 +645,7 @@ class IslandPreviewView @JvmOverloads constructor(
         box.set(left, cy - dp(5.5f), left + dp(BATTERY_WIDTH), cy + dp(5.5f))
         battery.style = Paint.Style.STROKE
         battery.strokeWidth = dp(1.5f)
-        battery.color = BATTERY
+        battery.color = IslandRenderer.withAlpha(BATTERY, alpha)
         c.drawRoundRect(box, dp(3f), dp(3f), battery)
         battery.style = Paint.Style.FILL
         box.set(left + dp(2.5f), cy - dp(3f), left + dp(2.5f) + dp(17f) * 0.68f, cy + dp(3f))
@@ -487,6 +674,13 @@ class IslandPreviewView @JvmOverloads constructor(
         held?.let {
             face = it
             scene.setState(it, null, false)
+            return
+        }
+        if (card?.wanted == true || card?.away == true) {
+            removeCallbacks(next)
+            face = if (showing == SAMPLE_MESSAGE) messageIcon() else music()
+            scene.setState(if (card?.away == true) null else face, null, false)
+            scene.setStack(0)
             return
         }
         var now = SystemClock.uptimeMillis()
@@ -552,9 +746,12 @@ class IslandPreviewView @JvmOverloads constructor(
 
     // Sample faces
 
-    private fun music() = IslandFace("music", PINK, lead = IslandFace.LEAD_ART, image = art,
-        trail = IslandFace.TRAIL_BARS, playing = true, minWidth = dp(140f),
-        description = "Nightcall, Kavinsky")
+    /** The song on the stage, as the pill shows it. */
+    fun music(): IslandFace = with(songs.song) {
+        IslandFace("music", color, lead = IslandFace.LEAD_ART, image = small,
+            trail = IslandFace.TRAIL_BARS, playing = beat.playing, minWidth = dp(140f),
+            description = "$title, $artist", second = second, deep = deep)
+    }
 
     private fun timer(t: Long): IslandFace {
         val left = (299L - t / 1000L).coerceAtLeast(0L)
@@ -596,13 +793,6 @@ class IslandPreviewView @JvmOverloads constructor(
         String.format(Locale.getDefault(), "%d:%02d", seconds / 60, seconds % 60)
 
     // Sample pictures, drawn so the preview needs no resources
-
-    private fun makeArt(): Bitmap = square { c, s ->
-        val p = Paint(Paint.ANTI_ALIAS_FLAG)
-        p.shader = LinearGradient(0f, 0f, s, s, intArrayOf(0xFFFF4D6D.toInt(), 0xFF7B2CBF.toInt(),
-            0xFF240046.toInt()), floatArrayOf(0f, 0.7f, 1f), Shader.TileMode.CLAMP)
-        c.drawRect(0f, 0f, s, s, p)
-    }
 
     private fun makePhoto(): Bitmap = square { c, s ->
         val p = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -700,8 +890,11 @@ class IslandPreviewView @JvmOverloads constructor(
         private const val BATTERY_WIDTH = 22f
         private const val MINUTE_MS = 60_000L
         private const val ASSET_PX = 72
+        private const val SONGS = 3
+        /** Room for the page's buttons under an open card, and how much of the window it may take. */
+        private const val UNDER_CARD = 72f
+        private const val CARD_SHARE = 0.6f
 
-        private const val PINK = 0xFFFF5C8A.toInt()
         private const val BLUE = 0xFF60A5FA.toInt()
         private const val BLUE_TEXT = 0xFFBFDBFE.toInt()
         private const val AMBER = 0xFFF5A524.toInt()

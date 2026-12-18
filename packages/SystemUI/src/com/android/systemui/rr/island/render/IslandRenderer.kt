@@ -363,7 +363,11 @@ class IslandRenderer(context: Context) {
     @JvmOverloads
     fun drawBody(c: Canvas, r: RectF, rim: Int, flash: Int, rimAlpha: Float, tint: Int = 0) {
         if (look == LOOK_GHOST) return
-        val radius = min(r.width(), r.height()) / 2f
+        drawBody(c, r, min(r.width(), r.height()) / 2f, rim, flash, rimAlpha, tint)
+    }
+
+    /** The same body with corners of [radius], in any look: a card's. */
+    fun drawBody(c: Canvas, r: RectF, radius: Float, rim: Int, flash: Int, rimAlpha: Float, tint: Int) {
         val previewGlass = surface == SURFACE_GLASS && glass == GLASS_TINT
         val s = rimStrengthScale.coerceIn(0.4f, 1.6f)
         fill.shader = null
@@ -1027,7 +1031,8 @@ class IslandRenderer(context: Context) {
         image.shader = null
     }
 
-    private fun drawRound(c: Canvas, b: Bitmap, cx: Float, cy: Float, size: Float, radius: Float, alpha: Float) =
+    /** [b] [size] wide around ([cx], [cy]), its corners rounded by [radius]. */
+    fun drawRound(c: Canvas, b: Bitmap, cx: Float, cy: Float, size: Float, radius: Float, alpha: Float) =
         drawImage(c, b, cx - size / 2f, cy - size / 2f, size, radius, alpha)
 
     private fun drawTinted(c: Canvas, d: Drawable, cx: Float, cy: Float, size: Float, color: Int, alpha: Float) {

@@ -531,7 +531,7 @@ class IslandScene(context: Context, private val invalidate: () -> Unit) {
         c.translate(drag.value, 0f)
         if (!launching) {
             if (ghost) {
-                (face ?: old ?: last)?.let {
+                (face ?: old ?: last)?.takeIf { !coverPill }?.let {
                     r.drawGhost(c, lensX, lensY, lensR, lensDx, it, ringValue(now), p, 1f,
                         mode == MODE_RIGHT, lensDy)
                 }
@@ -548,6 +548,11 @@ class IslandScene(context: Context, private val invalidate: () -> Unit) {
         c.restore()
         drawBattery(c, now, if (launching) 0f else p)
         return if (batteryMoving(now)) 0L else nextFrame(now)
+    }
+
+    /** The stand-in camera once more, over what a preview drew on top of it. */
+    fun redrawLens(c: Canvas) {
+        if (lensR > 0f) renderer.drawLens(c, lensX, lensY, lensR, lensDx, lensDy)
     }
 
     private fun stepBattery(now: Long) {

@@ -29,6 +29,7 @@ import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.Button
 import android.widget.LinearLayout
 import com.android.systemui.res.R
+import com.android.systemui.rr.island.render.IslandGlyphs
 import com.android.systemui.rr.island.render.IslandRenderer
 import com.android.systemui.rr.island.render.IslandSpring
 import java.util.concurrent.Executor
@@ -172,7 +173,7 @@ class QueueButton(context: Context) : View(context) {
         line.color = tint
         canvas.save()
         canvas.rotate(180f * open, glyphX + size / 2f, cy)
-        CardGlyphs.draw(canvas, CardGlyphs.chevron, glyphX, cy - size / 2f, size, line, 2.6f)
+        IslandGlyphs.draw(canvas, IslandGlyphs.CHEVRON, glyphX + size / 2f, cy, size, line, 2.6f)
         canvas.restore()
         val room = width - (2 * PAD + START + GAP + END) * density - size
         val text = TextUtils.ellipsize(label, type, max(0f, room + 1f), TextUtils.TruncateAt.END)
