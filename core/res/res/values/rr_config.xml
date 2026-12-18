@@ -55,4 +55,10 @@
     <string name="config_bypassChargingOffValue" translatable="false">1</string>
 
     <bool name="config_gameOverdriveSupported">false</bool>
+
+    <!-- Privileged apps that may write one Settings.Secure key of their own without
+         WRITE_SECURE_SETTINGS, as "package/key". For OEM apps that write it through a vendor
+         permission this build doesn't have. -->
+    <string-array name="config_privappSecureSettingsAllowlist" translatable="false">
+    </string-array>
 </resources>

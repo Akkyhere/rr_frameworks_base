@@ -2074,7 +2074,9 @@ public class SettingsProvider extends ContentProvider {
             boolean makeDefault, @CanBeCURRENT @UserIdInt int requestingUserId, int operation,
             boolean forceNotify, int mode, boolean overrideableByRestore) {
         // Make sure the caller can change the settings.
-        enforceHasAtLeastOnePermission(Manifest.permission.WRITE_SECURE_SETTINGS);
+        if (!isAllowlistedPrivappSecureWrite(name)) {
+            enforceHasAtLeastOnePermission(Manifest.permission.WRITE_SECURE_SETTINGS);
+        }
 
         // Resolve the userId on whose behalf the call is made.
         final int callingUserId = resolveCallingUserIdEnforcingPermissions(requestingUserId);
@@ -2711,6 +2713,30 @@ public class SettingsProvider extends ContentProvider {
                 }
             }
         }
+    }
+
+    /**
+     * Ported OEM apps can write a Secure key of their own through a vendor permission this
+     * build doesn't have. A privileged app may write the keys the device lists for it in
+     * config_privappSecureSettingsAllowlist.
+     */
+    private boolean isAllowlistedPrivappSecureWrite(String name) {
+        final String callingPackage = getCallingPackage();
+        if (name == null || callingPackage == null) {
+            return false;
+        }
+        final String wanted = callingPackage + "/" + name;
+        for (String entry : getContext().getResources().getStringArray(
+                com.android.internal.R.array.config_privappSecureSettingsAllowlist)) {
+            if (wanted.equals(entry)) {
+                try {
+                    return getCallingApplicationInfoOrThrow().isPrivilegedApp();
+                } catch (IllegalStateException e) {
+                    return false;
+                }
+            }
+        }
+        return false;
     }
 
     private ApplicationInfo getCallingApplicationInfoOrThrow() {

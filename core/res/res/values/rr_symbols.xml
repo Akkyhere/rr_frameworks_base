@@ -48,4 +48,6 @@
     <java-symbol type="string" name="config_bypassChargingOffValue" />
 
     <java-symbol type="bool" name="config_gameOverdriveSupported" />
+
+    <java-symbol type="array" name="config_privappSecureSettingsAllowlist" />
 </resources>
