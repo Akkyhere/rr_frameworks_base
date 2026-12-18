@@ -39,9 +39,7 @@ import android.hardware.display.DisplayManager;
 import android.media.AudioAttributes;
 import android.media.AudioManager;
 import android.media.AudioPlaybackConfiguration;
-import android.media.audiofx.Visualizer;
 import android.os.Handler;
-import android.os.HandlerThread;
 import android.os.Looper;
 import android.os.PowerManager;
 import android.os.SystemClock;
@@ -60,6 +58,7 @@ import com.android.internal.statusbar.LetterboxDetails;
 import com.android.internal.view.AppearanceRegion;
 import com.android.systemui.CoreStartable;
 import com.android.systemui.dagger.SysUISingleton;
+import com.android.systemui.rr.audio.SpectrumTap;
 import com.android.systemui.statusbar.CommandQueue;
 import com.android.systemui.statusbar.policy.KeyguardStateController;
 
@@ -120,10 +119,11 @@ public final class PulseRenderer implements CoreStartable {
     private final Context mContext;
     private final KeyguardStateController mKeyguard;
     private final CommandQueue mCommandQueue;
+    private final SpectrumTap mTap;
+    private final SpectrumTap.Listener mOnSpectrum = this::onFft;
     private final Handler mMain = new Handler(Looper.getMainLooper());
     private final Object mLock = new Object();
 
-    private Handler mAudio;
     private Context mWindowContext;
     private WindowManager mWindowManager;
     private PulseView mView;
@@ -146,12 +146,9 @@ public final class PulseRenderer implements CoreStartable {
     private int mHeightDp = DEFAULT_HEIGHT_DP;
     private int mOpacity = DEFAULT_OPACITY;
 
-    // Guarded by mLock; written by the audio thread, read while drawing.
+    // Guarded by mLock; written by the tap's thread, read while drawing.
     private float[] mTargets = new float[DEFAULT_BARS];
     private long mLastFft;
-    // Audio thread only.
-    private Visualizer mVisualizer;
-    private int mLinkedSession;
 
     private final BroadcastReceiver mReceiver = new BroadcastReceiver() {
         @Override
@@ -173,10 +170,11 @@ public final class PulseRenderer implements CoreStartable {
 
     @Inject
     public PulseRenderer(Context context, KeyguardStateController keyguard,
-            CommandQueue commandQueue) {
+            CommandQueue commandQueue, SpectrumTap tap) {
         mContext = context;
         mKeyguard = keyguard;
         mCommandQueue = commandQueue;
+        mTap = tap;
     }
 
     @Override
@@ -186,9 +184,6 @@ public final class PulseRenderer implements CoreStartable {
         mWindowContext = mContext.createWindowContext(display,
                 WindowManager.LayoutParams.TYPE_NAVIGATION_BAR_PANEL, null);
         mWindowManager = mWindowContext.getSystemService(WindowManager.class);
-        HandlerThread thread = new HandlerThread("rr-pulse");
-        thread.start();
-        mAudio = new Handler(thread.getLooper());
 
         PowerManager power = mContext.getSystemService(PowerManager.class);
         mScreenOn = power == null || power.isInteractive();
@@ -299,10 +294,9 @@ public final class PulseRenderer implements CoreStartable {
                 && (mLockscreen || !mKeyguard.isShowing());
         if (show) {
             showWindow();
-            int session = mProjecting ? mMediaSession : 0;
-            mAudio.post(() -> linkVisualizer(session));
+            mTap.listen(mOnSpectrum, mProjecting ? mMediaSession : 0);
         } else {
-            mAudio.post(this::releaseVisualizer);
+            mTap.stop(mOnSpectrum);
             synchronized (mLock) {
                 Arrays.fill(mTargets, 0f);
             }
@@ -355,59 +349,6 @@ public final class PulseRenderer implements CoreStartable {
             Log.w(TAG, "Pulse window already gone", e);
         }
         mView = null;
-    }
-
-    private void linkVisualizer(int session) {
-        if (mVisualizer != null) {
-            if (mLinkedSession == session) {
-                return;
-            }
-            releaseVisualizer();
-        }
-        Visualizer created = null;
-        try {
-            created = new Visualizer(session);
-            created.setEnabled(false);
-            int[] range = Visualizer.getCaptureSizeRange();
-            created.setCaptureSize(range[1]);
-            int maxRate = Visualizer.getMaxCaptureRate();
-            int rate = maxRate > 0 ? (int) (maxRate * 0.75f) : 10000;
-            int status = created.setDataCaptureListener(new Visualizer.OnDataCaptureListener() {
-                @Override
-                public void onWaveFormDataCapture(Visualizer v, byte[] waveform, int rate) {
-                }
-
-                @Override
-                public void onFftDataCapture(Visualizer v, byte[] fft, int rate) {
-                    onFft(fft);
-                }
-            }, rate, false /* waveform */, true /* fft */);
-            if (status != Visualizer.SUCCESS) {
-                throw new IllegalStateException("capture listener " + status);
-            }
-            created.setEnabled(true);
-            mVisualizer = created;
-            mLinkedSession = session;
-        } catch (RuntimeException e) {
-            Log.w(TAG, "Visualizer unavailable", e);
-            if (created != null) {
-                created.release();
-            }
-        }
-    }
-
-    private void releaseVisualizer() {
-        Visualizer viz = mVisualizer;
-        mVisualizer = null;
-        if (viz == null) {
-            return;
-        }
-        try {
-            viz.setEnabled(false);
-            viz.release();
-        } catch (RuntimeException e) {
-            Log.w(TAG, "Visualizer release failed", e);
-        }
     }
 
     private void onFft(byte[] fft) {
