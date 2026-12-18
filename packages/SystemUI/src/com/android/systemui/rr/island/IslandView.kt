@@ -462,6 +462,7 @@ class IslandView @JvmOverloads constructor(
         }
         setGlass(glass)
         scene.stackSwipe = settings.stackSwipe
+        scene.feel = settings.feel
         if (!settings.sweepGlow || repository?.fullscreen == true) scene.cancelSweep()
         // Sync an open card's glass, surface, rim strength and density.
         if (glass?.live == true) IslandCardWindow.current?.restoreGlass()

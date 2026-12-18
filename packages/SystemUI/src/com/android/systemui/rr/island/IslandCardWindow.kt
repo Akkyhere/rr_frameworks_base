@@ -217,7 +217,7 @@ class IslandCardWindow private constructor(
             // Glass shows the pill under it: the pill steps out while its card is up.
             if (card.onGlass) repository.coverCard(key, true)
             reveal.snap(0f)
-            reveal.animateTo(1f, SystemClock.uptimeMillis())
+            reveal.animateTo(1f, SystemClock.uptimeMillis(), repository.settings.feel)
             step()
             if (!removed) {
                 if (!focusable) {
@@ -392,7 +392,7 @@ class IslandCardWindow private constructor(
         card.cancelSweep()
         hideIme()
         refreshAnchor(item)
-        reveal.animateTo(0f, SystemClock.uptimeMillis())
+        reveal.animateTo(0f, SystemClock.uptimeMillis(), repository.settings.feel)
         if (card.translationY != 0f) settle()
         step()
     }

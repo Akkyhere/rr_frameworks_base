@@ -15,14 +15,14 @@ import kotlin.math.sqrt
  * Retargeting mid-flight keeps its velocity. Times are in ms on one clock of the caller's choice.
  */
 class IslandSpring(
-    stiffness: Float = STIFFNESS,
-    dampingRatio: Float = DAMPING,
+    private val stiffness: Float = STIFFNESS,
+    private val dampingRatio: Float = DAMPING,
     /** Settled once both displacement and velocity (per second) are below this. */
     private val threshold: Float = 0.5f,
 ) {
-    private val w0 = sqrt(stiffness)
-    private val zeta = dampingRatio.coerceIn(0.05f, 1f)
-    private val wd = w0 * sqrt(1f - zeta * zeta)
+    private var w0 = 0f
+    private var zeta = 0f
+    private var wd = 0f
 
     var value = 0f
         private set
@@ -34,6 +34,16 @@ class IslandSpring(
     private var x0 = 0f
     private var v0 = 0f
     private var start = 0L
+
+    init {
+        tune(stiffness, dampingRatio)
+    }
+
+    private fun tune(stiffness: Float, dampingRatio: Float) {
+        w0 = sqrt(stiffness)
+        zeta = dampingRatio.coerceIn(0.05f, 1f)
+        wd = w0 * sqrt(1f - zeta * zeta)
+    }
 
     /** Jumps to [v] and stops. */
     fun snap(v: Float) {
@@ -53,6 +63,15 @@ class IslandSpring(
         start = now
         running = abs(x0) > threshold || abs(v0) > threshold
         if (!running) value = to
+    }
+
+    /** Heads for [to] with the [feel] picked in Remixer; 0, RR's, is the spring's own. */
+    fun animateTo(to: Float, now: Long, feel: Int) {
+        if (to == target && running) return
+        if (running) kick(0f, now)
+        val at = (feel - 1) * 4 + if (to > value) 0 else 2
+        tune(FEELS.getOrElse(at) { stiffness }, FEELS.getOrElse(at + 1) { dampingRatio })
+        animateTo(to, now)
     }
 
     /** Adds [velocity] (units per second), for a squish or a bump. */
@@ -107,5 +126,12 @@ class IslandSpring(
         /** The island's spring: about 3% overshoot, settled in roughly 300 ms. */
         const val STIFFNESS = 380f
         const val DAMPING = 0.75f
+
+        /** Bouncy, Smooth and Snappy: stiffness and damping on the way up, then down. */
+        private val FEELS = floatArrayOf(
+            380f, 0.66f, 420f, 0.78f,
+            280f, 0.92f, 310f, 0.96f,
+            750f, 0.84f, 820f, 0.90f,
+        )
     }
 }

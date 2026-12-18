@@ -50,6 +50,9 @@ class IslandScene(context: Context, private val invalidate: () -> Unit) {
     /** Draws a stand-in camera; for previews. */
     var drawLens = false
 
+    /** How the pill springs out, in and to a new width: [IslandSpring.animateTo]'s feel. */
+    var feel = 0
+
     /** Shows stacked multi-capsule ears behind the pill when 2+ activities are active. */
     var stackSwipe = false
         set(value) {
@@ -797,13 +800,13 @@ class IslandScene(context: Context, private val invalidate: () -> Unit) {
             EXIT -> if (want != null && !swapping) reenter(want, now)
         }
         // A pill a swipe up left small, that didn't minimize after all, grows back.
-        if (phase == SHOWN && appear.target < 1f) appear.animateTo(1f, now)
+        if (phase == SHOWN && appear.target < 1f) appear.animateTo(1f, now, feel)
         val f = face
         if (f != null && now >= resizeAt) {
             val w = targetWidth(f)
-            if (w != width.target) width.animateTo(w, now)
+            if (w != width.target) width.animateTo(w, now, feel)
         }
-        if (phase == EXIT && now >= exitAt && appear.target != 0f) appear.animateTo(0f, now)
+        if (phase == EXIT && now >= exitAt && appear.target != 0f) appear.animateTo(0f, now, feel)
         appear.update(now)
         width.update(now)
         drag.update(now)
@@ -872,7 +875,7 @@ class IslandScene(context: Context, private val invalidate: () -> Unit) {
             startLanding(now)
         } else {
             appear.snap(0f)
-            appear.animateTo(1f, now)
+            appear.animateTo(1f, now, feel)
             inAt = now + ENTER_DELAY
         }
         landUntil = 0L
@@ -937,7 +940,7 @@ class IslandScene(context: Context, private val invalidate: () -> Unit) {
             appear.snap(1f)
             startLanding(now)
         } else {
-            appear.animateTo(1f, now)
+            appear.animateTo(1f, now, feel)
         }
         landUntil = 0L
         val o = old
