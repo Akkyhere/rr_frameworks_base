@@ -42,6 +42,7 @@ import com.android.systemui.rr.island.render.IslandDismiss
 import com.android.systemui.rr.island.render.IslandGlyphs
 import com.android.systemui.rr.island.render.IslandRenderer
 import com.android.systemui.rr.island.render.IslandSpring
+import com.android.systemui.rr.island.render.PrismRim
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
@@ -1282,6 +1283,7 @@ class IslandCardWindow private constructor(
             style = Paint.Style.STROKE
             strokeWidth = 1.2f * density
         }
+        private val prism by lazy { PrismRim() }
         /** The glass behind the card, made once it is in its window. */
         private var blur: BackgroundBlurDrawable? = null
         private val shade = Paint()
@@ -1547,6 +1549,7 @@ class IslandCardWindow private constructor(
             if (repository.settings.look == IslandSettings.LOOK_NEON) {
                 val accent = context.getColor(android.R.color.system_accent1_400)
                 val nw = IslandRenderer.neonWidthDpFor(rimScale) * density
+                stroke.shader = null
                 stroke.strokeWidth = nw
                 stroke.color = IslandRenderer.withAlpha(
                     accent, (0.55f + 0.45f * rimScale).coerceIn(0f, 1f))
@@ -1559,9 +1562,11 @@ class IslandCardWindow private constructor(
                     shape.bottom - inset, radius - inset, radius - inset, stroke)
             } else if (Color.alpha(rim) > 0 && !(rimmed && b != null)) {
                 stroke.clearShadowLayer()
-                val rw = IslandRenderer.rimWidthDpFor(rimScale) * density
+                val mode = repository.settings.rim
+                val rw = IslandRenderer.rimWidthDpFor(rimScale, mode) * density
                 stroke.strokeWidth = rw
                 stroke.color = IslandRenderer.scaleAlphaBoost(rim, rimScale)
+                stroke.shader = if (mode == IslandSettings.RIM_PRISM) prism.over(shape) else null
                 val inset = rw / 2f
                 canvas.drawRoundRect(shape.left + inset, shape.top + inset, shape.right - inset,
                     shape.bottom - inset, radius - inset, radius - inset, stroke)

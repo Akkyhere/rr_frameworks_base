@@ -201,6 +201,7 @@ class IslandRenderer(context: Context) {
     private val glassOptics by lazy { GlassOptics() }
     private var highlightShader: LinearGradient? = null
     private var highlightH = 0f
+    private val prism by lazy { PrismRim() }
     private var lensShader: RadialGradient? = null
     private var lensKey = 0f
     private var monetFill = resolveMonetSurface(context)
@@ -337,6 +338,7 @@ class IslandRenderer(context: Context) {
         rimMode == RIM_ACCENT -> accent
         rimMode == RIM_GREY -> GREY_RIM
         rimMode == RIM_OFF -> 0
+        rimMode == RIM_PRISM -> Color.WHITE
         else -> f.rim
     }
 
@@ -403,9 +405,10 @@ class IslandRenderer(context: Context) {
         }
         if (Color.alpha(rim) > 0 && rimAlpha > 0f &&
             !(look == LOOK_GLASS && onGlass && glass == GLASS_LIQUID)) {
-            val rw = dp(rimWidthDpFor(s))
+            val rw = dp(rimWidthDpFor(s, rimMode))
             stroke.strokeWidth = rw
             stroke.color = scaleAlphaBoost(rim, rimAlpha * s)
+            stroke.shader = if (rimMode == RIM_PRISM) prism.over(r) else null
             box.set(r)
             box.inset(rw / 2f, rw / 2f)
             c.drawRoundRect(box, radius - rw / 2f, radius - rw / 2f, stroke)
@@ -534,7 +537,8 @@ class IslandRenderer(context: Context) {
         val mainRadius = min(r.width(), r.height()) / 2f
         val dir = if (toLeft) -1f else 1f
         val s = rimStrengthScale.coerceIn(0.4f, 1.6f)
-        val rw = dp(rimWidthDpFor(s) * 0.9f)
+        val prismatic = rimMode == RIM_PRISM && look != LOOK_NEON
+        val rw = dp(rimWidthDpFor(s, if (prismatic) rimMode else RIM_ACTIVITY) * 0.9f)
         val baseFill = when {
             surface == SURFACE_AMOLED -> Color.BLACK
             surface == SURFACE_MONET -> monetFill
@@ -560,11 +564,13 @@ class IslandRenderer(context: Context) {
                 look == LOOK_NEON || rimMode == RIM_ACCENT -> accent
                 rimMode == RIM_GREY -> GREY_RIM
                 rimMode == RIM_OFF -> 0
+                prismatic -> Color.WHITE
                 rawColor != 0 -> withAlpha(rawColor, 0.55f)
                 else -> GREY_RIM
             }
             if (Color.alpha(rimTint) > 0) {
                 stroke.color = scaleAlphaBoost(rimTint, fade * s)
+                stroke.shader = if (prismatic) prism.over(box) else null
                 box.inset(rw / 2f, rw / 2f)
                 c.drawRoundRect(box, (rad - rw / 2f).coerceAtLeast(0f),
                     (rad - rw / 2f).coerceAtLeast(0f), stroke)
@@ -1064,6 +1070,7 @@ class IslandRenderer(context: Context) {
         const val RIM_ACCENT = 1
         const val RIM_GREY = 2
         const val RIM_OFF = 3
+        const val RIM_PRISM = 4
 
         const val GLASS_TINT = 0
         const val GLASS_FROSTED = 1
@@ -1132,13 +1139,15 @@ class IslandRenderer(context: Context) {
         fun scaleAlphaBoost(color: Int, factor: Float): Int =
             (color and 0xFFFFFF) or ((Color.alpha(color) * factor.coerceAtLeast(0f)).roundToInt().coerceIn(0, 255) shl 24)
 
-        fun rimWidthDpFor(scale: Float): Float {
+        /** The prism rim is half as wide again as the plain ones. */
+        fun rimWidthDpFor(scale: Float, mode: Int = RIM_ACTIVITY): Float {
             val s = scale.coerceIn(0.4f, 1.6f)
-            return if (s <= 1f) {
+            val w = if (s <= 1f) {
                 0.75f + (1.2f - 0.75f) * ((s - 0.4f) / 0.6f)
             } else {
                 1.2f + (1.85f - 1.2f) * ((s - 1f) / 0.6f)
             }
+            return if (mode == RIM_PRISM) w * 1.5f else w
         }
 
         fun neonWidthDpFor(scale: Float): Float {

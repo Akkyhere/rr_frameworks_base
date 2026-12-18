@@ -114,7 +114,7 @@ class IslandPreviewView @JvmOverloads constructor(
         invalidate()
     }
 
-    /** IslandRenderer.RIM_ACTIVITY, RIM_ACCENT, RIM_GREY or RIM_OFF. */
+    /** IslandRenderer.RIM_ACTIVITY, RIM_ACCENT, RIM_GREY, RIM_OFF or RIM_PRISM. */
     fun setRim(rim: Int) {
         renderer.rimMode = rim
         invalidate()
