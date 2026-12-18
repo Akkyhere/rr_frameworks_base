@@ -92,9 +92,12 @@ constructor(
     override fun start() {
         val observer = object : ContentObserver(handler) {
             override fun onChange(selfChange: Boolean) {
+                val oldFace = face
                 read()
                 setListening(mode != OFF)
                 evaluate()
+                // A face picked while Nightstand runs shows now, not next night.
+                if (active && face != oldFace) swapFace()
             }
         }
         for (key in arrayOf(KEY_MODE, KEY_FROM, KEY_TO, KEY_FACE)) {
@@ -184,18 +187,28 @@ constructor(
             val aod = Settings.Secure.getIntForUser(resolver, Settings.Secure.DOZE_ALWAYS_ON, 0, UserHandle.USER_CURRENT)
             Settings.System.putIntForUser(resolver, KEY_PREV_AOD, aod, UserHandle.USER_CURRENT)
             if (aod == 0) Settings.Secure.putIntForUser(resolver, Settings.Secure.DOZE_ALWAYS_ON, 1, UserHandle.USER_CURRENT)
-            val current = Settings.Secure.getIntForUser(resolver, Settings.Secure.LOCK_SCREEN_CUSTOM_CLOCK_STYLE, 0, UserHandle.USER_CURRENT)
-            // Only custom-to-custom switches are live; the system clock stays.
-            if (face > 0 && current > 0 && face != current) {
-                Settings.System.putIntForUser(resolver, KEY_PREV_FACE, current, UserHandle.USER_CURRENT)
-                Settings.Secure.putIntForUser(resolver, Settings.Secure.LOCK_SCREEN_CUSTOM_CLOCK_STYLE, face, UserHandle.USER_CURRENT)
-            } else {
-                Settings.System.putIntForUser(resolver, KEY_PREV_FACE, -1, UserHandle.USER_CURRENT)
-            }
+            Settings.System.putIntForUser(resolver, KEY_PREV_FACE, -1, UserHandle.USER_CURRENT)
+            swapFace()
             Settings.System.putIntForUser(resolver, KEY_ACTIVE, 1, UserHandle.USER_CURRENT)
         } else {
             restore()
         }
+    }
+
+    /**
+     * Shows the Nightstand face over the user's own, which [KEY_PREV_FACE] keeps while swapped.
+     * Only custom-to-custom switches are live; the system clock stays.
+     */
+    private fun swapFace() {
+        val prev = Settings.System.getIntForUser(resolver, KEY_PREV_FACE, -1, UserHandle.USER_CURRENT)
+        val current = Settings.Secure.getIntForUser(resolver, Settings.Secure.LOCK_SCREEN_CUSTOM_CLOCK_STYLE, 0, UserHandle.USER_CURRENT)
+        val own = if (prev > 0) prev else current
+        if (own <= 0) return
+        val target = if (face > 0) face else own
+        if (target != current) {
+            Settings.Secure.putIntForUser(resolver, Settings.Secure.LOCK_SCREEN_CUSTOM_CLOCK_STYLE, target, UserHandle.USER_CURRENT)
+        }
+        Settings.System.putIntForUser(resolver, KEY_PREV_FACE, if (target != own) own else -1, UserHandle.USER_CURRENT)
     }
 
     /** Puts the always-on display and the clock face back the way they were. */
