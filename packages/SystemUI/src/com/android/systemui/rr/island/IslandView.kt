@@ -275,6 +275,7 @@ class IslandView @JvmOverloads constructor(
         statusIcons = null
         setTicking(false)
         setBars(false)
+        repo?.sound?.show(barFrame, false)
         removeCallbacks(barFrame)
         removeCallbacks(longPress)
         removeCallbacks(endLaunch)
@@ -450,6 +451,7 @@ class IslandView @JvmOverloads constructor(
             settings.look
         }
         renderer.refreshTheme(context)
+        val bands = repository?.takeIf { settings.liveBars && !it.powerSave }?.sound?.bands
         val rimScale = settings.rimStrengthScale
         val glass = repository?.glass
         val glassChanged = glass?.read(effectiveLook, settings.surface, rimScale) == true
@@ -467,6 +469,8 @@ class IslandView @JvmOverloads constructor(
         IslandCardWindow.current?.syncTheme()
         if (!glassChanged && renderer.look == effectiveLook && renderer.rimMode == settings.rim &&
             renderer.calmBars == settings.calmBars && renderer.accent == accent &&
+            renderer.bands === bands && renderer.spectrumStyle == settings.spectrumStyle &&
+            renderer.spectrumColor == settings.spectrumColor &&
             renderer.glass == mode && renderer.surface == settings.surface &&
             renderer.rimStrengthScale == rimScale &&
             renderer.sweepColorMode == settings.sweepColor &&
@@ -480,6 +484,9 @@ class IslandView @JvmOverloads constructor(
         renderer.look = effectiveLook
         renderer.rimMode = settings.rim
         renderer.calmBars = settings.calmBars
+        renderer.bands = bands
+        renderer.spectrumStyle = settings.spectrumStyle
+        renderer.spectrumColor = settings.spectrumColor
         renderer.accent = accent
         renderer.glass = mode
         renderer.surface = settings.surface
@@ -591,6 +598,9 @@ class IslandView @JvmOverloads constructor(
             state.items.getOrNull(2)?.color ?: 0,
         )
         setTicking(visible && (ticks(p) || ticks(s)))
+        repository?.sound?.show(barFrame, visible && scene.barsAllowed && !state.minimized &&
+            renderer.look != IslandRenderer.LOOK_GHOST && renderer.heard != null &&
+            p?.kind == IslandKind.MUSIC && p.playing)
     }
 
     private fun ticks(item: IslandItem?) = item != null && item.chronometerBase > 0L &&

@@ -125,6 +125,8 @@ class IslandScene(context: Context, private val invalidate: () -> Unit) {
     private val bubbleDrag = IslandSpring(threshold = 0.5f)
     private val press = IslandSpring(PRESS_STIFFNESS, PRESS_DAMPING, 0.001f)
     private val bubblePress = IslandSpring(PRESS_STIFFNESS, PRESS_DAMPING, 0.001f)
+    private val barsRest = IslandSpring(BARS_STIFFNESS, 1f, 0.004f)
+    private val barsLoop = IslandSpring(BARS_STIFFNESS, 1f, 0.004f)
     private var face: IslandFace? = null
     private var last: IslandFace? = null
     private var faceAt = 0L
@@ -825,6 +827,33 @@ class IslandScene(context: Context, private val invalidate: () -> Unit) {
             }
         }
         stepBubble(now, want)
+        stepBars(now)
+    }
+
+    /** Bars that follow the music: what they hear, and their way to rest or to the loop and back. */
+    private fun stepBars(now: Long) {
+        val heard = renderer.heard ?: return
+        val f = face ?: return
+        if (f.trail != IslandFace.TRAIL_BARS) return
+        heard.step(now)
+        val rest = if (f.playing) 0f else 1f
+        val loop = if (f.playing && heard.deaf(now)) 1f else 0f
+        if (now == faceAt) {
+            barsRest.snap(rest)
+            barsLoop.snap(loop)
+        } else {
+            barsRest.animateTo(rest, now)
+            barsLoop.animateTo(loop, now)
+        }
+        barsRest.update(now)
+        barsLoop.update(now)
+        renderer.barsRest = barsRest.value
+        renderer.barsLoop = barsLoop.value
+    }
+
+    private fun barsSettling(now: Long): Boolean {
+        val heard = renderer.heard ?: return false
+        return barsRest.running || barsLoop.running || heard.moving(now) || !renderer.barsResting
     }
 
     private fun enter(want: IslandFace, now: Long) {
@@ -1151,7 +1180,7 @@ class IslandScene(context: Context, private val invalidate: () -> Unit) {
             (squishAt != NEVER && now - squishAt < SQUISH_MS) || now - moonAt < FADE_IN ||
             landing != LAND_NONE
         if (moving) return 0L
-        val bars = f != null && f.trail == IslandFace.TRAIL_BARS && f.playing &&
+        val bars = f != null && f.trail == IslandFace.TRAIL_BARS && (f.playing || barsSettling(now)) &&
             !renderer.calmBars && barsAllowed && !launching && !ghost
         return if (bars) BAR_FRAME_MS else -1L
     }
@@ -1195,6 +1224,7 @@ class IslandScene(context: Context, private val invalidate: () -> Unit) {
         private const val PRESS_STRETCH_X = 0.065f
         private const val PRESS_STRETCH_Y = 0.035f
         private const val PRESS_BUBBLE = 0.08f
+        private const val BARS_STIFFNESS = 260f
 
         private const val LAND_NONE = 0
         private const val LAND_FLY = 1

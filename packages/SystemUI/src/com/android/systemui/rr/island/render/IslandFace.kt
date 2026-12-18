@@ -53,6 +53,8 @@ class IslandFace(
     val description: CharSequence? = null,
     /** [LEAD_TILE]'s fill, or 0 for [color]. */
     val tile: Int = 0,
+    /** The album's next colour after [color]. */
+    val second: Int = color,
 ) {
     /** Faces that only differ in text, count or ring swap in place instead of crossfading. */
     fun sameLayout(other: IslandFace?): Boolean = other != null && key == other.key &&

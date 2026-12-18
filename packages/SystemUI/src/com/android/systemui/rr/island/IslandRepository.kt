@@ -59,6 +59,7 @@ import com.android.systemui.plugins.ActivityStarter
 import com.android.systemui.plugins.statusbar.StatusBarStateController
 import com.android.systemui.power.domain.interactor.PowerInteractor
 import com.android.systemui.res.R
+import com.android.systemui.rr.audio.SpectrumTap
 import com.android.systemui.rr.island.render.NowPlayingIcons
 import com.android.systemui.rr.media.MediaTaskGate
 import com.android.systemui.rr.nowbar.NowBarAction
@@ -148,6 +149,7 @@ constructor(
     private val commandQueue: CommandQueue,
     @Background internal val bgExecutor: Executor,
     private val players: MediaTaskGate,
+    tap: SpectrumTap,
     private val screenRecordChipInteractor: ScreenRecordChipInteractor,
     @Application private val appScope: CoroutineScope,
 ) : CoreStartable {
@@ -206,6 +208,14 @@ constructor(
 
     /** The screen is on. */
     val interactive: Boolean get() = tick.interactive
+
+    val sound = IslandSound(tap, handler)
+
+    /** Battery Saver keeps the music bars on their loop and the spectrum off the card. */
+    var powerSave = false
+        private set
+
+    val cardSpectrum: Boolean get() = settings.cardSpectrum && !powerSave
 
     /** The app in front hid the status bar: fullscreen video and games. */
     var fullscreen = false
@@ -403,6 +413,13 @@ constructor(
             }
             if (changed) recompute()
         }
+
+        override fun onPowerSaveChanged(isPowerSave: Boolean) {
+            if (powerSave == isPowerSave) return
+            powerSave = isPowerSave
+            syncSound()
+            listeners.toList().forEach { it.onConditionsChanged() }
+        }
     }
 
     private val castCallback = CastController.Callback {
@@ -575,11 +592,13 @@ constructor(
 
         override fun onStartedWakingUp() {
             tick.interactive = true
+            syncSound()
             listeners.toList().forEach { it.onConditionsChanged() }
         }
 
         override fun onFinishedGoingToSleep() {
             tick.interactive = false
+            syncSound()
             listeners.toList().forEach { it.onConditionsChanged() }
         }
     }
@@ -707,11 +726,16 @@ constructor(
             }
         }
         tick.interactive = wakefulnessLifecycle.wakefulness != WakefulnessLifecycle.WAKEFULNESS_ASLEEP
+        syncSound()
         // A System UI that died with the island up left Launcher3 a stale owner.
         bgExecutor.execute { writeOwner("", "") }
         listen(settings.enabled)
         if (settings.enabled) notifications.rescan()
         recompute()
+    }
+
+    private fun syncSound() {
+        sound.allowed = interactive && !powerSave
     }
 
     private fun applySettings() {
@@ -1791,6 +1815,7 @@ constructor(
     /** Everything a view or card draws, compared; drawables and bitmaps by identity. */
     private fun same(a: IslandItem, b: IslandItem): Boolean =
         a.kind == b.kind && a.packageName == b.packageName && a.color == b.color &&
+            a.second == b.second &&
             a.icon === b.icon && a.appIcon === b.appIcon && a.art === b.art && a.photo === b.photo &&
             a.title.toString() == b.title.toString() && a.text?.toString() == b.text?.toString() &&
             a.shortText?.toString() == b.shortText?.toString() && a.unread == b.unread &&
@@ -1863,6 +1888,8 @@ constructor(
 
     // The Now Bar's items
 
+    private fun tone(item: NowBarItem, i: Int): Int? = item.artColors?.getOrNull(i)?.let { it or OPAQUE }
+
     private fun fromFeed(item: NowBarItem, now: Long, wake: (Long) -> Unit): IslandItem? {
         if (notifications.claims(item.key)) return null
         val actions = item.actions.map(::action)
@@ -1871,7 +1898,8 @@ constructor(
                 kind = IslandKind.MUSIC,
                 key = item.key,
                 packageName = item.packageName,
-                color = item.artColors?.getOrNull(1)?.let { it or OPAQUE } ?: IslandKind.MUSIC.color,
+                color = tone(item, 1) ?: IslandKind.MUSIC.color,
+                second = tone(item, 2) ?: tone(item, 1) ?: IslandKind.MUSIC.color,
                 // The Now Bar loads the icon again on every playback change; ours is kept.
                 appIcon = appIcon(item.packageName),
                 art = smallArt(item.key, item.art),
@@ -2632,6 +2660,7 @@ constructor(
             "drafts=${drafts.keys} fakes=${fakes.keys} ticks=${tick.size} photos=${photos.size}")
         pw.println("  owner=$owner bounds=$bounds listeners=${listeners.size} revealed=$revealed " +
             "pillRoom=$pillRoom bubbleRoom=$bubbleRoom chips=${chips.value}")
+        pw.println("  sound: $sound saver=$powerSave")
         IslandView.dump(pw)
     }
 

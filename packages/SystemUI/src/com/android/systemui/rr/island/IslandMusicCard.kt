@@ -24,6 +24,7 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
 import android.view.accessibility.AccessibilityNodeInfo
+import android.view.animation.AnimationUtils
 import android.view.Gravity
 import android.widget.FrameLayout
 import android.widget.ImageView
@@ -32,6 +33,10 @@ import android.widget.SeekBar
 import android.widget.TextView
 import com.android.settingslib.media.MediaOutputConstants
 import com.android.systemui.res.R
+import com.android.systemui.rr.island.render.IslandScene
+import com.android.systemui.rr.island.render.IslandSpectrum
+import com.android.systemui.rr.island.render.SpectrumBands
+import com.android.systemui.rr.island.render.SpectrumPalette
 import kotlin.math.abs
 import kotlin.math.max
 
@@ -48,6 +53,9 @@ class MusicCard : IslandCard() {
     private lateinit var output: CardButton
     private lateinit var position: LinearLayout
     private lateinit var seek: SeekLine
+    private lateinit var times: LinearLayout
+    private var spectrum: SpectrumView? = null
+    private val heard = Runnable { spectrum?.invalidate() }
     private lateinit var elapsed: TextView
     private lateinit var remaining: TextView
     private lateinit var previous: CardButton
@@ -83,14 +91,36 @@ class MusicCard : IslandCard() {
         frame.addView(backdrop, FrameLayout.LayoutParams(-1, -1))
         val column = column()
         val top = row(12f)
-        art = picture(round = false, corner = 14f)
-        top.addView(art, LinearLayout.LayoutParams(dp(56f), dp(56f)))
+        val style = window.repository.settings.spectrumStyle
+        val live = if (window.repository.cardSpectrum) {
+            SpectrumView(context, window.repository.sound.bands, style)
+        } else {
+            null
+        }
+        val ring = live != null && IslandSpectrum.isRing(style)
+        spectrum = live
+        if (live != null) {
+            column.clipChildren = false
+            column.clipToPadding = false
+        }
+        art = picture(round = ring, corner = 14f)
+        if (ring) {
+            val cell = FrameLayout(context)
+            cell.addView(live, FrameLayout.LayoutParams(dp(RING), dp(RING), Gravity.CENTER))
+            cell.addView(art, FrameLayout.LayoutParams(dp(RING_ART), dp(RING_ART), Gravity.CENTER))
+            top.clipChildren = false
+            top.addView(cell, LinearLayout.LayoutParams(dp(RING), dp(70f)))
+        } else {
+            top.addView(art, LinearLayout.LayoutParams(dp(56f), dp(56f)))
+        }
         val texts = stack()
         title = text(17f, 700)
         artist = text(14f, color = MUTED)
         texts.addView(title)
         texts.addView(artist)
-        top.addView(texts, LinearLayout.LayoutParams(0, -2, 1f))
+        top.addView(texts, LinearLayout.LayoutParams(0, -2, 1f).apply {
+            if (ring) marginStart = dp(6f)
+        })
         output = button(context.getString(R.string.now_bar_output), CardGlyphs.headphones,
             fill = Color.TRANSPARENT) {
             output.performHapticFeedback(HapticFeedbackConstants.TEXT_HANDLE_MOVE)
@@ -103,9 +133,18 @@ class MusicCard : IslandCard() {
         // Time runs left to right whatever the language.
         position = stack()
         position.layoutDirection = View.LAYOUT_DIRECTION_LTR
+        if (live != null && !ring) {
+            // Stands 5 dp over the middle of the line, and makes the card 24 dp taller.
+            position.clipChildren = false
+            position.addView(live, LinearLayout.LayoutParams(-1,
+                dp(SpectrumView.ABOVE + SpectrumView.TALL + SpectrumView.BELOW)).apply {
+                topMargin = dp(29f - SpectrumView.TALL - SpectrumView.ABOVE)
+                bottomMargin = dp(-5f - SpectrumView.BELOW)
+            })
+        }
         seek = SeekLine(context, { tick() }) { fraction -> seekTo(fraction) }
         position.addView(seek, LinearLayout.LayoutParams(-1, dp(20f)))
-        val times = LinearLayout(context)
+        times = LinearLayout(context)
         elapsed = text(12.5f, color = MUTED).apply { fontFeatureSettings = "tnum" }
         remaining = text(12.5f, color = MUTED).apply {
             fontFeatureSettings = "tnum"
@@ -167,6 +206,11 @@ class MusicCard : IslandCard() {
         play.tint = ink(item.color)
         output.tint = blend(item.color, Color.WHITE, 0.35f)
         seek.color = item.color
+        spectrum?.let {
+            it.palette.set(window.repository.settings.spectrumColor,
+                context.getColor(android.R.color.system_accent1_400), item.color, item.second)
+            it.invalidate()
+        }
         bindPlayback()
     }
 
@@ -217,10 +261,18 @@ class MusicCard : IslandCard() {
         val length = duration
         val at = position()
         val shown = length > 0L && at >= 0L
-        position.visibility = if (shown) View.VISIBLE else View.GONE
-        if (!shown) return
+        // A stream without a length has no line, but still a spectrum.
+        val strip = spectrum?.ring == false
+        position.visibility = if (shown || strip) View.VISIBLE else View.GONE
+        seek.visibility = if (shown) View.VISIBLE else View.GONE
+        times.visibility = seek.visibility
+        if (!shown) {
+            spectrum?.lit = 1f
+            return
+        }
         val now = if (seek.dragging) (seek.fraction * length).toLong() else at
         if (!seek.dragging) seek.fraction = at.toFloat() / length
+        spectrum?.lit = seek.fraction
         elapsed.text = IslandItem.formatDuration(now)
         remaining.text = "-" + IslandItem.formatDuration(length - now)
         seek.stateDescription = context.getString(R.string.rr_island_position,
@@ -229,6 +281,7 @@ class MusicCard : IslandCard() {
 
     override fun onClose() {
         closed = true
+        window.repository.sound.show(heard, false)
         backdrop.setImageDrawable(null)
         controller?.unregisterCallback(callback)
         controller = null
@@ -268,6 +321,7 @@ class MusicCard : IslandCard() {
         next.isEnabled = actions and PlaybackState.ACTION_SKIP_TO_NEXT != 0L
         seek.seekable = actions and PlaybackState.ACTION_SEEK_TO != 0L
         bindCustomActions()
+        window.repository.sound.show(heard, playing && spectrum != null)
         tick()
         window.updateTicking()
     }
@@ -333,9 +387,65 @@ class MusicCard : IslandCard() {
     }
 
     private companion object {
+        /** A round spectrum's box, and the cover in it. */
+        const val RING = 76f
+        const val RING_ART = 46f
         const val MAX_CUSTOM = 3
         const val ALL = PlaybackState.ACTION_SKIP_TO_PREVIOUS or PlaybackState.ACTION_SKIP_TO_NEXT or
             PlaybackState.ACTION_SEEK_TO
+    }
+}
+
+/** What plays, on the seek line or round the cover as its style goes; 30 fps while it moves. */
+private class SpectrumView(
+    context: Context,
+    private val bands: SpectrumBands,
+    private val style: Int,
+) : View(context) {
+    val ring = IslandSpectrum.isRing(style)
+    val palette = SpectrumPalette()
+    private val density = resources.displayMetrics.density
+    private val spectrum = IslandSpectrum(density)
+    private val frame = Runnable { invalidate() }
+    private var moving = false
+
+    /** Where the song is: what's past it waits dimmed. */
+    var lit = 1f
+        set(value) {
+            if (field == value) return
+            field = value
+            if (!ring) invalidate()
+        }
+
+    override fun onDraw(canvas: Canvas) {
+        val now = AnimationUtils.currentAnimationTimeMillis()
+        bands.step(now)
+        if (ring) {
+            val half = width / 2f
+            spectrum.ring(canvas, style, bands, palette, half, half, half, HOLE * density, now)
+        } else {
+            val w = width - 2f * SIDE * density
+            spectrum.line(canvas, style, bands, palette, SIDE * density, ABOVE * density, w,
+                TALL * density, now, lit = w * lit)
+        }
+        val on = bands.moving(now) || (style == IslandSpectrum.PEAKS && !spectrum.resting)
+        if (on != moving) {
+            moving = on
+            setRequestedFrameRate(
+                if (on) REQUESTED_FRAME_RATE_CATEGORY_LOW else REQUESTED_FRAME_RATE_CATEGORY_DEFAULT)
+        }
+        removeCallbacks(frame)
+        if (on) postDelayed(frame, IslandScene.BAR_FRAME_MS)
+    }
+
+    companion object {
+        const val TALL = 31f
+        /** Room for what a style draws past its own height. */
+        const val ABOVE = 6f
+        const val BELOW = 4f
+        /** As far in as [SeekLine]'s track. */
+        private const val SIDE = 7f
+        private const val HOLE = 25.5f
     }
 }
 

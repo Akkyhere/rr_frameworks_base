@@ -57,6 +57,15 @@ class IslandRenderer(context: Context) {
     var accent = DEFAULT_ACCENT
     /** Music bars hold still. */
     var calmBars = false
+    /** What the music sounds like, for bars that follow it; null for the loop. */
+    var bands: SpectrumBands? = null
+    /** One of [IslandSpectrum]'s styles; one too fine for the pill shows as bars. */
+    var spectrumStyle = IslandSpectrum.BARS
+    /** One of [SpectrumPalette]'s modes. */
+    var spectrumColor = SpectrumPalette.ALBUM
+    /** How far bars that follow the music are to rest, and to the loop while nothing is heard. */
+    var barsRest = 0f
+    var barsLoop = 0f
     /** Surface theme: [SURFACE_GLASS], [SURFACE_MONET] or [SURFACE_AMOLED]. */
     var surface = SURFACE_GLASS
     /** Rim stroke and Neon glow strength scale (0.4f..1.6f). */
@@ -196,6 +205,14 @@ class IslandRenderer(context: Context) {
     private var lensKey = 0f
     private var monetFill = resolveMonetSurface(context)
     private val edgeSweep: EdgeSweep get() = EdgeSweep.shared(density)
+    private val spectrum by lazy { IslandSpectrum(density) }
+    private val palette by lazy { SpectrumPalette() }
+
+    /** [bands] while the bars follow them. */
+    val heard: SpectrumBands? get() = if (calmBars) null else bands
+    /** Nothing of the bars is still falling on its own. */
+    val barsResting: Boolean
+        get() = spectrumStyle != IslandSpectrum.PEAKS || spectrum.resting
 
     fun refreshTheme(context: Context) {
         monetFill = resolveMonetSurface(context)
@@ -902,17 +919,36 @@ class IslandRenderer(context: Context) {
     }
 
     private fun drawBars(c: Canvas, f: IslandFace, end: Float, cy: Float, alpha: Float, now: Long) {
+        val heard = heard
+        val n = IslandSpectrum.pillBands(spectrumStyle)
+        var a = alpha
+        if (heard != null) {
+            palette.set(spectrumColor, accent, f.color, f.second)
+            palette.drift(heard.phase)
+            if (n > 0) {
+                val w = barWidth * 4 + barGap * 3
+                spectrum.line(c, spectrumStyle, heard, palette, end - w, cy - barMax / 2f, w, barMax, now,
+                    n, alpha * (1f - barsLoop), compact = true)
+                a *= barsLoop
+                if (a <= 0f) return
+            }
+        }
         fill.shader = null
-        fill.color = withAlpha(f.color, alpha)
         val moving = f.playing && !calmBars
         var x = end - barWidth
         for (i in 3 downTo 0) {
-            val h = if (moving) {
+            val still = dp(BAR_STILL[i]) * fitScale
+            var h = if (moving) {
                 val phase = ((now % BAR_PERIOD) / BAR_PERIOD.toFloat() + BAR_PHASES[i]) % 1f
                 barMax * (0.35f + 0.65f * (0.5f - 0.5f * cos(phase * 2f * Math.PI.toFloat())))
             } else {
-                dp(BAR_STILL[i]) * fitScale
+                still
             }
+            if (heard != null && n == 0) {
+                val live = dp(3f + 11f * heard.loudest(i, 4)) * fitScale
+                h = (live + (still - live) * barsRest).let { it + (h - it) * barsLoop }
+            }
+            fill.color = withAlpha(if (heard != null) palette.at(i / 3f) else f.color, a)
             box.set(x, cy - h / 2f, x + barWidth, cy + h / 2f)
             c.drawRoundRect(box, barWidth / 2f, barWidth / 2f, fill)
             x -= barWidth + barGap

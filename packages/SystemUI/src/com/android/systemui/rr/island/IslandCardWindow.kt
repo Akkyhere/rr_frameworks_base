@@ -104,7 +104,7 @@ class IslandCardWindow private constructor(
     private val initialGlass = repository.glass.live
     private var rimmed = initialGlass && repository.glass.rimmed
     private var appliedSurface = repository.settings.surface
-    private var appliedDensity = repository.settings.cardDensity
+    private var appliedLayout = layout()
     private val sessionKeys = LinkedHashSet<String>().apply { add(item.key) }
     private var items: List<IslandItem> = buildItemList(repository.state.items, item)
     private var pageIndex: Int = items.indexOfFirst { it.key == item.key }.coerceAtLeast(0)
@@ -417,18 +417,23 @@ class IslandCardWindow private constructor(
         card.invalidate()
     }
 
-    /** Syncs surface tint, rim glow strength, and card density on an open card. */
+    /** What a card is built from; it's built again when any of it changes. */
+    private fun layout(): List<Any> = with(repository.settings) {
+        if (repository.cardSpectrum) listOf(cardDensity, spectrumStyle, spectrumColor) else listOf(cardDensity)
+    }
+
+    /** Syncs surface tint, rim glow strength, and card layout on an open card. */
     fun syncTheme() {
         if (closing || removed) return
         val nextSurface = repository.settings.surface
-        val nextDensity = repository.settings.cardDensity
+        val nextLayout = layout()
         val surfaceChanged = nextSurface != appliedSurface
-        val densityChanged = nextDensity != appliedDensity
+        val layoutChanged = nextLayout != appliedLayout
         appliedSurface = nextSurface
-        appliedDensity = nextDensity
+        appliedLayout = nextLayout
         rimmed = card.onGlass && repository.glass.rimmed
-        IslandCard.syncTheme(context, card.onGlass, nextSurface, nextDensity)
-        if (densityChanged && ::activeView.isInitialized && !dismissThrowing) {
+        IslandCard.syncTheme(context, card.onGlass, nextSurface, repository.settings.cardDensity)
+        if (layoutChanged && ::activeView.isInitialized && !dismissThrowing) {
             switchPageImmediate(item, pageIndex)
             return
         }
