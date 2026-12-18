@@ -47,6 +47,7 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlin.math.sign
+import kotlin.math.sin
 
 /**
  * The card a tapped pill grows into: a status bar panel window added when it opens and removed
@@ -527,13 +528,18 @@ class IslandCardWindow private constructor(
         val p = reveal.value
         val grown = 0.92f + 0.08f * p.coerceAtMost(1f)
         val inside = upright && !leave.resting
+        val spun = inside && leave.style == IslandDismiss.VORTEX
         chrome.alpha = ((p - 0.35f) / 0.65f).coerceIn(0f, 1f) * leave.inner
         chrome.pivotX = chrome.width / 2f
-        chrome.pivotY = 0f
+        chrome.pivotY = if (spun) chrome.height / 2f else 0f
         chrome.scaleX = if (inside) grown * card.fitX else grown
         chrome.scaleY = if (inside) grown * card.fitY else grown
         chrome.translationX = if (inside) card.fitLeft else 0f
-        chrome.translationY = if (inside) card.fitTop else 0f
+        chrome.translationY = when {
+            !inside -> 0f
+            spun -> card.fitTop - (1f - card.fitY) * chrome.pivotY
+            else -> card.fitTop
+        }
         chrome.rotation = if (inside) leave.turn else 0f
     }
 
@@ -722,10 +728,13 @@ class IslandCardWindow private constructor(
         root.invalidate()
     }
 
-    /** The outline changes, not the card: a throw on glass, and a card the camera takes. */
+    /**
+     * On glass the card itself stays upright, as SurfaceFlinger only blurs an upright rounded box:
+     * its outline changes and what's inside turns. A solid card really turns, but the camera still
+     * takes it upright.
+     */
     private val upright: Boolean
-        get() = leave.style == IslandDismiss.CAMERA ||
-            card.onGlass && leave.style == IslandDismiss.THROW
+        get() = card.onGlass || leave.style == IslandDismiss.CAMERA
 
     /** Puts the card and what's inside it where [leave] has them. */
     private fun placeCard() {
@@ -902,7 +911,7 @@ class IslandCardWindow private constructor(
             return
         }
         cancelDismissSpring()
-        leave.send(style, dirSign, SPIN_DEG)
+        leave.send(style, dirSign, if (card.onGlass) GLASS_SPIN_DEG else SPIN_DEG)
         runLeaving(leave.duration, onEnd) {
             leave.step(it)
             placeCard()
@@ -1267,6 +1276,7 @@ class IslandCardWindow private constructor(
         }
         /** The glass behind the card, made once it is in its window. */
         private var blur: BackgroundBlurDrawable? = null
+        private val shade = Paint()
         private val shape = RectF()
         private val old = RectF()
         private val lens = RectF()
@@ -1490,8 +1500,9 @@ class IslandCardWindow private constructor(
             invalidateOutline()
         }
 
+        /** Glass only burns what's inside it; SurfaceFlinger's blur behind it fades. */
         override fun draw(canvas: Canvas) {
-            val burns = leave.gone > 0f && canvas.isHardwareAccelerated
+            val burns = leave.gone > 0f && !upright && canvas.isHardwareAccelerated
             val layer = if (burns) canvas.saveLayer(shape, null) else 0
             super.draw(canvas)
             if (burns) {
@@ -1550,7 +1561,18 @@ class IslandCardWindow private constructor(
         }
 
         override fun dispatchDraw(canvas: Canvas) {
+            val burns = leave.gone > 0f && upright && canvas.isHardwareAccelerated
+            val layer = if (burns) canvas.saveLayer(shape, null) else 0
             super.dispatchDraw(canvas)
+            if (burns) {
+                leave.burn(canvas, shape)
+                canvas.restoreToCount(layer)
+            }
+            if (upright && leave.flip != 0f) {
+                shade.color = IslandRenderer.withAlpha(Color.BLACK,
+                    0.5f * sin(Math.toRadians(abs(leave.flip).toDouble())).toFloat())
+                canvas.drawRoundRect(shape, radius, radius, shade)
+            }
             if (sweepProgress >= 0f && sweepProgress < 1f && canvas.isHardwareAccelerated) {
                 val s = sweep ?: return
                 val alpha = ((reveal - 0.35f) / 0.65f).coerceIn(0f, 1f)
@@ -1811,6 +1833,7 @@ class IslandCardWindow private constructor(
         private const val DISMISS_ROTATION_DEG = 2.5f
         private const val GLASS_TILT_DEG = 1.8f
         private const val SPIN_DEG = 34f
+        private const val GLASS_SPIN_DEG = 96f
         private const val DISMISS_STIFFNESS = 540f
         private const val DISMISS_DAMPING = 0.88f
         private const val DISMISS_CUE_RADIUS_DP = 18f
