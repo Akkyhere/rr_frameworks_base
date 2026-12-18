@@ -41,6 +41,7 @@ import android.os.RemoteException
 import android.os.SystemClock
 import android.os.UserHandle
 import android.provider.Settings
+import android.service.notification.NotificationStats
 import android.util.Log
 import android.view.Display
 import android.view.WindowInsets
@@ -84,7 +85,9 @@ import com.android.systemui.statusbar.chips.screenrecord.domain.model.ScreenReco
 import com.android.systemui.statusbar.chips.screenrecord.ui.viewmodel.ScreenRecordChipViewModel
 import com.android.systemui.statusbar.commandline.Command
 import com.android.systemui.statusbar.commandline.CommandRegistry
+import com.android.systemui.statusbar.notification.collection.NotifCollection
 import com.android.systemui.statusbar.notification.collection.NotifPipeline
+import com.android.systemui.statusbar.notification.collection.notifcollection.DismissedByUserStats
 import com.android.systemui.statusbar.notification.collection.render.NotificationVisibilityProvider
 import com.android.systemui.statusbar.notification.headsup.HeadsUpManager
 import com.android.systemui.statusbar.notification.interruption.HeadsUpViewBinder
@@ -122,6 +125,7 @@ constructor(
     private val context: Context,
     private val nowBar: NowBarRepository,
     private val notifPipeline: NotifPipeline,
+    private val notifCollection: NotifCollection,
     interruptions: VisualInterruptionDecisionProvider,
     headsUpManager: HeadsUpManager,
     headsUpViewBinder: HeadsUpViewBinder,
@@ -952,7 +956,8 @@ constructor(
     /**
      * Sends [key] away. Music leaves the island and Quick Settings until it plays again, and pauses
      * if it was playing so it doesn't keep going with no controls. A ringing call stays hidden
-     * until it's answered. Anything else stays hidden until what it shows changes or it ends.
+     * until it's answered. Anything else stays hidden until what it shows changes or it ends, and
+     * its notification is cleared too if the user asked for that.
      */
     fun dismiss(key: String): Boolean {
         val item = state.items.firstOrNull { it.key == key } ?: return false
@@ -974,7 +979,18 @@ constructor(
         }
         tucked[key] = Tuck(tuckSig(item), Long.MAX_VALUE)
         recompute()
+        // Posted, as the collection can't change while it tells its listeners something.
+        if (settings.swipeClears && item.kind != IslandKind.CALL) handler.post { clear(key) }
         return true
+    }
+
+    /** Clears [key]'s notification the way the shade does. An ongoing one stays. */
+    private fun clear(key: String) {
+        val entry = notifPipeline.getEntry(key) ?: return
+        if (!entry.isClearable || entry.sbn.isNonDismissable) return
+        notifCollection.dismissNotification(entry, DismissedByUserStats(
+            NotificationStats.DISMISSAL_OTHER, NotificationStats.DISMISS_SENTIMENT_NEUTRAL,
+            visibilityProvider.obtain(entry, true)))
     }
 
     /**
