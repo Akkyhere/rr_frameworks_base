@@ -1214,6 +1214,7 @@ class IslandCardWindow private constructor(
 
         init {
             setWillNotDraw(false)
+            clipChildren = false
             setOnClickListener { close() }
         }
 
