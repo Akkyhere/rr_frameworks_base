@@ -1074,8 +1074,17 @@ public abstract class WallpaperService extends Service {
                 return;
             }
             int colorHints = colors.getColorHints();
-            mShouldDimByDefault = ((colorHints & WallpaperColors.HINT_SUPPORTS_DARK_TEXT) == 0
-                    && (colorHints & WallpaperColors.HINT_SUPPORTS_DARK_THEME) == 0);
+            boolean shouldDimByDefault = (colorHints & WallpaperColors.HINT_SUPPORTS_DARK_TEXT) == 0
+                    && (colorHints & WallpaperColors.HINT_SUPPORTS_DARK_THEME) == 0;
+            // These colors come from the dimmed wallpaper. The default dim alone can darken a
+            // borderline wallpaper into HINT_SUPPORTS_DARK_THEME; dropping the dim for that
+            // clears the hint again, and the two flip forever, recreating the launcher each time.
+            if (!shouldDimByDefault && mShouldDimByDefault
+                    && (colorHints & WallpaperColors.HINT_SUPPORTS_DARK_TEXT) == 0
+                    && mWallpaperDimAmount > mCustomDimAmount) {
+                shouldDimByDefault = true;
+            }
+            mShouldDimByDefault = shouldDimByDefault;
 
             // Recompute dim in case it changed compared to the previous WallpaperService
             updateWallpaperDimming(mCustomDimAmount, mCustomPersistedDimAmount);
