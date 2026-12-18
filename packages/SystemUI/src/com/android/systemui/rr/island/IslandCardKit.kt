@@ -13,6 +13,7 @@ import android.graphics.Outline
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.PixelFormat
+import android.graphics.RectF
 import android.graphics.Typeface
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
@@ -26,6 +27,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.ViewOutlineProvider
 import android.widget.Button
+import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -47,20 +49,49 @@ abstract class IslandCard : IslandCardWindow.Content() {
     protected lateinit var item: IslandItem
         private set
 
+    /** The strip beside the camera names the app. */
+    protected var named = false
+        private set
+
+    private var head: CardHead? = null
     private var density = 1f
 
     final override fun create(parent: ViewGroup, item: IslandItem): View {
         context = parent.context
         density = context.resources.displayMetrics.density
         this.item = item
-        return build(item).also { bind(null, item) }
+        named = window.repository.settings.cardApp && item.packageName != null &&
+            item.packageName != context.packageName
+        if (named) head()
+        val body = build(item)
+        bind(null, item)
+        bindHead()
+        val head = head ?: return body
+        return FrameLayout(context).apply {
+            addView(body, FrameLayout.LayoutParams(-1, -2))
+            addView(head, FrameLayout.LayoutParams(-1, window.topClearancePx))
+        }
     }
 
     final override fun update(item: IslandItem) {
         val old = this.item
         this.item = item
         bind(old, item)
+        bindHead()
     }
+
+    /** The strip beside the camera, made when something goes in it. */
+    protected fun head(): CardHead = head ?: CardHead(context, window, sidePadPx + dp(2f),
+        picture(round = false, corner = 5.4f), text(13f, 600, SOFT), text(13f, color = SOFT))
+        .also { head = it }
+
+    private fun bindHead() {
+        if (!named) return
+        head().set(item.appIcon, window.repository.appLabel(item.packageName, ::bindHead), time(item))
+    }
+
+    /** What the strip beside the camera says at its end. */
+    protected open fun time(item: IslandItem): CharSequence? = null
 
     override fun onGlassChanged(view: View, onGlass: Boolean) {
         rethemeGlass(view)
@@ -528,6 +559,90 @@ class CardButton(context: Context) : View(context) {
     private fun scaleAlpha(color: Int, k: Float) =
         Color.argb((Color.alpha(color) * k).roundToInt(), Color.red(color), Color.green(color),
             Color.blue(color))
+}
+
+/**
+ * The strip beside the camera: the app's icon and name at its start, a time at its end. A hole
+ * in a corner pushes its own side along; one in the middle parts them.
+ */
+class CardHead(
+    context: Context,
+    private val window: IslandCardWindow,
+    private val side: Int,
+    private val icon: ImageView,
+    private val name: TextView,
+    private val time: TextView,
+) : ViewGroup(context) {
+    private val density = resources.displayMetrics.density
+    private val hole = RectF()
+    private val clear = (6f * density).roundToInt()
+    private val gap = (7f * density).roundToInt()
+    private var start = 0
+    private var end = 0
+    private var shown: Drawable? = null
+
+    init {
+        addView(icon, LayoutParams((18f * density).roundToInt(), (18f * density).roundToInt()))
+        addView(name, LayoutParams(-2, -2))
+        addView(time, LayoutParams(-2, -2))
+    }
+
+    fun set(icon: Drawable?, name: CharSequence?, time: CharSequence?) {
+        if (shown !== icon) {
+            shown = icon
+            this.icon.setImageDrawable(icon?.constantState?.newDrawable())
+        }
+        if (!TextUtils.equals(this.name.text, name)) this.name.text = name
+        if (!TextUtils.equals(this.time.text, time)) this.time.text = time
+    }
+
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        val w = MeasureSpec.getSize(widthMeasureSpec)
+        setMeasuredDimension(w, MeasureSpec.getSize(heightMeasureSpec))
+        window.hole(hole)
+        if (layoutDirection == LAYOUT_DIRECTION_RTL) {
+            hole.set(w - hole.right, hole.top, w - hole.left, hole.bottom)
+        }
+        start = side
+        end = w - side
+        var left = end
+        var right = start
+        when {
+            hole.isEmpty -> {}
+            hole.centerX() < w * CORNER -> start = max(start, hole.right.roundToInt() + clear)
+            hole.centerX() > w * (1f - CORNER) -> end = min(end, hole.left.roundToInt() - clear)
+            else -> {
+                left = hole.left.roundToInt() - clear
+                right = hole.right.roundToInt() + clear
+            }
+        }
+        val any = MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED)
+        icon.measure(MeasureSpec.makeMeasureSpec(icon.layoutParams.width, MeasureSpec.EXACTLY),
+            MeasureSpec.makeMeasureSpec(icon.layoutParams.height, MeasureSpec.EXACTLY))
+        time.measure(atMost(end - max(start, right)), any)
+        val room = min(left, end - time.measuredWidth - if (time.measuredWidth > 0) 2 * gap else 0)
+        name.measure(atMost(room - start - icon.measuredWidth - gap), any)
+    }
+
+    private fun atMost(room: Int) = MeasureSpec.makeMeasureSpec(max(0, room), MeasureSpec.AT_MOST)
+
+    override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
+        val cy = if (hole.isEmpty) height / 2f else hole.centerY()
+        place(icon, start, cy)
+        place(name, start + icon.measuredWidth + gap, cy)
+        place(time, end - time.measuredWidth, cy)
+    }
+
+    private fun place(view: View, x: Int, cy: Float) {
+        val left = if (layoutDirection == LAYOUT_DIRECTION_RTL) width - x - view.measuredWidth else x
+        val top = (cy - view.measuredHeight / 2f).roundToInt()
+        view.layout(left, top, left + view.measuredWidth, top + view.measuredHeight)
+    }
+
+    private companion object {
+        /** A hole this far into either side is a corner camera. */
+        const val CORNER = 0.3f
+    }
 }
 
 /** Initials, else a glyph, on a dark shade of the activity colour: someone without a photo. */

@@ -426,7 +426,8 @@ class IslandCardWindow private constructor(
 
     /** What a card is built from; it's built again when any of it changes. */
     private fun layout(): List<Any> = with(repository.settings) {
-        if (repository.cardSpectrum) listOf(cardDensity, spectrumStyle, spectrumColor) else listOf(cardDensity)
+        val spectrum = if (repository.cardSpectrum) listOf(spectrumStyle, spectrumColor) else emptyList()
+        listOf(cardDensity, cardApp) + spectrum
     }
 
     /** Syncs surface tint, rim glow strength, and card layout on an open card. */
@@ -1069,6 +1070,12 @@ class IslandCardWindow private constructor(
             val bottom = max(if (well.isEmpty) 0f else well.bottom, cutoutBottom)
             return if (bottom <= 0f) 0 else (bottom - dp(TOP) + dp(10f)).roundToInt()
         }
+
+    /** The ring around the camera, from the card's corner; empty without a hole. */
+    internal fun hole(out: RectF) {
+        out.set(well)
+        if (!out.isEmpty) out.offset(-dp(SIDE).toFloat(), -dp(TOP).toFloat())
+    }
 
     /** Top content clearance in px scaling with card density while never overlapping the well. */
     internal val topClearancePx: Int

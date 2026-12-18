@@ -41,8 +41,8 @@ class MessageCard : IslandCard() {
     private lateinit var photo: ImageView
     private lateinit var name: TextView
     private lateinit var count: TextView
-    private lateinit var appIcon: ImageView
-    private lateinit var app: TextView
+    private var appIcon: ImageView? = null
+    private var app: TextView? = null
     private lateinit var bubbles: LinearLayout
     private lateinit var bigPicture: ImageView
     private lateinit var chips: CardFlow
@@ -66,12 +66,14 @@ class MessageCard : IslandCard() {
         texts.addView(name)
         texts.addView(count)
         top.addView(texts, LinearLayout.LayoutParams(0, -2, 1f))
-        val chip = row(6f)
-        appIcon = picture(round = false, corner = 5f)
-        app = text(13f, color = CHIP).apply { maxWidth = dp(150f) }
-        chip.addView(appIcon, LinearLayout.LayoutParams(dp(18f), dp(18f)))
-        chip.addView(app)
-        top.addView(chip)
+        if (!named) {
+            val chip = row(6f)
+            appIcon = picture(round = false, corner = 5f)
+            app = text(13f, color = CHIP).apply { maxWidth = dp(150f) }
+            chip.addView(appIcon, LinearLayout.LayoutParams(dp(18f), dp(18f)))
+            chip.addView(app)
+            top.addView(chip)
+        }
         top.setOnClickListener { window.openItem() }
         column.addView(top)
 
@@ -139,8 +141,8 @@ class MessageCard : IslandCard() {
             bindPicture(photo, item, person = true)
         }
         if (old == null || old.appIcon !== item.appIcon) {
-            appIcon.setImageDrawable(item.appIcon?.constantState?.newDrawable())
-            appIcon.visibility = if (item.appIcon != null) View.VISIBLE else View.GONE
+            appIcon?.setImageDrawable(item.appIcon?.constantState?.newDrawable())
+            appIcon?.visibility = if (item.appIcon != null) View.VISIBLE else View.GONE
         }
         if (old == null || old.packageName != item.packageName || old.at != item.at) bindApp(item)
         bindBubbles(item)
@@ -161,18 +163,22 @@ class MessageCard : IslandCard() {
         box.onFocusChangeListener = null
     }
 
-    /** "Messages · now": the app and when the newest message came. */
+    /** "Messages · now", when the strip beside the camera doesn't say it. */
     private fun bindApp(item: IslandItem) {
+        app?.text = listOfNotNull(window.repository.appLabel(item.packageName), time(item)).joinToString(" · ")
+    }
+
+    /** When the newest message came. */
+    override fun time(item: IslandItem): CharSequence {
         val now = System.currentTimeMillis()
         val time = item.messages.lastOrNull()?.time?.takeIf { it > 0L }
             ?: (now - (SystemClock.elapsedRealtime() - item.at))
-        val ago = if (now - time < DateUtils.MINUTE_IN_MILLIS) {
+        return if (now - time < DateUtils.MINUTE_IN_MILLIS) {
             context.getString(com.android.internal.R.string.now_string_shortest)
         } else {
             DateUtils.getRelativeTimeSpanString(time, now, DateUtils.MINUTE_IN_MILLIS,
                 DateUtils.FORMAT_ABBREV_RELATIVE)
         }
-        app.text = listOfNotNull(window.repository.appLabel(item.packageName), ago).joinToString(" · ")
     }
 
     /** The last messages, newest last and brightest; the user's own on the other side. */

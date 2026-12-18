@@ -299,7 +299,7 @@ constructor(
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, CharSequence?>) =
             size > APP_ICONS
     }
-    private val labelsLoading = HashSet<String>()
+    private val labelsLoading = HashMap<String, ArrayList<() -> Unit>>()
     private var listening = false
     private var btListening = false
     private var hotspotListening = false
@@ -1587,11 +1587,14 @@ constructor(
         return null
     }
 
-    /** The app's label, or null while it loads on the background executor. */
-    internal fun appLabel(packageName: String?): CharSequence? {
+    /** The app's label, or null and [onLoaded] later while it loads on the background executor. */
+    internal fun appLabel(packageName: String?, onLoaded: (() -> Unit)? = null): CharSequence? {
         packageName ?: return null
         if (appLabels.containsKey(packageName)) return appLabels[packageName]
-        if (labelsLoading.add(packageName)) {
+        val loading = labelsLoading[packageName]
+        val waiting = loading ?: ArrayList<() -> Unit>().also { labelsLoading[packageName] = it }
+        if (onLoaded != null) waiting += onLoaded
+        if (loading == null) {
             bgExecutor.execute {
                 val label = try {
                     context.packageManager.getApplicationLabel(
@@ -1603,6 +1606,7 @@ constructor(
                     labelsLoading.remove(packageName)
                     appLabels[packageName] = label
                     recompute()
+                    waiting.forEach { it() }
                 }
             }
         }
