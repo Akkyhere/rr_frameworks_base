@@ -70,7 +70,8 @@ public final class BypassChargeService extends SystemService {
     private static final int HOT_ON_TENTHS = 420;
     private static final int HOT_OFF_TENTHS = 400;
     private static final long SCREEN_OFF_RELEASE_MS = 5 * 60 * 1000L;
-    private static final int CC_LEVEL_MIN = 70;
+    // The lowest bypass level the user can pick; Lineage Parts clamps its slider for it.
+    private static final int CC_LEVEL_MIN = LEVEL_MIN;
     private static final int CC_LIMIT_MAX = 99;
     private static final int ENGAGE_RETRIES = 3;
     private static final long RECHECK_DELAY_MS = 3000L;
