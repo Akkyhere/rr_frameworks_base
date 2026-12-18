@@ -1712,12 +1712,12 @@ constructor(
     /**
      * A folded island opens once nothing lasting is left in it, or an item comes or changes: one
      * that wasn't there, a new message, an answered call, a goal. Brief items don't count, nor do
-     * kinds the island doesn't show. Items stepping aside for the app in front still do, so they
-     * don't open it as they come back.
+     * kinds and apps the island doesn't show. Items stepping aside for the app in front still do,
+     * so they don't open it as they come back.
      */
     private fun settleFold() {
         val record = fold ?: return
-        val lasting = previous.values.filter { !it.transient && settings.shows(it.kind.id) }
+        val lasting = previous.values.filter { !it.transient && wanted(it) }
         if (lasting.isEmpty() || lasting.any { record[it.key] != foldSig(it) }) {
             fold = null
             return
@@ -1751,8 +1751,11 @@ constructor(
         if (keys != notifKeys.value) notifKeys.value = keys
     }
 
+    private fun wanted(item: IslandItem) =
+        settings.shows(item.kind.id) && item.packageName !in settings.blocked
+
     private fun shows(item: IslandItem, aside: Boolean = true): Boolean {
-        if (!settings.shows(item.kind.id)) return false
+        if (!wanted(item)) return false
         if (fullscreenQuiet && settings.fullscreenMode == IslandSettings.FULLSCREEN_CALLS_ALERTS &&
             item.kind != IslandKind.INCOMING_CALL && item.kind != IslandKind.CALL &&
             item.kind != IslandKind.LOW_BATTERY) {

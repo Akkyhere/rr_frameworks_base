@@ -391,7 +391,7 @@ class IslandNotifications(
             !repo.canShowNow) {
             return false
         }
-        if (!isConversation(entry) || entry.sbn.packageName == repo.topPackage) return false
+        if (!isConversation(entry) || leaves(entry)) return false
         if (System.currentTimeMillis() - entry.sbn.postTime >= FRESH_POST_MS) return false
         if (newestIsFromUser(entry.sbn.notification)) return false
         // Only for a slot it can be read in: the pill, or the bubble behind one call or transient.
@@ -404,9 +404,15 @@ class IslandNotifications(
         if (!settings.allPopups || !settings.shows(IslandSettings.ID_MESSAGES) || !repo.canShowNow) {
             return false
         }
-        if (!isPopupCandidate(entry) || entry.sbn.packageName == repo.topPackage) return false
+        if (!isPopupCandidate(entry) || leaves(entry)) return false
         if (System.currentTimeMillis() - entry.sbn.postTime >= FRESH_POST_MS) return false
         return hasMessageSlot(entry.key)
+    }
+
+    /** Left to its own heads-up: the app in front, and apps picked to stay off the island. */
+    private fun leaves(entry: NotificationEntry): Boolean {
+        val app = entry.sbn.packageName
+        return app == repo.topPackage || app in repo.settings.blocked
     }
 
     private fun hasMessageSlot(key: String): Boolean {
