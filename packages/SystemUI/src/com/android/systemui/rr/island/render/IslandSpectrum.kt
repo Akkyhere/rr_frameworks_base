@@ -74,6 +74,56 @@ class SpectrumBands {
     }
 }
 
+/** The colour of each band in one of eight modes. */
+class SpectrumPalette(
+    private val mode: Int,
+    private val accent: Int,
+    private val album: Int,
+    private val second: Int,
+) {
+    private fun ramp(colors: IntArray, t: Float): Int {
+        val scaled = t.coerceIn(0f, 1f) * (colors.size - 1)
+        val i = scaled.toInt().coerceIn(0, colors.size - 2)
+        return IslandRenderer.blend(colors[i], colors[i + 1], scaled - i)
+    }
+
+    private fun hsv(hue: Float) = Color.HSVToColor(floatArrayOf((hue % 360f + 360f) % 360f, 0.72f, 1f))
+
+    fun at(i: Int, n: Int, phase: Float): Int {
+        val t = if (n > 1) i / (n - 1f) else 0f
+        return when (mode) {
+            ACCENT -> accent
+            MONET -> IslandRenderer.blend(accent, second, t)
+            CYBER -> ramp(CYBER_RAMP, t)
+            AURORA -> ramp(AURORA_RAMP, t)
+            SOLAR -> ramp(SOLAR_RAMP, t)
+            PRISM -> hsv(t * 240f + phase * 55f)
+            RAINBOW -> hsv(i * 360f / n)
+            else -> album
+        }
+    }
+
+    companion object {
+        const val ALBUM = 0
+        const val ACCENT = 1
+        /** The accent into a second colour. */
+        const val MONET = 2
+        const val CYBER = 4
+        const val AURORA = 5
+        const val SOLAR = 6
+        /** A hue range that drifts. */
+        const val PRISM = 7
+        const val RAINBOW = 8
+
+        private val CYBER_RAMP =
+            intArrayOf(0xFF00F0FF.toInt(), 0xFF8B5CF6.toInt(), 0xFFFF2E93.toInt())
+        private val AURORA_RAMP =
+            intArrayOf(0xFF00F5A0.toInt(), 0xFF00D9F5.toInt(), 0xFF7B61FF.toInt())
+        private val SOLAR_RAMP =
+            intArrayOf(0xFFFFE066.toInt(), 0xFFFF7B00.toInt(), 0xFFFF1E56.toInt())
+    }
+}
+
 /** Draws a spectrum in twelve styles. */
 class IslandSpectrum {
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -86,10 +136,11 @@ class IslandSpectrum {
     private var height = 0f
 
     fun draw(c: Canvas, style: Int, bands: SpectrumBands, count: Int, width: Float, height: Float,
-        phase: Float, compact: Boolean, color: (Int) -> Int) {
+        phase: Float, compact: Boolean, palette: SpectrumPalette) {
         this.width = width
         this.height = height
         val n = count.coerceIn(3, SpectrumBands.COUNT)
+        val color = { i: Int -> palette.at(i, n, phase) }
         val v = FloatArray(n) { bands.loudest(it, n) }
         for (i in 0 until n) peaks[i] = max(v[i], (peaks[i] - 0.018f).coerceAtLeast(0f))
         when (style) {
