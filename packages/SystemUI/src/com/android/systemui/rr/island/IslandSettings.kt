@@ -19,7 +19,7 @@ class IslandSettings(private val context: Context) {
     /** [LOOK_HALO], [LOOK_GLASS], [LOOK_NEON] or [LOOK_GHOST]. */
     var look = LOOK_HALO
         private set
-    /** [RIM_ACTIVITY], [RIM_ACCENT], [RIM_GREY] or [RIM_OFF]. */
+    /** [RIM_ACTIVITY] to [RIM_PRISM]. */
     var rim = RIM_ACTIVITY
         private set
     /** How Launcher3 sends an app into the island: [MOTION_FLY_IN] to [MOTION_OFF]. */
@@ -112,6 +112,31 @@ class IslandSettings(private val context: Context) {
         private set
     var batteryRingGap = IslandRenderer.BATTERY_GAP_DEFAULT
         private set
+    /** The bars follow the song instead of a loop. */
+    var liveBars = false
+        private set
+    var spectrumStyle = 0
+        private set
+    var spectrumColor = 0
+        private set
+    var cardSpectrum = false
+        private set
+    var albumTint = false
+        private set
+    var feel = 0
+        private set
+    var dismissStyle = 0
+        private set
+    /** Swiping a card away clears its notification too. */
+    var swipeClears = false
+        private set
+    /** Packages that never show. */
+    var blocked: Set<String> = emptySet()
+        private set
+    var cardApp = true
+        private set
+    var queue = true
+        private set
 
     val pillScale: Float get() = pill / 100f
     val thicknessScale: Float get() = thickness / 100f
@@ -128,7 +153,7 @@ class IslandSettings(private val context: Context) {
         userId = ActivityManager.getCurrentUser()
         enabled = int(KEY_ENABLED, 1) == 1
         look = int(KEY_LOOK, LOOK_HALO).coerceIn(LOOK_HALO, LOOK_GHOST)
-        rim = int(KEY_RIM, RIM_ACTIVITY).coerceIn(RIM_ACTIVITY, RIM_OFF)
+        rim = int(KEY_RIM, RIM_ACTIVITY).coerceIn(RIM_ACTIVITY, RIM_PRISM)
         motion = int(KEY_MOTION, MOTION_FLY_IN).coerceIn(MOTION_FLY_IN, MOTION_OFF)
         duo = int(KEY_DUO, 1) == 1
         hidden = csv(KEY_HIDDEN)
@@ -193,6 +218,17 @@ class IslandSettings(private val context: Context) {
             .coerceIn(IslandRenderer.BATTERY_WIDTH_MIN, IslandRenderer.BATTERY_WIDTH_MAX)
         batteryRingGap = int(KEY_BATTERY_RING_GAP, IslandRenderer.BATTERY_GAP_DEFAULT)
             .coerceIn(IslandRenderer.BATTERY_GAP_MIN, IslandRenderer.BATTERY_GAP_MAX)
+        liveBars = int(KEY_BARS, 0) == 1
+        spectrumStyle = int(KEY_SPECTRUM_STYLE, 0).coerceIn(0, SPECTRUM_STYLES - 1)
+        spectrumColor = int(KEY_SPECTRUM_COLOR, 0).coerceIn(0, SPECTRUM_COLORS - 1)
+        cardSpectrum = int(KEY_CARD_SPECTRUM, 0) == 1
+        albumTint = int(KEY_ALBUM_TINT, 0) == 1
+        feel = int(KEY_FEEL, 0).coerceIn(0, FEELS - 1)
+        dismissStyle = int(KEY_DISMISS_STYLE, 0).coerceIn(0, DISMISS_STYLES - 1)
+        swipeClears = int(KEY_SWIPE_CLEARS, 0) == 1
+        blocked = csv(KEY_BLOCKED)
+        cardApp = int(KEY_CARD_APP, 1) == 1
+        queue = int(KEY_QUEUE, 1) == 1
     }
 
     /** The island is on and [id] is allowed (opt-in ids default off). */
@@ -255,6 +291,17 @@ class IslandSettings(private val context: Context) {
         const val KEY_BATTERY_RING_STYLE = "rr_island_battery_ring_style"
         const val KEY_BATTERY_RING_WIDTH = "rr_island_battery_ring_width"
         const val KEY_BATTERY_RING_GAP = "rr_island_battery_ring_gap"
+        const val KEY_BARS = "rr_island_bars"
+        const val KEY_SPECTRUM_STYLE = "rr_island_spectrum_style"
+        const val KEY_SPECTRUM_COLOR = "rr_island_spectrum_color"
+        const val KEY_CARD_SPECTRUM = "rr_island_card_spectrum"
+        const val KEY_ALBUM_TINT = "rr_island_album_tint"
+        const val KEY_FEEL = "rr_island_feel"
+        const val KEY_DISMISS_STYLE = "rr_island_dismiss_style"
+        const val KEY_SWIPE_CLEARS = "rr_island_swipe_clears"
+        const val KEY_BLOCKED = "rr_island_blocked"
+        const val KEY_CARD_APP = "rr_island_card_app"
+        const val KEY_QUEUE = "rr_island_queue"
         const val SCALE_MIN = 70
         const val SCALE_MAX = 140
         const val SCALE_DEFAULT = 100
@@ -281,6 +328,8 @@ class IslandSettings(private val context: Context) {
             KEY_SURFACE, KEY_RIM_STRENGTH, KEY_CARD_DENSITY,
             KEY_TAP_ACTION, KEY_HOLD_ACTION, KEY_CARD_TIMEOUT, KEY_FULLSCREEN_MODE, KEY_OFFSET_Y,
             KEY_BATTERY_RING, KEY_BATTERY_RING_STYLE, KEY_BATTERY_RING_WIDTH, KEY_BATTERY_RING_GAP,
+            KEY_BARS, KEY_SPECTRUM_STYLE, KEY_SPECTRUM_COLOR, KEY_CARD_SPECTRUM, KEY_ALBUM_TINT,
+            KEY_FEEL, KEY_DISMISS_STYLE, KEY_SWIPE_CLEARS, KEY_BLOCKED, KEY_CARD_APP, KEY_QUEUE,
             NowPlayingIcons.SETTING, NowPlayingIcons.ISLAND_SETTING,
         )
 
@@ -327,6 +376,7 @@ class IslandSettings(private val context: Context) {
         const val RIM_ACCENT = 1
         const val RIM_GREY = 2
         const val RIM_OFF = 3
+        const val RIM_PRISM = 4
 
         const val MOTION_FLY_IN = 0
         const val MOTION_LIFT = 1
@@ -375,5 +425,10 @@ class IslandSettings(private val context: Context) {
         const val FULLSCREEN_HIDE_ALL = 0
         const val FULLSCREEN_CALLS_ALERTS = 1
         const val FULLSCREEN_GHOST_RING = 2
+
+        const val SPECTRUM_STYLES = 12
+        const val SPECTRUM_COLORS = 9
+        const val FEELS = 4
+        const val DISMISS_STYLES = 6
     }
 }
