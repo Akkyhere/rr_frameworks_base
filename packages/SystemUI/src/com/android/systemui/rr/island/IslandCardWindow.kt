@@ -38,6 +38,7 @@ import androidx.dynamicanimation.animation.SpringAnimation
 import androidx.dynamicanimation.animation.SpringForce
 import com.android.internal.graphics.drawable.BackgroundBlurDrawable
 import com.android.systemui.rr.island.render.EdgeSweep
+import com.android.systemui.rr.island.render.IslandDismiss
 import com.android.systemui.rr.island.render.IslandGlyphs
 import com.android.systemui.rr.island.render.IslandRenderer
 import com.android.systemui.rr.island.render.IslandSpring
@@ -135,6 +136,11 @@ class IslandCardWindow private constructor(
     private var dismissArmed = false
     private var suppressDismissClose = false
     private var pendingDismissKey: String? = null
+    private val leave = IslandDismiss(density)
+    private var leaveStyle = IslandDismiss.THROW
+    private var leaving: ValueAnimator? = null
+    /** 0..1 while the camera closes behind the card it took. */
+    private var gulp = -1f
 
     private val reveal = IslandSpring(REVEAL_STIFFNESS, REVEAL_DAMPING, 0.002f)
     private val second = Runnable { content.tick() }
@@ -381,7 +387,7 @@ class IslandCardWindow private constructor(
         cancelDismissSpring()
         discardIncomingPage()
         applyPageOffset(0f)
-        if (cardDismissPx != 0f) applyCardDismissOffset(0f)
+        if (cardDismissPx != 0f || !leave.resting) applyCardDismissOffset(0f)
         card.cancelSweep()
         hideIme()
         refreshAnchor(item)
@@ -512,16 +518,23 @@ class IslandCardWindow private constructor(
         // frame with neither.
         if (closing && p <= UNCOVER_AT) repository.coverCard(key, false)
         card.reveal = p
-        val body = card.getChildAt(0)
-        if (body != null) {
-            val k = ((p - 0.35f) / 0.65f).coerceIn(0f, 1f)
-            body.alpha = k
-            body.pivotX = body.width / 2f
-            body.pivotY = 0f
-            body.scaleX = 0.92f + 0.08f * p.coerceAtMost(1f)
-            body.scaleY = body.scaleX
-        }
+        placeBody()
         if (moving) card.postOnAnimation(frame)
+    }
+
+    /** What's inside: it fades and scales in as the card grows, and goes along as the card leaves. */
+    private fun placeBody() {
+        val p = reveal.value
+        val grown = 0.92f + 0.08f * p.coerceAtMost(1f)
+        val inside = upright && !leave.resting
+        chrome.alpha = ((p - 0.35f) / 0.65f).coerceIn(0f, 1f) * leave.inner
+        chrome.pivotX = chrome.width / 2f
+        chrome.pivotY = 0f
+        chrome.scaleX = if (inside) grown * card.fitX else grown
+        chrome.scaleY = if (inside) grown * card.fitY else grown
+        chrome.translationX = if (inside) card.fitLeft else 0f
+        chrome.translationY = if (inside) card.fitTop else 0f
+        chrome.rotation = if (inside) leave.turn else 0f
     }
 
     // Horizontal card pager
@@ -696,31 +709,9 @@ class IslandCardWindow private constructor(
         cardDismissPx = dx
         dismissThresholdFraction = thresholdFraction
         val w = max(1f, card.width.toFloat())
-        val progress = (abs(dx) / w).coerceIn(0f, 1f)
-        val signed = (dx / w).coerceIn(-1f, 1f)
-        card.translationX = dx
-        card.pivotX = w / 2f
-        card.pivotY = 0f
-        chrome.pivotX = chrome.width / 2f
-        chrome.pivotY = 0f
-        // Keep BackgroundBlurDrawable RenderNode axis-aligned on glass so SurfaceFlinger
-        // never shows unrotated blur corners outside the card outline.
-        if (card.onGlass) {
-            card.rotation = 0f
-            chrome.rotation = signed * GLASS_TILT_DEG
-        } else {
-            card.rotation = signed * DISMISS_ROTATION_DEG
-            chrome.rotation = 0f
-        }
-        val alpha = if (dismissThrowing) {
-            (1f - 0.92f * (abs(dx) / (w * 0.95f)).coerceIn(0f, 1f)).coerceIn(0f, 1f)
-        } else if (dx == 0f) {
-            1f
-        } else {
-            (1f - 0.55f * progress).coerceIn(0.25f, 1f)
-        }
-        card.alpha = alpha
-        card.syncBlurAlpha(alpha)
+        leave.drag(leaveStyle, dx, w, if (card.onGlass) GLASS_TILT_DEG else DISMISS_ROTATION_DEG,
+            thrown = dismissThrowing)
+        placeCard()
         if (!dismissThrowing) {
             val armedNow = dx != 0f && abs(dx) >= w * thresholdFraction
             if (armedNow != dismissArmed) {
@@ -731,7 +722,31 @@ class IslandCardWindow private constructor(
         root.invalidate()
     }
 
+    /** The outline changes, not the card: a throw on glass, and a card the camera takes. */
+    private val upright: Boolean
+        get() = leave.style == IslandDismiss.CAMERA ||
+            card.onGlass && leave.style == IslandDismiss.THROW
+
+    /** Puts the card and what's inside it where [leave] has them. */
+    private fun placeCard() {
+        val turns = !upright
+        card.translationX = leave.dx
+        if (dismissThrowing) card.translationY = leave.dy
+        card.pivotX = card.width / 2f
+        card.pivotY = if (leave.style == IslandDismiss.THROW) 0f else card.height * IslandDismiss.PIVOT_Y
+        card.rotation = if (turns) leave.turn else 0f
+        card.rotationY = if (turns) leave.flip else 0f
+        card.scaleX = if (turns) leave.scaleX else 1f
+        card.scaleY = if (turns) leave.scaleY else 1f
+        card.reshape()
+        placeBody()
+        val alpha = if (turns) leave.solidAlpha() else leave.alpha
+        card.alpha = alpha
+        card.syncBlurAlpha(alpha)
+    }
+
     private fun dragHorizontalTo(rawDx: Float) {
+        if (cardDismissPx == 0f) leaveStyle = repository.settings.dismissStyle
         when (repository.settings.cardSwipe) {
             IslandSettings.CARD_SWIPE_DISMISS -> {
                 horizMode = HORIZ_DISMISS
@@ -841,20 +856,19 @@ class IslandCardWindow private constructor(
         cancelAutoCollapse()
         val dismissedKey = key
         val hasRemaining = items.any { it.key != dismissedKey }
-        val throwTarget = dirSign * (card.width + dp(36f))
         dismissThrowing = true
         if (!hasRemaining) {
             closing = true
             acted = true
             repository.coverCard(dismissedKey, false)
             repository.dismiss(dismissedKey)
-            animateDismissSpring(throwTarget, startVelocity) {
-                remove()
+            sendOff(dirSign, startVelocity) {
+                if (leave.style == IslandDismiss.CAMERA && !well.isEmpty) gulp() else remove()
             }
         } else {
             pendingDismissKey = dismissedKey
-            animateDismissSpring(throwTarget, startVelocity) {
-                if (removed) return@animateDismissSpring
+            sendOff(dirSign, startVelocity) {
+                if (removed) return@sendOff
                 pendingDismissKey = null
                 suppressDismissClose = true
                 repository.coverCard(dismissedKey, false)
@@ -869,12 +883,61 @@ class IslandCardWindow private constructor(
                     val nextIdx = pageIndex.coerceIn(0, remaining.lastIndex)
                     val nextItem = remaining[nextIdx]
                     dismissThrowing = false
+                    leaveStyle = IslandDismiss.THROW
+                    card.translationY = 0f
                     switchPageImmediate(nextItem, nextIdx)
                     applyCardDismissOffset(-dirSign * dp(28f).toFloat(), DISMISS_COMMIT_FRACTION)
                     animateDismissSpring(0f, 0f)
                 }
             }
         }
+    }
+
+    /** Runs the exit picked in Remixer; the throw is a spring with the finger's speed. */
+    private fun sendOff(dirSign: Float, startVelocity: Float, onEnd: () -> Unit) {
+        val style = repository.settings.dismissStyle
+        if (style == IslandDismiss.THROW) {
+            leaveStyle = style
+            animateDismissSpring(dirSign * (card.width + dp(36f)), startVelocity, onEnd)
+            return
+        }
+        cancelDismissSpring()
+        leave.send(style, dirSign, SPIN_DEG)
+        runLeaving(leave.duration, onEnd) {
+            leave.step(it)
+            placeCard()
+        }
+    }
+
+    /** The camera closes behind the card; touches already reach the app. */
+    private fun gulp() {
+        if (!root.isAttachedToWindow) {
+            remove()
+            return
+        }
+        card.visibility = View.INVISIBLE
+        lp.flags = lp.flags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+        windowManager.updateViewLayout(root, lp)
+        runLeaving(IslandDismiss.GULP_MS, ::remove) { gulp = it / IslandDismiss.GULP_MS }
+    }
+
+    private fun runLeaving(ms: Float, onEnd: () -> Unit, frame: (Float) -> Unit) {
+        val anim = ValueAnimator.ofFloat(0f, ms).setDuration(ms.toLong())
+        anim.interpolator = null
+        anim.addUpdateListener {
+            frame(it.animatedValue as Float)
+            root.invalidate()
+        }
+        anim.addListener(object : AnimatorListenerAdapter() {
+            override fun onAnimationEnd(animation: Animator) {
+                if (leaving !== animation) return
+                leaving = null
+                onEnd()
+            }
+        })
+        leaving = anim
+        anim.start()
     }
 
     private fun animateDismissSpring(
@@ -920,6 +983,9 @@ class IslandCardWindow private constructor(
         val anim = dismissSpring
         dismissSpring = null
         anim?.cancel()
+        val run = leaving
+        leaving = null
+        run?.cancel()
     }
 
     private fun flushPendingDismiss() {
@@ -1144,15 +1210,19 @@ class IslandCardWindow private constructor(
 
         override fun onDraw(canvas: Canvas) {
             super.onDraw(canvas)
+            if (gulp >= 0f) {
+                IslandDismiss.gulp(canvas, well, gulp, item.color, density, cueRim)
+                return
+            }
             val dx = cardDismissPx
             if (abs(dx) <= 2f || card.width <= 0 || reveal.value <= 0.8f) return
             val w = card.width.toFloat()
             val thresholdPx = max(1f, w * dismissThresholdFraction)
             val armProgress = (abs(dx) / thresholdPx).coerceIn(0f, 1f)
-            val throwFade = if (dismissThrowing) {
-                (1f - ((abs(dx) - thresholdPx) / (w * 0.55f)).coerceIn(0f, 1f))
-            } else {
-                1f
+            val throwFade = when {
+                leaving != null -> (1f - 2.5f * leave.progress).coerceAtLeast(0f)
+                dismissThrowing -> (1f - ((abs(dx) - thresholdPx) / (w * 0.55f)).coerceIn(0f, 1f))
+                else -> 1f
             }
             val alpha = (((armProgress - 0.08f) / 0.72f).coerceIn(0f, 1f) * throwFade)
             if (alpha <= 0.01f) return
@@ -1198,7 +1268,19 @@ class IslandCardWindow private constructor(
         /** The glass behind the card, made once it is in its window. */
         private var blur: BackgroundBlurDrawable? = null
         private val shape = RectF()
+        private val old = RectF()
+        private val lens = RectF()
         private var radius = 0f
+        private var gone = 0f
+        /** What a dismiss has made of the outline: how far it's squeezed, and from where. */
+        var fitX = 1f
+            private set
+        var fitY = 1f
+            private set
+        var fitLeft = 0f
+            private set
+        var fitTop = 0f
+            private set
         private val slop = ViewConfiguration.get(context).scaledTouchSlop
         private val hitLoc = IntArray(2)
         private var downX = 0f
@@ -1225,6 +1307,8 @@ class IslandCardWindow private constructor(
             setWillNotDraw(false)
             isClickable = true
             clipToOutline = true
+            val dm = resources.displayMetrics
+            cameraDistance = IslandDismiss.EYE_DP * density * dm.densityDpi / 72f
             outlineProvider = object : ViewOutlineProvider() {
                 override fun getOutline(view: View, outline: Outline) {
                     outline.setRoundRect(shape.left.toInt(), shape.top.toInt(), shape.right.toInt(),
@@ -1356,16 +1440,64 @@ class IslandCardWindow private constructor(
                 from.right - left + (width - (from.right - left)) * p,
                 from.bottom - top + (height - (from.bottom - top)) * p)
             radius = from.height() / 2f + (CORNER * density - from.height() / 2f) * p.coerceAtMost(1f)
+            if (!leave.resting) squeeze()
             blur?.let {
                 it.setCornerRadius(radius)
                 repository.glass.dressCard(it, p)
             }
         }
 
+        private fun squeeze() {
+            if (!upright) {
+                radius = leave.corner(shape, radius)
+                return
+            }
+            lens.set(if (well.isEmpty) from else well)
+            if (well.isEmpty) lens.inset((lens.width() - lens.height()) / 2f, 0f)
+            lens.offset(-left - translationX, -top - translationY)
+            old.set(shape)
+            radius = leave.outline(shape, radius, lens)
+            fitX = shape.width() / max(1f, old.width())
+            fitY = shape.height() / max(1f, old.height())
+            if (leave.style == IslandDismiss.CAMERA) {
+                fitX = max(0.12f, fitX)
+                fitY = fitX
+            }
+            fitLeft = shape.centerX() - old.centerX()
+            fitTop = shape.top - old.top
+        }
+
+        /** Takes up what a dismiss has changed; a throw only moves the card, which redraws nothing. */
+        fun reshape() {
+            val l = shape.left
+            val t = shape.top
+            val r = shape.right
+            val b = shape.bottom
+            val corner = radius
+            layoutShape()
+            if (l == shape.left && t == shape.top && r == shape.right && b == shape.bottom &&
+                corner == radius && gone == leave.gone) {
+                return
+            }
+            gone = leave.gone
+            invalidateOutline()
+            invalidate()
+        }
+
         override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
             super.onLayout(changed, l, t, r, b)
             layoutShape()
             invalidateOutline()
+        }
+
+        override fun draw(canvas: Canvas) {
+            val burns = leave.gone > 0f && canvas.isHardwareAccelerated
+            val layer = if (burns) canvas.saveLayer(shape, null) else 0
+            super.draw(canvas)
+            if (burns) {
+                leave.burn(canvas, shape)
+                canvas.restoreToCount(layer)
+            }
         }
 
         override fun onDraw(canvas: Canvas) {
@@ -1386,8 +1518,9 @@ class IslandCardWindow private constructor(
             }
             if (!well.isEmpty && (b != null || fill.color != Color.BLACK)) {
                 val r = well.height() / 2f
-                val dx = translationX
-                val dy = translationY
+                val held = b != null || upright
+                val dx = if (held) translationX else 0f
+                val dy = if (held) translationY else 0f
                 canvas.drawRoundRect(well.left - left - dx, well.top - top - dy,
                     well.right - left - dx, well.bottom - top - dy, r, r, wellPaint)
             }
@@ -1677,6 +1810,7 @@ class IslandCardWindow private constructor(
         private const val EDGE_DISMISS_COMMIT_FRACTION = 0.38f
         private const val DISMISS_ROTATION_DEG = 2.5f
         private const val GLASS_TILT_DEG = 1.8f
+        private const val SPIN_DEG = 34f
         private const val DISMISS_STIFFNESS = 540f
         private const val DISMISS_DAMPING = 0.88f
         private const val DISMISS_CUE_RADIUS_DP = 18f
