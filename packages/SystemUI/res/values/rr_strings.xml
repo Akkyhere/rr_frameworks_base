@@ -219,6 +219,13 @@
     <string name="qs_bypass_charge_armed">At <xliff:g id="level" example="80">%1$d</xliff:g>%%</string>
     <string name="qs_bypass_charge_limit">Limit <xliff:g id="level" example="80">%1$d</xliff:g>%%</string>
     <string name="qs_bypass_charge_off">Off</string>
+    <string name="qs_circadian_label">Circadian</string>
+    <string name="qs_circadian_light">Light</string>
+    <string name="qs_circadian_warm">Warm</string>
+    <string name="qs_circadian_extra_warm">Extra warm</string>
+    <string name="qs_circadian_kelvin"><xliff:g id="kelvin" example="3200">%1$d</xliff:g> K</string>
+    <string name="qs_circadian_paused"><xliff:g id="level" example="Warm">%1$s</xliff:g> · paused</string>
+    <string name="qs_circadian_off">Off</string>
     <string name="qs_custom_volume_half">Half</string>
     <string name="qs_custom_volume_slider">Slider</string>
     <string name="qs_custom_volume_fill">Fill</string>
