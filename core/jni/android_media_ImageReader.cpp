@@ -128,9 +128,15 @@ public:
         return mConsumer->attachBuffer(outSlot, buffer);
     }
 
-    virtual status_t releaseBuffer(int buf, uint64_t frameNumber, EGLDisplay /*display*/,
-                                   EGLSyncKHR /*fence*/, const sp<Fence>& releaseFence) {
-        return mConsumer->releaseBuffer(buf, frameNumber, releaseFence);
+    // OOS 15 blobs (dodge, salami) pass EGL_NO_DISPLAY and EGL_NO_SYNC here. OOS 16 blobs
+    // (infiniti) call the 3-arg A16 releaseBuffer through this slot, so their fence arrives
+    // in place of the display. A pointer, not a reference: the 5th arg is junk then.
+    virtual status_t releaseBuffer(int buf, uint64_t frameNumber, EGLDisplay display,
+                                   EGLSyncKHR /*sync*/, const sp<Fence>* releaseFence) {
+        if (display != EGL_NO_DISPLAY) {
+            releaseFence = reinterpret_cast<const sp<Fence>*>(display);
+        }
+        return mConsumer->releaseBuffer(buf, frameNumber, *releaseFence);
     }
 
 private:
