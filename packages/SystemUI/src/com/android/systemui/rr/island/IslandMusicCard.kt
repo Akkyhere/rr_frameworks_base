@@ -7,12 +7,16 @@ package com.android.systemui.rr.island
 import android.app.ActivityManager
 import android.content.Context
 import android.content.Intent
+import android.content.res.ColorStateList
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
+import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.RippleDrawable
 import android.media.MediaMetadata
 import android.media.session.MediaController
+import android.media.session.MediaSession
 import android.media.session.PlaybackState
 import android.os.Bundle
 import android.os.Handler
@@ -42,8 +46,8 @@ import kotlin.math.max
 
 /**
  * Music: the art, title and artist with the output picker, a seek bar, then previous, play or
- * pause and next, all through the session's own controller. The position moves once a second,
- * and only while the card is open and the music plays.
+ * pause and next, all through the session's own controller, and the songs to come folded behind
+ * a button. The position moves once a second, and only while the card is open and the music plays.
  */
 class MusicCard : IslandCard() {
     private lateinit var backdrop: ImageView
@@ -63,6 +67,10 @@ class MusicCard : IslandCard() {
     private lateinit var next: CardButton
     private lateinit var customRow: LinearLayout
     private var shownCustom: List<Pair<String, Int>>? = null
+    private var queue: IslandQueue? = null
+    private var upNext: QueueButton? = null
+    private var fold: QueueFold? = null
+    private val songs = ArrayList<SongRow>()
     private val handler = Handler(Looper.getMainLooper())
     private var controller: MediaController? = null
     private var playback: PlaybackState? = null
@@ -78,6 +86,10 @@ class MusicCard : IslandCard() {
         override fun onMetadataChanged(metadata: MediaMetadata?) {
             duration = metadata?.getLong(MediaMetadata.METADATA_KEY_DURATION) ?: 0L
             bindPlayback()
+        }
+
+        override fun onQueueChanged(next: MutableList<MediaSession.QueueItem>?) {
+            queue?.changed(next)
         }
     }
 
@@ -184,8 +196,92 @@ class MusicCard : IslandCard() {
             visibility = View.GONE
         }
         column.addView(customRow, LinearLayout.LayoutParams(-1, -2))
-        frame.addView(column, FrameLayout.LayoutParams(-1, -2))
+        frame.addView(if (window.repository.settings.queue) folding(column) else column,
+            FrameLayout.LayoutParams(-1, -2))
         return frame
+    }
+
+    /** [column] over what plays next, folded until "Up next" beside the camera opens it. */
+    private fun folding(column: View): View {
+        // One row where the screen is short.
+        val count = if (context.resources.displayMetrics.heightPixels < dp(520f)) 1 else MAX_SONGS
+        queue = IslandQueue(window.repository.bgExecutor, handler, count, ::bindNext)
+        val button = QueueButton(context)
+        val lift = bottomPadPx - dp(GAP * padScale)
+        val fold = QueueFold(context, lift, sidePadPx) { button.open = it }
+        fold.setPadding(sidePadPx - dp(8f), dp(9f), sidePadPx - dp(8f), dp(11f))
+        repeat(count) {
+            val row = SongRow()
+            songs += row
+            fold.addView(row.view, LinearLayout.LayoutParams(-1, max(dp(44f), dp(48f * padScale))))
+        }
+        button.visibility = View.GONE
+        button.setOnClickListener {
+            it.performHapticFeedback(HapticFeedbackConstants.TEXT_HANDLE_MOVE)
+            fold.open = !fold.open
+        }
+        head().hold(button, dp(QueueButton.PAD + 2f))
+        upNext = button
+        this.fold = fold
+        return stack().apply {
+            addView(column, LinearLayout.LayoutParams(-1, -2))
+            addView(fold, LinearLayout.LayoutParams(-1, -2).apply { topMargin = -lift })
+        }
+    }
+
+    private fun bindNext(next: List<IslandSong>) {
+        if (closed) return
+        upNext?.visibility = if (next.isEmpty()) View.GONE else View.VISIBLE
+        // An emptied queue folds away with the songs it had.
+        if (next.isEmpty()) fold?.open = false
+        else songs.forEachIndexed { i, row -> row.bind(next.getOrNull(i)) }
+    }
+
+    /** A song to come; a tap skips to it where the player lets one. */
+    private inner class SongRow {
+        private val art = picture(round = false, corner = 9f)
+        private val title = text(15f, 600)
+        private val artist = text(13f, color = MUTED)
+        private val length = text(13f, color = MUTED).apply { fontFeatureSettings = "tnum" }
+        private var song: IslandSong? = null
+        val view = row(12f)
+
+        init {
+            val texts = stack()
+            texts.addView(title)
+            texts.addView(artist)
+            view.setPadding(dp(8f), 0, dp(8f), 0)
+            view.addView(art, LinearLayout.LayoutParams(dp(36f), dp(36f)))
+            view.addView(texts, LinearLayout.LayoutParams(0, -2, 1f))
+            view.addView(length)
+            val mask = GradientDrawable().apply {
+                cornerRadius = dp(14f).toFloat()
+                setColor(Color.WHITE)
+            }
+            view.background = RippleDrawable(ColorStateList.valueOf(0x33FFFFFF), null, mask)
+            view.setOnClickListener {
+                val song = song ?: return@setOnClickListener
+                it.performHapticFeedback(HapticFeedbackConstants.TEXT_HANDLE_MOVE)
+                controller?.transportControls?.skipToQueueItem(song.id)
+            }
+        }
+
+        fun bind(next: IslandSong?) {
+            view.visibility = if (next == null) View.GONE else View.VISIBLE
+            song = next ?: return
+            title.text = next.title
+            artist.text = next.artist
+            artist.visibility = if (next.artist.isNullOrEmpty()) View.GONE else View.VISIBLE
+            length.text = if (next.length > 0L) IslandItem.formatDuration(next.length) else ""
+            length.visibility = if (next.length > 0L) View.VISIBLE else View.GONE
+            val cover = controller?.let { player ->
+                window.repository.songImage(player, next) {
+                    if (it != null && song === next) art.setImageBitmap(it)
+                }
+            }
+            if (cover != null) art.setImageBitmap(cover)
+            else art.setImageDrawable(InitialsDrawable("", item.color, CardGlyphs.of(item)))
+        }
     }
 
     override fun bind(old: IslandItem?, item: IslandItem) {
@@ -206,6 +302,7 @@ class MusicCard : IslandCard() {
         play.tint = ink(item.color)
         output.tint = blend(item.color, Color.WHITE, 0.35f)
         seek.color = item.color
+        upNext?.color = item.color
         spectrum?.let {
             it.palette.set(window.repository.settings.spectrumColor,
                 context.getColor(android.R.color.system_accent1_400), item.color, item.second)
@@ -281,6 +378,7 @@ class MusicCard : IslandCard() {
 
     override fun onClose() {
         closed = true
+        queue?.stop()
         window.repository.sound.show(heard, false)
         backdrop.setImageDrawable(null)
         controller?.unregisterCallback(callback)
@@ -293,6 +391,7 @@ class MusicCard : IslandCard() {
         playback = next?.playbackState
         duration = next?.metadata?.getLong(MediaMetadata.METADATA_KEY_DURATION) ?: 0L
         next?.registerCallback(callback, handler)
+        queue?.follow(next, playback?.activeQueueItemId ?: IslandQueue.UNKNOWN, item.title.toString())
     }
 
     private fun playing(item: IslandItem): Boolean =
@@ -320,6 +419,8 @@ class MusicCard : IslandCard() {
         previous.isEnabled = actions and PlaybackState.ACTION_SKIP_TO_PREVIOUS != 0L
         next.isEnabled = actions and PlaybackState.ACTION_SKIP_TO_NEXT != 0L
         seek.seekable = actions and PlaybackState.ACTION_SEEK_TO != 0L
+        queue?.at(playback?.activeQueueItemId ?: IslandQueue.UNKNOWN, item.title.toString())
+        for (row in songs) row.view.isEnabled = actions and PlaybackState.ACTION_SKIP_TO_QUEUE_ITEM != 0L
         bindCustomActions()
         window.repository.sound.show(heard, playing && spectrum != null)
         tick()
@@ -391,8 +492,9 @@ class MusicCard : IslandCard() {
         const val RING = 76f
         const val RING_ART = 46f
         const val MAX_CUSTOM = 3
+        const val MAX_SONGS = 3
         const val ALL = PlaybackState.ACTION_SKIP_TO_PREVIOUS or PlaybackState.ACTION_SKIP_TO_NEXT or
-            PlaybackState.ACTION_SEEK_TO
+            PlaybackState.ACTION_SEEK_TO or PlaybackState.ACTION_SKIP_TO_QUEUE_ITEM
     }
 }
 

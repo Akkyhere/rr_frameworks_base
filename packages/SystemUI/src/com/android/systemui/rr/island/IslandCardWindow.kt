@@ -427,7 +427,7 @@ class IslandCardWindow private constructor(
     /** What a card is built from; it's built again when any of it changes. */
     private fun layout(): List<Any> = with(repository.settings) {
         val spectrum = if (repository.cardSpectrum) listOf(spectrumStyle, spectrumColor) else emptyList()
-        listOf(cardDensity, cardApp) + spectrum
+        listOf(cardDensity, cardApp, queue) + spectrum
     }
 
     /** Syncs surface tint, rim glow strength, and card layout on an open card. */

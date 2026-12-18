@@ -43,6 +43,7 @@
     <string name="rr_island_like">Like</string>
     <string name="rr_island_liked">Liked</string>
     <string name="rr_island_play">Play</string>
+    <string name="rr_island_up_next">Up next</string>
     <string name="rr_island_cast">Casting</string>
     <string name="rr_island_cast_connected">Casting screen</string>
     <string name="rr_island_cast_stop">Stop casting</string>

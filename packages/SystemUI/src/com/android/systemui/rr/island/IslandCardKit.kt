@@ -362,6 +362,7 @@ internal object CardGlyphs {
     val play: Path by lazy { parse("M8 5.5v13l10.5-6.5z") }
     val pause: Path by lazy { parse("M9 6v12M15 6v12") }
     val send: Path by lazy { parse("M4 12l16-8-6 16-2-7z") }
+    val chevron: Path by lazy { parse("M7 10l5 5 5-5") }
     val headphones: Path by lazy {
         parse("M4 15v-3a8 8 0 0 1 16 0v3M4.5 14h1A1.5 1.5 0 0 1 7 15.5v4A1.5 1.5 0 0 1 5.5 21h-1A1.5 " +
             "1.5 0 0 1 3 19.5v-4A1.5 1.5 0 0 1 4.5 14zM18.5 14h1A1.5 1.5 0 0 1 21 15.5v4A1.5 1.5 0 0 1 " +
@@ -414,9 +415,9 @@ internal object CardGlyphs {
     })
 
     /** Strokes [path] [size] px wide from ([x], [y]), 2.2 units thick like the pill's. */
-    fun draw(canvas: Canvas, path: Path, x: Float, y: Float, size: Float, paint: Paint) {
+    fun draw(canvas: Canvas, path: Path, x: Float, y: Float, size: Float, paint: Paint, stroke: Float = 2.2f) {
         paint.style = Paint.Style.STROKE
-        paint.strokeWidth = 2.2f
+        paint.strokeWidth = stroke
         paint.strokeCap = Paint.Cap.ROUND
         paint.strokeJoin = Paint.Join.ROUND
         canvas.save()
@@ -562,8 +563,8 @@ class CardButton(context: Context) : View(context) {
 }
 
 /**
- * The strip beside the camera: the app's icon and name at its start, a time at its end. A hole
- * in a corner pushes its own side along; one in the middle parts them.
+ * The strip beside the camera: the app's icon and name at its start, a time or a button at its
+ * end. A hole in a corner pushes its own side along; one in the middle parts them.
  */
 class CardHead(
     context: Context,
@@ -579,12 +580,22 @@ class CardHead(
     private val gap = (7f * density).roundToInt()
     private var start = 0
     private var end = 0
+    private var last: View = time
+    private var past = 0
     private var shown: Drawable? = null
 
     init {
         addView(icon, LayoutParams((18f * density).roundToInt(), (18f * density).roundToInt()))
         addView(name, LayoutParams(-2, -2))
         addView(time, LayoutParams(-2, -2))
+    }
+
+    /** Holds [view] at the end in the time's place, [past] px further out. */
+    fun hold(view: View, past: Int) {
+        removeView(last)
+        last = view
+        this.past = past
+        addView(view, LayoutParams(-2, -2))
     }
 
     fun set(icon: Drawable?, name: CharSequence?, time: CharSequence?) {
@@ -619,8 +630,9 @@ class CardHead(
         val any = MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED)
         icon.measure(MeasureSpec.makeMeasureSpec(icon.layoutParams.width, MeasureSpec.EXACTLY),
             MeasureSpec.makeMeasureSpec(icon.layoutParams.height, MeasureSpec.EXACTLY))
-        time.measure(atMost(end - max(start, right)), any)
-        val room = min(left, end - time.measuredWidth - if (time.measuredWidth > 0) 2 * gap else 0)
+        last.measure(if (last.visibility == GONE) atMost(0) else atMost(end + past - max(start, right)), any)
+        val taken = last.measuredWidth
+        val room = min(left, if (taken > 0) end + past - taken - 2 * gap else end)
         name.measure(atMost(room - start - icon.measuredWidth - gap), any)
     }
 
@@ -630,7 +642,7 @@ class CardHead(
         val cy = if (hole.isEmpty) height / 2f else hole.centerY()
         place(icon, start, cy)
         place(name, start + icon.measuredWidth + gap, cy)
-        place(time, end - time.measuredWidth, cy)
+        place(last, end + past - last.measuredWidth, cy)
     }
 
     private fun place(view: View, x: Int, cy: Float) {

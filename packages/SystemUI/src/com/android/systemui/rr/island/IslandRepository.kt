@@ -31,6 +31,7 @@ import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraManager
 import android.media.AudioManager
 import android.media.projection.StopReason
+import android.media.session.MediaController
 import android.media.session.PlaybackState
 import android.os.Bundle
 import android.os.Handler
@@ -1111,6 +1112,15 @@ constructor(
                 { IslandBluetoothMeta.decodeArtwork(context, uri) }, onLoaded)
         }
         return notifications.cardPhoto(item.key, onLoaded)
+    }
+
+    /** A queued song's own cover at [IslandPhotos.ROW] px; null and [onLoaded] later. */
+    fun songImage(player: MediaController, song: IslandSong, onLoaded: (Bitmap?) -> Unit): Bitmap? {
+        val about = song.about
+        if (about.iconBitmap == null && about.iconUri == null) return null
+        val user = UserHandle.getUserHandleForUid(player.sessionToken.uid)
+        return photos.get("song:${player.packageName}:${song.id}:${song.title}:${about.iconUri}",
+            IslandPhotos.ROW, { photos.fromSong(about, user, IslandPhotos.ROW) }, onLoaded)
     }
 
     /** Downscaled [IslandPhotos.BACKDROP] px album art for MusicCard blur; null and [onLoaded] later. */

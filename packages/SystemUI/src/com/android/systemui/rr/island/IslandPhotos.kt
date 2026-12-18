@@ -15,6 +15,7 @@ import android.graphics.Matrix
 import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.Icon
+import android.media.MediaDescription
 import android.net.Uri
 import android.os.Handler
 import android.os.UserHandle
@@ -40,6 +41,7 @@ class IslandPhotos(
 ) {
     private val pills = LruCache<String, Bitmap>(PILL_ENTRIES)
     private val cards = LruCache<String, Bitmap>(CARD_ENTRIES)
+    private val rows = LruCache<String, Bitmap>(ROW_ENTRIES)
     private val backdrops = LruCache<String, Bitmap>(BACKDROP_ENTRIES)
     private val waiting = HashMap<String, LinkedHashSet<(Bitmap?) -> Unit>>()
     private var generation = 0
@@ -52,6 +54,7 @@ class IslandPhotos(
         val key = "$size:$id"
         val cache = when {
             size == BACKDROP -> backdrops
+            size == ROW -> rows
             size > PILL -> cards
             else -> pills
         }
@@ -83,10 +86,11 @@ class IslandPhotos(
         waiting.clear()
         pills.evictAll()
         cards.evictAll()
+        rows.evictAll()
         backdrops.evictAll()
     }
 
-    val size: Int get() = pills.size() + cards.size() + backdrops.size()
+    val size: Int get() = pills.size() + cards.size() + rows.size() + backdrops.size()
 
     // Background thread from here on.
 
@@ -125,6 +129,15 @@ class IslandPhotos(
 
     fun fromShortcut(shortcut: ShortcutInfo, size: Int): Bitmap? =
         fromIcon(launcherApps.getShortcutIcon(shortcut), size)
+
+    /** A queued song's cover: the player's bitmap, or the content it points at. Never the network. */
+    fun fromSong(song: MediaDescription, user: UserHandle, size: Int): Bitmap? {
+        song.iconBitmap?.let { return scaled(it, size) }
+        val uri = song.iconUri ?: return null
+        if (uri.scheme != ContentResolver.SCHEME_CONTENT &&
+            uri.scheme != ContentResolver.SCHEME_ANDROID_RESOURCE) return null
+        return decode(userContext(user).contentResolver, uri, size)
+    }
 
     /** The contact's own photo for a content://com.android.contacts or tel: uri, else null. */
     fun fromContact(uri: String, user: UserHandle, size: Int): Bitmap? {
@@ -254,12 +267,15 @@ class IslandPhotos(
         const val PILL = 72
         /** The cards' 56 dp photos and art. */
         const val CARD = 192
+        /** A queued song's 36 dp cover. */
+        const val ROW = 128
         /** Blurred music card backdrop size. */
         const val BACKDROP = 96
         /** BigPictureStyle preview max dimension. */
         const val BIG_PICTURE = 480
         private const val PILL_ENTRIES = 16
         private const val CARD_ENTRIES = 4
+        private const val ROW_ENTRIES = 8
         private const val BACKDROP_ENTRIES = 4
         private const val BLUR_RADIUS = 1
         private const val BLUR_PASSES = 3
