@@ -281,6 +281,7 @@ abstract class IslandCard : IslandCardWindow.Content() {
         const val BUTTON_GLASS = 0x1FFFFFFF
         const val BUTTON_SOLID = 0xFF1F1A1B.toInt()
         const val BUTTON_AMOLED = 0xFF1A1A1C.toInt()
+        const val TRACK_GLASS = 0x33FFFFFF
         private const val TRACK_SOLID = 0xFF2A2224.toInt()
         private const val TRACK_AMOLED = 0xFF28282C.toInt()
 
@@ -331,7 +332,7 @@ abstract class IslandCard : IslandCardWindow.Content() {
         /** A bar's empty track. */
         val TRACK: Int
             get() = when {
-                onGlass -> 0x33FFFFFF
+                onGlass -> TRACK_GLASS
                 surfaceMode == IslandSettings.SURFACE_MONET -> monetTrackFill
                 surfaceMode == IslandSettings.SURFACE_AMOLED -> TRACK_AMOLED
                 else -> TRACK_SOLID
@@ -454,6 +455,14 @@ class CardButton(context: Context) : View(context) {
             invalidate()
         }
 
+    /** A neutral fill is see-through, for a body of any colour. */
+    var clear = false
+        set(value) {
+            if (field == value) return
+            field = value
+            invalidate()
+        }
+
     var tint = Color.WHITE
         set(value) {
             if (field == value) return
@@ -514,7 +523,7 @@ class CardButton(context: Context) : View(context) {
         val h = height.toFloat()
         val dim = if (isEnabled) 1f else 0.35f
         val resolvedFill = if (IslandCard.isNeutralFill(fill)) {
-            IslandCard.BUTTON
+            if (clear) IslandCard.BUTTON_GLASS else IslandCard.BUTTON
         } else {
             fill
         }

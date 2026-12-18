@@ -56,6 +56,7 @@ import com.android.systemui.statusbar.policy.BluetoothController
 import com.android.systemui.statusbar.policy.FlashlightController
 import com.android.systemui.statusbar.policy.KeyguardStateController
 import com.android.systemui.statusbar.policy.ZenModeController
+import com.google.ux.material.libmonet.hct.Hct
 import java.io.PrintWriter
 import java.util.Calendar
 import java.util.Date
@@ -907,7 +908,7 @@ constructor(
         return art
     }
 
-    /** The capsule's tint and three wave colors from the album art. */
+    /** The capsule's tint, three wave colors and the island's tint from the album art. */
     private fun paletteOf(art: Bitmap): IntArray? =
         try {
             val wallpaperColors = WallpaperColors.fromBitmap(art)
@@ -919,11 +920,19 @@ constructor(
                 tone(primary, 0.66f, 0.85f, 0x8C),
                 tone(secondary, 0.72f, 0.85f, 0x99),
                 tone(tertiary, 0.6f, 0.85f, 0x8C),
+                deep(primary),
             )
         } catch (e: RuntimeException) {
             // Hardware or odd bitmaps: the default look.
             null
         }
+
+    /** A dark shade white text reads on whatever the hue; the greyer the cover, the darker. */
+    private fun deep(color: Int): Int {
+        val hct = Hct.fromInt(color)
+        val tone = 14.0 + 14.0 * (hct.chroma / 36.0).coerceAtMost(1.0)
+        return Hct.from(hct.hue, hct.chroma.coerceAtMost(56.0), tone).toInt()
+    }
 
     private fun tone(color: Int, lightness: Float, maxSaturation: Float, alpha: Int): Int {
         val hsl = FloatArray(3)

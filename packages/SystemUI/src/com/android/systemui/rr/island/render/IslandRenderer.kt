@@ -68,6 +68,8 @@ class IslandRenderer(context: Context) {
     var barsLoop = 0f
     /** Surface theme: [SURFACE_GLASS], [SURFACE_MONET] or [SURFACE_AMOLED]. */
     var surface = SURFACE_GLASS
+    /** Glass and Monet take the cover's colour. */
+    var albumTint = false
     /** Rim stroke and Neon glow strength scale (0.4f..1.6f). */
     var rimStrengthScale = 1f
     var glassRefraction = 0.5f
@@ -342,6 +344,10 @@ class IslandRenderer(context: Context) {
         else -> f.rim
     }
 
+    /** What [f]'s body takes of its cover, for [IslandTint]; 0 for nothing. */
+    fun tintOf(f: IslandFace?): Int =
+        if (!albumTint || f == null || surface == SURFACE_AMOLED || look == LOOK_GHOST) 0 else f.deep
+
     // The pill and the bubble
 
     /** Real glass is behind the bodies: the host draws it, and they leave their fill out. */
@@ -350,11 +356,12 @@ class IslandRenderer(context: Context) {
             (glass == GLASS_FROSTED || glass == GLASS_LIQUID)
 
     /**
-     * The body: real glass, translucent preview glass, Dynamic Monet dark tint, or pitch AMOLED;
-     * then a goal's [flash] and the rim ([rim], or Neon's outline; Liquid glass has its own),
-     * scaled by [rimStrengthScale] and faded by [rimAlpha]. Nothing in Ghost.
+     * The body: real glass, translucent preview glass, Dynamic Monet dark tint, or pitch AMOLED,
+     * in the cover's [tint]; then a goal's [flash] and the rim ([rim], or Neon's outline; Liquid
+     * glass has its own), scaled by [rimStrengthScale] and faded by [rimAlpha]. Nothing in Ghost.
      */
-    fun drawBody(c: Canvas, r: RectF, rim: Int, flash: Int, rimAlpha: Float) {
+    @JvmOverloads
+    fun drawBody(c: Canvas, r: RectF, rim: Int, flash: Int, rimAlpha: Float, tint: Int = 0) {
         if (look == LOOK_GHOST) return
         val radius = min(r.width(), r.height()) / 2f
         val previewGlass = surface == SURFACE_GLASS && glass == GLASS_TINT
@@ -362,10 +369,11 @@ class IslandRenderer(context: Context) {
         fill.shader = null
         if (!onGlass) {
             fill.color = when {
-                previewGlass -> GLASS_FILL
-                surface == SURFACE_MONET -> monetFill
+                previewGlass ->
+                    IslandTint.over(GLASS_FILL, tint, IslandTint.GLASS, IslandTint.GLASS_ALPHA)
+                surface == SURFACE_MONET -> IslandTint.over(monetFill, tint, IslandTint.SOLID)
                 surface == SURFACE_AMOLED -> Color.BLACK
-                else -> blend(monetFill, Color.BLACK, 0.35f)
+                else -> IslandTint.over(blend(monetFill, Color.BLACK, 0.35f), tint, IslandTint.SOLID)
             }
             c.drawRoundRect(r, radius, radius, fill)
         }
@@ -492,10 +500,11 @@ class IslandRenderer(context: Context) {
     }
 
     /** The bubble: a circle in the pill's look with [f]'s leading visual or its ring. */
-    fun drawBubble(c: Canvas, r: RectF, f: IslandFace, contentAlpha: Float, bodyAlpha: Float, now: Long, age: Long) {
+    fun drawBubble(c: Canvas, r: RectF, f: IslandFace, contentAlpha: Float, bodyAlpha: Float, now: Long, age: Long,
+        tint: Int = 0) {
         if (bodyAlpha <= 0f) return
         if (bodyAlpha < 1f) c.saveLayerAlpha(r.left - dp(8f), r.top - dp(8f), r.right + dp(8f), r.bottom + dp(8f), (255 * bodyAlpha).roundToInt())
-        drawBody(c, r, rimColor(f), 0, 1f)
+        drawBody(c, r, rimColor(f), 0, 1f, tint)
         if (contentAlpha > 0f) {
             val cx = r.centerX()
             val cy = r.centerY()

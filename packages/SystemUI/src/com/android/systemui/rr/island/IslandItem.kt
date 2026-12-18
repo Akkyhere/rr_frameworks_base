@@ -107,6 +107,8 @@ class IslandItem(
     val color: Int = kind.color,
     /** The album's next colour, opaque; [color] without one. */
     val second: Int = color,
+    /** The album's dark tone, opaque, or 0 without a cover. */
+    val deep: Int = 0,
     /** A monochrome glyph to tint with [color]: timer, bolt, torch, phone, slider mode, turn. */
     val icon: Drawable? = null,
     /** The app's own icon in full colour. */

@@ -1829,7 +1829,7 @@ constructor(
     /** Everything a view or card draws, compared; drawables and bitmaps by identity. */
     private fun same(a: IslandItem, b: IslandItem): Boolean =
         a.kind == b.kind && a.packageName == b.packageName && a.color == b.color &&
-            a.second == b.second &&
+            a.second == b.second && a.deep == b.deep &&
             a.icon === b.icon && a.appIcon === b.appIcon && a.art === b.art && a.photo === b.photo &&
             a.title.toString() == b.title.toString() && a.text?.toString() == b.text?.toString() &&
             a.shortText?.toString() == b.shortText?.toString() && a.unread == b.unread &&
@@ -1914,6 +1914,7 @@ constructor(
                 packageName = item.packageName,
                 color = tone(item, 1) ?: IslandKind.MUSIC.color,
                 second = tone(item, 2) ?: tone(item, 1) ?: IslandKind.MUSIC.color,
+                deep = tone(item, 4) ?: 0,
                 // The Now Bar loads the icon again on every playback change; ours is kept.
                 appIcon = appIcon(item.packageName),
                 art = smallArt(item.key, item.art),

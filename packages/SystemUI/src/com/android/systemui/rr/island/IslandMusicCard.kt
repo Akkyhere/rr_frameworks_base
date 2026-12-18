@@ -302,6 +302,7 @@ class MusicCard : IslandCard() {
         play.tint = ink(item.color)
         output.tint = blend(item.color, Color.WHITE, 0.35f)
         seek.color = item.color
+        seek.clear = window.tintOf(item) != 0
         upNext?.color = item.color
         spectrum?.let {
             it.palette.set(window.repository.settings.spectrumColor,
@@ -429,6 +430,8 @@ class MusicCard : IslandCard() {
 
     private fun bindCustomActions() {
         val list = playback?.customActions?.take(MAX_CUSTOM).orEmpty()
+        val clear = window.tintOf(item) != 0
+        for (i in 0 until customRow.childCount) (customRow.getChildAt(i) as CardButton).clear = clear
         val sig = list.map { it.action to it.icon }
         if (sig == shownCustom) return
         shownCustom = sig
@@ -449,6 +452,7 @@ class MusicCard : IslandCard() {
                 customRow.performHapticFeedback(HapticFeedbackConstants.TEXT_HANDLE_MOVE)
                 controller?.transportControls?.sendCustomAction(ca, ca.extras)
             }
+            btn.clear = clear
             iconDrawable?.let { btn.setIcon(it) }
             customRow.addView(btn, LinearLayout.LayoutParams(
                 if (iconDrawable != null) dp(44f) else -2, dp(36f)))
@@ -591,6 +595,14 @@ class SeekLine(
             invalidate()
         }
 
+    /** The empty track is see-through, for a body of any colour. */
+    var clear = false
+        set(value) {
+            if (field == value) return
+            field = value
+            invalidate()
+        }
+
     var seekable = true
         set(value) {
             if (field == value) return
@@ -606,7 +618,7 @@ class SeekLine(
         val left = thumb
         val right = width - thumb
         val x = left + (right - left) * fraction
-        paint.color = IslandCard.TRACK
+        paint.color = if (clear) IslandCard.TRACK_GLASS else IslandCard.TRACK
         canvas.drawRoundRect(left, cy - half, right, cy + half, half, half, paint)
         paint.color = color
         canvas.drawRoundRect(left, cy - half, max(x, left + 2 * half), cy + half, half, half, paint)

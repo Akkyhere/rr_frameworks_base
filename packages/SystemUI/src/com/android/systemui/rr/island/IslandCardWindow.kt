@@ -42,6 +42,7 @@ import com.android.systemui.rr.island.render.IslandDismiss
 import com.android.systemui.rr.island.render.IslandGlyphs
 import com.android.systemui.rr.island.render.IslandRenderer
 import com.android.systemui.rr.island.render.IslandSpring
+import com.android.systemui.rr.island.render.IslandTint
 import com.android.systemui.rr.island.render.PrismRim
 import kotlin.math.abs
 import kotlin.math.max
@@ -102,6 +103,7 @@ class IslandCardWindow private constructor(
     private val from = RectF(from)
     private var baseRim = rim
     private var rim = rim
+    private val tint = IslandTint()
     private val density = context.resources.displayMetrics.density
     private val windowManager = context.getSystemService(WindowManager::class.java)
     private val initialGlass = repository.glass.live
@@ -187,6 +189,8 @@ class IslandCardWindow private constructor(
             repository.settings.surface,
             repository.settings.cardDensity,
         )
+        tint.show(tintOf(item), 0L, atOnce = true)
+        dye()
         activeView = content.create(stage, item)
         stage.addView(activeView, FrameLayout.LayoutParams(-1, -2))
         chrome.addView(stage, LinearLayout.LayoutParams(-1, -2))
@@ -315,7 +319,19 @@ class IslandCardWindow private constructor(
     private fun buildItemList(stateItems: List<IslandItem>, seed: IslandItem): List<IslandItem> =
         if (stateItems.any { it.key == seed.key }) stateItems else listOf(seed) + stateItems
 
+    /** What [item]'s card takes of its cover, for [IslandTint]; 0 for nothing. */
+    fun tintOf(item: IslandItem?): Int = with(repository.settings) {
+        if (albumTint && surface != IslandSettings.SURFACE_AMOLED) item?.deep ?: 0 else 0
+    }
+
+    /** Gives the card its colour now: between two covers, or two pages. */
+    private fun dye() {
+        val page = if (incomingView == null) 0f else (abs(pageOffsetPx) / pageSpan()).coerceIn(0f, 1f)
+        card.tint = if (page == 0f) tint.color else IslandTint.mix(tint.color, tintOf(incomingItem), page)
+    }
+
     private fun refreshAnchor(target: IslandItem) {
+        if (tint.show(tintOf(target), SystemClock.uptimeMillis()) && shown) step()
         val nextRim = IslandView.anchorFor(target, from)
         if (nextRim != null) {
             baseRim = nextRim
@@ -512,6 +528,7 @@ class IslandCardWindow private constructor(
         if (removed) return
         val now = SystemClock.uptimeMillis()
         val moving = reveal.update(now)
+        val dyeing = tint.update(now)
         val p = reveal.value
         if (closing && (p <= 0.01f || !moving && reveal.target == 0f)) {
             remove()
@@ -520,9 +537,11 @@ class IslandCardWindow private constructor(
         // Back to nearly the pill: it shows again a moment before the card goes, so there is no
         // frame with neither.
         if (closing && p <= UNCOVER_AT) repository.coverCard(key, false)
+        dye()
         card.reveal = p
         placeBody()
-        if (moving) card.postOnAnimation(frame)
+        card.removeCallbacks(frame)
+        if (moving || dyeing) card.postOnAnimation(frame)
     }
 
     /** What's inside: it fades and scales in as the card grows, and goes along as the card leaves. */
@@ -593,6 +612,7 @@ class IslandCardWindow private constructor(
         if (v != null) stage.removeView(v)
         c?.onClose()
         rim = baseRim
+        dye()
     }
 
     private fun commitIncomingPage() {
@@ -626,6 +646,8 @@ class IslandCardWindow private constructor(
         sessionKeys += key
         repository.openedCard(key)
         if (!focusable) repository.shownCard(key)
+        tint.show(tintOf(item), SystemClock.uptimeMillis(), atOnce = true)
+        dye()
         refreshAnchor(item)
         if (card.onGlass) repository.coverCard(key, true)
         setTicking(content.ticks(item))
@@ -707,6 +729,7 @@ class IslandCardWindow private constructor(
             activeView.scaleY = 1f
             rim = baseRim
         }
+        dye()
         card.invalidate()
     }
 
@@ -1323,6 +1346,15 @@ class IslandCardWindow private constructor(
                 invalidate()
             }
 
+        /** The cover's colour, for [IslandTint.over]. */
+        var tint = 0
+            set(value) {
+                if (field == value) return
+                field = value
+                blur?.let { repository.glass.dressCard(it, reveal, value) }
+                invalidate()
+            }
+
         init {
             setWillNotDraw(false)
             isClickable = true
@@ -1357,7 +1389,7 @@ class IslandCardWindow private constructor(
 
         private fun createBlur(visible: Boolean): BackgroundBlurDrawable? =
             viewRootImpl?.createBackgroundBlurDrawable()?.also {
-                repository.glass.dressCard(it, reveal)
+                repository.glass.dressCard(it, reveal, tint)
                 it.setCornerRadius(radius)
                 it.setVisible(visible, false)
             }
@@ -1463,7 +1495,7 @@ class IslandCardWindow private constructor(
             if (!leave.resting) squeeze()
             blur?.let {
                 it.setCornerRadius(radius)
-                repository.glass.dressCard(it, p)
+                repository.glass.dressCard(it, p, tint)
             }
         }
 
@@ -1530,10 +1562,12 @@ class IslandCardWindow private constructor(
                 b.draw(canvas)
             } else {
                 fill.color = when (surface) {
-                    IslandSettings.SURFACE_MONET -> IslandRenderer.resolveMonetSurface(context)
+                    IslandSettings.SURFACE_MONET -> IslandTint.over(
+                        IslandRenderer.resolveMonetSurface(context), tint, IslandTint.SOLID)
                     IslandSettings.SURFACE_AMOLED -> Color.BLACK
-                    else -> IslandRenderer.blend(
-                        IslandRenderer.resolveMonetSurface(context), Color.BLACK, 0.35f)
+                    else -> IslandTint.over(IslandRenderer.blend(
+                        IslandRenderer.resolveMonetSurface(context), Color.BLACK, 0.35f),
+                        tint, IslandTint.SOLID)
                 }
                 canvas.drawRoundRect(shape, radius, radius, fill)
             }

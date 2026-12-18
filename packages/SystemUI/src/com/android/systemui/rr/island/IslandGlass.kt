@@ -9,6 +9,7 @@ import android.graphics.Color
 import com.android.internal.graphics.drawable.BackgroundBlurDrawable
 import com.android.internal.util.catalyxx.GlassLook
 import com.android.internal.util.catalyxx.GlassSettings
+import com.android.systemui.rr.island.render.IslandTint
 import kotlin.math.min
 import kotlin.math.roundToInt
 
@@ -93,10 +94,10 @@ class IslandGlass(private val context: Context) {
         return true
     }
 
-    /** Puts the pill's glass on [d], the pill's or the bubble's. */
-    fun dressPill(d: BackgroundBlurDrawable) {
+    /** Puts the pill's glass on [d], the pill's or the bubble's, in the cover's [tint]. */
+    fun dressPill(d: BackgroundBlurDrawable, tint: Int = 0) {
         d.setBlurRadius(pillBlur)
-        d.setGlass(pillLook)
+        d.setGlass(tinted(pillLook, tint))
         d.setColor(Color.TRANSPARENT)
         d.setGlassFixedLight(true)
     }
@@ -105,12 +106,22 @@ class IslandGlass(private val context: Context) {
      * Puts the card's glass on [d], [p] of the way from the pill's (0) to its own (1): the card
      * grows out of the pill and folds back into it, so its rim, shadow, tint and blur go along.
      */
-    fun dressCard(d: BackgroundBlurDrawable, p: Float) {
+    fun dressCard(d: BackgroundBlurDrawable, p: Float, tint: Int = 0) {
         val k = p.coerceIn(0f, 1f)
         d.setBlurRadius((pillBlur + (cardBlur - pillBlur) * k).roundToInt())
-        d.setGlass(mix(pillLook, cardLook, k))
+        d.setGlass(tinted(mix(pillLook, cardLook, k), tint))
         d.setColor(Color.TRANSPARENT)
         d.setGlassFixedLight(true)
+    }
+
+    /** [look] in the cover's [tint], over dark content and over light. */
+    private fun tinted(look: GlassLook?, tint: Int): GlassLook? {
+        if (look == null || Color.alpha(tint) == 0) return look
+        return GlassLook(look.rimWidth, look.bend, look.frost, look.rimLight, look.dispersion,
+            look.shadow,
+            IslandTint.over(look.tintOverDark, tint, IslandTint.GLASS, IslandTint.GLASS_ALPHA),
+            IslandTint.over(look.tintOverLight, tint, IslandTint.SMOKE, IslandTint.SMOKE_ALPHA),
+            look.adaptPoint, look.lensEdge)
     }
 
     private fun mix(a: GlassLook?, b: GlassLook?, k: Float): GlassLook? {

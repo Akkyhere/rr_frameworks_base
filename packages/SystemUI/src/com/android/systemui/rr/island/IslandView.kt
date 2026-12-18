@@ -134,12 +134,19 @@ class IslandView @JvmOverloads constructor(
     private var glassPending = false
     /** The bubble's glass was drawn this frame. */
     private var bubbleGlassDrawn = false
-    private val backdrop = IslandScene.Backdrop { c, r, bubble, alpha ->
+    private var pillTint = 0
+    private var bubbleTint = 0
+    private val backdrop = IslandScene.Backdrop { c, r, bubble, alpha, tint ->
         val d = (if (bubble) bubbleGlass else pillGlass) ?: return@Backdrop
         if (bubble) bubbleGlassDrawn = true
         val a = (alpha * 255f).roundToInt().coerceIn(0, 255)
         if (d.alpha != a) {
             d.alpha = a
+            glassPending = true
+        }
+        if (tint != if (bubble) bubbleTint else pillTint) {
+            if (bubble) bubbleTint = tint else pillTint = tint
+            repository?.glass?.dressPill(d, tint)
             glassPending = true
         }
         d.setBounds(r.left.roundToInt(), r.top.roundToInt(), r.right.roundToInt(), r.bottom.roundToInt())
@@ -473,6 +480,7 @@ class IslandView @JvmOverloads constructor(
             renderer.bands === bands && renderer.spectrumStyle == settings.spectrumStyle &&
             renderer.spectrumColor == settings.spectrumColor &&
             renderer.glass == mode && renderer.surface == settings.surface &&
+            renderer.albumTint == settings.albumTint &&
             renderer.rimStrengthScale == rimScale &&
             renderer.sweepColorMode == settings.sweepColor &&
             renderer.sweepStyle == settings.sweepStyle &&
@@ -491,6 +499,7 @@ class IslandView @JvmOverloads constructor(
         renderer.accent = accent
         renderer.glass = mode
         renderer.surface = settings.surface
+        renderer.albumTint = settings.albumTint
         renderer.rimStrengthScale = rimScale
         renderer.sweepColorMode = settings.sweepColor
         renderer.sweepStyle = settings.sweepStyle
@@ -523,8 +532,8 @@ class IslandView @JvmOverloads constructor(
             it.setCornerRadius(STADIUM)
             bubbleGlass = it
         }
-        glass.dressPill(pill)
-        glass.dressPill(bubble)
+        glass.dressPill(pill, pillTint)
+        glass.dressPill(bubble, bubbleTint)
         pill.setVisible(true, false)
         bubble.setVisible(true, false)
         scene.backdrop = backdrop

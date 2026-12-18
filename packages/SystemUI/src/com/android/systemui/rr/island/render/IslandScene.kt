@@ -62,11 +62,12 @@ class IslandScene(context: Context, private val invalidate: () -> Unit) {
         }
 
     /**
-     * Draws real glass in [r], the pill's or with [bubble] the bubble's, at [alpha], just before
-     * that body; every frame it shows, as glass left undrawn for a frame goes.
+     * Draws real glass in [r], the pill's or with [bubble] the bubble's, at [alpha] and in the
+     * cover's [tint], just before that body; every frame it shows, as glass left undrawn for a
+     * frame goes.
      */
     fun interface Backdrop {
-        fun draw(c: Canvas, r: RectF, bubble: Boolean, alpha: Float)
+        fun draw(c: Canvas, r: RectF, bubble: Boolean, alpha: Float, tint: Int)
     }
 
     /** The host's glass, drawn while the renderer stands on it ([IslandRenderer.onGlass]). */
@@ -130,6 +131,7 @@ class IslandScene(context: Context, private val invalidate: () -> Unit) {
     private val bubblePress = IslandSpring(PRESS_STIFFNESS, PRESS_DAMPING, 0.001f)
     private val barsRest = IslandSpring(BARS_STIFFNESS, 1f, 0.004f)
     private val barsLoop = IslandSpring(BARS_STIFFNESS, 1f, 0.004f)
+    private val tint = IslandTint()
     private var face: IslandFace? = null
     private var last: IslandFace? = null
     private var faceAt = 0L
@@ -151,6 +153,7 @@ class IslandScene(context: Context, private val invalidate: () -> Unit) {
     // The bubble
     private var bubblePhase = HIDDEN
     private val grow = IslandSpring(IslandSpring.STIFFNESS, 0.62f, 0.002f)
+    private val bubbleTint = IslandTint()
     private var bubbleFace: IslandFace? = null
     private var bubbleAt = 0L
     private var bubbleIn = 0L
@@ -656,8 +659,8 @@ class IslandScene(context: Context, private val invalidate: () -> Unit) {
             r.drawStack(c, pill, layers, targetStackColor1, targetStackColor2,
                 mode == MODE_RIGHT, (p * 2f - 0.5f).coerceIn(0f, 1f) * keep)
         }
-        if (r.onGlass) backdrop?.draw(c, pill, false, 1f)
-        r.drawBody(c, pill, rim, flash, (p * 2.5f).coerceAtMost(1f))
+        if (r.onGlass) backdrop?.draw(c, pill, false, 1f, tint.color)
+        r.drawBody(c, pill, rim, flash, (p * 2.5f).coerceAtMost(1f), tint.color)
         // The hole stays put while a swipe slides the pill, so its ring does too, never past
         // the pill's ends: a corner pill's end is only 4 dp past a small hole.
         val wx = lensX - drag.value
@@ -764,19 +767,20 @@ class IslandScene(context: Context, private val invalidate: () -> Unit) {
             // would each draw a rim.
             val overlap = if (mode == MODE_RIGHT) bubble.right - pill.left else pill.right - bubble.left
             val clear = (1f - overlap / bubble.width().coerceAtLeast(1f)).coerceIn(0f, 1f)
-            if (clear > 0f) backdrop?.draw(c, bubble, true, body * clear)
+            if (clear > 0f) backdrop?.draw(c, bubble, true, body * clear, bubbleTint.color)
         }
+        val dye = bubbleTint.color
         val o = bubbleOld
         if (o != null) {
             val out = 1f - ((now - bubbleOldAt) / FADE_OUT.toFloat()).coerceIn(0f, 1f)
-            r.drawBubble(c, bubble, o, out * show, body, now, now - bubbleAt)
+            r.drawBubble(c, bubble, o, out * show, body, now, now - bubbleAt, dye)
         }
         val inAlpha = if (now < bubbleIn) 0f else ((now - bubbleIn) / FADE_IN.toFloat()).coerceAtMost(1f)
         // With the old face fading out on top, only the new content is drawn here.
         if (o == null) {
-            r.drawBubble(c, bubble, f, inAlpha * show, body, now, now - bubbleAt)
+            r.drawBubble(c, bubble, f, inAlpha * show, body, now, now - bubbleAt, dye)
         } else if (inAlpha > 0f) {
-            r.drawBubble(c, bubble, f, inAlpha * show, body * inAlpha, now, now - bubbleAt)
+            r.drawBubble(c, bubble, f, inAlpha * show, body * inAlpha, now, now - bubbleAt, dye)
         }
         val moon = moonAlpha(now) * body
         if (moon > 0f) {
@@ -831,6 +835,10 @@ class IslandScene(context: Context, private val invalidate: () -> Unit) {
         }
         stepBubble(now, want)
         stepBars(now)
+        if (phase != HIDDEN) tint.show(renderer.tintOf(face ?: last), now)
+        if (bubblePhase != HIDDEN) bubbleTint.show(renderer.tintOf(bubbleFace), now)
+        tint.update(now)
+        bubbleTint.update(now)
     }
 
     /** Bars that follow the music: what they hear, and their way to rest or to the loop and back. */
@@ -865,6 +873,7 @@ class IslandScene(context: Context, private val invalidate: () -> Unit) {
         last = want
         faceAt = now
         old = null
+        tint.show(renderer.tintOf(want), now, atOnce = true)
         width.snap(targetWidth(want))
         resizeAt = now
         resizeSpan = 0f
@@ -965,6 +974,7 @@ class IslandScene(context: Context, private val invalidate: () -> Unit) {
                 bubbleOld = null
                 bubbleAt = now
                 bubbleIn = now
+                bubbleTint.show(renderer.tintOf(wantB), now, atOnce = true)
                 grow.snap(0f)
                 grow.animateTo(1f, now)
             }
@@ -1181,7 +1191,7 @@ class IslandScene(context: Context, private val invalidate: () -> Unit) {
             (f != null && f.lead == IslandFace.LEAD_LOCK && now - faceAt < IslandRenderer.UNLOCK_MS) ||
             (f != null && f.flash != 0 && now < f.flashEnd) ||
             (squishAt != NEVER && now - squishAt < SQUISH_MS) || now - moonAt < FADE_IN ||
-            landing != LAND_NONE
+            landing != LAND_NONE || tint.moving || bubbleTint.moving
         if (moving) return 0L
         val bars = f != null && f.trail == IslandFace.TRAIL_BARS && (f.playing || barsSettling(now)) &&
             !renderer.calmBars && barsAllowed && !launching && !ghost

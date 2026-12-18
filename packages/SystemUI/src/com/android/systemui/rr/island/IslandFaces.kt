@@ -30,7 +30,7 @@ class IslandFaces(context: Context) {
                 else -> IslandFace.LEAD_GLYPH
             }, glyph = IslandGlyphs.NOTE, image = item.art, drawable = if (item.art == null) item.appIcon else null,
                 trail = IslandFace.TRAIL_BARS, playing = item.playing, minWidth = MUSIC_WIDTH * density,
-                description = description, second = item.second)
+                description = description, second = item.second, deep = item.deep)
             IslandKind.MESSAGE -> message(item, description)
             IslandKind.INCOMING_CALL -> IslandFace(key, color, lead = photoLead(item), image = item.photo,
                 title = item.title, trail = IslandFace.TRAIL_CALL, decline = item.decline != null,
