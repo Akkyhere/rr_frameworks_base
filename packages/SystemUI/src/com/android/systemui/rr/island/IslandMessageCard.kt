@@ -4,6 +4,8 @@
  */
 package com.android.systemui.rr.island
 
+import com.android.systemui.rr.island.render.IslandTextRole
+
 import android.content.Context
 import android.content.res.ColorStateList
 import android.graphics.Color
@@ -68,7 +70,7 @@ class MessageCard : IslandCard() {
         top.addView(texts, LinearLayout.LayoutParams(0, -2, 1f))
         val chip = row(6f)
         appIcon = picture(round = false, corner = 5f)
-        app = text(13f, color = CHIP).apply { maxWidth = dp(150f) }
+        app = text(13f, color = CHIP, role = IslandTextRole.SECONDARY).apply { maxWidth = dp(150f) }
         chip.addView(appIcon, LinearLayout.LayoutParams(dp(18f), dp(18f)))
         chip.addView(app)
         top.addView(chip)
@@ -90,8 +92,8 @@ class MessageCard : IslandCard() {
         reply = row(10f)
         box = ReplyBox(context).apply {
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
-            setTextColor(TEXT)
-            setHintTextColor(HINT)
+            styleLabel(this, IslandTextRole.PRIMARY, TEXT)
+            setHintTextColor(islandInk.resolve(IslandTextRole.SECONDARY, HINT))
             background = GradientDrawable().apply {
                 cornerRadius = dp(23f).toFloat()
                 setColor(BUTTON)
@@ -128,6 +130,11 @@ class MessageCard : IslandCard() {
         reply.addView(send, LinearLayout.LayoutParams(replyH, replyH))
         column.addView(reply, LinearLayout.LayoutParams(-1, -2))
         return column
+    }
+
+    override fun onTextColorsChanged() {
+        super.onTextColorsChanged()
+        box.setHintTextColor(islandInk.resolve(IslandTextRole.SECONDARY, HINT))
     }
 
     override fun bind(old: IslandItem?, item: IslandItem) {
@@ -187,7 +194,8 @@ class MessageCard : IslandCard() {
         // About three quarters of the card's width.
         val room = context.resources.displayMetrics.widthPixels - 2 * (dp(10f) + sidePadPx)
         list.forEachIndexed { i, m ->
-            val bubble = text(15f, color = if (i == list.lastIndex) TEXT else SOFT, lines = 4).apply {
+            val bubble = text(15f, color = if (i == list.lastIndex) TEXT else SOFT, lines = 4,
+                role = IslandTextRole.SECONDARY).apply {
                 maxWidth = (room * 0.78f).toInt()
                 setLineSpacing(0f, 1.12f)
                 setPadding(dp(14f * padScale), dp(10f * padScale), dp(14f * padScale), dp(10f * padScale))

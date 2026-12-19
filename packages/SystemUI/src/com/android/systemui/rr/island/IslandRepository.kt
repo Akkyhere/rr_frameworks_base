@@ -164,6 +164,8 @@ constructor(
          */
         fun onConditionsChanged() {}
 
+        fun onTextColorsChanged() {}
+
         fun onBatteryChanged() {}
     }
 
@@ -681,6 +683,16 @@ constructor(
         for (key in IslandSettings.KEYS) {
             context.contentResolver.registerContentObserver(
                 Settings.System.getUriFor(key), false, observer, UserHandle.USER_ALL)
+        }
+        // Color edits only repaint text. Do not recompute activities or restart animations.
+        val textObserver = object : ContentObserver(handler) {
+            override fun onChange(selfChange: Boolean) {
+                if (settings.readTextColors()) listeners.toList().forEach { it.onTextColorsChanged() }
+            }
+        }
+        for (key in IslandSettings.TEXT_KEYS) {
+            context.contentResolver.registerContentObserver(
+                Settings.System.getUriFor(key), false, textObserver, UserHandle.USER_ALL)
         }
         // Liquid Glass's keys too: the Glass look follows its material, blur, tint and smoke.
         val glassObserver = object : ContentObserver(handler) {

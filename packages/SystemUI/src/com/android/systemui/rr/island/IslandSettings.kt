@@ -8,6 +8,7 @@ import android.app.ActivityManager
 import android.content.Context
 import android.os.UserHandle
 import android.provider.Settings
+import com.android.systemui.rr.island.render.IslandTextColors
 import com.android.systemui.rr.island.render.IslandLens
 import com.android.systemui.rr.island.render.IslandRenderer
 import com.android.systemui.rr.island.render.NowPlayingIcons
@@ -118,14 +119,30 @@ class IslandSettings(private val context: Context) {
     val lensScale: Float get() = lens / 100f
     val rimStrengthScale: Float get() = rimStrength / 100f
 
+    private var userId = UserHandle.USER_CURRENT
+    var textColors = IslandTextColors()
+        private set
+
     init {
         read()
     }
 
-    private var userId = UserHandle.USER_CURRENT
+    fun readTextColors(): Boolean {
+        val follow = int(KEY_FOLLOW_QS, 0) == 1
+        val next = IslandTextColors(
+            int(if (follow) QS_PRIMARY else TEXT_PRIMARY, 0),
+            int(if (follow) QS_SECONDARY else TEXT_SECONDARY, 0),
+            int(TEXT_TIMER, 0),
+            int(TEXT_CHARGING, 0),
+        )
+        if (textColors == next) return false
+        textColors = next
+        return true
+    }
 
     fun read() {
         userId = ActivityManager.getCurrentUser()
+        readTextColors()
         enabled = int(KEY_ENABLED, 1) == 1
         look = int(KEY_LOOK, LOOK_HALO).coerceIn(LOOK_HALO, LOOK_GHOST)
         rim = int(KEY_RIM, RIM_ACTIVITY).coerceIn(RIM_ACTIVITY, RIM_OFF)
@@ -213,6 +230,16 @@ class IslandSettings(private val context: Context) {
             ?.split(',')?.map { it.trim() }?.filter { it.isNotEmpty() }?.toSet() ?: emptySet()
 
     companion object {
+        private const val KEY_FOLLOW_QS = "rr_island_text_follow_qs"
+        private const val TEXT_PRIMARY = "rr_island_text_primary"
+        private const val TEXT_SECONDARY = "rr_island_text_secondary"
+        private const val TEXT_TIMER = "rr_island_text_timer"
+        private const val TEXT_CHARGING = "rr_island_text_charging"
+        private const val QS_PRIMARY = "rr_qs_text_primary"
+        private const val QS_SECONDARY = "rr_qs_text_secondary"
+        val TEXT_KEYS = arrayOf(KEY_FOLLOW_QS, TEXT_PRIMARY, TEXT_SECONDARY,
+            TEXT_TIMER, TEXT_CHARGING, QS_PRIMARY, QS_SECONDARY)
+
         const val KEY_ENABLED = "rr_island"
         const val KEY_LOOK = "rr_island_look"
         const val KEY_RIM = "rr_island_rim"

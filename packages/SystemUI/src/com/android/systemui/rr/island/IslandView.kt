@@ -441,7 +441,13 @@ class IslandView @JvmOverloads constructor(
         update()
     }
 
+    override fun onTextColorsChanged() {
+        renderer.textColors = settings.textColors
+        invalidate()
+    }
+
     private fun applyStyle() {
+        if (renderer.textColors != settings.textColors) onTextColorsChanged()
         val accent = context.getColor(android.R.color.system_accent1_400)
         val effectiveLook = if (repository?.fullscreenQuiet == true &&
             settings.fullscreenMode == IslandSettings.FULLSCREEN_GHOST_RING) {

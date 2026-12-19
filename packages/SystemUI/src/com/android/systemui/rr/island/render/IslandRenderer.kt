@@ -45,6 +45,7 @@ class IslandRenderer(context: Context) {
 
     /** One of the LOOK_ constants. */
     var look = LOOK_HALO
+    var textColors = IslandTextColors()
     /**
      * What [LOOK_GLASS] stands on: [GLASS_TINT], a see-through tint with nothing blurred behind
      * it, for previews; [GLASS_FROSTED] or [GLASS_LIQUID], real glass the host draws behind each
@@ -448,7 +449,8 @@ class IslandRenderer(context: Context) {
             val title = f.title
             if (!title.isNullOrEmpty()) {
                 val x = leadStart + slotW + if (slotW > 0f) gap else 0f
-                drawText(c, title, x, leadLimit - x, cy, TITLE, alpha, end = false)
+                drawText(c, title, x, leadLimit - x, cy,
+                    textColors.resolve(IslandTextRole.PRIMARY, TITLE), alpha, end = false)
             }
         }
         if (!trail) return
@@ -459,7 +461,8 @@ class IslandRenderer(context: Context) {
                     drawRound(c, raster(it, crest.toInt(), unmask = false), end - crest / 2f, cy, crest, crest / 2f, alpha)
                     end -= crest + gap
                 }
-                f.text?.let { drawText(c, it, end, end - trailLimit, cy, f.textColor, alpha, end = true) }
+                f.text?.let { drawText(c, it, end, end - trailLimit, cy,
+                    textColors.resolve(f.textRole, f.textColor), alpha, end = true) }
             }
             IslandFace.TRAIL_BARS -> drawBars(c, f, trailEnd, cy, alpha, now)
             IslandFace.TRAIL_BADGE -> if (f.count > 0) drawBadge(c, f.count, trailEnd, cy, alpha)
@@ -926,7 +929,7 @@ class IslandRenderer(context: Context) {
         fill.color = withAlpha(BADGE_BLUE, alpha)
         box.set(end - w, cy - badgeHeight / 2f, end, cy + badgeHeight / 2f)
         c.drawRoundRect(box, badgeHeight / 2f, badgeHeight / 2f, fill)
-        badgeText.alpha = (255 * alpha).roundToInt()
+        badgeText.color = withAlpha(textColors.resolve(IslandTextRole.SECONDARY, Color.WHITE), alpha)
         c.drawText(label, box.centerX(), baseline(badgeText, cy), badgeText)
     }
 

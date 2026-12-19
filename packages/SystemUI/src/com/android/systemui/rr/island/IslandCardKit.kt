@@ -4,6 +4,8 @@
  */
 package com.android.systemui.rr.island
 
+import com.android.systemui.rr.island.render.IslandTextRole
+
 import android.content.Context
 import android.content.res.ColorStateList
 import android.graphics.Canvas
@@ -141,11 +143,46 @@ abstract class IslandCard : IslandCardWindow.Content() {
         showDividers = LinearLayout.SHOW_DIVIDER_MIDDLE
     }
 
-    protected fun text(sp: Float, weight: Int = 400, color: Int = TEXT, lines: Int = 1) =
+    // A message card can replace its rows. Do not retain detached rows or typed replies.
+    private data class Label(val role: IslandTextRole, val stock: Int)
+    private val labels = java.util.WeakHashMap<TextView, Label>()
+    private val controls = java.util.WeakHashMap<CardButton, Boolean>()
+    protected val islandInk get() = window.repository.settings.textColors
+
+    protected fun styleLabel(view: TextView, role: IslandTextRole, stock: Int) {
+        val previous = labels[view]
+        if (previous?.role != role || previous.stock != stock) labels[view] = Label(role, stock)
+        val color = islandInk.resolve(role, stock)
+        if (view.currentTextColor != color) view.setTextColor(color)
+    }
+
+    override fun onTextColorsChanged() {
+        for ((view, label) in labels) {
+            view.setTextColor(islandInk.resolve(label.role, label.stock))
+        }
+        for (control in controls.keys) {
+            control.labelColor = islandInk.primary
+            control.invalidate()
+        }
+    }
+
+    /** Keep an inline clock independent from the surrounding detail text. */
+    protected fun withClock(detail: CharSequence?, clock: String?, stock: Int): CharSequence {
+        val line = listOfNotNull(detail, clock).joinToString(" · ")
+        if (clock == null || (islandInk.timer == 0 && islandInk.secondary == 0)) return line
+        return android.text.SpannableString(line).apply {
+            setSpan(android.text.style.ForegroundColorSpan(islandInk.resolve(IslandTextRole.TIMER, stock)),
+                length - clock.length, length, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        }
+    }
+
+    protected fun text(sp: Float, weight: Int = 400, color: Int = TEXT, lines: Int = 1,
+        role: IslandTextRole = if (color == MUTED || color == SOFT) IslandTextRole.SECONDARY
+            else IslandTextRole.PRIMARY) =
         TextView(context).apply {
             setTextSize(TypedValue.COMPLEX_UNIT_SP, sp)
             typeface = Typeface.create(Typeface.DEFAULT, weight, false)
-            setTextColor(color)
+            styleLabel(this, role, color)
             maxLines = lines
             ellipsize = TextUtils.TruncateAt.END
         }
@@ -158,6 +195,8 @@ abstract class IslandCard : IslandCardWindow.Content() {
         showLabel: Boolean = glyph == null,
         onClick: () -> Unit,
     ) = CardButton(context).apply {
+        controls[this] = true
+        labelColor = islandInk.primary
         this.fill = fill
         this.tint = tint
         set(label, glyph, showLabel)
@@ -400,6 +439,7 @@ internal object CardGlyphs {
 
 /** A card's button: a pill holding a glyph, a label or both, centred. */
 class CardButton(context: Context) : View(context) {
+    internal var labelColor = 0
     private val density = resources.displayMetrics.density
     private val body = Paint(Paint.ANTI_ALIAS_FLAG)
     private val line = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -518,7 +558,7 @@ class CardButton(context: Context) : View(context) {
             }
         }
         if (l != null) {
-            type.color = ink
+            type.color = if (labelColor == 0) ink else scaleAlpha(labelColor, dim)
             canvas.drawText(l, 0, l.length, textX, h / 2f - (type.descent() + type.ascent()) / 2f, type)
         }
     }

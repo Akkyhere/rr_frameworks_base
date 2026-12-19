@@ -88,6 +88,8 @@ class IslandCardWindow private constructor(
 
         open fun onGlassChanged(view: View, onGlass: Boolean) {}
 
+        open fun onTextColorsChanged() {}
+
         open fun onClose() {}
     }
 
@@ -278,6 +280,12 @@ class IslandCardWindow private constructor(
             if (sweepChange && repository.settings.sweepsOn(sweepEvent)) card.triggerSweep()
         }
         syncDots()
+    }
+
+    override fun onTextColorsChanged() {
+        if (removed || closing) return
+        content.onTextColorsChanged()
+        incomingContent?.onTextColorsChanged()
     }
 
     override fun onConditionsChanged() {

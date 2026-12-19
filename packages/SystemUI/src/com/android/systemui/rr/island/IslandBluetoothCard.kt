@@ -4,6 +4,8 @@
  */
 package com.android.systemui.rr.island
 
+import com.android.systemui.rr.island.render.IslandTextRole
+
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color
@@ -108,9 +110,14 @@ class BluetoothCard : IslandCard() {
         }
     }
 
+    override fun onTextColorsChanged() {
+        super.onTextColorsChanged()
+        ringCells.forEach { it.dial.updateInk(islandInk.charging) }
+    }
+
     private fun addRingCell() {
         val cell = stack(4f).apply { gravity = Gravity.CENTER_HORIZONTAL }
-        val dial = BudRingView(context)
+        val dial = BudRingView(context).also { it.updateInk(islandInk.charging) }
         val caption = text(12f, color = MUTED).apply { gravity = Gravity.CENTER }
         cell.addView(dial, LinearLayout.LayoutParams(dp(56f), dp(56f)))
         cell.addView(caption, LinearLayout.LayoutParams(-2, -2))
@@ -153,6 +160,11 @@ class BluetoothCard : IslandCard() {
         private var level = 0
         private var ringColor = Color.WHITE
         private var charging = false
+
+        fun updateInk(color: Int) {
+            textPaint.color = if (color == 0) IslandCard.TEXT else color
+            invalidate()
+        }
 
         fun set(level: Int, color: Int, charging: Boolean) {
             val clamped = level.coerceIn(0, 100)
