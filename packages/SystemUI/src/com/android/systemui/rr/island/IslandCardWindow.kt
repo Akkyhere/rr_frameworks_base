@@ -153,6 +153,8 @@ class IslandCardWindow private constructor(
     private var shown = false
     private var closing = false
     private var ticking = false
+    /** The window is in the window manager; the root only attaches at its first frame. */
+    private var added = false
     private var removed = false
     private var acted = false
     private var imeActive = false
@@ -208,9 +210,12 @@ class IslandCardWindow private constructor(
             content.onClose()
             return false
         }
+        added = true
         shown = true
         repository.openedCard(key)
         repository.addListener(this)
+        // The listener runs at once and closes the card if its item is already gone.
+        if (removed) return false
         setTicking(content.ticks(item))
         card.alpha = 0f
         // Grow once the card knows its size.
@@ -500,7 +505,11 @@ class IslandCardWindow private constructor(
         setTicking(false)
         repository.removeListener(this)
         root.findOnBackInvokedDispatcher()?.unregisterOnBackInvokedCallback(back)
-        if (root.isAttachedToWindow) windowManager.removeViewImmediate(root)
+        // Even before its first frame: a full-screen card left behind takes every touch.
+        if (added) {
+            added = false
+            windowManager.removeViewImmediate(root)
+        }
         discardIncomingPage()
         content.onClose()
         val closedActive = key
