@@ -86,8 +86,6 @@ constructor(
             try {
                 if (soundPolicy.shouldForceShutterSound()) {
                     forcedShutterSound.await()?.play(MediaActionSound.SHUTTER_CLICK)
-                } else {
-                    player.await()?.start()
                 }
             } catch (e: IllegalStateException) {
                 Log.w(TAG, "Screenshot sound failed to play", e)
