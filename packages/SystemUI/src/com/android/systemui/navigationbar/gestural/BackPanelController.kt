@@ -15,6 +15,7 @@
  */
 package com.android.systemui.navigationbar.gestural
 
+import android.app.ActivityManager
 import android.content.Context
 import android.content.res.Configuration
 import android.graphics.Color
@@ -23,7 +24,6 @@ import android.graphics.Point
 import android.graphics.Rect
 import android.os.Handler
 import android.os.HandlerExecutor
-import android.os.UserHandle
 import android.provider.Settings
 import android.util.Log
 import android.util.MathUtils
@@ -416,7 +416,7 @@ constructor(
 
     private fun updateArrowStyle() {
         val resolver = context.contentResolver
-        val user = UserHandle.USER_CURRENT
+        val user = ActivityManager.getCurrentUser()
         mView.setStyle(
             Settings.System.getStringForUser(resolver, BackArrowSettings.STYLE, user),
             Settings.System.getStringForUser(resolver, BackArrowSettings.TINT, user),
