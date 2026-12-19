@@ -41,10 +41,11 @@ internal class GlassOptics {
     private companion object {
         private var compiled: RuntimeShader? = null
         private var failed = false
+        private val highEndGfx = ActivityManager.isHighEndGfx()
 
         fun sharedShader(): RuntimeShader? {
             if (failed || Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
-                !ActivityManager.isHighEndGfx()) {
+                !highEndGfx) {
                 return null
             }
             return compiled ?: runCatching { RuntimeShader(SOURCE) }
