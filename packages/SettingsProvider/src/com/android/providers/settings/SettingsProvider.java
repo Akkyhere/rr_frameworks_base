@@ -649,6 +649,16 @@ public class SettingsProvider extends ContentProvider {
             Settings.Global.ADB_WIFI_ENABLED,
             Settings.Global.DEVELOPMENT_SETTINGS_ENABLED);
 
+    private static final Set<String> SANDBOX_SPOOFED_SETTINGS = Set.of(
+            Settings.Global.ADB_ENABLED,
+            Settings.Global.ADB_WIFI_ENABLED,
+            Settings.Global.DEVELOPMENT_SETTINGS_ENABLED,
+            "package_verifier_user_consent",
+            "verify_apps_over_usb",
+            Settings.Secure.ACCESSIBILITY_ENABLED,
+            Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES,
+            Settings.Secure.ACCESSIBILITY_DISPLAY_INVERSION_ENABLED);
+
     @GuardedBy("mLock")
     private boolean isCallerHidingDeveloperStatusLocked() {
         String callingPackage = getCallingPackage();
@@ -671,8 +681,10 @@ public class SettingsProvider extends ContentProvider {
 
     private String getSpoofedValue(String name) {
         if (name == null) return null;
-        final String sandbox = getSandboxSpoofedValue(name);
-        if (sandbox != null) return sandbox;
+        if (SANDBOX_SPOOFED_SETTINGS.contains(name)) {
+            final String sandbox = getSandboxSpoofedValue(name);
+            if (sandbox != null) return sandbox;
+        }
         if (!SPOOFED_DEVELOPER_SETTINGS.contains(name)) return null;
         synchronized (mLock) {
             return isCallerHidingDeveloperStatusLocked() ? "0" : null;
