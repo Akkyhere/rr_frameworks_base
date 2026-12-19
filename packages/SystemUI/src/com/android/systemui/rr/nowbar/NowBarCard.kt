@@ -57,6 +57,8 @@ class NowBarCard(
     private var seek: NowBarSeekView? = null
     private var times: TextView? = null
     private var playButton: ImageView? = null
+    /** The window is in the window manager; the root only attaches at its first frame. */
+    private var added = false
     private val ticker = object : Runnable {
         override fun run() {
             updatePosition()
@@ -99,6 +101,7 @@ class NowBarCard(
             onDismiss()
             return
         }
+        added = true
         card.alpha = 0f
         card.translationY = dp(40f)
         card.animate().alpha(1f).translationY(0f).setDuration(220L).start()
@@ -107,7 +110,10 @@ class NowBarCard(
 
     fun dismiss() {
         root.removeCallbacks(ticker)
-        if (root.isAttachedToWindow) windowManager.removeViewImmediate(root)
+        if (added) {
+            added = false
+            windowManager.removeViewImmediate(root)
+        }
         onDismiss()
     }
 
