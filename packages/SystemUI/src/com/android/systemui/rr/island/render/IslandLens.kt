@@ -118,9 +118,9 @@ object IslandLens {
         density: Float): Placed {
         val keep = if (lensR > 0f) lensR + lensDy + KEEP * density else BARE * density
         val cover = if (lensR > 0f) lensR + lensDy + density else BARE * density
-        val low = min(0f, keep - camY)
-        val high = max(0f, barHeight - keep - camY)
-        val lensY = camY + offset.coerceIn(low, high)
+        val low = min(OFFSET_MIN * density, keep - camY)
+        val high = max(OFFSET_MAX * density, barHeight - keep - camY)
+        val lensY = (camY + offset.coerceIn(low, high)).coerceIn(0f, barHeight)
         val room = min(lensY, barHeight - lensY)
         val half = min(pillHeight / 2f, max(room, cover))
         val pillY = when {

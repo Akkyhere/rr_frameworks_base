@@ -103,7 +103,7 @@ class IslandSettings(private val context: Context) {
         private set
     var fullscreenMode = FULLSCREEN_HIDE_ALL
         private set
-    var offsetY = 0
+    var offsetY = int(KEY_OFFSET_Y, 3).coerceIn(IslandLens.OFFSET_MIN, IslandLens.OFFSET_MAX)
         private set
     var batteryRing = IslandRenderer.BATTERY_OFF
         private set
