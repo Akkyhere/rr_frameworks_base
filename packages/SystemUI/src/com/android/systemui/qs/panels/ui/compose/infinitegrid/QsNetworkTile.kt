@@ -51,6 +51,7 @@ import com.android.compose.animation.Expandable
 import com.android.compose.animation.rememberExpandableController
 import com.android.compose.modifiers.thenIf
 import com.android.internal.util.catalyxx.GlassSettings
+import com.android.systemui.rr.RrTextColors.Companion.qsLabel
 import com.android.systemui.animation.Expandable
 import com.android.systemui.glass.ui.OwnGlass
 import com.android.systemui.haptics.msdl.qs.TileHapticsViewModel
@@ -414,7 +415,7 @@ private fun NetworkChip(
                                         it
                                     }
                                 },
-                            color = card.label,
+                            color = qsLabel(card.label),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
@@ -427,7 +428,7 @@ private fun NetworkChip(
                                 style =
                                     look.secondaryLabelStyle
                                         ?: MaterialTheme.typography.labelMedium,
-                                color = card.secondaryLabel,
+                                color = qsLabel(card.secondaryLabel, secondary = true),
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )

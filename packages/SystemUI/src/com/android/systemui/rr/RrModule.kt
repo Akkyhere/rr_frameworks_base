@@ -31,6 +31,11 @@ import dagger.multibindings.IntoMap
 abstract class RrModule {
     @Binds
     @IntoMap
+    @ClassKey(RrTextColors::class)
+    abstract fun bindTextColors(impl: RrTextColors): CoreStartable
+
+    @Binds
+    @IntoMap
     @ClassKey(EdgeLightMomentsController::class)
     abstract fun bindEdgeLightMoments(impl: EdgeLightMomentsController): CoreStartable
 

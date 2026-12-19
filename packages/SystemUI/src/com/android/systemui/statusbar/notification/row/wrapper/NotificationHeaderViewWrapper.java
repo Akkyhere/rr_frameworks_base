@@ -42,6 +42,7 @@ import com.android.internal.widget.CachingIconView;
 import com.android.internal.widget.NotificationCloseButton;
 import com.android.internal.widget.NotificationExpandButton;
 import com.android.systemui.res.R;
+import com.android.systemui.rr.RrTextColors;
 import com.android.systemui.statusbar.TransformableView;
 import com.android.systemui.statusbar.ViewTransformationHelper;
 import com.android.systemui.statusbar.notification.CustomInterpolatorTransformation;
@@ -203,6 +204,8 @@ public class NotificationHeaderViewWrapper extends NotificationViewWrapper imple
     @Override
     public void onContentUpdated(ExpandableNotificationRow row) {
         super.onContentUpdated(row);
+        // Group headers live outside NotificationContentView and are tracked weakly.
+        if (mView instanceof NotificationHeaderView) RrTextColors.attach(mView);
         mIsLowPriority = row.getEntryAdapter().isAmbient();
         mTransformLowPriorityTitle = !row.isChildInGroup() && !row.isSummaryWithChildren();
         ArraySet<View> previousViews = mTransformationHelper.getAllTransformingViews();
