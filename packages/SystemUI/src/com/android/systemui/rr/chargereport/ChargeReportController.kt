@@ -69,11 +69,9 @@ constructor(
             val activeSession = sessionId
             val currentLevel = level
             bgExecutor.execute {
-                if (Settings.System.getIntForUser(
-                        context.contentResolver, KEY_ENABLED, 1, UserHandle.USER_CURRENT) != 1) {
-                    return@execute
-                }
-                val reading = readSample()
+                val enabled = Settings.System.getIntForUser(
+                    context.contentResolver, KEY_ENABLED, 1, UserHandle.USER_CURRENT) == 1
+                val reading = if (enabled) readSample() else null
                 handler.post {
                     if (!pluggedIn || sessionId != activeSession) return@post
                     if (reading != null) recordSample(reading, currentLevel)
