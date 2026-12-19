@@ -120,11 +120,15 @@ class EdgeLightView(context: Context) : FrameLayout(context) {
         style = Paint.Style.STROKE
         strokeCap = Paint.Cap.ROUND
     }
-    private val glowAlphas = FloatArray(5)
     private val glowStops = FloatArray(5)
     private val glowRevStops = FloatArray(5)
     private val glowFwdColors = IntArray(5)
     private val glowRevColors = IntArray(5)
+    private val glowShaders = arrayOfNulls<Shader>(4)
+    private var glowShaderBase = 0
+    private var glowShaderSpread = 0f
+    private var glowShaderWidth = 0
+    private var glowShaderHeight = 0
     private val roundedRect = RectF()
     private var cornerRadius: Float = 0f
     private var pathLength: Float = 0f
@@ -269,24 +273,41 @@ class EdgeLightView(context: Context) : FrameLayout(context) {
         }
     }
 
-    private fun fillGlowArrays(base: Int, baseAlpha: Float) {
-        val a = (baseAlpha * userIntensity).coerceIn(0f, 1f)
-        glowAlphas[0] = a
-        glowAlphas[1] = a * 0.65f
-        glowAlphas[2] = a * 0.28f
-        glowAlphas[3] = a * 0.08f
-        glowAlphas[4] = 0f
-        val s = userSpread.coerceIn(0.05f, 1f)
-        glowStops[0] = 0f
-        glowStops[1] = s * 0.10f
-        glowStops[2] = s * 0.30f
-        glowStops[3] = s * 0.60f
-        glowStops[4] = s
-        for (i in 0 until 5) {
-            glowFwdColors[i] = colorWithAlpha(base, glowAlphas[i])
-            glowRevColors[i] = colorWithAlpha(base, glowAlphas[4 - i])
-            glowRevStops[i] = 1f - glowStops[4 - i]
+    private fun prepareGlow(): Boolean {
+        if (userIntensity == 0f) return false
+        val base = effectiveGlowBaseColor() and 0x00FFFFFF
+        if (glowShaders[0] == null || base != glowShaderBase || userSpread != glowShaderSpread ||
+            width != glowShaderWidth || height != glowShaderHeight) {
+            val s = userSpread.coerceIn(0.05f, 1f)
+            glowStops[0] = 0f
+            glowStops[1] = s * 0.10f
+            glowStops[2] = s * 0.30f
+            glowStops[3] = s * 0.60f
+            glowStops[4] = s
+            for (i in 0 until 5) {
+                glowFwdColors[i] = colorWithAlpha(base, GLOW_ALPHAS[i])
+                glowRevColors[i] = colorWithAlpha(base, GLOW_ALPHAS[4 - i])
+                glowRevStops[i] = 1f - glowStops[4 - i]
+            }
+            val w = width.toFloat()
+            val h = height.toFloat()
+            val spreadH = w * userSpread
+            val spreadV = h * userSpread
+            glowShaders[0] = LinearGradient(0f, 0f, spreadH, 0f,
+                glowFwdColors, glowStops, Shader.TileMode.CLAMP)
+            glowShaders[1] = LinearGradient(w - spreadH, 0f, w, 0f,
+                glowRevColors, glowRevStops, Shader.TileMode.CLAMP)
+            glowShaders[2] = LinearGradient(0f, 0f, 0f, spreadV,
+                glowFwdColors, glowStops, Shader.TileMode.CLAMP)
+            glowShaders[3] = LinearGradient(0f, h - spreadV, 0f, h,
+                glowRevColors, glowRevStops, Shader.TileMode.CLAMP)
+            glowShaderBase = base
+            glowShaderSpread = userSpread
+            glowShaderWidth = width
+            glowShaderHeight = height
         }
+        glowPaint.alpha = ((currentGlowAlpha() * userIntensity).coerceIn(0f, 1f) * 255f).toInt()
+        return true
     }
 
     private fun colorWithAlpha(baseColor: Int, alphaFloat: Float): Int {
@@ -306,45 +327,31 @@ class EdgeLightView(context: Context) : FrameLayout(context) {
         if (useRainbowGradient) rainbowGlowColor() else glowBaseColor
 
     private fun drawGlowDefault(canvas: Canvas) {
-        if (userIntensity == 0f) return
-        val base = effectiveGlowBaseColor() and 0x00FFFFFF
-        fillGlowArrays(base, currentGlowAlpha())
+        if (!prepareGlow()) return
         val spreadPx = width * userSpread
 
-        glowPaint.shader = LinearGradient(
-            0f, 0f, spreadPx, 0f,
-            glowFwdColors, glowStops, Shader.TileMode.CLAMP
-        )
+        glowPaint.shader = glowShaders[0]
         canvas.drawRect(0f, 0f, spreadPx, height.toFloat(), glowPaint)
 
-        glowPaint.shader = LinearGradient(
-            width - spreadPx, 0f, width.toFloat(), 0f,
-            glowRevColors, glowRevStops, Shader.TileMode.CLAMP
-        )
+        glowPaint.shader = glowShaders[1]
         canvas.drawRect(width - spreadPx, 0f, width.toFloat(), height.toFloat(), glowPaint)
     }
 
     private fun drawGlowRounded(canvas: Canvas) {
-        if (userIntensity == 0f) return
-        val base = effectiveGlowBaseColor() and 0x00FFFFFF
-        fillGlowArrays(base, currentGlowAlpha())
+        if (!prepareGlow()) return
         val spreadPxH = width  * userSpread
         val spreadPxV = height * userSpread
 
-        glowPaint.shader = LinearGradient(0f, 0f, spreadPxH, 0f,
-            glowFwdColors, glowStops, Shader.TileMode.CLAMP)
+        glowPaint.shader = glowShaders[0]
         canvas.drawRect(0f, 0f, spreadPxH, height.toFloat(), glowPaint)
 
-        glowPaint.shader = LinearGradient(width - spreadPxH, 0f, width.toFloat(), 0f,
-            glowRevColors, glowRevStops, Shader.TileMode.CLAMP)
+        glowPaint.shader = glowShaders[1]
         canvas.drawRect(width - spreadPxH, 0f, width.toFloat(), height.toFloat(), glowPaint)
 
-        glowPaint.shader = LinearGradient(0f, 0f, 0f, spreadPxV,
-            glowFwdColors, glowStops, Shader.TileMode.CLAMP)
+        glowPaint.shader = glowShaders[2]
         canvas.drawRect(0f, 0f, width.toFloat(), spreadPxV, glowPaint)
 
-        glowPaint.shader = LinearGradient(0f, height - spreadPxV, 0f, height.toFloat(),
-            glowRevColors, glowRevStops, Shader.TileMode.CLAMP)
+        glowPaint.shader = glowShaders[3]
         canvas.drawRect(0f, height - spreadPxV, width.toFloat(), height.toFloat(), glowPaint)
     }
 
@@ -811,6 +818,7 @@ class EdgeLightView(context: Context) : FrameLayout(context) {
         const val EFFECT_CHASE = "chase"
         const val EFFECT_COMET = "comet"
         private val MOVING_EFFECT = arrayOf(EFFECT_WAVE, EFFECT_SPARKLE, EFFECT_CHASE, EFFECT_COMET)
+        private val GLOW_ALPHAS = floatArrayOf(1f, 0.65f, 0.28f, 0.08f, 0f)
         private val RAINBOW = intArrayOf(
             0xFFFF0000.toInt(), 0xFFFF7F00.toInt(), 0xFFFFFF00.toInt(),
             0xFF00FF00.toInt(), 0xFF0000FF.toInt(), 0xFF4B0082.toInt(),
