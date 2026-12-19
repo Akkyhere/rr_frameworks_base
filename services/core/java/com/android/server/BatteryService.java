@@ -331,6 +331,10 @@ public final class BatteryService extends SystemService {
     private boolean mUpdatesStopped;
     private boolean mBatteryInputSuspended;
 
+    private static final long GAUGE_FULL_CHARGE_REFRESH_MS = 5 * 60 * 1000L;
+    private volatile long mGaugeFullChargeUah;
+    private volatile long mGaugeFullChargeAt = -GAUGE_FULL_CHARGE_REFRESH_MS;
+
     /**
      * Time when the voltage was updated last by HAL and we sent the
      * {@link Intent#ACTION_BATTERY_CHANGED} broadcast.
@@ -763,7 +767,12 @@ public final class BatteryService extends SystemService {
         Trace.traceCounter(Trace.TRACE_TAG_POWER, "PlugType", plugType(info));
         Trace.traceCounter(Trace.TRACE_TAG_POWER, "BatteryStatus", info.batteryStatus);
 
-        final long gaugeFullChargeUah = BypassChargeController.readGaugeFullChargeMah() * 1000L;
+        final long now = SystemClock.elapsedRealtime();
+        if (now - mGaugeFullChargeAt >= GAUGE_FULL_CHARGE_REFRESH_MS) {
+            mGaugeFullChargeUah = BypassChargeController.readGaugeFullChargeMah() * 1000L;
+            mGaugeFullChargeAt = now;
+        }
+        final long gaugeFullChargeUah = mGaugeFullChargeUah;
         if (gaugeFullChargeUah > info.batteryFullChargeUah
                 && gaugeFullChargeUah <= Integer.MAX_VALUE) {
             info.batteryFullChargeUah = (int) gaugeFullChargeUah;
