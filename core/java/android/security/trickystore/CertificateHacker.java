@@ -1,5 +1,6 @@
 package android.security.trickystore;
 
+import android.app.ActivityThread;
 import android.os.Build;
 import android.security.pif.PlayIntegritySpoofService;
 import android.text.TextUtils;
@@ -152,7 +153,7 @@ public final class CertificateHacker {
             }
             ASN1Sequence teeEnforced = (ASN1Sequence) encodables[7];
 
-            Map<Integer, byte[]> configuredOverrides = getAttestationIdOverrides();
+            Map<Integer, byte[]> configuredOverrides = getAttestationIdOverrides(packages);
             Map<Integer, byte[]> attestationIdOverrides = configuredOverrides.isEmpty()
                     ? java.util.Collections.emptyMap()
                     : new java.util.HashMap<>();
@@ -417,11 +418,14 @@ public final class CertificateHacker {
      * process. {@link #alignProcessIdentity} still rewrites the leaf from
      * this process's Build fields after that, including outside DroidGuard.
      */
-    private static Map<Integer, byte[]> getAttestationIdOverrides() {
+    private static Map<Integer, byte[]> getAttestationIdOverrides(String[] packages) {
         Map<Integer, byte[]> overrides = new java.util.HashMap<>();
         try {
             PlayIntegritySpoofService pif = PlayIntegritySpoofService.getInstance();
-            if (!pif.isSpoofBuildEnabled()) {
+            final boolean enabled = ActivityThread.isSystem()
+                    ? (isGmsPackage(packages) && pif.isSpoofBuildConfigured())
+                    : pif.isSpoofBuildEnabled();
+            if (!enabled) {
                 return overrides;
             }
 
@@ -436,6 +440,18 @@ public final class CertificateHacker {
             Log.w(TAG, "Failed to read PIF build fields for attestation IDs", e);
         }
         return overrides;
+    }
+
+    private static boolean isGmsPackage(String[] packages) {
+        if (packages == null) {
+            return false;
+        }
+        for (String pkg : packages) {
+            if ("com.google.android.gms".equals(pkg)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static void putIfPresent(Map<Integer, byte[]> map, int tag, String value) {
@@ -456,6 +472,11 @@ public final class CertificateHacker {
      * was, so a missing property does not wipe a value already filled in.
      */
     private static void alignProcessIdentity(java.util.TreeMap<Integer, ASN1Encodable> enforced) {
+        // CertProcessorService runs in system_server, whose Build.* fields are the
+        // unspoofed device identity rather than the calling app's.
+        if (ActivityThread.isSystem()) {
+            return;
+        }
         boolean changed = putIdentity(enforced, TAG_ATTESTATION_ID_BRAND, Build.BRAND)
                 | putIdentity(enforced, TAG_ATTESTATION_ID_DEVICE, Build.DEVICE)
                 | putIdentity(enforced, TAG_ATTESTATION_ID_PRODUCT, Build.PRODUCT)
@@ -468,7 +489,7 @@ public final class CertificateHacker {
 
     private static boolean putIdentity(java.util.TreeMap<Integer, ASN1Encodable> enforced, int tag,
             String value) {
-        if (TextUtils.isEmpty(value)) {
+        if (!enforced.containsKey(tag) || TextUtils.isEmpty(value)) {
             return false;
         }
         byte[] encoded = value.getBytes(StandardCharsets.UTF_8);
@@ -559,43 +580,45 @@ public final class CertificateHacker {
         originalEncodables[1] = new ASN1Enumerated(keyboxSecurityLevel);
         originalEncodables[3] = new ASN1Enumerated(keyboxSecurityLevel);
         originalEncodables[7] = hackedEnforced;
-        addMissingSoftwareModuleHash(originalEncodables);
+        // Match CertificateGenerator / AttestationUtils.getAttestVersion(): cap KeyMint
+        // v400+ leaves at v300 and strip tag 724 (moduleHash), because a v400+ leaf
+        // requires a build-matching module hash that a spoofed profile cannot reproduce.
+        capKeyMintVersionTo300(originalEncodables);
         DERSequence hackedSequence = new DERSequence(originalEncodables);
         DEROctetString hackedOctets = new DEROctetString(hackedSequence);
 
         return new Extension(CertificateGenerator.ATTESTATION_OID, false, hackedOctets);
     }
 
-    private static void addMissingSoftwareModuleHash(ASN1Encodable[] keyDescription)
-            throws Exception {
-        if (keyDescription.length < 8
-                || !(keyDescription[6] instanceof ASN1Sequence)
-                || ASN1Integer.getInstance(keyDescription[0]).getValue().intValue() < 400
-                || ASN1Integer.getInstance(keyDescription[2]).getValue().intValue() < 400) {
+    private static void capKeyMintVersionTo300(ASN1Encodable[] keyDescription) {
+        if (keyDescription.length < 8) {
             return;
         }
-
+        int attestVer = ASN1Integer.getInstance(keyDescription[0]).getValue().intValue();
+        int kmVer = ASN1Integer.getInstance(keyDescription[2]).getValue().intValue();
+        if (attestVer > 300) {
+            keyDescription[0] = new ASN1Integer(300);
+        }
+        if (kmVer > 300) {
+            keyDescription[2] = new ASN1Integer(300);
+        }
+        if (!(keyDescription[6] instanceof ASN1Sequence)) {
+            return;
+        }
         ASN1Sequence sw = (ASN1Sequence) keyDescription[6];
-        java.util.TreeMap<Integer, ASN1Encodable> fields = new java.util.TreeMap<>();
+        ASN1EncodableVector filtered = new ASN1EncodableVector();
+        boolean removed = false;
         for (ASN1Encodable entry : sw) {
             ASN1TaggedObject tagged = ASN1TaggedObject.getInstance(entry);
-            fields.put(tagged.getTagNo(), tagged);
+            if (tagged.getTagNo() == 724) {
+                removed = true;
+                continue;
+            }
+            filtered.add(tagged);
         }
-        if (fields.containsKey(724)) {
-            return;
+        if (removed) {
+            keyDescription[6] = new DERSequence(filtered);
         }
-
-        byte[] moduleHash = AttestationUtils.getModuleHash();
-        if (moduleHash == null) {
-            return;
-        }
-        fields.put(724, new DERTaggedObject(true, 724,
-                new DEROctetString(moduleHash)));
-        ASN1EncodableVector software = new ASN1EncodableVector();
-        for (ASN1Encodable entry : fields.values()) {
-            software.add(entry);
-        }
-        keyDescription[6] = new DERSequence(software);
     }
 
     private static byte[] rootOfTrustOctet(ASN1Encodable rootOfTrust, int index) {

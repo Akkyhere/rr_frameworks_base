@@ -19,6 +19,8 @@ package android.security.trickystore;
 import android.app.ActivityThread;
 import android.hardware.security.keymint.KeyParameter;
 import android.hardware.security.keymint.Tag;
+import android.os.Binder;
+import android.os.Process;
 import android.os.ServiceManager;
 import android.security.keymaster.KeymasterDefs;
 import android.security.postprocessor.CertificateChain;
@@ -66,11 +68,23 @@ public final class CertProcessorService extends IKeystoreCertificatePostProcesso
 
     private static final int TAG_ATTESTATION_APPLICATION_ID = 709;
 
+    private static boolean isAllowedCaller() {
+        final int uid = Binder.getCallingUid();
+        return uid == Process.KEYSTORE_UID
+                || uid == Process.SYSTEM_UID
+                || uid == Process.ROOT_UID;
+    }
+
     @Override
     public CertificateChain processKeystoreCertificates(CertificateChain in) {
-        if (in == null || in.leafCertificate == null || in.leafCertificate.length == 0) {
+        if (!isAllowedCaller() || in == null || in.leafCertificate == null
+                || in.leafCertificate.length == 0) {
             return in;
         }
+        // keystore2 calls in as KEYSTORE_UID (1017). Clear calling identity so
+        // RrSpoofManager.canReadTrickyStoreKeybox() sees system_server instead
+        // of rejecting 1017 and clearing system_server's loaded keybox.
+        final long token = Binder.clearCallingIdentity();
         try {
             CertificateFactory factory = CertificateFactory.getInstance("X.509");
             X509Certificate leaf = (X509Certificate) factory.generateCertificate(
@@ -111,11 +125,26 @@ public final class CertProcessorService extends IKeystoreCertificatePostProcesso
         } catch (CertificateException | IOException e) {
             Log.w(TAG, "Failed to post-process certificate chain: " + e);
             return in;
+        } finally {
+            Binder.restoreCallingIdentity(token);
         }
     }
 
     @Override
     public KeyMaterial generateSoftwareAttestation(
+            KeyParameter[] params, int securityLevel, int callerUid) {
+        if (!isAllowedCaller()) {
+            throw new SecurityException("Unauthorized caller uid " + Binder.getCallingUid());
+        }
+        final long token = Binder.clearCallingIdentity();
+        try {
+            return generateSoftwareAttestationInternal(params, securityLevel, callerUid);
+        } finally {
+            Binder.restoreCallingIdentity(token);
+        }
+    }
+
+    private KeyMaterial generateSoftwareAttestationInternal(
             KeyParameter[] params, int securityLevel, int callerUid) {
         String[] packages = packagesForUid(callerUid);
         if (!isEligible(packages)) {

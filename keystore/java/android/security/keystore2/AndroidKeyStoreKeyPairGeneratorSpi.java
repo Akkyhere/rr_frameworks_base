@@ -853,6 +853,7 @@ public abstract class AndroidKeyStoreKeyPairGeneratorSpi extends KeyPairGenerato
                     && !mEntryAlias.startsWith("trickystore_attestation_key")
                     && !AndroidKeyStoreSpi.isInternalAttestSignerAlias(mEntryAlias);
             boolean strongBoxKeyboxAvailable = false;
+            boolean isTargetWithKeybox = false;
             if (eligible) {
                 try {
                     if (ActivityThread.getPackageManager() != null) {
@@ -866,7 +867,9 @@ public abstract class AndroidKeyStoreKeyPairGeneratorSpi extends KeyPairGenerato
                             if (!needGenerate) {
                                 needHack = service.needHack(requesterUid, packages);
                             }
-                            if ((needGenerate || needHack) && mSpec.isStrongBoxBacked()) {
+                            isTargetWithKeybox = needGenerate || needHack
+                                    || service.isAttestationTarget(requesterUid, packages);
+                            if (isTargetWithKeybox && mSpec.isStrongBoxBacked()) {
                                 String alg = mKeymasterAlgorithm == KeymasterDefs.KM_ALGORITHM_EC
                                         ? "EC" : "RSA";
                                 android.security.trickystore.KeyBoxManager.KeyBox kb =
@@ -896,7 +899,7 @@ public abstract class AndroidKeyStoreKeyPairGeneratorSpi extends KeyPairGenerato
                 }
             }
 
-            if ((needGenerate || needHack) && mSpec.isStrongBoxBacked()
+            if (isTargetWithKeybox && mSpec.isStrongBoxBacked()
                     && !strongBoxKeyboxAvailable && isGoogleAttestationCaller(packages)) {
                 throw new StrongBoxUnavailableException("StrongBox attestation unavailable");
             }

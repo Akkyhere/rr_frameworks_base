@@ -172,6 +172,7 @@ public class RrSpoofManager implements IRrSpoofManager {
     private static final String PIF_BUILD_TAGS_PROP = "persist.sys.pif.build.tags";
     private static final String PIF_BUILD_DESCRIPTION_PROP = "persist.sys.pif.build.description";
     private static final String PIF_BUILD_FLAVOR_PROP = "persist.sys.pif.build.flavor";
+    private static final String PIF_BUILD_FINGERPRINT_PROP = "persist.sys.pif.build.fingerprint";
     // Config entries the fixed props above don't cover. Slot i holds "name=value", or
     // "*suffix=value" for a leading-* wildcard; the count says how many slots are live.
     // bionic's custom_rom_hide.cpp reads these with the same names and limits.
@@ -536,6 +537,7 @@ public class RrSpoofManager implements IRrSpoofManager {
         setStagedProp(PIF_BUILD_TAGS_PROP, null);
         setStagedProp(PIF_BUILD_DESCRIPTION_PROP, null);
         setStagedProp(PIF_BUILD_FLAVOR_PROP, null);
+        setStagedProp(PIF_BUILD_FINGERPRINT_PROP, null);
         stageCustomProps(null);
     }
 
@@ -1093,6 +1095,13 @@ public class RrSpoofManager implements IRrSpoofManager {
                 fields.get("*.build.id"), fields.get("ID"),
                 buildIdFromFingerprint(fields.get("FINGERPRINT")));
         setStagedProp(PIF_BUILD_ID_PROP, buildId);
+        // The whole fingerprint, on its own prop so bionic can serve every
+        // ro.*.build.fingerprint. It won't fit a custom slot: the key, '=' and a real
+        // Pixel fingerprint run past a property value's limit. Prefer FINGERPRINT so the
+        // native prop can't disagree with the field PlayIntegritySpoofService spoofs.
+        setStagedProp(PIF_BUILD_FINGERPRINT_PROP, firstNonEmpty(
+                fields.get("FINGERPRINT"),
+                fields.get("*.build.fingerprint"), fields.get("ro.build.fingerprint")));
         // ro.*.build.type/tags for every partition and ro.build.description/flavor, so they
         // agree with the spoofed fingerprint. An unofficial ROM reports test-keys on the
         // partitions bionic doesn't pin, and its own description everywhere.
@@ -1125,7 +1134,8 @@ public class RrSpoofManager implements IRrSpoofManager {
                 fields.get("*api_level"),
                 PixelDeviceRepository.resolveInitialSdkInt(
                         firstNonEmpty(fields.get("DEVICE"), head != null ? head[2] : null),
-                        fields.get("DEVICE_INITIAL_SDK_INT"))));
+                        fields.get("DEVICE_INITIAL_SDK_INT"),
+                        fields.get("FINGERPRINT"))));
         stageCustomProps(fields);
     }
 
@@ -1147,6 +1157,9 @@ public class RrSpoofManager implements IRrSpoofManager {
                 if (key.equals("*.build.id") || key.equals("*.security_patch")
                         || key.equals("*api_level") || key.equals("*.build.type")
                         || key.equals("*.build.tags")) continue;
+                // Served from PIF_BUILD_FINGERPRINT_PROP via bionic's .build.fingerprint
+                // suffix rule; it never fits here (key + '=' + value past the limit).
+                if (key.endsWith(".build.fingerprint")) continue;
                 if (value == null || value.isEmpty()) continue;
                 final String entry = key + "=" + value;
                 if (entry.length() > PROP_VALUE_MAX_CHARS) {

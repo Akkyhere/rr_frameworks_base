@@ -259,7 +259,8 @@ public final class PlayIntegritySpoofService {
             if (patch != null) mBuildFields.put("SECURITY_PATCH", patch);
         }
         final String sdk = PixelDeviceRepository.resolveInitialSdkInt(
-                mBuildFields.get("DEVICE"), mBuildFields.get("DEVICE_INITIAL_SDK_INT"));
+                mBuildFields.get("DEVICE"), mBuildFields.get("DEVICE_INITIAL_SDK_INT"),
+                mBuildFields.get("FINGERPRINT"));
         if (sdk != null) mBuildFields.put("DEVICE_INITIAL_SDK_INT", sdk);
     }
 
@@ -830,6 +831,16 @@ public final class PlayIntegritySpoofService {
         if (!isDroidGuard(ActivityThread.currentProcessName())) {
             return false;
         }
+        ensureLoaded();
+        return mSpoofBuild && mConfigLoaded;
+    }
+
+    /**
+     * Whether Build field spoofing is configured and loaded, without checking
+     * the current process name. Used by system_server's CertProcessorService
+     * when rewriting hardware attestation IDs for GMS leaves.
+     */
+    public boolean isSpoofBuildConfigured() {
         ensureLoaded();
         return mSpoofBuild && mConfigLoaded;
     }

@@ -308,6 +308,21 @@ public final class PixelDeviceRepository {
         return configured == null || configured.trim().isEmpty() ? null : configured.trim();
     }
 
+    /**
+     * Same as {@link #resolveInitialSdkInt(String, String)}, except Developer Preview
+     * (:DEV/) profiles intentionally pin {@code DEVICE_INITIAL_SDK_INT} to 32 (see
+     * {@link #putProfileMetadata}), so an explicit configured value on a :DEV/
+     * fingerprint is preserved instead of being overwritten with the device's launch SDK.
+     */
+    public static String resolveInitialSdkInt(String device, String configured,
+            String fingerprint) {
+        if (isDevFingerprint(fingerprint)
+                && configured != null && !configured.trim().isEmpty()) {
+            return configured.trim();
+        }
+        return resolveInitialSdkInt(device, configured);
+    }
+
     /** Launch SDK of a codename in the table, or null for an unknown or missing one. */
     private static String getKnownInitialSdkInt(String device) {
         if (device == null) return null;
