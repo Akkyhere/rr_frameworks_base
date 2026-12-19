@@ -21,7 +21,7 @@ object IslandLens {
     private const val CORNER = 0.3f
     private const val ROUND_SLACK = 2f
     /** Matches the Remixer thickness slider: 50 to 140 percent. */
-    private const val THICKNESS_MIN = 0.5f
+    private const val THICKNESS_MIN = 0.6f
     private const val THICKNESS_MAX = 1.4f
     private const val MIN_HEIGHT_RATIO = 0.6f
     private const val KEEP = 3f
@@ -30,8 +30,8 @@ object IslandLens {
     const val NONE = 0
     const val HOLE = 1
     const val GUESS = 2
-    const val OFFSET_MIN = -12
-    const val OFFSET_MAX = 12
+    const val OFFSET_MIN = -6
+    const val OFFSET_MAX = 6
 
     fun hole(cutout: DisplayCutout?, winX: Int, winY: Int, out: RectF): Int {
         val top = cutout?.boundingRectTop
@@ -107,7 +107,7 @@ object IslandLens {
         val holeCover = if (r > 0f) 2f * (r + dy) + ringExtra else 0f
         val base = if (r > 0f) max(designHeight, holeCover) else designHeight
         val minHeight = designHeight * MIN_HEIGHT_RATIO
-        val floor = if (has && edge > 0f) 2f * (r + dy + edge) else 0f
+        val floor = if (has && edge > 0f) min(designHeight, 2f * (r + dy + edge)) else 0f
         return Fitted(r, dx, dy, maxOf(minHeight, base * ts, floor))
     }
 

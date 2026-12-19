@@ -226,7 +226,7 @@ class IslandSettings(private val context: Context) {
         }
         fullscreenMode = int(KEY_FULLSCREEN_MODE, FULLSCREEN_HIDE_ALL)
             .coerceIn(FULLSCREEN_HIDE_ALL, FULLSCREEN_GHOST_RING)
-        offsetY = int(KEY_OFFSET_Y, 0).coerceIn(IslandLens.OFFSET_MIN, IslandLens.OFFSET_MAX)
+        offsetY = int(KEY_OFFSET_Y, 3).coerceIn(IslandLens.OFFSET_MIN, IslandLens.OFFSET_MAX)
         batteryRing = int(KEY_BATTERY_RING, IslandRenderer.BATTERY_OFF)
             .coerceIn(IslandRenderer.BATTERY_OFF, IslandRenderer.BATTERY_CHARGING)
         batteryRingStyle = int(KEY_BATTERY_RING_STYLE, IslandRenderer.BATTERY_LEVEL)
@@ -332,7 +332,7 @@ class IslandSettings(private val context: Context) {
         const val SCALE_MIN = 70
         const val SCALE_MAX = 140
         const val SCALE_DEFAULT = 100
-        const val THICKNESS_MIN = 50
+        const val THICKNESS_MIN = 60
         const val THICKNESS_MAX = 140
         const val THICKNESS_DEFAULT = 100
         const val RIM_STRENGTH_MIN = 40
