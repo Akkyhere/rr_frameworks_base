@@ -244,7 +244,9 @@ class MusicCard : IslandCard() {
         private val art = picture(round = false, corner = 9f)
         private val title = text(15f, 600)
         private val artist = text(13f, color = MUTED)
-        private val length = text(13f, color = MUTED).apply { fontFeatureSettings = "tnum" }
+        private val length = text(13f, color = MUTED, role = IslandTextRole.TIMER).apply {
+            fontFeatureSettings = "tnum"
+        }
         private var song: IslandSong? = null
         val view = row(12f)
 
