@@ -785,18 +785,17 @@ public final class PixelDeviceRepository {
     }
 
     /**
-     * The channel a PIF config was fetched from; defaults to {@link #CHANNEL_DEV}
-     * when unconfigured (clean flash / post-reset), while recognizing legacy
-     * Canary configs that carried {@code _canary_month} before {@code _channel}.
+     * The channel a PIF config was fetched from; defaults to {@link #CHANNEL_CANARY}
+     * when unconfigured (clean flash / post-reset), while still honoring an existing
+     * config's explicit {@link #CHANNEL_DEV} or {@link #CHANNEL_BETA} channel.
      */
     public static String getConfigChannel(JSONObject config) {
-        if (config == null) return CHANNEL_DEV;
+        if (config == null) return CHANNEL_CANARY;
         String ch = config.optString(CONFIG_CHANNEL_KEY);
         if (CHANNEL_CANARY.equals(ch)) return CHANNEL_CANARY;
         if (CHANNEL_BETA.equals(ch)) return CHANNEL_BETA;
         if (CHANNEL_DEV.equals(ch)) return CHANNEL_DEV;
-        if (config.has("_canary_month")) return CHANNEL_CANARY;
-        return CHANNEL_DEV;
+        return CHANNEL_CANARY;
     }
 
     /**
@@ -873,11 +872,11 @@ public final class PixelDeviceRepository {
     /**
      * Network half of the auto-refresh: the profile [config] should be refreshed
      * to on its own channel, or null when there is none. An empty config
-     * (clean flash or after reset/delete) bootstraps from DEV first, falling
-     * back to Canary and then Beta when Google has no active :DEV/ preview.
-     * Configured DEV stays on the configured DEVICE (falling back to Beta once
-     * a cycle graduates out of :DEV/); Beta stays on the configured DEVICE;
-     * Canary moves to the default PIF device (or Beta when Canary has none).
+     * (clean flash or after reset/delete) bootstraps from Canary first, falling
+     * back to Beta when Canary has no live build. Existing DEV configs stay on
+     * their configured DEVICE (falling back to Beta once a cycle graduates out
+     * of :DEV/); Beta stays on the configured DEVICE; Canary moves to the
+     * default PIF device (or Beta when Canary has none).
      * Must run off the main thread.
      */
     public static PixelProfile findRefreshProfile(Context context, JSONObject config) {
@@ -891,15 +890,10 @@ public final class PixelDeviceRepository {
                     matched = findByDevice(getBetaProfiles(context, false), device);
                 }
             } else {
-                // Fresh bootstrap (clean flash or after reset/delete): prefer DEV,
-                // falling back to live Canary and then Beta if no :DEV/ OTA is live.
-                matched = defaultPifProfile(context, getDevProfiles(context, true));
-                if (matched == null || !isValidFingerprint(matched.fingerprint)) {
-                    matched = defaultPifProfile(context, getProfiles(context, true));
-                    if (!isLiveCanary(matched)) {
-                        PixelProfile beta = findBetaFallback(context);
-                        if (beta != null) matched = beta;
-                    }
+                matched = defaultPifProfile(context, getProfiles(context, true));
+                if (!isLiveCanary(matched)) {
+                    PixelProfile beta = findBetaFallback(context);
+                    if (beta != null) matched = beta;
                 }
             }
         } else if (CHANNEL_BETA.equals(channel)) {
