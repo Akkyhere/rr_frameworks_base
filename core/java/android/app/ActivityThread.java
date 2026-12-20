@@ -8188,6 +8188,9 @@ public final class ActivityThread extends ClientTransactionHandler
                 pifService.spoofSignature(data.processName);
             }
         }
+        if (!Process.isIsolated() && "com.google.android.gms".equals(data.appInfo.packageName)) {
+            PlayIntegritySpoofService.maybeResetWalletState(appContext);
+        }
 
         // Initialize the default http proxy in this process.
         Trace.traceBegin(Trace.TRACE_TAG_ACTIVITY_MANAGER, "Setup proxies");

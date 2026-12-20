@@ -3,15 +3,21 @@ package android.security.pif;
 import android.app.ActivityManager;
 import android.app.ActivityThread;
 import android.app.IActivityManager;
+import android.content.Context;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.content.pm.Signature;
+import android.database.Cursor;
+import android.database.sqlite.SQLiteDatabase;
 import android.os.Build;
 import android.os.Parcel;
 import android.os.Parcelable;
 import android.os.RemoteException;
+import android.os.StrictMode;
 import android.os.SystemClock;
 import android.os.SystemProperties;
+import android.os.UserManager;
+import android.provider.Settings;
 import android.text.TextUtils;
 import android.util.Base64;
 import android.util.JsonReader;
@@ -19,11 +25,18 @@ import android.util.Log;
 
 import com.android.internal.util.rr.PixelDeviceRepository;
 
+import java.io.File;
+import java.io.FileOutputStream;
 import java.io.IOException;
+import java.io.RandomAccessFile;
 import java.io.StringReader;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
+import java.nio.channels.FileChannel;
+import java.nio.channels.FileLock;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
@@ -39,6 +52,18 @@ public final class PlayIntegritySpoofService {
     private static final String DROIDGUARD_PACKAGE = "com.google.android.gms.unstable";
     private static final String VENDING_PACKAGE = "com.android.vending";
     private static final String GMS_PACKAGE = "com.google.android.gms";
+
+    /**
+     * Settings.Secure key storing a nonce that requests an in-process reset of
+     * GMS's TapAndPay / Wallet attestation state on next GMS startup:
+     *   > 0: unconditional reset (triggered manually from Remixer)
+     *   < 0: conditional one-shot reset (triggered by RrSpoofManager; only
+     *        clears if GMS's saved TapAndPay state records an attestation failure)
+     *   0:   no reset requested
+     */
+    public static final String WALLET_RESET_NONCE_KEY = "spoof_wallet_reset_nonce";
+    private static final String WALLET_RESET_MARKER_FILE = ".rr_wallet_reset_nonce";
+    private static final String WALLET_RESET_LOCK_FILE = ".rr_wallet_reset.lock";
 
     private static final String ROM_SIGNATURE_DATA = "MIIFyTCCA7GgAwIBAgIVALyxxl+zDS9SL68SzOr48309eAZyMA0GCSqGSIb3DQEBCwUAMHQxCzAJ" +
             "BgNVBAYTAlVTMRMwEQYDVQQIEwpDYWxpZm9ybmlhMRYwFAYDVQQHEw1Nb3VudGFpbiBWaWV3MRQw" +
@@ -847,6 +872,168 @@ public final class PlayIntegritySpoofService {
 
     public byte[] getRomSignatureBytes() {
         return Base64.decode(ROM_SIGNATURE_DATA, Base64.DEFAULT);
+    }
+
+    /**
+     * Clears GMS's cached TapAndPay / Pay attestation state inside GMS's own
+     * process before Application.onCreate() opens those databases or prefs.
+     * Running in-process avoids system_server DAC/SELinux EACCES against GMS's
+     * private data directory without wiping unrelated GMS user data.
+     */
+    public static void maybeResetWalletState(Context appContext) {
+        if (appContext == null || !GMS_PACKAGE.equals(appContext.getPackageName())) {
+            return;
+        }
+        if (appContext.isDeviceProtectedStorage()) {
+            return;
+        }
+        final int oldMask = StrictMode.allowThreadDiskWritesMask();
+        try {
+            final long requested = Settings.Secure.getLong(
+                    appContext.getContentResolver(), WALLET_RESET_NONCE_KEY, 0L);
+            if (requested == 0L) {
+                return;
+            }
+            final UserManager um = appContext.getSystemService(UserManager.class);
+            if (um == null || !um.isUserUnlocked()) {
+                return;
+            }
+            final File dataDir = appContext.getDataDir();
+            if (dataDir == null || !dataDir.isDirectory()) {
+                return;
+            }
+            final File noBackupDir = new File(dataDir, "no_backup");
+            final File markerFile = new File(noBackupDir, WALLET_RESET_MARKER_FILE);
+            if (readNonceFile(markerFile) == requested) {
+                return;
+            }
+            if (!noBackupDir.isDirectory() && !noBackupDir.mkdirs() && !noBackupDir.isDirectory()) {
+                return;
+            }
+            final File lockFile = new File(noBackupDir, WALLET_RESET_LOCK_FILE);
+            try (RandomAccessFile raf = new RandomAccessFile(lockFile, "rw");
+                    FileChannel channel = raf.getChannel();
+                    FileLock ignored = channel.lock()) {
+                if (readNonceFile(markerFile) == requested) {
+                    return;
+                }
+                final boolean force = requested > 0L;
+                final boolean shouldClear = force || walletAttestationFailed(dataDir);
+                int deleted = 0;
+                if (shouldClear) {
+                    deleted = clearWalletStateFiles(dataDir);
+                }
+                writeNonceFile(markerFile, requested);
+                if (shouldClear) {
+                    Log.i(TAG, "Cleared GMS TapAndPay state (" + deleted
+                            + " files, force=" + force + ", nonce=" + requested + ")");
+                } else {
+                    Log.d(TAG, "Skipped auto Wallet reset (no cached attestation failure, nonce="
+                            + requested + ")");
+                }
+            }
+        } catch (Throwable t) {
+            Log.w(TAG, "Failed to reset GMS TapAndPay state", t);
+        } finally {
+            StrictMode.setThreadPolicyMask(oldMask);
+        }
+    }
+
+    private static long readNonceFile(File file) {
+        if (!file.isFile()) return 0L;
+        try {
+            String text = new String(
+                    Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8).trim();
+            return Long.parseLong(text);
+        } catch (Exception e) {
+            return 0L;
+        }
+    }
+
+    private static void writeNonceFile(File file, long nonce) throws IOException {
+        try (FileOutputStream out = new FileOutputStream(file, false)) {
+            out.write(Long.toString(nonce).getBytes(StandardCharsets.UTF_8));
+            out.flush();
+        }
+    }
+
+    private static boolean walletAttestationFailed(File dataDir) {
+        File prefs = new File(dataDir,
+                "shared_prefs/com.google.android.gms.tapandpay.service.TapAndPayServiceStorage.xml");
+        try {
+            if (prefs.isFile()) {
+                String text = new String(
+                        Files.readAllBytes(prefs.toPath()), StandardCharsets.UTF_8);
+                if (text.contains("name=\"last_attestation_result\" value=\"false\"")) {
+                    return true;
+                }
+            }
+        } catch (Exception e) {
+            Log.w(TAG, "Couldn't read TapAndPay prefs", e);
+        }
+        File payDb = new File(dataDir, "databases/android_pay");
+        if (!payDb.isFile() || payDb.length() == 0) {
+            return false;
+        }
+        SQLiteDatabase db = null;
+        try {
+            db = SQLiteDatabase.openDatabase(
+                    payDb.getPath(), null, SQLiteDatabase.OPEN_READONLY);
+            try (Cursor cursor = db.rawQuery(
+                    "SELECT fails_attestation FROM Wallets LIMIT 1", null)) {
+                return cursor.moveToFirst() && cursor.getInt(0) != 0;
+            }
+        } catch (Exception e) {
+            return false;
+        } finally {
+            if (db != null) {
+                db.close();
+            }
+        }
+    }
+
+    private static int clearWalletStateFiles(File dataDir) {
+        int deleted = 0;
+        File sharedPrefsDir = new File(dataDir, "shared_prefs");
+        if (sharedPrefsDir.isDirectory()) {
+            File[] files = sharedPrefsDir.listFiles();
+            if (files != null) {
+                for (File f : files) {
+                    if (!f.isFile()) continue;
+                    String name = f.getName();
+                    if (name.startsWith("com.google.android.gms.tapandpay.")
+                            || name.startsWith("com.google.android.gms.pay.")
+                            || name.startsWith("tapandpay")) {
+                        if (f.delete()) {
+                            deleted++;
+                        }
+                    }
+                }
+            }
+        }
+        File databasesDir = new File(dataDir, "databases");
+        if (databasesDir.isDirectory()) {
+            File[] files = databasesDir.listFiles();
+            if (files != null) {
+                for (File f : files) {
+                    if (!f.isFile()) continue;
+                    String name = f.getName();
+                    if (name.equals("android_pay")
+                            || name.startsWith("android_pay-")
+                            || name.startsWith("android_pay.")
+                            || name.startsWith("android_pay_")
+                            || name.equals("pay")
+                            || name.startsWith("pay-")
+                            || name.startsWith("pay.")
+                            || name.startsWith("tapandpay")) {
+                        if (f.delete()) {
+                            deleted++;
+                        }
+                    }
+                }
+            }
+        }
+        return deleted;
     }
 
     public void logBuildFields() {

@@ -25,8 +25,6 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.pm.PackageManager;
-import android.database.Cursor;
-import android.database.sqlite.SQLiteDatabase;
 import android.database.ContentObserver;
 import android.net.ConnectivityManager;
 import android.net.Uri;
@@ -50,10 +48,6 @@ import com.android.server.LocalServices;
 import com.android.server.NtServiceInjector;
 import com.android.server.pm.UserManagerInternal;
 
-import java.io.File;
-import java.io.FileOutputStream;
-import java.io.IOException;
-import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.Callable;
@@ -116,13 +110,13 @@ public class RrSpoofManager implements IRrSpoofManager {
     private static final String HOLD_KEY = "spoof_messages_hold";
     // One-shot. A failed tap-to-pay check is stored in Play services, so
     // uninstalling Wallet does not clear it and the rooted-device sheet comes
-    // back. Cleared once, and only while that saved result is a failure.
+    // back. Cleared once in-process inside GMS on restart, and only while that
+    // saved result is a failure. Bumped to version 2 so devices where the older
+    // system_server file-access attempt hit EACCES get one clean in-process check.
     private static final String WALLET_RESET_KEY = "spoof_wallet_reset";
+    private static final int WALLET_RESET_VERSION = 2;
     private static final String GMS_PACKAGE = "com.google.android.gms";
     private static final String WALLET_PACKAGE = "com.google.android.apps.walletnfcrel";
-    private static final File GMS_DATA = new File("/data/user/0/com.google.android.gms");
-    private static final String EMPTY_PREFS =
-            "<?xml version='1.0' encoding='utf-8' standalone='yes' ?>\n<map>\n</map>\n";
     private static final List<String> HOLD_PACKAGES = List.of(
             "com.google.android.apps.messaging",
             "com.google.android.apps.walletnfcrel");
@@ -936,16 +930,18 @@ public class RrSpoofManager implements IRrSpoofManager {
     }
 
     /**
-     * Drops a saved tap-to-pay failure once the keybox and Play Integrity
-     * profile are both loaded. The record lives in Play services, so it
-     * survives uninstalling Wallet. A passing record is left alone, and the
-     * clear does not run again after that.
+     * Requests a one-shot conditional tap-to-pay clear once the keybox and Play
+     * Integrity profile are both loaded. The actual deletion runs in-process
+     * inside Play services (PlayIntegritySpoofService.maybeResetWalletState)
+     * before Application.onCreate() so it has native DAC/SELinux ownership of
+     * GMS's data directory. A passing record is left alone, and the check does
+     * not run again after that.
      */
     private void clearStuckWalletOnce() {
         if (mResolver == null) return;
         if (!mActivated || isBootstrapPending()) return;
         if (Settings.Secure.getIntForUser(
-                mResolver, WALLET_RESET_KEY, 0, UserHandle.USER_SYSTEM) != 0) {
+                mResolver, WALLET_RESET_KEY, 0, UserHandle.USER_SYSTEM) >= WALLET_RESET_VERSION) {
             return;
         }
         UserManager users = mContext.getSystemService(UserManager.class);
@@ -965,84 +961,37 @@ public class RrSpoofManager implements IRrSpoofManager {
             }
             return;
         }
-        if (!GMS_DATA.isDirectory()) return;
 
-        File prefs = new File(GMS_DATA,
-                "shared_prefs/com.google.android.gms.tapandpay.service.TapAndPayServiceStorage.xml");
-        File settings = new File(GMS_DATA,
-                "shared_prefs/com.google.android.gms.tapandpay.settings.TapAndPaySettingsStorage.xml");
-        File payDb = new File(GMS_DATA, "databases/android_pay");
-        if (!walletAttestationFailed(prefs, payDb)) {
+        // Preserve any manual reset nonce already scheduled by Remixer.
+        long existingNonce = Settings.Secure.getLongForUser(
+                mResolver, PlayIntegritySpoofService.WALLET_RESET_NONCE_KEY, 0L,
+                UserHandle.USER_SYSTEM);
+        if (existingNonce != 0L) {
             markWalletReset();
             return;
         }
+
         try {
+            long conditionalNonce = -Math.max(1L, System.currentTimeMillis());
+            Settings.Secure.putLongForUser(
+                    mResolver, PlayIntegritySpoofService.WALLET_RESET_NONCE_KEY,
+                    conditionalNonce, UserHandle.USER_SYSTEM);
             ActivityManager am = mContext.getSystemService(ActivityManager.class);
-            am.forceStopPackage(WALLET_PACKAGE);
-            am.forceStopPackage(GMS_PACKAGE);
-            try {
-                Thread.sleep(300);
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
+            if (am != null) {
+                am.forceStopPackage(WALLET_PACKAGE);
+                am.forceStopPackage(GMS_PACKAGE);
             }
-            rewritePrefs(prefs);
-            rewritePrefs(settings);
-            truncate(payDb);
-            truncate(new File(GMS_DATA, "databases/pay"));
-            truncate(new File(payDb.getPath() + "-journal"));
-            truncate(new File(payDb.getPath() + "-wal"));
-            truncate(new File(GMS_DATA, "databases/pay-journal"));
-            truncate(new File(GMS_DATA, "databases/pay-wal"));
-            Log.i(TAG, "Cleared the stuck tap-to-pay record so Wallet can set up again");
+            Log.i(TAG, "Scheduled in-process conditional Wallet attestation reset (nonce="
+                    + conditionalNonce + ")");
             markWalletReset();
         } catch (Exception e) {
-            Log.w(TAG, "Couldn't clear the stuck tap-to-pay record", e);
-        }
-    }
-
-    private boolean walletAttestationFailed(File prefs, File payDb) {
-        try {
-            if (prefs.isFile()) {
-                String text = new String(java.nio.file.Files.readAllBytes(prefs.toPath()),
-                        StandardCharsets.UTF_8);
-                if (text.contains("name=\"last_attestation_result\" value=\"false\"")) return true;
-            }
-        } catch (Exception e) {
-            Log.w(TAG, "Couldn't read the tap-to-pay record", e);
-        }
-        if (!payDb.isFile() || payDb.length() == 0) return false;
-        SQLiteDatabase db = null;
-        try {
-            db = SQLiteDatabase.openDatabase(
-                    payDb.getPath(), null, SQLiteDatabase.OPEN_READONLY);
-            try (Cursor cursor = db.rawQuery(
-                    "SELECT fails_attestation FROM Wallets LIMIT 1", null)) {
-                return cursor.moveToFirst() && cursor.getInt(0) != 0;
-            }
-        } catch (Exception e) {
-            return false;
-        } finally {
-            if (db != null) db.close();
-        }
-    }
-
-    private static void rewritePrefs(File file) throws IOException {
-        if (!file.isFile()) return;
-        try (FileOutputStream out = new FileOutputStream(file, false)) {
-            out.write(EMPTY_PREFS.getBytes(StandardCharsets.UTF_8));
-        }
-    }
-
-    private static void truncate(File file) throws IOException {
-        if (!file.isFile()) return;
-        try (FileOutputStream out = new FileOutputStream(file, false)) {
-            // Truncate in place. The file keeps its owner, and Play services
-            // builds a new database the next time Wallet opens.
+            Log.w(TAG, "Couldn't schedule stuck tap-to-pay reset", e);
         }
     }
 
     private void markWalletReset() {
-        Settings.Secure.putIntForUser(mResolver, WALLET_RESET_KEY, 1, UserHandle.USER_SYSTEM);
+        Settings.Secure.putIntForUser(
+                mResolver, WALLET_RESET_KEY, WALLET_RESET_VERSION, UserHandle.USER_SYSTEM);
     }
 
     private boolean isDeviceProvisioned() {
