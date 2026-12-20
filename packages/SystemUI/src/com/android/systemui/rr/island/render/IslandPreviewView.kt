@@ -220,6 +220,13 @@ class IslandPreviewView @JvmOverloads constructor(
         invalidate()
     }
 
+    fun setTextColors(primary: Int, secondary: Int, timer: Int, charging: Int) {
+        val next = IslandTextColors(primary, secondary, timer, charging)
+        if (renderer.textColors == next) return
+        renderer.textColors = next
+        invalidate()
+    }
+
     /** How the springs feel: 0 for RR's, then [IslandSpring]'s Bouncy, Smooth and Snappy. */
     fun setFeel(feel: Int) {
         scene.feel = feel

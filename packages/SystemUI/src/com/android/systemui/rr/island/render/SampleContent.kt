@@ -259,8 +259,8 @@ internal class SampleContent(
         fill.color = Color.WHITE
         c.drawCircle(thumb, y, if (held >= 0f) 9f else 7f, fill)
         tell(at, song.length)
-        write(c, times, elapsed, 20f, seek + 30f, MUTED)
-        write(c, times, remaining, width - 20f, seek + 30f, MUTED, end = true)
+        write(c, times, elapsed, 20f, seek + 30f, MUTED, role = IslandTextRole.TIMER)
+        write(c, times, remaining, width - 20f, seek + 30f, MUTED, end = true, role = IslandTextRole.TIMER)
 
         val middle = controls + 28f
         key(c, PREVIOUS, 48f, middle) { glyph(c, IslandGlyphs.PREVIOUS, 48f, middle, TEXT) }
@@ -284,7 +284,8 @@ internal class SampleContent(
             key(c, SONG + i, width / 2f, y) {
                 renderer.drawRound(c, song.cover, 38f, y, 36f, 9f, alpha)
                 val length = clock(song.length / SECOND)
-                write(c, aside, length, width - 20f, y, MUTED, alpha = alpha, end = true)
+                write(c, aside, length, width - 20f, y, MUTED, alpha = alpha, end = true,
+                    role = IslandTextRole.TIMER)
                 val room = width - 100f - aside.measureText(length)
                 write(c, row, song.title, 68f, y - 8.5f, TEXT, room, alpha)
                 write(c, aside, song.artist, 68f, y + 10f, MUTED, room, alpha)
@@ -310,7 +311,8 @@ internal class SampleContent(
             bubble.addRoundRect(20f, y, 20f + w, y + 38f, BUBBLE, Path.Direction.CW)
             fill.color = button
             c.drawPath(bubble, fill)
-            write(c, chat, CHAT[i], 34f, y + 19f, if (i == CHAT.lastIndex) TEXT else SOFT, w - 28f)
+            write(c, chat, CHAT[i], 34f, y + 19f, if (i == CHAT.lastIndex) TEXT else SOFT, w - 28f,
+                role = IslandTextRole.SECONDARY)
             y += 50f
         }
         var x = 20f
@@ -395,6 +397,8 @@ internal class SampleContent(
     private fun write(
         c: Canvas, type: TextPaint, text: CharSequence, x: Float, cy: Float, color: Int,
         room: Float = Float.MAX_VALUE, alpha: Float = 1f, end: Boolean = false,
+        role: IslandTextRole = if (color == MUTED || color == SOFT) IslandTextRole.SECONDARY
+            else IslandTextRole.PRIMARY,
     ): Float {
         var t = text
         var w = type.measureText(t, 0, t.length)
@@ -402,7 +406,7 @@ internal class SampleContent(
             t = TextUtils.ellipsize(t, type, max(0f, room), TextUtils.TruncateAt.END)
             w = type.measureText(t, 0, t.length)
         }
-        type.color = IslandRenderer.withAlpha(color, alpha)
+        type.color = IslandRenderer.withAlpha(renderer.textColors.resolve(role, color), alpha)
         c.drawText(t, 0, t.length, if (end) x - w else x, cy - (type.ascent() + type.descent()) / 2f, type)
         return w
     }
