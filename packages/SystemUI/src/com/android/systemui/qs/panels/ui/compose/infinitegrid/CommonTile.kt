@@ -95,6 +95,7 @@ import androidx.compose.ui.unit.dp
 import com.android.compose.modifiers.size
 import com.android.compose.modifiers.thenIf
 import com.android.compose.ui.graphics.painter.rememberDrawablePainter
+import com.android.systemui.rr.RrTextColors.Companion.qsLabel
 import com.android.systemui.common.shared.model.Icon
 import com.android.systemui.common.ui.compose.Icon
 import com.android.systemui.common.ui.compose.load
@@ -241,9 +242,12 @@ fun LargeTileLabels(
     labelStyle: TextStyle? = null,
     secondaryLabelStyle: TextStyle? = null,
 ) {
-    val animatedLabelColor by animateColorAsState(colors.label, label = "QSTileLabelColor")
+    val animatedLabelColor by animateColorAsState(qsLabel(colors.label), label = "QSTileLabelColor")
     val animatedSecondaryLabelColor by
-        animateColorAsState(colors.secondaryLabel, label = "QSTileSecondaryLabelColor")
+        animateColorAsState(
+            qsLabel(colors.secondaryLabel, secondary = true),
+            label = "QSTileSecondaryLabelColor",
+        )
     Column(verticalArrangement = Arrangement.Center, modifier = modifier.fillMaxHeight()) {
         TileLabel(
             text = label,

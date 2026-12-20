@@ -4,6 +4,8 @@
  */
 package com.android.systemui.rr.island
 
+import com.android.systemui.rr.island.render.IslandTextRole
+
 import android.app.ActivityManager
 import android.content.Context
 import android.content.Intent
@@ -157,8 +159,8 @@ class MusicCard : IslandCard() {
         seek = SeekLine(context, { tick() }) { fraction -> seekTo(fraction) }
         position.addView(seek, LinearLayout.LayoutParams(-1, dp(20f)))
         times = LinearLayout(context)
-        elapsed = text(12.5f, color = MUTED).apply { fontFeatureSettings = "tnum" }
-        remaining = text(12.5f, color = MUTED).apply {
+        elapsed = text(12.5f, color = MUTED, role = IslandTextRole.TIMER).apply { fontFeatureSettings = "tnum" }
+        remaining = text(12.5f, color = MUTED, role = IslandTextRole.TIMER).apply {
             fontFeatureSettings = "tnum"
             textAlignment = View.TEXT_ALIGNMENT_VIEW_END
         }

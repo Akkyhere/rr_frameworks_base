@@ -49,6 +49,7 @@ import com.android.internal.logging.UiEventLogger;
 import com.android.internal.statusbar.IStatusBarService;
 import com.android.systemui.plugins.statusbar.NotificationMenuRowPlugin;
 import com.android.systemui.res.R;
+import com.android.systemui.rr.RrTextColors;
 import com.android.systemui.statusbar.RemoteInputController;
 import com.android.systemui.statusbar.SmartReplyController;
 import com.android.systemui.statusbar.TransformableView;
@@ -403,6 +404,7 @@ public class NotificationContentView extends FrameLayout implements Notification
     @Override
     protected void onAttachedToWindow() {
         super.onAttachedToWindow();
+        RrTextColors.attach(this);
         updateVisibility();
     }
 
@@ -619,6 +621,13 @@ public class NotificationContentView extends FrameLayout implements Notification
     public void onViewAdded(View child) {
         super.onViewAdded(child);
         child.setTag(R.id.row_tag_for_content_view, mContainingNotification);
+        if (isAttachedToWindow()) RrTextColors.refresh(child);
+    }
+
+    @Override
+    public void onViewRemoved(View child) {
+        RrTextColors.restore(child);
+        super.onViewRemoved(child);
     }
 
     @Override
@@ -643,6 +652,7 @@ public class NotificationContentView extends FrameLayout implements Notification
 
     @Override
     protected void onDetachedFromWindow() {
+        RrTextColors.detach(this);
         super.onDetachedFromWindow();
         getViewTreeObserver().removeOnPreDrawListener(mEnableAnimationPredrawListener);
     }
@@ -1387,6 +1397,7 @@ public class NotificationContentView extends FrameLayout implements Notification
         mPreviousHeadsUpRemoteInputIntent = null;
         applySystemActions(mExpandedChild);
         applySystemActions(mHeadsUpChild);
+        if (isAttachedToWindow()) RrTextColors.refresh(this);
     }
 
     /**

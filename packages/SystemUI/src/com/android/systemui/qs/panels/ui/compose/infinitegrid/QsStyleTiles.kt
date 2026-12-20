@@ -81,6 +81,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.util.lerp
 import com.android.compose.theme.LocalAndroidColorScheme
+import com.android.systemui.rr.RrTextColors.Companion.qsLabel
 import com.android.systemui.common.shared.model.Icon
 import com.android.systemui.qs.panels.shared.model.LocalQsGlass
 import com.android.systemui.qs.panels.shared.model.LocalQsStyle
@@ -694,7 +695,7 @@ internal fun BackedUnderTileContent(
         BackedIcon(iconProvider, colors, shape, iconSize + 22.dp, iconSize, iconModifier)
         StyledLabel(
             text = label,
-            color = colors.label,
+            color = qsLabel(colors.label),
             style =
                 MaterialTheme.typography.labelSmall.copy(
                     fontSize = 11.5.sp,
@@ -828,7 +829,7 @@ internal fun ClassicTileContent(
         )
         StyledLabel(
             text = label,
-            color = colors.label,
+            color = qsLabel(colors.label),
             style =
                 MaterialTheme.typography.labelSmall.copy(
                     fontSize = 11.5.sp,
@@ -862,7 +863,7 @@ internal fun CircleTileContent(
         }
         StyledLabel(
             text = label,
-            color = colors.label,
+            color = qsLabel(colors.label),
             style =
                 MaterialTheme.typography.labelSmall.copy(
                     fontSize = 11.5.sp,
@@ -912,7 +913,7 @@ internal fun OriginTileContent(
         if (label != null) {
             StyledLabel(
                 text = label,
-                color = colors.label,
+                color = qsLabel(colors.label),
                 style =
                     MaterialTheme.typography.labelSmall.copy(
                         fontSize = 12.sp,
@@ -975,13 +976,13 @@ internal fun CardTileContent(
         Column(modifier = Modifier.fillMaxWidth()) {
             StyledLabel(
                 text = label,
-                color = colors.label,
+                color = qsLabel(colors.label),
                 style = MaterialTheme.typography.titleSmall,
             )
             if (!TextUtils.isEmpty(secondaryLabel)) {
                 StyledLabel(
                     text = secondaryLabel ?: "",
-                    color = colors.secondaryLabel,
+                    color = qsLabel(colors.secondaryLabel, secondary = true),
                     style = MaterialTheme.typography.labelMedium,
                 )
             }
@@ -1148,7 +1149,7 @@ internal fun ShapeTileContent(
         }
         StyledLabel(
             text = label,
-            color = colors.label,
+            color = qsLabel(colors.label),
             style =
                 MaterialTheme.typography.labelSmall.copy(
                     fontSize = 11.5.sp,

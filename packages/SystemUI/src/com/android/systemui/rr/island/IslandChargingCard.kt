@@ -4,6 +4,8 @@
  */
 package com.android.systemui.rr.island
 
+import com.android.systemui.rr.island.render.IslandTextRole
+
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -66,12 +68,12 @@ class ChargingCard : IslandCard() {
         val column = column(14f)
         val top = row(12f)
         val left = stack(2f)
-        status = text(17f, 700)
-        eta = text(13.5f, color = MUTED)
+        status = text(17f, 700, role = IslandTextRole.CHARGING)
+        eta = text(13.5f, color = MUTED, role = IslandTextRole.CHARGING)
         left.addView(status)
         left.addView(eta)
         top.addView(left, LinearLayout.LayoutParams(0, -2, 1f))
-        percent = text(32f, 800, EMERALD).apply {
+        percent = text(32f, 800, EMERALD, role = IslandTextRole.CHARGING).apply {
             fontFeatureSettings = "tnum"
             gravity = Gravity.END
         }
@@ -130,7 +132,7 @@ class ChargingCard : IslandCard() {
             else -> EMERALD
         }
         percent.text = NumberFormat.getPercentInstance().format(snap.level / 100.0)
-        percent.setTextColor(accent)
+        styleLabel(percent, IslandTextRole.CHARGING, accent)
         bar.set(snap.level / 100f, accent)
 
         status.text = when {
@@ -200,7 +202,7 @@ class ChargingCard : IslandCard() {
             }
         }
         val label = text(12f, color = MUTED).apply { text = detail.label }
-        val value = text(16f, 700, TEXT).apply {
+        val value = text(16f, 700, TEXT, role = IslandTextRole.CHARGING).apply {
             fontFeatureSettings = "tnum"
             text = formatDetailValue(detail)
         }

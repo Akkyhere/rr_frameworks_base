@@ -97,6 +97,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.android.compose.theme.LocalAndroidColorScheme
+import com.android.systemui.rr.RrTextColors.Companion.qsLabel
 import com.android.systemui.brightness.domain.model.GammaBrightness
 import com.android.systemui.brightness.ui.compose.BrightnessSliderDimensions
 import com.android.systemui.brightness.ui.viewmodel.BrightnessSliderViewModel
@@ -924,7 +925,7 @@ private fun ChannelTexts(channel: LevelChannel, parts: VolumeParts, showName: Bo
             Text(
                 text = if (caps) name.uppercase() else name,
                 style = parts.labelStyle ?: MaterialTheme.typography.labelLarge,
-                color = parts.colors.label,
+                color = qsLabel(parts.colors.label),
                 maxLines = 1,
             )
         }
@@ -932,7 +933,7 @@ private fun ChannelTexts(channel: LevelChannel, parts: VolumeParts, showName: Bo
             Text(
                 text = channelPercent(channel, caps),
                 style = parts.secondaryStyle ?: MaterialTheme.typography.labelMedium,
-                color = parts.colors.secondaryLabel,
+                color = qsLabel(parts.colors.secondaryLabel, secondary = true),
                 maxLines = 1,
             )
         }
@@ -944,7 +945,7 @@ private fun EndPercent(channel: LevelChannel, parts: VolumeParts) {
     Text(
         text = channelPercent(channel, parts.look.caps),
         style = parts.secondaryStyle ?: MaterialTheme.typography.labelMedium,
-        color = parts.colors.secondaryLabel,
+        color = qsLabel(parts.colors.secondaryLabel, secondary = true),
         maxLines = 1,
         softWrap = false,
     )
@@ -1144,7 +1145,7 @@ private fun BoxScope.TallContent(
         Text(
             text = channelPercent(channel, parts.look.caps),
             style = parts.secondaryStyle ?: MaterialTheme.typography.labelMedium,
-            color = parts.colors.secondaryLabel,
+            color = qsLabel(parts.colors.secondaryLabel, secondary = true),
             maxLines = 1,
             softWrap = false,
             modifier = Modifier.align(Alignment.TopCenter).padding(top = 10.dp),

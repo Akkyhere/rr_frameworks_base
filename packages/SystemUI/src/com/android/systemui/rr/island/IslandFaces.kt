@@ -4,6 +4,8 @@
  */
 package com.android.systemui.rr.island
 
+import com.android.systemui.rr.island.render.IslandTextRole
+
 import android.content.Context
 import android.graphics.Color
 import android.os.SystemClock
@@ -37,17 +39,17 @@ class IslandFaces(context: Context) {
                 answer = item.answer != null, description = description)
             IslandKind.CALL -> if (item.photoPhase && !item.sensitive) {
                 IslandFace(key, color, lead = photoLead(item), image = item.photo, title = item.title,
-                    trail = text(clock), text = clock, description = description)
+                    trail = text(clock), text = clock, textRole = IslandTextRole.TIMER, description = description)
             } else {
                 IslandFace(key, color, lead = IslandFace.LEAD_GLYPH, glyph = IslandGlyphs.PHONE,
-                    trail = text(clock), text = clock, description = description)
+                    trail = text(clock), text = clock, textRole = IslandTextRole.TIMER, description = description)
             }
             IslandKind.TIMER -> IslandFace(key, color, lead = IslandFace.LEAD_GLYPH,
-                glyph = IslandGlyphs.TIMER, trail = text(clock), text = clock, ring = item.ring(now),
+                glyph = IslandGlyphs.TIMER, trail = text(clock), text = clock, textRole = IslandTextRole.TIMER, ring = item.ring(now),
                 bubbleRing = true, description = description)
             IslandKind.CHARGING -> IslandFace(key, color, lead = IslandFace.LEAD_GLYPH,
                 glyph = IslandGlyphs.BOLT, trail = text(item.shortText), text = item.shortText,
-                textColor = CHARGING_TEXT, ring = item.ring(now), description = description)
+                textColor = CHARGING_TEXT, textRole = IslandTextRole.CHARGING, ring = item.ring(now), description = description)
             IslandKind.SCORE -> score(item, description)
             IslandKind.NAVIGATION -> IslandFace(key, color, lead = when {
                 item.art != null -> IslandFace.LEAD_TILE
@@ -64,7 +66,7 @@ class IslandFaces(context: Context) {
                     textColor = SOFT_WHITE, description = description)
             }
             IslandKind.RECORDING -> IslandFace(key, color, lead = IslandFace.LEAD_DOT,
-                trail = text(clock), text = clock, textColor = RECORDING_TEXT, description = description)
+                trail = text(clock), text = clock, textColor = RECORDING_TEXT, textRole = IslandTextRole.TIMER, description = description)
             IslandKind.UNLOCK -> IslandFace(key, color, rim = WHITE_RIM, lead = IslandFace.LEAD_LOCK,
                 trail = IslandFace.TRAIL_CHECK, description = description)
             IslandKind.SLIDER -> {
@@ -89,22 +91,22 @@ class IslandFaces(context: Context) {
                 bubbleRing = true, description = description, tile = DOWNLOAD_TILE)
             IslandKind.SCREEN_RECORD -> if (item.screenRecordCountdown > 0) {
                 IslandFace(key, color, lead = IslandFace.LEAD_GLYPH, glyph = IslandGlyphs.SCREEN_RECORD,
-                    trail = text(item.shortText), text = item.shortText, textColor = RECORDING_TEXT,
+                    trail = text(item.shortText), text = item.shortText, textColor = RECORDING_TEXT, textRole = IslandTextRole.TIMER,
                     ring = item.ring(now), bubbleRing = true, description = description)
             } else {
                 val recClock = clock ?: "0:00"
                 IslandFace(key, color, lead = IslandFace.LEAD_DOT, trail = text(recClock), text = recClock,
-                    textColor = RECORDING_TEXT, description = description)
+                    textColor = RECORDING_TEXT, textRole = IslandTextRole.TIMER, description = description)
             }
             IslandKind.STOPWATCH -> {
                 val readout = clock ?: item.shortText
                 IslandFace(key, color, lead = IslandFace.LEAD_GLYPH, glyph = IslandGlyphs.STOPWATCH,
-                    trail = text(readout), text = readout, description = description)
+                    trail = text(readout), text = readout, textRole = IslandTextRole.TIMER, description = description)
             }
             IslandKind.BUDS -> IslandFace(key, color,
                 lead = if (item.art != null) IslandFace.LEAD_ART else IslandFace.LEAD_GLYPH,
                 glyph = IslandGlyphs.BUDS, image = item.art, trail = text(item.shortText),
-                text = item.shortText, textColor = BUDS_TEXT, ring = item.ring(now),
+                text = item.shortText, textColor = BUDS_TEXT, textRole = IslandTextRole.CHARGING, ring = item.ring(now),
                 description = description)
             IslandKind.HOTSPOT -> IslandFace(key, color, lead = IslandFace.LEAD_GLYPH,
                 glyph = IslandGlyphs.HOTSPOT, trail = text(item.shortText), text = item.shortText,
@@ -119,7 +121,7 @@ class IslandFaces(context: Context) {
                 textColor = CAST_TEXT, description = description)
             IslandKind.LOW_BATTERY -> IslandFace(key, color, lead = IslandFace.LEAD_GLYPH,
                 glyph = IslandGlyphs.LOW_BATTERY, trail = text(item.shortText), text = item.shortText,
-                textColor = RECORDING_TEXT, ring = item.ring(now), description = description)
+                textColor = RECORDING_TEXT, textRole = IslandTextRole.CHARGING, ring = item.ring(now), description = description)
             IslandKind.DND -> IslandFace(key, color, lead = IslandFace.LEAD_GLYPH,
                 glyph = IslandGlyphs.DND, trail = text(item.shortText), text = item.shortText,
                 textColor = NOW_PLAYING_TEXT, description = description)
@@ -134,7 +136,7 @@ class IslandFaces(context: Context) {
         val color = item.color
         if (item.photoPhase && !item.sensitive) {
             return IslandFace(item.key, color, lead = photoLead(item), image = item.photo,
-                title = item.title, trail = text(item.text), text = item.text,
+                title = item.title, trail = text(item.text), text = item.text, textRole = IslandTextRole.SECONDARY,
                 textColor = IslandRenderer.blend(color, Color.WHITE, 0.55f), description = description)
         }
         return IslandFace(item.key, color,

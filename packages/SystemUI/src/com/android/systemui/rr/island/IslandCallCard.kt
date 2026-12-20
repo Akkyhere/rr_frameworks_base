@@ -4,6 +4,8 @@
  */
 package com.android.systemui.rr.island
 
+import com.android.systemui.rr.island.render.IslandTextRole
+
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -136,7 +138,7 @@ class CallCard : IslandCard() {
             bindPicture(photo, item, person = true)
         }
         val ringing = item.kind == IslandKind.INCOMING_CALL
-        line.setTextColor(if (ringing) MUTED else ON_CALL)
+        styleLabel(line, IslandTextRole.SECONDARY, if (ringing) MUTED else ON_CALL)
         wave.visibility = if (ringing) View.GONE else View.VISIBLE
         tick()
         // Rebuilt only when the buttons change, not each time the call's notification does.
@@ -155,7 +157,12 @@ class CallCard : IslandCard() {
             if (ringing) com.android.internal.R.string.call_notification_incoming_text
             else com.android.internal.R.string.call_notification_ongoing_text)
         val clock = item.chronometer().takeIf { it >= 0L }?.let { IslandItem.formatDuration(it) }
-        line.text = listOfNotNull(what, clock).joinToString(" · ")
+        line.text = withClock(what, clock, if (ringing) MUTED else ON_CALL)
+    }
+
+    override fun onTextColorsChanged() {
+        super.onTextColorsChanged()
+        tick()
     }
 
     private fun bindButtons(item: IslandItem) {

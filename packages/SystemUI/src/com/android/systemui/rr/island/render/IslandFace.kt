@@ -57,6 +57,7 @@ class IslandFace(
     val second: Int = color,
     /** The album's dark tone for the body to take, or 0. */
     val deep: Int = 0,
+    val textRole: IslandTextRole = IslandTextRole.PRIMARY,
 ) {
     /** Faces that only differ in text, count or ring swap in place instead of crossfading. */
     fun sameLayout(other: IslandFace?): Boolean = other != null && key == other.key &&
@@ -99,5 +100,25 @@ class IslandFace(
         const val TRAIL_CALL = 4
         /** A green check that draws itself after the lock opens. */
         const val TRAIL_CHECK = 5
+    }
+}
+
+/** Text only. Never replace the activity tint used by icons, rings or waveforms. */
+enum class IslandTextRole { PRIMARY, SECONDARY, TIMER, CHARGING }
+
+data class IslandTextColors(
+    val primary: Int = 0,
+    val secondary: Int = 0,
+    val timer: Int = 0,
+    val charging: Int = 0,
+) {
+    fun resolve(role: IslandTextRole, stock: Int): Int {
+        val color = when (role) {
+            IslandTextRole.PRIMARY -> primary
+            IslandTextRole.SECONDARY -> secondary
+            IslandTextRole.TIMER -> timer
+            IslandTextRole.CHARGING -> charging
+        }
+        return if (color == 0) stock else color
     }
 }

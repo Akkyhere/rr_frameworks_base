@@ -4,6 +4,8 @@
  */
 package com.android.systemui.rr.island
 
+import com.android.systemui.rr.island.render.IslandTextRole
+
 import android.animation.ValueAnimator
 import android.content.Context
 import android.graphics.Canvas
@@ -129,9 +131,14 @@ class GenericCard : IslandCard() {
     private fun bindText(item: IslandItem) {
         title.text = item.title
         val clock = item.chronometer().takeIf { it >= 0L }?.let { IslandItem.formatDuration(it) }
-        val line = listOfNotNull(item.text?.takeIf { it.isNotEmpty() } ?: item.shortText, clock)
-        text.text = line.joinToString(" · ")
-        text.visibility = if (line.isEmpty()) View.GONE else View.VISIBLE
+        val detail = item.text?.takeIf { it.isNotEmpty() } ?: item.shortText
+        text.text = withClock(detail, clock, MUTED)
+        text.visibility = if (detail == null && clock == null) View.GONE else View.VISIBLE
+    }
+
+    override fun onTextColorsChanged() {
+        super.onTextColorsChanged()
+        bindText(item)
     }
 }
 
@@ -168,7 +175,7 @@ class TimerCard : IslandCard() {
     }
 
     override fun bind(old: IslandItem?, item: IslandItem) {
-        time.setTextColor(item.color)
+        styleLabel(time, IslandTextRole.TIMER, item.color)
         tick()
         // The first is the one the timer is about now: pause, resume or stop.
         bindActions(buttons, old, item, lead = item.color)
@@ -216,6 +223,7 @@ class CardRing(context: Context) : View(context) {
 
 /** A game: the Now Bar's own score card under the lens. A fresh goal floods its team's colour. */
 class ScoreCard : IslandCard() {
+    private val stockColors = mutableMapOf<Int, Int>()
     private lateinit var frame: FrameLayout
     private var shown: View? = null
     private var flashed: NowBarGoal? = null
@@ -240,6 +248,21 @@ class ScoreCard : IslandCard() {
         } else {
             views.reapply(context, v)
         }
+        // Apply only to the Island copy of the RemoteViews, never to Now Bar itself.
+        fun label(id: Int, role: IslandTextRole) {
+            frame.findViewById<TextView>(id)?.let { view ->
+                val stock = stockColors.getOrPut(id) { view.currentTextColor }
+                styleLabel(view, role, stock)
+            }
+        }
+        label(R.id.score_card_score1, IslandTextRole.PRIMARY)
+        label(R.id.score_card_score2, IslandTextRole.PRIMARY)
+        label(R.id.score_card_moment, IslandTextRole.PRIMARY)
+        label(R.id.score_card_team1, IslandTextRole.SECONDARY)
+        label(R.id.score_card_team2, IslandTextRole.SECONDARY)
+        label(R.id.score_card_source, IslandTextRole.SECONDARY)
+        label(R.id.score_card_league, IslandTextRole.SECONDARY)
+        label(R.id.score_card_clock, IslandTextRole.TIMER)
         frame.contentDescription = NowBarScoreViews.title(score)
         flash(item)
     }
@@ -446,7 +469,7 @@ class ScreenRecordCard : IslandCard() {
         top.addView(dot, LinearLayout.LayoutParams(dp(14f), dp(14f)))
         val texts = stack(2f)
         title = text(17f, 700)
-        clock = text(26f, 800, IslandKind.SCREEN_RECORD.color).apply {
+        clock = text(26f, 800, IslandKind.SCREEN_RECORD.color, role = IslandTextRole.TIMER).apply {
             fontFeatureSettings = "tnum"
         }
         texts.addView(title)
@@ -527,7 +550,7 @@ class StopwatchCard : IslandCard() {
     }
 
     override fun bind(old: IslandItem?, item: IslandItem) {
-        time.setTextColor(if (item.stopwatchPaused) SOFT else item.color)
+        styleLabel(time, IslandTextRole.TIMER, if (item.stopwatchPaused) SOFT else item.color)
         tick()
         bindActions(buttons, old, item, lead = item.color)
     }
@@ -700,7 +723,7 @@ class LowBatteryCard : IslandCard() {
     override fun build(item: IslandItem): View {
         val column = column(14f)
         val top = stack(2f)
-        title = text(17f, 700, IslandKind.LOW_BATTERY.color)
+        title = text(17f, 700, IslandKind.LOW_BATTERY.color, role = IslandTextRole.CHARGING)
         subtitle = text(14f, color = MUTED)
         top.addView(title)
         top.addView(subtitle)
