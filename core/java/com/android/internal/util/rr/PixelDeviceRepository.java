@@ -714,7 +714,14 @@ public final class PixelDeviceRepository {
         synchronized (sBetaFetchLock) {
             List<PixelProfile> cached = readCache(context, BETA_CACHE_KEY);
             long fetchedAt = cached.isEmpty() ? 0L : cached.get(0).fetchedAt;
-            boolean stale = cached.isEmpty()
+            boolean hasDev = false;
+            for (PixelProfile p : cached) {
+                if (isDevFingerprint(p.fingerprint)) {
+                    hasDev = true;
+                    break;
+                }
+            }
+            boolean stale = cached.isEmpty() || hasDev
                     || System.currentTimeMillis() - fetchedAt > BETA_CACHE_MAX_AGE_MS;
 
             if (!forceRefresh && !stale) return cached;
@@ -1531,13 +1538,15 @@ public final class PixelDeviceRepository {
             for (BetaOta ota : list) {
                 PixelProfile profile = readOtaProfile(device, ota, now, SOURCE_BETA);
                 if (profile != null) {
+                    // ":DEV/" OTAs belong on the DEV channel, never Beta; keep looking
+                    // for the device's real numeric-release beta (e.g. Android 17 QPR3).
+                    if (isDevFingerprint(profile.fingerprint)) continue;
                     if (ota != list.get(0)) {
                         BetaOta newest = list.get(0);
                         Log.w(TAG, "Using an older beta for " + device + " (Android "
                                 + ota.version + (ota.qpr > 0 ? " QPR" + ota.qpr : "")
-                                + "), Android " + newest.version
-                                + (newest.qpr > 0 ? " QPR" + newest.qpr : "")
-                                + " couldn't be read");
+                                + "), skipped Android " + newest.version
+                                + (newest.qpr > 0 ? " QPR" + newest.qpr : ""));
                     }
                     profiles.add(profile);
                     break;
