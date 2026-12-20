@@ -554,7 +554,8 @@ class CardButton(context: Context) : View(context) {
         val w = width.toFloat()
         val h = height.toFloat()
         val dim = if (isEnabled) 1f else 0.35f
-        val resolvedFill = if (IslandCard.isNeutralFill(fill)) {
+        val neutral = IslandCard.isNeutralFill(fill)
+        val resolvedFill = if (neutral) {
             if (clear) IslandCard.BUTTON_GLASS else IslandCard.BUTTON
         } else {
             fill
@@ -591,7 +592,11 @@ class CardButton(context: Context) : View(context) {
             }
         }
         if (l != null) {
-            type.color = if (labelColor == 0) ink else scaleAlpha(labelColor, dim)
+            type.color = if (labelColor != 0 && (neutral || Color.alpha(fill) == 0)) {
+                scaleAlpha(labelColor, dim)
+            } else {
+                ink
+            }
             canvas.drawText(l, 0, l.length, textX, h / 2f - (type.descent() + type.ascent()) / 2f, type)
         }
     }
